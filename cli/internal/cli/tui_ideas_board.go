@@ -185,7 +185,27 @@ func (b *ideasBoard) Actions() []gotermboard.Action {
 				return nil
 			},
 		},
+		{
+			Keys: []string{"C"}, Label: "open a Claude session on the idea, after a note for it", Footer: "C claude",
+			Run: func(m *gotermboard.Model) tea.Cmd {
+				number, _ := numberFromKey(m.Cursor(), ideaKeyPrefix)
+				return openSessionOnRecord(m, sessionRecord{kind: api.RecordKindIdea, number: number})
+			},
+			Applies: func(m *gotermboard.Model) bool {
+				_, on := numberFromKey(m.Cursor(), ideaKeyPrefix)
+				return on
+			},
+		},
 	}
+}
+
+// Receive is gotermboard.ReceivingBoard's. A Claude session that held the terminal may have
+// promoted or folded an idea, so its end reads the ideas again.
+func (b *ideasBoard) Receive(_ *gotermboard.Model, msg tea.Msg) tea.Cmd {
+	if outcome, ok := msg.(gotermboard.ClaudeSessionOutcome); ok && outcome.HeldTerminal {
+		b.ideas.Force()
+	}
+	return nil
 }
 
 func (b *ideasBoard) pursuitLabel() string {
@@ -261,7 +281,10 @@ func (b *ideasBoard) nothingShown() string {
 	return "No open idea."
 }
 
-func ideaKey(number int) string { return "idea:" + strconv.Itoa(number) }
+func ideaKey(number int) string { return ideaKeyPrefix + strconv.Itoa(number) }
+
+// ideaKeyPrefix leads an idea row's key, which ends in its number.
+const ideaKeyPrefix = "idea:"
 
 func pursuitNames(pursuits []api.PursuitSummary) string {
 	names := make([]string, len(pursuits))

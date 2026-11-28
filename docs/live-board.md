@@ -630,7 +630,13 @@ everything it changes:
 A reader acts on what the screen shows, so a key that writes past what the screen draws asks
 first.
 
-## `C` opens a Claude session beside the board
+## `C` opens a Claude session beside the board, on the skill that the machine names, after a note
+
+`C` works on an idea, an initiative or an issue, on the ideas, initiatives and queue tabs. It
+first asks for a note on the footer, so a person can point the session somewhere without spending
+a turn once it opens. The note wraps onto more footer lines as it grows, so the whole of it reads
+while the board stays in view. `enter` alone opens the session with no note, and `esc` opens
+nothing.
 
 Inside tmux, `C` opens `claude` in a new window, so the board stays usable while a long
 session works. tmux runs a window's command and its arguments without a shell, so the first
@@ -642,9 +648,20 @@ registry's `path` names for the issue's repo, or for an initiative's where its i
 A checkout named and missing opens nothing. Where the registry names none, or the record no one
 repo, the session opens in the board's directory, and the footer names that directory and why.
 
-The first message names the record by its number alone and asks the session to read it with
-`slate show`, then say what it would do before changing anything. A title is free text another
-writer set, so it reaches the session as data it reads rather than as its first instruction.
+The first message names the record by its number alone. The session reads the record with
+`slate show`. A title is free text from another writer, so the session reads it as data rather
+than as its first instruction. Where `claude_session_skills` in `config.yml` names a skill for the
+record's kind, the message asks the session to take the record with that skill. Every press reads
+the file again, so an edit needs no restart. Otherwise the message asks the session to say what it
+would do before changing anything. The note ends the message after a blank line, so the session
+reads it last and takes it as the direction.
+
+The message names the skill in a sentence rather than opening on it as a slash command. Claude
+Code hands every line after a leading slash command to the skill as its arguments. Where a skill
+passes its arguments to a shell, the shell would then run the note as a command.
+
+- *Rejected:* skill names compiled into slate. How a machine's sessions take work belongs to the
+  machine. On its defaults, slate opens a session that any Claude Code install can run.
 
 ## A description is rendered markdown, on a renderer of our own
 

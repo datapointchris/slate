@@ -249,6 +249,17 @@ reads. It reads `$SLATE_REPOS_REGISTRY`, then `repos_registry` in
 registry, any name passes. An entry's `path` names the repo's checkout, where
 `C` in `slate tui` opens a Claude session on that repo's work.
 
+`claude_session_skills` in the same `config.yml` names the skill that the
+session runs on each kind of record. For a kind left out, the session reads the
+record alone. It then says what it would do before changing anything.
+
+```yaml
+claude_session_skills:
+  idea: shape-idea
+  initiative: run-initiative
+  issue: fix-issue
+```
+
 The exit status says who has to act, so a program calling slate never reads the
 message:
 

@@ -36,6 +36,13 @@ type MachineConfig struct {
 	// why it lives here and not in the registry it names. Being told a path is
 	// what keeps this tool generic; compiling one in is what would not.
 	ReposRegistry string `yaml:"repos_registry,omitempty"`
+
+	// ClaudeSessionSkills maps a record kind, as idea, initiative or issue, to
+	// the skill that `slate tui`'s C asks a Claude session to run on the record.
+	// For a kind left out, the session reads the record, says what it would do,
+	// and waits. A skill is how a machine says the way its sessions take work,
+	// so its name is told here rather than compiled in.
+	ClaudeSessionSkills map[string]string `yaml:"claude_session_skills,omitempty"`
 }
 
 // LoadMachineConfig reads the config, answering the zero value for every way

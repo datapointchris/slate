@@ -558,7 +558,7 @@ func (b *initiativesBoard) Actions() []gotermboard.Action {
 		},
 		{Keys: []string{"o"}, Label: "open the pull request in the browser", Footer: "o browser", Run: b.openInBrowser, Applies: onPullRequest},
 		{Keys: []string{"M"}, Label: "move the issue to another initiative", Footer: "M move", Run: b.move, Applies: b.onIssue},
-		{Keys: []string{"C"}, Label: "open a Claude session on the row", Footer: "C claude", Run: b.claude, Applies: b.onRecord},
+		{Keys: []string{"C"}, Label: "open a Claude session on the row, after a note for it", Footer: "C claude", Run: b.claude, Applies: b.onRecord},
 		{Keys: []string{"P"}, Label: "pin the row at the top of slate next, or unpin it", Footer: "P pin", Run: b.pin, Applies: b.onRecord},
 		{Keys: []string{"<"}, Label: "move the row ahead of the one above it in the queue", Footer: "</> reorder", Run: b.reorder(-1), Applies: b.reorderable},
 		{Keys: []string{">"}, Label: "move the row behind the one below it in the queue", Run: b.reorder(1), Applies: b.reorderable},

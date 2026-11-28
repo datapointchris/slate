@@ -1,113 +1,20 @@
 package cli
 
 import (
-	"fmt"
-	"os"
-	"slices"
 	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/datapointchris/gotermboard"
-	"go.opentelemetry.io/otel/baggage"
-
-	"github.com/datapointchris/slate/cli/internal/repos"
 )
 
-// sessionBrief opens the first message of the Claude session C opens on a record. It names the
-// record by number alone, so the session reads the record's words as data with `slate show`.
-const sessionBrief = "This is slate %[1]s %[2]d, opened from `slate tui`. `slate show %[2]d` prints it whole."
-
-// claude is C: a Claude session on the row's record, in its repo's checkout.
+// claude is C: a Claude session on the row's initiative or issue, in its repo's checkout.
 func (b *initiativesBoard) claude(m *gotermboard.Model) tea.Cmd {
 	kind, number, _, ok := b.recordAt(m.Cursor())
 	if !ok {
 		return nil
 	}
-	directory, fallback, err := b.sessionDirectory(kind, number)
-	if err != nil {
-		m.Say(err.Error())
-		return nil
-	}
-	return gotermboard.OpenClaudeSession(gotermboard.ClaudeSession{
-		On: strconv.Itoa(number), Dir: directory, Fallback: fallback, Brief: fmt.Sprintf(sessionBrief, kind, number),
-		Env: sessionTelemetry(number),
-	})
-}
-
-// sessionTelemetry joins the session C opens to its record and to the flow slate runs in, through
-// resource attributes, because an interactive Claude session ignores an incoming trace. The
-// record goes under the name slate's spans give it, and each member of the baggage slate
-// inherited goes on as it came, so slate names no key of its caller's. The attributes slate
-// inherited stay ahead of them, less each pair whose key slate sets.
-func sessionTelemetry(number int) []string {
-	set := []resourceAttribute{{key: "slate.record.number", value: strconv.Itoa(number)}}
-	flow := os.Getenv("BAGGAGE")
-	carried, _ := baggage.Parse(flow)
-	members := carried.Members()
-	slices.SortFunc(members, func(a, b baggage.Member) int { return strings.Compare(a.Key(), b.Key()) })
-	for _, member := range members {
-		set = append(set, resourceAttribute{key: member.Key(), value: member.Value()})
-	}
-	env := []string{"OTEL_RESOURCE_ATTRIBUTES=" + resourceAttributes(os.Getenv("OTEL_RESOURCE_ATTRIBUTES"), set)}
-	if flow != "" {
-		env = append(env, "BAGGAGE="+flow)
-	}
-	return env
-}
-
-type resourceAttribute struct{ key, value string }
-
-// resourceAttributes is inherited's pairs, less any whose key set names, then set's, so a key
-// appears once and holds slate's value. Each value is percent-encoded as the variable's W3C
-// baggage format asks. Of two in set with one key the first wins, and an attribute with an
-// empty value, or a key that format cannot carry, is left out and replaces nothing.
-func resourceAttributes(inherited string, set []resourceAttribute) string {
-	named := map[string]bool{}
-	var pairs []string
-	for _, attribute := range set {
-		member, err := baggage.NewMemberRaw(attribute.key, attribute.value)
-		if err != nil || attribute.value == "" || named[attribute.key] {
-			continue
-		}
-		named[attribute.key] = true
-		pairs = append(pairs, member.String())
-	}
-	var kept []string
-	for pair := range strings.SplitSeq(inherited, ",") {
-		key, _, _ := strings.Cut(pair, "=")
-		if strings.TrimSpace(pair) != "" && !named[strings.TrimSpace(key)] {
-			kept = append(kept, pair)
-		}
-	}
-	return strings.Join(append(kept, pairs...), ",")
-}
-
-// sessionDirectory is where C opens Claude: the checkout the registry names for the record's
-// repo, else the board's own directory with why it fell back. A checkout named and missing
-// opens nothing, so a session never plans against another repo's code.
-func (b *initiativesBoard) sessionDirectory(kind string, number int) (directory, fallback string, err error) {
-	repo := b.repoOf(kind, number)
-	if repo != "" {
-		registry, err := repos.Load(repos.DefaultPath())
-		if err != nil {
-			return "", "", err
-		}
-		if checkout, named := registry.Checkout(repo); named {
-			if info, err := os.Stat(checkout); err != nil || !info.IsDir() {
-				return "", "", fmt.Errorf("%s is not checked out at %s, so no session opened on %d", repo, checkout, number)
-			}
-			return checkout, "", nil
-		}
-	}
-	here, err := os.Getwd()
-	if err != nil {
-		return "", "", fmt.Errorf("no directory to open a session on %d in: %w", number, err)
-	}
-	if repo == "" {
-		return here, fmt.Sprintf("%d names no one repo", number), nil
-	}
-	return here, "the repo registry names no checkout of " + repo, nil
+	return openSessionOnRecord(m, sessionRecord{kind: kind, number: number, repo: b.repoOf(kind, number)})
 }
 
 // repoOf is the one repo a record's work is in: an issue's, or an initiative's where its

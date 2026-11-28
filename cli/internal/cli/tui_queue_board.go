@@ -245,6 +245,10 @@ func (b *queueBoard) Receive(m *gotermboard.Model, msg tea.Msg) tea.Cmd {
 		b.board.Force()
 		b.records.Force()
 	}
+	if outcome, ok := msg.(gotermboard.ClaudeSessionOutcome); ok && outcome.HeldTerminal {
+		b.board.Force()
+		b.records.Force()
+	}
 	return nil
 }
 
@@ -268,7 +272,26 @@ func (b *queueBoard) Actions() []gotermboard.Action {
 		{Keys: []string{"P"}, Label: "pin the row at the top of slate next, or unpin it", Footer: "P pin", Run: b.pin, Applies: b.onRow},
 		{Keys: []string{"<"}, Label: "move the row ahead of the one above it in the queue", Footer: "</> reorder", Run: b.reorder(true), Applies: b.onQueuedRow},
 		{Keys: []string{">"}, Label: "move the row behind the one below it in the queue", Run: b.reorder(false), Applies: b.onQueuedRow},
+		{Keys: []string{"C"}, Label: "open a Claude session on the row, after a note for it", Footer: "C claude", Run: b.claude, Applies: b.onSessionRow},
 	}
+}
+
+// claude is C: a Claude session on the row's record, in the checkout of its one repo.
+func (b *queueBoard) claude(m *gotermboard.Model) tea.Cmd {
+	line, ok := b.lines[m.Cursor()]
+	if !ok {
+		return nil
+	}
+	record := sessionRecord{kind: line.row.Kind, number: line.row.Number}
+	if len(line.row.Repos) == 1 {
+		record.repo = line.row.Repos[0]
+	}
+	return openSessionOnRecord(m, record)
+}
+
+func (b *queueBoard) onSessionRow(m *gotermboard.Model) bool {
+	line, ok := b.lines[m.Cursor()]
+	return ok && takesASession(line.row.Kind)
 }
 
 func (b *queueBoard) onRow(m *gotermboard.Model) bool {
