@@ -16,6 +16,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/datapointchris/goselfupdate/autoupdate"
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/slate/cli/internal/config"
@@ -156,12 +157,14 @@ func handToken(t *testing.T, api, token string) {
 
 func runService(t *testing.T, args ...string) (string, error) {
 	t.Helper()
+	original := os.Args
+	os.Args = append([]string{"slate"}, args...)
+	t.Cleanup(func() { os.Args = original })
 	root := NewRootCommand()
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&bytes.Buffer{})
-	root.SetArgs(args)
-	err := root.Execute()
+	err := run(root, autoupdate.Config{Suppress: true})
 	return out.String(), err
 }
 

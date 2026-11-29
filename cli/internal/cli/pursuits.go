@@ -347,7 +347,7 @@ func newPursuitsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&pursuitStatus, "status", "", "One of: "+strings.Join(pursuitCreateStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", pursuitCreateStatuses...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description")
+	return cmd
 }
 
 func newPursuitsEditCommand() *cobra.Command {
@@ -391,7 +391,7 @@ func newPursuitsEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
 	cmd.Flags().StringVar(&measure, "measure", "", "The command that reads where it stands, on one line (empty clears)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description")
+	return cmd
 }
 
 func newPursuitsShelveCommand() *cobra.Command {

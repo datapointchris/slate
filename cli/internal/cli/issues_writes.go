@@ -364,7 +364,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description", "acceptance")
+	return cmd
 }
 
 // sessionIssue is the issue the session's live worklog is on, as a reference
@@ -454,7 +454,7 @@ func newIssuesEditCommand() *cobra.Command {
 	}
 	v.register(cmd)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description", "acceptance")
+	return cmd
 }
 
 func (v *issueEditFlags) register(cmd *cobra.Command) {

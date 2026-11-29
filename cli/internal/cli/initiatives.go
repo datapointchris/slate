@@ -311,7 +311,7 @@ func newInitiativesCreateCommand() *cobra.Command {
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description")
+	return cmd
 }
 
 func newInitiativesEditCommand() *cobra.Command {
@@ -401,7 +401,7 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&notPlanned, "not-planned", nil, notPlannedReplaceHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "description")
+	return cmd
 }
 
 const initiativeSummaryHelp = "What is true when it is done, on one line of at most 240 characters, in words the name does not use"
