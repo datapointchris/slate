@@ -71,9 +71,12 @@ spec:
       # wherever a Service named postgres shares the namespace, and the API reads
       # POSTGRES_PORT as a number.
       enableServiceLinks: false
-      # The image's numeric USER is the uid, so runAsNonRoot can check it.
+      # The pod names the uid that the image's USER sets. An admission policy cannot
+      # read an image's USER, so it checks these fields instead.
       securityContext:
         runAsNonRoot: true
+        runAsUser: 10400
+        runAsGroup: 10400
         seccompProfile:
           type: RuntimeDefault
       # Covers the preStop sleep plus the Dockerfile's --timeout-graceful-shutdown,
