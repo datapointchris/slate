@@ -174,7 +174,7 @@ func newCommentsAddCommand() *cobra.Command {
 		}
 		return goclikit.UsageError(err)
 	})
-	return withTextFiles(cmd, "body")
+	return cmd
 }
 
 func newCommentsRemoveCommand() *cobra.Command {

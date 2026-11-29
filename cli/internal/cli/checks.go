@@ -190,7 +190,7 @@ func newChecksAddCommand() *cobra.Command {
 	f.StringVar(&run, "run", "", "The scheduled run that made the check, where one did")
 	addActingSessionFlag(f, &session, agentSessionHelp+", which made the check")
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return withTextFiles(cmd, "evidence")
+	return cmd
 }
 
 func newChecksRequestCommand() *cobra.Command {
