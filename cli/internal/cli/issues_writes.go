@@ -243,7 +243,7 @@ func newIssuesCreateCommand() *cobra.Command {
 		Example: "  slate issues create\n" +
 			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp --priority high\n" +
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
-			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description \"$(cat log.md)\"\n" +
+			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan),
@@ -364,7 +364,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description", "acceptance")
 }
 
 // sessionIssue is the issue the session's live worklog is on, as a reference
@@ -405,11 +405,11 @@ const issuePathHelp = "File or directory it changes, from the repo root (repeata
 const autofixSetHelp = "True opens it to an unattended fix, unless its initiative or a parent is off; false keeps it and its children from one"
 
 type issueEditFlags struct {
-	title, description, descriptionFile, acceptance, repo string
-	issueType, priority                                   string
-	initiative, parent, discoveredFrom, deferredUntil     string
-	labels, tags, paths                                   []string
-	autofix                                               bool
+	title, description, acceptance, repo              string
+	issueType, priority                               string
+	initiative, parent, discoveredFrom, deferredUntil string
+	labels, tags, paths                               []string
+	autofix                                           bool
 }
 
 func newIssuesEditCommand() *cobra.Command {
@@ -430,14 +430,13 @@ func newIssuesEditCommand() *cobra.Command {
 			"--title, --type and --priority cannot be emptied. --priority none drops the\n" +
 			"issue's own, so it takes its parent's or its initiative's.\n" +
 			"--autofix=false keeps it and its children from an unattended fix.\n" +
-			"--description-file reads the description from a file, or from stdin as -.\n" +
 			"\n" +
 			"A service's grant asks for slate.records.recheck where the description is\n" +
 			"the only change, and for slate.records.plan otherwise.",
 		Example: "  slate issues edit 412 --priority urgent\n" +
 			"  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
-			"  slate issues edit 412 --acceptance \"$(cat acceptance.md)\"\n" +
+			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
 			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01",
@@ -455,14 +454,13 @@ func newIssuesEditCommand() *cobra.Command {
 	}
 	v.register(cmd)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description", "acceptance")
 }
 
 func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f := cmd.Flags()
 	f.StringVar(&v.title, "title", "", "New title")
 	f.StringVar(&v.description, "description", "", "New description (empty clears)")
-	f.StringVar(&v.descriptionFile, "description-file", "", "File holding the new description, or - for stdin (a blank one clears)")
 	f.StringVar(&v.acceptance, "acceptance", "", "New acceptance (empty clears)")
 	f.StringVar(&v.repo, "repo", "", "Repo by registry name (empty takes it off every repo)")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
@@ -506,10 +504,6 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 			return api.IssueUpdateInput{}, nil, err
 		}
 	}
-	if err := readDescriptionFile(cmd, v.descriptionFile); err != nil {
-		return api.IssueUpdateInput{}, nil, err
-	}
-
 	in := api.IssueUpdateInput{
 		Title:             valuedStrFlag(f, "title", &v.title),
 		Description:       valuedStrFlag(f, "description", &v.description),
@@ -578,25 +572,6 @@ func editGrant(in api.IssueUpdateInput, clear []string) []string {
 		return []string{scopeRecordsPlan, scopeRecordsRecheck}
 	}
 	return []string{scopeRecordsRecheck}
-}
-
-// readDescriptionFile sets --description from the file --description-file
-// names, so a body too long to quote on a command line goes through as
-// --description would. Trailing line breaks are dropped, as "$(cat file)"
-// drops them, and a blank file clears the description as an empty value does.
-func readDescriptionFile(cmd *cobra.Command, file string) error {
-	f := cmd.Flags()
-	if !f.Changed("description-file") {
-		return nil
-	}
-	if f.Changed("description") {
-		return goclikit.UsageError(errors.New("--description and --description-file both set the description — pass one"))
-	}
-	body, err := readBodyFlag(cmd, "description-file", file)
-	if err != nil {
-		return err
-	}
-	return f.Set("description", strings.TrimRight(body, "\r\n"))
 }
 
 // runIssueUpdate applies a PATCH and reports the issue it left.

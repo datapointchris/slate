@@ -138,6 +138,9 @@ func NewRootCommand() *cobra.Command {
 			"leaves rows out by default says which, and how to include them. Every read\n" +
 			"and write takes --json.\n" +
 			"\n" +
+			"Every --description, --acceptance, --body and --evidence has a twin that reads\n" +
+			"the text from a file, such as --body-file handoff.md, or from stdin as -.\n" +
+			"\n" +
 			"Authenticate once with `slate auth login <url>`. `slate auth status` shows\n" +
 			"where slate is pointed. Run any partial command with --help to see what\n" +
 			"comes next.",

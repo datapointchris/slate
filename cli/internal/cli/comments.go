@@ -109,8 +109,8 @@ func newCommentsAddCommand() *cobra.Command {
 		Use:   "add <record> [<text>]",
 		Short: "Comment on a record, or on one line of its document",
 		Long: "Progress, a handoff, feedback on a plan, or what completing an issue shipped.\n" +
-			"The comment is markdown, given after the record or in --body. One that opens\n" +
-			"with - goes after --.\n" +
+			"The comment is markdown. It goes after the record, in --body, or in a file\n" +
+			"named by --body-file. One after the record that opens with - goes after --.\n" +
 			"\n" +
 			"--document and --line put it on one line of that document's latest version,\n" +
 			"or of --version. The line is the number `slate documents show` prints beside\n" +
@@ -119,18 +119,18 @@ func newCommentsAddCommand() *cobra.Command {
 		Example: "  slate comments add 412 \"Root cause: the router order\"\n" +
 			"  slate comments add 412 --document plan --line 12 \"Split this step in two\"\n" +
 			"  slate comments add 412 -- \"- shipped the rules\"\n" +
-			"  slate comments add 412 --body \"$(cat handoff.md)\"",
+			"  slate comments add 412 --body-file handoff.md",
 		Args:        cobra.RangeArgs(1, 2),
 		Annotations: scopesForService(scopeCommentsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 2 {
 				if cmd.Flags().Changed("body") {
-					return goclikit.UsageError(errors.New("give the comment once — after the record, or in --body"))
+					return goclikit.UsageError(errors.New("give the comment once — after the record, in --body, or in --body-file"))
 				}
 				body = args[1]
 			}
 			if strings.TrimSpace(body) == "" {
-				return goclikit.UsageError(errors.New("the comment is required and cannot be blank — give it after the record, or in --body"))
+				return goclikit.UsageError(errors.New("the comment is required and cannot be blank — give it after the record, in --body, or in --body-file"))
 			}
 			on := cmd.Flags().Changed("document")
 			if on != cmd.Flags().Changed("line") {
@@ -174,7 +174,7 @@ func newCommentsAddCommand() *cobra.Command {
 		}
 		return goclikit.UsageError(err)
 	})
-	return cmd
+	return withTextFiles(cmd, "body")
 }
 
 func newCommentsRemoveCommand() *cobra.Command {

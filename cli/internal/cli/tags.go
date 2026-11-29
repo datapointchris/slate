@@ -156,7 +156,7 @@ func newTagsCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&description, "description", "", "When the tag applies, on one line (required)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 func newTagsEditCommand() *cobra.Command {
@@ -185,7 +185,7 @@ func newTagsEditCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&description, "description", "", "When the tag applies, on one line")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 func newTagsRenameCommand() *cobra.Command {

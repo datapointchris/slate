@@ -288,7 +288,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 func newIdeasEditCommand() *cobra.Command {
@@ -361,7 +361,7 @@ func newIdeasEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 // promoteFieldOfFlag is the field each flag of `ideas promote` sets, by the
@@ -563,7 +563,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&initiative, "initiative", "", "Initiative the issue ships toward, by number, name or id")
 	f.StringVar(&parent, "parent", "", "Parent issue, which waits on this one")
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description", "acceptance")
 }
 
 // promoteToIssue sends a promotion to an issue and prints what it did.

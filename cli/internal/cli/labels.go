@@ -140,7 +140,7 @@ func newLabelsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&group, "group", "", "Group it is exclusive within")
 	cmd.Flags().StringVar(&description, "description", "", "When the label applies")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 func newLabelsEditCommand() *cobra.Command {
@@ -189,7 +189,7 @@ func newLabelsEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&group, "group", "", "Group it is exclusive within (empty removes it from its group)")
 	cmd.Flags().StringVar(&description, "description", "", "When the label applies (empty clears)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
-	return cmd
+	return withTextFiles(cmd, "description")
 }
 
 func newLabelsDeleteCommand() *cobra.Command {

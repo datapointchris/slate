@@ -590,7 +590,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"worklogs", "finish", "412.1"}, wroteWorklog, nil},
 		{[]string{"sessions", "show", fixtureSession, "--json"}, agentSession, nil},
 		{[]string{"sessions", "report", "--transcript", "../transcript/testdata/project/" + fixtureSession + ".jsonl"}, reportedSession, nil},
-		{[]string{"comments", "add", "412", "--body", "Landed: a merged fix"}, `{"comment":{"id":1,"record_number":412}}`, nil},
+		{[]string{"comments", "add", "412", "--body-file", plan}, `{"comment":{"id":1,"record_number":412}}`, nil},
 		{[]string{"documents", "write", "412", "plan", "--file", plan}, `{}`, nil},
 		{[]string{"issues", "complete", "412"}, openIssue, nil},
 		{[]string{"issues", "accept", "412"}, incomingIssue, nil},
