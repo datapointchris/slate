@@ -36,8 +36,11 @@ class RecordDependencyCreate(BaseModel):
     """The record waited on: an issue by number or UUID, or, for an initiative, an initiative or an issue, an initiative also by name.
 
     `holds` is what an issue's edge holds until that record closes: the issue's `start`, or only
-    its `merge`. An initiative's wait holds every issue in it, so it takes only `start`.
+    its `merge`. An initiative's wait holds every issue in it, so it takes only `start`. Both
+    routes that write an edge take this body, and it refuses a field it does not read.
     """
+
+    model_config = ConfigDict(extra='forbid')
 
     depends_on: UUID | int | str
     holds: DependencyHolds = HOLDS_START

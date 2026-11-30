@@ -5,7 +5,6 @@ from uuid import UUID
 from pydantic import AfterValidator
 from pydantic import StringConstraints
 
-from slate.models.issue import HOLDS_START
 from slate.models.issue import DependencyHolds
 from slate.schemas.claim import Claim
 from slate.schemas.initiative import InitiativeRef
@@ -210,13 +209,6 @@ class IssueDetail(Issue, RecordParts):
     """An issue with its children, claims, comments and documents."""
 
     children: list[IssueSummary] = []
-
-
-class IssueDependencyCreate(RecordModel):
-    """`holds` is what the edge holds until `depends_on` closes: the issue's `start`, or only its `merge`."""
-
-    depends_on: IssueRef
-    holds: DependencyHolds = HOLDS_START
 
 
 class IssueLabelCreate(RecordModel):

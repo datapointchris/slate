@@ -540,9 +540,9 @@ def link(
 
 @router.post('/{id}/dependencies', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)
 def add_dependency(
-    issue: IssueFromPath, dependency: schemas.IssueDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects
+    issue: IssueFromPath, dependency: schemas.RecordDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects
 ):
-    """`POST /records/{ref}/dependencies` writes the same edge, and also takes an initiative."""
+    """`POST /records/{ref}/dependencies` writes the same edge from the same body, and also takes an initiative."""
     add_issue_dependency(session, issue, dependency.depends_on, dependency.holds)
     session.commit()
     return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
