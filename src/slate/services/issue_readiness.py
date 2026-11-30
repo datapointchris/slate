@@ -231,7 +231,6 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
 
     unclosed = {issue_id for issue_id, row in rows.items() if row.status not in CLOSED_ISSUE_STATUSES}
 
-    # Both kinds of edge lend priority and unshelve, because the dependent finishes only once the other closes.
     dependents: dict[UUID, list[UUID]] = {}
     open_dependencies: dict[UUID, set[int]] = defaultdict(set)
     open_merge_holds: dict[UUID, set[int]] = defaultdict(set)
