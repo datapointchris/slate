@@ -468,6 +468,13 @@ func issueStateNotes(issue api.Issue, now time.Time) []string {
 	if held := blockers(issue); held != "" {
 		notes = append(notes, "blocked by "+held)
 	}
+	if len(issue.MergeHeldBy) > 0 {
+		numbers := make([]string, 0, len(issue.MergeHeldBy))
+		for _, hold := range issue.MergeHeldBy {
+			numbers = append(numbers, "#"+strconv.Itoa(hold.Number))
+		}
+		notes = append(notes, "merge waits on "+strings.Join(numbers, ", "))
+	}
 	if day := strValue(issue.DeferredUntilDate); day != "" && day > now.Local().Format(dayLayout) {
 		notes = append(notes, "deferred until "+day)
 	}
@@ -499,13 +506,9 @@ func localClock(t, now time.Time) string {
 	return local.Format("2006-01-02 15:04")
 }
 
-// openRecordNumbers names each initiative or issue in summaries that is still
-// open, so a wait on it holds.
-
-// blockers names what holds an unclosed issue back: each open issue it depends
-// on, then each open record its initiative waits on. Empty means nothing does.
-// blockers words what the API says holds an issue back: what it depends on,
-// then what its initiative's wait names.
+// blockers names what holds an unclosed issue's start: each open issue it
+// depends on, then each open record its initiative waits on. Empty means
+// nothing does.
 func blockers(issue api.Issue) string {
 	var direct, waits []string
 	var initiative int
@@ -569,10 +572,12 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 	}
 	field("type", issue.Type)
 	status := issue.Status
-	if notes := issueStateNotes(issue.Issue, now); len(notes) > 0 {
+	notes := issueStateNotes(issue.Issue, now)
+	if issue.IsReady {
+		notes = append([]string{"ready"}, notes...)
+	}
+	if len(notes) > 0 {
 		status += " — " + strings.Join(notes, "; ")
-	} else if issue.IsReady {
-		status += " — ready"
 	}
 	field("status", status)
 	field("closed", closedNote(issue.Issue, now))
@@ -626,8 +631,17 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 			_, _ = fmt.Fprintf(out, "  %s\n", summaryLine(summary))
 		}
 	}
-	edges("Depends on", issue.DependsOn)
-	edges("Blocks", issue.Blocks)
+	dependencyEdges := func(title string, ends []api.IssueDependencySummary) {
+		if len(ends) == 0 {
+			return
+		}
+		_, _ = fmt.Fprintf(out, "\n%s (%d):\n", title, len(ends))
+		for _, end := range ends {
+			_, _ = fmt.Fprintf(out, "  %s%s\n", summaryLine(end.IssueSummary), holdsNote(end))
+		}
+	}
+	dependencyEdges("Depends on", issue.DependsOn)
+	dependencyEdges("Blocks", issue.Blocks)
 	edges("Children", issue.Children)
 	records := func(title string, summaries []api.RecordSummary) {
 		if len(summaries) == 0 {

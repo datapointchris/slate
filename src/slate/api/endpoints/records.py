@@ -123,15 +123,16 @@ def add_dependency(
 ) -> WaiterWritten:
     """Record that the issue or initiative `ref` names waits on another record.
 
-    An issue waits on an issue it depends on. An initiative waits on an initiative or an issue, and
-    every unclosed issue in it is blocked while that record is open. An edge that would leave a
+    An issue waits on an issue it depends on, and `holds` says whether the edge holds its start or
+    only its merge. An initiative waits on an initiative or an issue, and every unclosed issue in it
+    is blocked while that record is open, so its wait takes no `merge`. An edge that would leave a
     record waiting on itself, through any mix of dependencies, parents and initiatives' waits, is
     refused with the loop it closes.
     """
     if isinstance(waiter, models.Issue):
-        add_issue_dependency(session, waiter, dependency.depends_on)
+        add_issue_dependency(session, waiter, dependency.depends_on, dependency.holds)
     else:
-        add_initiative_wait(session, waiter, dependency.depends_on)
+        add_initiative_wait(session, waiter, dependency.depends_on, dependency.holds)
     return waiter_written(session, waiter, zone, effects)
 
 

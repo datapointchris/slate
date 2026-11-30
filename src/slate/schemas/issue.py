@@ -5,6 +5,8 @@ from uuid import UUID
 from pydantic import AfterValidator
 from pydantic import StringConstraints
 
+from slate.models.issue import HOLDS_START
+from slate.models.issue import DependencyHolds
 from slate.schemas.claim import Claim
 from slate.schemas.initiative import InitiativeRef
 from slate.schemas.initiative import InitiativeSummary
@@ -61,6 +63,12 @@ class IssueSummary(RecordModel):
     number: int
     title: str
     status: str
+
+
+class IssueDependencySummary(IssueSummary):
+    """An issue at the other end of a dependency, with what the edge holds: the dependent's `start`, or only its `merge`."""
+
+    holds: DependencyHolds
 
 
 class IssueCreate(RecordModel):
@@ -139,7 +147,10 @@ class Issue(InPursuits):
     unclosed issue waits on through its initiative, open or closed, as
     `depends_on` holds every dependency. `blocked_by` is each open record holding
     it back now, whatever the cause, and is empty exactly when `is_blocked` is
-    false. `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
+    false. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's
+    `start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits
+    on, which holds the merge of this issue's pull request and leaves `is_ready` alone.
+    `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
     issue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a
     `tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.
     `flow_id` is the flow of the work that filed it. `last_check` is its latest check, and
@@ -177,8 +188,9 @@ class Issue(InPursuits):
     tags: list[str] = []
     effective_tags: list[str] = []
     refs: list[RecordRef] = []
-    depends_on: list[IssueSummary] = []
-    blocks: list[IssueSummary] = []
+    depends_on: list[IssueDependencySummary] = []
+    blocks: list[IssueDependencySummary] = []
+    merge_held_by: list[IssueSummary] = []
     initiative_waits_on: list[RecordSummary] = []
     waiting_initiatives: list[RecordSummary] = []
     blocked_by: list[Blocker] = []
@@ -201,7 +213,10 @@ class IssueDetail(Issue, RecordParts):
 
 
 class IssueDependencyCreate(RecordModel):
+    """`holds` is what the edge holds until `depends_on` closes: the issue's `start`, or only its `merge`."""
+
     depends_on: IssueRef
+    holds: DependencyHolds = HOLDS_START
 
 
 class IssueLabelCreate(RecordModel):

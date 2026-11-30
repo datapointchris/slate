@@ -24,6 +24,7 @@ from sqlalchemy.orm import selectinload
 from slate import models
 from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
+from slate.models.issue import DependencyHolds
 from slate.services.claim_views import unended_claim_views
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
@@ -63,6 +64,14 @@ def summary(issue: models.Issue | None) -> schemas.IssueSummary | None:
 
 def by_number(issues: Iterable[models.Issue]) -> list[schemas.IssueSummary]:
     return [schemas.IssueSummary(id=i.id, number=i.number, title=i.title, status=i.status) for i in sorted(issues, key=lambda i: i.number)]
+
+
+def edge_ends(ends: Iterable[tuple[models.Issue, DependencyHolds]]) -> list[schemas.IssueDependencySummary]:
+    """The issue at the far end of each edge, with what the edge holds, by number."""
+    return [
+        schemas.IssueDependencySummary(id=i.id, number=i.number, title=i.title, status=i.status, holds=holds)
+        for i, holds in sorted(ends, key=lambda end: end[0].number)
+    ]
 
 
 @dataclass(frozen=True)
@@ -157,8 +166,11 @@ def issue_view(
         effective_tags=tags.effective,
         refs=refs,
         pursuits=pursuits,
-        depends_on=by_number(edge.depends_on for edge in issue.dependencies),
-        blocks=by_number(edge.issue for edge in issue.dependents),
+        depends_on=edge_ends((edge.depends_on, edge.holds) for edge in issue.dependencies),
+        blocks=edge_ends((edge.issue, edge.holds) for edge in issue.dependents),
+        merge_held_by=by_number(
+            edge.depends_on for edge in issue.dependencies if edge.depends_on.number in readiness.merge_held_by.get(issue.id, ())
+        ),
         initiative_waits_on=waits.of_initiative.get(issue.initiative_id, []) if issue.initiative_id and not issue.is_closed else [],
         waiting_initiatives=waits.on_issue.get(issue.number, []),
         blocked_by=blockers(issue, readiness, waits),

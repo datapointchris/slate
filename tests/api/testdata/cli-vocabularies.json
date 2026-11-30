@@ -46,6 +46,10 @@
     "chore",
     "decision"
   ],
+  "dependency_holds": [
+    "start",
+    "merge"
+  ],
   "priority_names": [
     "none",
     "urgent",

@@ -543,7 +543,7 @@ def add_dependency(
     issue: IssueFromPath, dependency: schemas.IssueDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects
 ):
     """`POST /records/{ref}/dependencies` writes the same edge, and also takes an initiative."""
-    add_issue_dependency(session, issue, dependency.depends_on)
+    add_issue_dependency(session, issue, dependency.depends_on, dependency.holds)
     session.commit()
     return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
 

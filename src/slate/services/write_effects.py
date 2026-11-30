@@ -145,6 +145,7 @@ class WriteEffectCode(enum.StrEnum):
     DEFERRED = 'deferred'
     SHELVED = 'shelved'
     OPEN_DEPENDENCY = 'open_dependency'
+    MERGE_HELD = 'merge_held'
     INITIATIVE_WAITS = 'initiative_waits'
     OPEN_CHILDREN = 'open_children'
     CLAIMED_INITIATIVE = 'claimed_initiative'

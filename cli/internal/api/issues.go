@@ -47,6 +47,19 @@ type IssueSummary struct {
 	Status string `json:"status"`
 }
 
+// IssueDependencySummary is the issue at the other end of a dependency, with
+// what the edge holds: HoldsStart or HoldsMerge. Holds is empty from an API
+// that predates it, which read every edge as holding the start.
+type IssueDependencySummary struct {
+	IssueSummary
+	Holds string `json:"holds"`
+}
+
+// HoldsOnlyMerge reports whether the edge lets the dependent start.
+func (s IssueDependencySummary) HoldsOnlyMerge() bool {
+	return s.Holds == HoldsMerge
+}
+
 // InitiativeSummary is the initiative an issue belongs to, with the priority it
 // lends to issues that have none of their own.
 type InitiativeSummary struct {
@@ -112,9 +125,13 @@ type Issue struct {
 	InPursuits
 	// Paths are the files and directories the issue changes, in its repo. A
 	// directory covers everything under it.
-	Paths     []string       `json:"paths"`
-	DependsOn []IssueSummary `json:"depends_on"`
-	Blocks    []IssueSummary `json:"blocks"`
+	Paths []string `json:"paths"`
+	// Each entry of DependsOn and Blocks says what its edge holds. MergeHeldBy
+	// is each unclosed issue a merge edge waits on, which holds the merge of this
+	// issue's pull request and leaves IsReady alone.
+	DependsOn   []IssueDependencySummary `json:"depends_on"`
+	Blocks      []IssueDependencySummary `json:"blocks"`
+	MergeHeldBy []IssueSummary           `json:"merge_held_by"`
 	// InitiativeWaitsOn is each record an unclosed issue waits on through its
 	// initiative, open or closed. WaitingInitiatives is each initiative waiting
 	// on this issue. BlockedBy is each open record holding it back now, and is

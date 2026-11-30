@@ -8,11 +8,16 @@ An issue is ready when all of these hold:
 
 - it is `open`, and no live claim holds it; an expired claim holds nothing
 - its deferral day, if any, has arrived in the reader's calendar
-- every issue it depends on is closed
+- every issue it depends on through a `start` edge is closed
 - its initiative, while open, waits on no open initiative or issue
 - it has no open children, since a parent is finished by its children
 - it is not shelved: in a `someday` initiative, which holds ideas not yet
   taken on, with no unclosed issue outside one depending on it at any depth
+
+A `merge` edge leaves the dependent ready and holds only its merge, which
+`merge_held_by` lists while the other issue is unclosed. It still lends
+priority and unshelves, as a `start` edge does, because the dependent finishes
+only once the other issue closes.
 
 An issue is autofixable when none of it, its initiative and its unclosed parent
 says `autofix` is false, and the parent is read the same way up the tree. That
@@ -53,6 +58,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate.models.issue import CLOSED_ISSUE_STATUSES
+from slate.models.issue import HOLDS_MERGE
 from slate.models.record import Kind
 from slate.schemas.queue import PlacedBy
 from slate.services.claim_views import live_claim_numbers
@@ -141,6 +147,8 @@ class IssueReadiness:
     blocked: frozenset[UUID]
     # A record an issue waits on both directly and through its initiative is listed once, as a dependency.
     blocked_by: dict[UUID, tuple[Blocking, ...]]
+    # Each unclosed issue's unclosed merge holds by number, which leave it ready and hold its merge.
+    merge_held_by: dict[UUID, tuple[int, ...]]
     deferred: frozenset[UUID]
     shelved: frozenset[UUID]
     ready: frozenset[UUID]
@@ -217,16 +225,21 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         slot_key_by_number[number] = slot_key(urgency(priority), rank, number, pin_term(pinned_ts))
     someday_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.status == 'someday')).all())
     no_autofix_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.autofix.is_(False))).all())
-    edges = session.execute(select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id)).all()
+    edges = session.execute(
+        select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id, models.IssueDependency.holds)
+    ).all()
 
     unclosed = {issue_id for issue_id, row in rows.items() if row.status not in CLOSED_ISSUE_STATUSES}
 
+    # Both kinds of edge lend priority and unshelve, because the dependent finishes only once the other closes.
     dependents: dict[UUID, list[UUID]] = {}
     open_dependencies: dict[UUID, set[int]] = defaultdict(set)
-    for issue_id, depends_on_id in edges:
+    open_merge_holds: dict[UUID, set[int]] = defaultdict(set)
+    for issue_id, depends_on_id, holds in edges:
         dependents.setdefault(depends_on_id, []).append(issue_id)
         if issue_id in unclosed and depends_on_id in unclosed:
-            open_dependencies[issue_id].add(rows[depends_on_id].number)
+            (open_merge_holds if holds == HOLDS_MERGE else open_dependencies)[issue_id].add(rows[depends_on_id].number)
+    merge_held_by = {issue_id: tuple(sorted(numbers)) for issue_id, numbers in open_merge_holds.items()}
     held_waits: dict[UUID, list[HoldingWait]] = defaultdict(list)
     for wait in holding_waits(session):
         held_waits[wait.initiative_id].append(wait)
@@ -356,6 +369,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         effective_priority=effective_priority,
         blocked=frozenset(blocked),
         blocked_by=blocked_by,
+        merge_held_by=merge_held_by,
         deferred=frozenset(deferred),
         shelved=frozenset(shelved),
         ready=frozenset(ready),

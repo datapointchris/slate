@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import datetime as dt
 from typing import TYPE_CHECKING
+from typing import Literal
+from typing import get_args
 from uuid import UUID
 from uuid import uuid7
 
@@ -39,6 +41,12 @@ CLOSED_ISSUE_STATUSES = ['completed', 'canceled']
 # `decision` is the one type that changes what happens to an issue: it waits on
 # a person, so the queue lists it at step `decide` and an agent builds the rest.
 ISSUE_TYPES = ['bug', 'feature', 'task', 'chore', 'decision']
+
+# What an issue dependency holds until the issue it names closes, as `IssueDependency` says.
+DependencyHolds = Literal['start', 'merge']
+DEPENDENCY_HOLDS: list[str] = list(get_args(DependencyHolds))
+HOLDS_START: DependencyHolds = 'start'
+HOLDS_MERGE: DependencyHolds = 'merge'
 
 
 class IssueStatus(Base):
@@ -150,26 +158,30 @@ class Issue(NumberedRecord, Base):
 
 
 class IssueDependency(Base):
-    """`issue_id` is blocked until `depends_on_id` closes.
+    """`issue_id` waits on `depends_on_id` closing, for what `holds` names.
 
-    A parent's open children keep an issue out of the ready queue without setting
-    `is_blocked`. `services/issue_readiness.py` says what does set it.
+    A `start` edge blocks the issue until `depends_on_id` closes. A `merge` edge leaves
+    it ready, and holds only the merge of its pull request. A parent's open children keep
+    an issue out of the ready queue without setting `is_blocked`.
+    `services/issue_readiness.py` says what does set it.
     """
 
     __tablename__ = 'issue_dependencies'
     issue_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey('issues.id', ondelete='CASCADE'), primary_key=True)
     depends_on_id: Mapped[UUID] = mapped_column(Uuid, ForeignKey('issues.id', ondelete='CASCADE'), primary_key=True)
+    holds: Mapped[DependencyHolds] = mapped_column(Text, nullable=False, default=HOLDS_START, server_default=HOLDS_START)
 
     issue: Mapped[Issue] = relationship('Issue', foreign_keys=[issue_id], back_populates='dependencies')
     depends_on: Mapped[Issue] = relationship('Issue', foreign_keys=[depends_on_id], back_populates='dependents')
 
     __table_args__ = (
         CheckConstraint('issue_id <> depends_on_id', name='issue_no_self_dependency'),
+        CheckConstraint("holds IN ('start', 'merge')", name='issue_dependency_holds_start_or_merge'),
         Index('idx_issue_dependencies_depends_on', 'depends_on_id'),
     )
 
     def __repr__(self):
-        return f'IssueDependency(issue_id={self.issue_id!r}, depends_on_id={self.depends_on_id!r})'
+        return f'IssueDependency(issue_id={self.issue_id!r}, depends_on_id={self.depends_on_id!r}, holds={self.holds!r})'
 
 
 class IssueLabel(Base):
