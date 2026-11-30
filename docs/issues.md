@@ -152,7 +152,7 @@ refuses `type=decision` with 422. A person holds a decision by naming it.
 The other types are `bug`, `feature`, `task` and `chore`. They differ only in
 what they say about the work, and `task` is the default.
 
-## A dependency means the work cannot start until the other issue closes
+## A dependency holds the work's start, or only its merge, until the other issue closes
 
 A `start` edge from A to B says A cannot start while B is open. It never means
 related, or better done after. Work that only touches the same code names the
@@ -177,16 +177,18 @@ has to follow the other issue. `slate dependencies add <issue> --depends-on
 `start` is the default.
 
 - **A merge edge leaves the dependent ready.** Readiness counts only `start`
-  edges, so `is_blocked` and `blocked_by` leave it out. The queue's record gate
-  then starts the worker at once.
+  edges, so `is_blocked` and `blocked_by` leave it out, and `next` lists it.
 - **The issue's read names each open merge hold.** `merge_held_by` lists each
   unclosed issue that a merge edge waits on. Each entry of `depends_on` and
   `blocks` carries its edge's `holds`. `show` prints the hold on the status
   line, and `next` and `issues list` beside the title.
-- **What merges reads it, and slate refuses nothing.** A coordinator's close
-  holds the pull request while `merge_held_by` is non-empty, and merges it once
-  the other issue closes. A hold on such an issue warns `merge_held` rather
-  than `open_dependency`.
+- **What merges reads it, and slate refuses nothing.** slate never refuses a
+  merge. Whatever merges the dependent's pull request is expected to wait while
+  `merge_held_by` is non-empty. A hold on such an issue warns `merge_held`
+  rather than `open_dependency`.
+- **The hold ends when the other issue closes, not when its release is live.**
+  slate knows nothing of releases. Where the merge must wait for that release
+  to run, whatever merges the pull request keeps that wait itself.
 - **It counts as a dependency everywhere else.** It lends priority, brings a
   someday issue into the queue, joins `next --for`'s closure, and closes a loop
   on write. The dependent finishes only once the other issue closes.
