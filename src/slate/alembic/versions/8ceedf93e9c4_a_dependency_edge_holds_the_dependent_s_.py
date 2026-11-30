@@ -21,10 +21,10 @@ def upgrade() -> None:
     op.add_column('issue_dependencies', sa.Column('holds', sa.Text(), server_default='start', nullable=False))
     # Autogenerate does not see check constraints, so this one is written by hand.
     op.create_check_constraint(
-        op.f('ck_issue_dependencies_issue_dependency_holds_start_or_merge'), 'issue_dependencies', "holds IN ('start', 'merge')"
+        op.f('ck_issue_dependencies_issue_dependency_holds_is_known'), 'issue_dependencies', "holds IN ('start', 'merge')"
     )
 
 
 def downgrade() -> None:
-    op.drop_constraint(op.f('ck_issue_dependencies_issue_dependency_holds_start_or_merge'), 'issue_dependencies', type_='check')
+    op.drop_constraint(op.f('ck_issue_dependencies_issue_dependency_holds_is_known'), 'issue_dependencies', type_='check')
     op.drop_column('issue_dependencies', 'holds')

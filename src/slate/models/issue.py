@@ -176,7 +176,7 @@ class IssueDependency(Base):
 
     __table_args__ = (
         CheckConstraint('issue_id <> depends_on_id', name='issue_no_self_dependency'),
-        CheckConstraint("holds IN ('start', 'merge')", name='issue_dependency_holds_start_or_merge'),
+        CheckConstraint(f'holds IN ({", ".join(repr(holds) for holds in DEPENDENCY_HOLDS)})', name='issue_dependency_holds_is_known'),
         Index('idx_issue_dependencies_depends_on', 'depends_on_id'),
     )
 
