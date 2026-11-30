@@ -18,7 +18,7 @@ An issue is ready when all of these hold:
 
 - it is `open`, and nobody holds a live claim on it
 - its not-before day, `deferred_until_date`, has arrived in the reader's calendar
-- every issue it depends on is closed
+- no `start` edge waits on an unclosed issue
 - its initiative, while open, waits on no open initiative or issue
 - it has no open children
 - it is not shelved: in a `someday` initiative with nothing outside someday
@@ -152,9 +152,9 @@ refuses `type=decision` with 422. A person holds a decision by naming it.
 The other types are `bug`, `feature`, `task` and `chore`. They differ only in
 what they say about the work, and `task` is the default.
 
-## A dependency means the work cannot start until the other issue closes
+## A dependency holds the work's start, or only its merge, until the other issue closes
 
-An edge from A to B says A cannot start while B is open. It never means
+A `start` edge from A to B says A cannot start while B is open. It never means
 related, or better done after. Work that only touches the same code names the
 same paths instead, and the hold warns.
 
@@ -168,6 +168,36 @@ same paths instead, and the hold warns.
   stall.
 - **The description is the issue's current state.** A correction rewrites it,
   and a comment keeps the history of when and why.
+
+### A merge edge lets the work start and holds only its merge
+
+Some work builds against what already exists, and only its merge or its switch
+has to follow the other issue. `slate dependencies add <issue> --depends-on
+<issue> --holds merge` records that. Each edge's `holds` is `start` or `merge`.
+`start` is the default.
+
+- **A merge edge leaves the dependent ready.** Readiness counts only `start`
+  edges, so `is_blocked` and `blocked_by` leave it out, and `next` lists it.
+- **The issue's read names each open merge hold.** `merge_held_by` lists each
+  unclosed issue that a merge edge waits on. Each entry of `depends_on` and
+  `blocks` carries its edge's `holds`. `show` prints the hold on the status
+  line, and `next` and `issues list` beside the title.
+- **What merges reads it, and slate refuses nothing.** slate never refuses a
+  merge. Whatever merges the dependent's pull request is expected to wait while
+  `merge_held_by` is non-empty. A hold on such an issue warns `merge_held`
+  rather than `open_dependency`.
+- **The hold ends when the other issue closes, not when its release is live.**
+  slate knows nothing of releases. Where the merge must wait for that release
+  to run, whatever merges the pull request keeps that wait itself.
+- **It counts as a dependency everywhere else.** It lends priority, brings a
+  someday issue into the queue, joins `next --for`'s closure, and closes a loop
+  on write. The dependent finishes only once the other issue closes.
+- **Only an issue's edge takes it.** Every issue in an initiative is blocked by
+  the initiative's wait, so the wait has no one merge to hold. The API answers
+  422 to `holds: merge` on it.
+- *Rejected:* a separate `slate merge-holds` verb. It splits one relation across
+  two commands.
+- *Rejected:* `--soft`. It does not say what waits.
 
 ### An initiative waits on an initiative or an issue, and holds back every issue in it
 
@@ -566,7 +596,7 @@ takes the first state that holds:
 | `running` | a live claim holds it |
 | `waiting` | a live claim holds it, and its holder parked it with `slate claims wait` |
 | `incoming` | it was filed and nobody has accepted it |
-| `blocked` | it depends on an unclosed issue, or its initiative waits on an open record |
+| `blocked` | an unclosed issue or its initiative's wait holds its start |
 | `ready` | `next` would hand it out |
 | `deferred` | its not-before day has not come |
 | `shelved` | its initiative is someday, and nothing outside someday depends on it |

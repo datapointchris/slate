@@ -6,12 +6,23 @@ import (
 	"net/url"
 )
 
+// What an issue's dependency holds until the issue it names closes: the
+// dependent's start, or only its merge.
+const (
+	HoldsStart = "start"
+	HoldsMerge = "merge"
+)
+
+// DependencyHolds is what --holds accepts, start first as the default.
+var DependencyHolds = []string{HoldsStart, HoldsMerge}
+
 // AddDependency records that the issue or initiative ref names waits on
-// dependsOn. The API reads which kind ref names, and refuses an edge that would
-// leave a record waiting on itself.
-func (c *Client) AddDependency(ctx context.Context, ref, dependsOn string, zone DayZone) (DependencyWritten, error) {
+// dependsOn, holding what holds names. The API reads which kind ref names,
+// refuses merge on an initiative, and refuses an edge that would leave a record
+// waiting on itself.
+func (c *Client) AddDependency(ctx context.Context, ref, dependsOn, holds string, zone DayZone) (DependencyWritten, error) {
 	var written DependencyWritten
-	body := map[string]string{"depends_on": dependsOn}
+	body := map[string]string{"depends_on": dependsOn, "holds": holds}
 	if err := c.send(ctx, http.MethodPost, withQuery(dependenciesPath(ref), zoneQuery(zone)), body, &written); err != nil {
 		return DependencyWritten{}, err
 	}

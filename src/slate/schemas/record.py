@@ -8,6 +8,9 @@ from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import model_validator
 
+from slate.models.issue import HOLDS_START
+from slate.models.issue import DependencyHolds
+
 # A record named by its number, as `42` or `#42`. A CLI forwards what was typed, so a number
 # arrives as a string as often as an int.
 RecordRef = int | str
@@ -30,9 +33,17 @@ class RecordModel(BaseModel):
 
 
 class RecordDependencyCreate(BaseModel):
-    """The record waited on: an issue by number or UUID, or, for an initiative, an initiative or an issue, an initiative also by name."""
+    """The record waited on: an issue by number or UUID, or, for an initiative, an initiative or an issue, an initiative also by name.
+
+    `holds` is what an issue's edge holds until that record closes: the issue's `start`, or only
+    its `merge`. An initiative's wait holds every issue in it, so it takes only `start`. Both
+    routes that write an edge take this body, and it refuses a field it does not read.
+    """
+
+    model_config = ConfigDict(extra='forbid')
 
     depends_on: UUID | int | str
+    holds: DependencyHolds = HOLDS_START
 
 
 class RecordSummary(RecordModel):

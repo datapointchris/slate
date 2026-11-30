@@ -28,6 +28,7 @@ func TestVocabularies_EachCopyHoldsWhatTheAPITakes(t *testing.T) {
 		"issue_statuses":             IssueStatuses,
 		"issue_create_statuses":      IssueCreateStatuses,
 		"issue_types":                IssueTypes,
+		"dependency_holds":           DependencyHolds,
 		"priority_names":             IssuePriorityNames,
 		"initiative_statuses":        InitiativeStatuses,
 		"initiative_sorts":           InitiativeSorts,

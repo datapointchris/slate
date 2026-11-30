@@ -151,7 +151,8 @@ else it finds, and the answer carries a warning for each thing:
 | `incoming` | the issue is incoming, so nobody has accepted it |
 | `deferred` | the issue's deferral day has not come |
 | `shelved` | the initiative is someday, or the issue is shelved in one |
-| `open_dependency` | the issue depends on an unclosed issue, one warning each |
+| `open_dependency` | a start edge waits on an unclosed issue, one warning each |
+| `merge_held` | a merge edge waits on an unclosed issue, one warning each; the build may start |
 | `initiative_waits` | the issue's open initiative waits on an open initiative or issue, one warning each |
 | `open_children` | the issue has open children |
 | `claimed_initiative` | another holder claims the issue's initiative, or an initiative whose plan holds the issue |

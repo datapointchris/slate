@@ -81,7 +81,7 @@ from slate.schemas.initiative_progress import IssueStateCounts
 from slate.schemas.issue import Blocker
 from slate.schemas.issue import Issue
 from slate.schemas.issue import IssueCreate
-from slate.schemas.issue import IssueDependencyCreate
+from slate.schemas.issue import IssueDependencySummary
 from slate.schemas.issue import IssueDetail
 from slate.schemas.issue import IssueLabel
 from slate.schemas.issue import IssueLabelCreate
@@ -249,7 +249,7 @@ __all__ = [
     'InitiativeWritten',
     'Issue',
     'IssueCreate',
-    'IssueDependencyCreate',
+    'IssueDependencySummary',
     'IssueDetail',
     'IssueLabel',
     'IssueLabelCreate',

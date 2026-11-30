@@ -37,7 +37,8 @@ func newDependenciesTreeCommand() *cobra.Command {
 			"would orphan everything below it. Trees with nothing unclosed are hidden by\n" +
 			"default, and an unfinished initiative, someday included, counts as unclosed.\n" +
 			"\n" +
-			"(*) marks a record whose dependencies were drawn higher up.",
+			"(merge only) marks a row whose edge to the row above holds only the\n" +
+			"dependent's merge. (*) marks a record whose dependencies were drawn higher up.",
 		Example: "  slate dependencies tree\n" +
 			"  slate dependencies tree 412\n" +
 			"  slate dependencies tree 520\n" +
@@ -130,14 +131,27 @@ type treeRecord struct {
 	Status    string
 	Repo      *string
 	DependsOn []string
+	// MergeOnly holds each ID in DependsOn whose edge holds only this record's merge.
+	MergeOnly map[string]bool
+}
+
+func edgeHolds(byID map[string]treeRecord, record, dependsOn string) string {
+	if byID[record].MergeOnly[dependsOn] {
+		return api.HoldsMerge
+	}
+	return api.HoldsStart
 }
 
 func treeRecords(issues []api.Issue, initiatives []api.Initiative) map[string]treeRecord {
 	byID := make(map[string]treeRecord, len(issues)+len(initiatives))
 	for _, issue := range issues {
 		deps := make([]string, 0, len(issue.DependsOn)+1)
+		mergeOnly := map[string]bool{}
 		for _, dep := range issue.DependsOn {
 			deps = append(deps, strconv.Itoa(dep.Number))
+			if dep.HoldsOnlyMerge() {
+				mergeOnly[strconv.Itoa(dep.Number)] = true
+			}
 		}
 		if len(issue.InitiativeWaitsOn) > 0 && issue.Initiative != nil {
 			deps = append(deps, strconv.Itoa(issue.Initiative.Number))
@@ -145,7 +159,7 @@ func treeRecords(issues []api.Issue, initiatives []api.Initiative) map[string]tr
 		id := strconv.Itoa(issue.Number)
 		byID[id] = treeRecord{
 			ID: id, UUID: issue.ID, Kind: api.RecordKindIssue, Number: issue.Number,
-			Title: issue.Title, Status: issue.Status, Repo: issue.Repo, DependsOn: deps,
+			Title: issue.Title, Status: issue.Status, Repo: issue.Repo, DependsOn: deps, MergeOnly: mergeOnly,
 		}
 	}
 	for _, initiative := range initiatives {
@@ -222,6 +236,15 @@ func printTrees(out io.Writer, g *graph.Graph, byID map[string]treeRecord, trees
 				line += "initiative "
 			}
 			line += record.Title
+			if row.Parent != "" {
+				waiter, waitedOn := row.Parent, row.ID
+				if invert {
+					waiter, waitedOn = row.ID, row.Parent
+				}
+				if edgeHolds(byID, waiter, waitedOn) == api.HoldsMerge {
+					line += " (merge only)"
+				}
+			}
 			if row.Repeated {
 				line += " (*)"
 			}
@@ -248,10 +271,12 @@ type treeNode struct {
 }
 
 // treeEdge runs from the record to what it waits on, whichever way the
-// drawing ran. Only Roots reflects --invert.
+// drawing ran. Only Roots reflects --invert. Holds is start, or merge where
+// the edge holds only the record's merge.
 type treeEdge struct {
-	Record    int `json:"record"`
-	DependsOn int `json:"depends_on"`
+	Record    int    `json:"record"`
+	DependsOn int    `json:"depends_on"`
+	Holds     string `json:"holds"`
 }
 
 func buildTreeJSON(g *graph.Graph, byID map[string]treeRecord, trees []drawTree, invert bool, maxDepth int) treeDocument {
@@ -272,7 +297,9 @@ func buildTreeJSON(g *graph.Graph, byID map[string]treeRecord, trees []drawTree,
 		}
 		for _, edge := range g.Edges(tree.members) {
 			if drawn[edge[0]] && drawn[edge[1]] {
-				doc.Edges = append(doc.Edges, treeEdge{Record: byID[edge[0]].Number, DependsOn: byID[edge[1]].Number})
+				doc.Edges = append(doc.Edges, treeEdge{
+					Record: byID[edge[0]].Number, DependsOn: byID[edge[1]].Number, Holds: edgeHolds(byID, edge[0], edge[1]),
+				})
 			}
 		}
 		for _, root := range tree.roots {

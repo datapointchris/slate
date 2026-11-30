@@ -403,6 +403,19 @@ class TestEdges:
         assert (removed['depends_on'], removed['is_blocked']) == ([], False)
         refused(client.delete(f'{ISSUES}/{bug["number"]}/dependencies/{task["number"]}'), 404)
 
+    def test_a_merge_edge_leaves_the_dependent_ready_and_names_the_hold_until_the_other_closes(self, client):
+        bug = issue(client, 'Ready bug with high priority')
+        chore = issue(client, 'Ready chore with low priority')
+        edge = {'depends_on': chore['number'], 'holds': 'merge'}
+        held = ok(client.post(f'/records/{bug["number"]}/dependencies', json=edge), status.HTTP_201_CREATED)['issue']
+        assert (held['is_ready'], held['is_blocked'], held['blocked_by']) == (True, False, [])
+        assert [(end['number'], end['holds']) for end in held['depends_on']] == [(chore['number'], 'merge')]
+        assert [hold['number'] for hold in held['merge_held_by']] == [chore['number']]
+        assert issue(client, chore['title'])['effective_priority'] == 2
+
+        wrote(patch(client, chore['number'], status='completed'))
+        assert issue(client, bug['title'])['merge_held_by'] == []
+
     def test_closing_a_blocker_unblocks(self, client):
         bug = issue(client, 'Ready bug with high priority')
         task = issue(client, 'Ready task without priority')

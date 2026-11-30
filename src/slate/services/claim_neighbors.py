@@ -115,8 +115,16 @@ def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetim
     neighbors = [neighbor.number for neighbor in (*dependencies, *children, *dependents, issue.parent, issue.initiative) if neighbor]
     claimed = claimed_by_others(session, neighbors, holder, now)
 
+    merge_holds = set(readiness.merge_held_by.get(issue.id, ()))
     for dependency in dependencies:
         held = f', and claimed by {held_by(claimed[dependency.number], effects)}' if dependency.number in claimed else ''
+        if dependency.number in merge_holds:
+            effects.warn(
+                WriteEffectCode.MERGE_HELD,
+                f"#{number}'s merge waits on #{dependency.number}, which is {dependency.status}{held}. Its build may start.",
+                dependency.number,
+            )
+            continue
         effects.warn(
             WriteEffectCode.OPEN_DEPENDENCY,
             f'#{number} depends on #{dependency.number}, which is {dependency.status}{held}.',
