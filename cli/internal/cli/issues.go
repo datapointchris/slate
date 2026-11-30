@@ -51,9 +51,10 @@ func newIssuesCommand() *cobra.Command {
 			"its repo, labels and dependencies place it, and an optional initiative groups\n" +
 			"the issues that ship together.\n" +
 			"\n" +
-			"An issue is ready when it is open, nobody holds a live claim on it,\n" +
-			"everything it depends on is closed, its deferral day has come, none of its\n" +
-			"children is still open, and it is not shelved in a someday initiative. A\n" +
+			"An issue is ready when it is open, nobody holds a live claim on it, every\n" +
+			"issue it depends on through a start edge is closed, its deferral day has come,\n" +
+			"none of its children is still open, and it is not shelved in a someday\n" +
+			"initiative. A merge edge holds only the merge, so it leaves the issue ready. A\n" +
 			"someday issue that work outside someday depends on is not shelved.\n" +
 			"`slate next` lists the ready issues in the order to take them: priority\n" +
 			"first, each initiative's issues together, then rank. `issues reorder` moves an\n" +

@@ -18,9 +18,9 @@ func newDependenciesCommand() *cobra.Command {
 		Use:        "dependencies",
 		SuggestFor: []string{"deps", "dependency"},
 		Short:      "Record what an issue or an initiative waits on, and draw the trees the edges make",
-		Long: "An issue that depends on another cannot start until that one closes, so it\n" +
-			"is not ready while anything it depends on is unclosed. The issue it waits on\n" +
-			"takes its priority when that is more urgent.\n" +
+		Long: "An issue that depends on another through a start edge, the default, cannot\n" +
+			"start until that one closes, and is not ready while it is unclosed. The issue\n" +
+			"it waits on takes its priority when that is more urgent, whatever the edge holds.\n" +
 			"\n" +
 			"With --holds merge the edge holds only the issue's merge. The issue stays\n" +
 			"ready, and its read names the hold in merge_held_by until the other closes.\n" +
@@ -90,6 +90,9 @@ func newDependenciesAddCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
+			if err := honoredHoldsWrite(holds, written); err != nil {
+				return err
+			}
 			number, name, waitsOn := dependencyWaiter(written)
 			return reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("#%d %s now waits on %s", number, name, strings.Join(waitsOn, ", ")))
 		},
@@ -153,6 +156,20 @@ func dependencyWaiter(written api.DependencyWritten) (int, string, []string) {
 		return issue.Number, issue.Title, numbers
 	}
 	return 0, "", nil
+}
+
+// honoredHoldsWrite refuses a merge edge answered without one, as an API from
+// before merge edges drops --holds and writes a start edge. The API sends no
+// holds on any edge then, and otherwise refuses the write or answers the edge.
+func honoredHoldsWrite(holds string, written api.DependencyWritten) error {
+	if holds != api.HoldsMerge {
+		return nil
+	}
+	if issue := written.Issue; issue != nil && slices.ContainsFunc(issue.DependsOn, api.IssueDependencySummary.HoldsOnlyMerge) {
+		return nil
+	}
+	number, _, _ := dependencyWaiter(written)
+	return fmt.Errorf("the API ignored --holds: #%d was written holding its start, so it predates merge edges", number)
 }
 
 // holdsNote marks an edge that holds only its dependent's merge, and is empty
