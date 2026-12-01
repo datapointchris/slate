@@ -77,6 +77,7 @@ func newNextCommand() *cobra.Command {
 			"An initiative's claim moves nothing under --for, so its holder reads the plan whole.\n" +
 			"--rounds groups that plan by round: round 1 waits on nothing open, and each\n" +
 			"later round waits only on rounds before it, so a round's issues can start together.\n" +
+			"A claimed issue stays in its round, naming its holder.\n" +
 			"A merge edge holds no start, so it moves no round, and the row names it instead.",
 		Example: "  slate next\n" +
 			"  slate next --for 1544\n" +
@@ -130,7 +131,7 @@ func newNextCommand() *cobra.Command {
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			if rounds {
-				printPlanRounds(out, shown)
+				printPlanRounds(out, slices.Concat(shown, read.Claimed))
 				return nil
 			}
 			if len(read.Queue) == 0 {
@@ -341,50 +342,98 @@ func overlapNote(overlap api.PathOverlap) string {
 	return fmt.Sprintf("overlaps %s #%d held by %s on %s", overlap.Kind, overlap.Number, overlap.Holder, strings.Join(overlap.Paths, ", "))
 }
 
-// printPlanRounds prints a plan's issues by round, each with its repo, the
-// issues it waits on to start and to merge, and its title. A row with no
-// round, such as the initiative's own, is left out.
-func printPlanRounds(out io.Writer, rows []api.QueueRow) {
-	mergesAfter := map[int][]string{}
+// planRound is one round of a plan: the issues whose open dependencies all sit in rounds
+// before it, so they can start together.
+type planRound struct {
+	Round  int             `json:"round"`
+	Issues []planRoundItem `json:"issues"`
+}
+
+// planRoundItem is one issue of a round, with the plan's issues it waits on to start, After,
+// and to merge, MergesAfter. A merge edge holds no start, so it moves no round.
+type planRoundItem struct {
+	row         api.QueueRow
+	Number      int     `json:"number"`
+	Title       string  `json:"title"`
+	Repo        *string `json:"repo"`
+	Initiative  *int    `json:"initiative"`
+	Holder      *string `json:"holder"`
+	After       []int   `json:"after"`
+	MergesAfter []int   `json:"merges_after"`
+}
+
+// planRounds groups the rows of `GET /queue?for_record=` by round, in round order and each
+// round in queue order. A row with no round, such as the initiative's own, is left out.
+func planRounds(rows []api.QueueRow) []planRound {
+	mergesAfter := map[int][]int{}
 	for _, row := range rows {
 		if row.Issue != nil {
 			for _, held := range row.Issue.MergeHeldBy {
-				mergesAfter[row.Number] = append(mergesAfter[row.Number], "#"+strconv.Itoa(held.Number))
+				mergesAfter[row.Number] = append(mergesAfter[row.Number], held.Number)
 			}
 		}
 	}
-	after := map[int][]string{}
+	after := map[int][]int{}
 	for _, row := range rows {
 		for _, waiting := range row.Unblocks {
-			if !slices.Contains(mergesAfter[waiting], "#"+strconv.Itoa(row.Number)) {
-				after[waiting] = append(after[waiting], "#"+strconv.Itoa(row.Number))
+			if !slices.Contains(mergesAfter[waiting], row.Number) {
+				after[waiting] = append(after[waiting], row.Number)
 			}
 		}
 	}
-	byRound := map[int][]api.QueueRow{}
+	byRound := map[int][]planRoundItem{}
 	last := 0
 	for _, row := range rows {
 		if row.Round == nil || row.Issue == nil {
 			continue
 		}
-		byRound[*row.Round] = append(byRound[*row.Round], row)
+		item := planRoundItem{
+			row: row, Number: row.Number, Title: row.Title, Repo: row.Issue.Repo, Holder: row.Holder,
+			After: listed(after[row.Number]), MergesAfter: listed(mergesAfter[row.Number]),
+		}
+		if row.Issue.Initiative != nil {
+			item.Initiative = &row.Issue.Initiative.Number
+		}
+		byRound[*row.Round] = append(byRound[*row.Round], item)
 		last = max(last, *row.Round)
 	}
-	if last == 0 {
+	rounds := make([]planRound, 0, last)
+	for round := 1; round <= last; round++ {
+		rounds = append(rounds, planRound{Round: round, Issues: listed(byRound[round])})
+	}
+	return rounds
+}
+
+func numbered(numbers []int) string {
+	written := make([]string, len(numbers))
+	for at, number := range numbers {
+		written[at] = "#" + strconv.Itoa(number)
+	}
+	return strings.Join(written, ", ")
+}
+
+// printPlanRounds prints a plan's issues by round, each with its repo, its
+// title, the issues it waits on to start and to merge, and its holder.
+func printPlanRounds(out io.Writer, rows []api.QueueRow) {
+	rounds := planRounds(rows)
+	if len(rounds) == 0 {
 		_, _ = fmt.Fprintln(out, "No open issue in this plan.")
 		return
 	}
-	for round := 1; round <= last; round++ {
-		_, _ = fmt.Fprintf(out, "round %d\n", round)
-		for _, row := range byRound[round] {
+	for _, round := range rounds {
+		_, _ = fmt.Fprintf(out, "round %d\n", round.Round)
+		for _, item := range round.Issues {
 			waits := ""
-			if len(after[row.Number]) > 0 {
-				waits = "  after " + strings.Join(after[row.Number], ", ")
+			if len(item.After) > 0 {
+				waits = "  after " + numbered(item.After)
 			}
-			if len(mergesAfter[row.Number]) > 0 {
-				waits += "  merges after " + strings.Join(mergesAfter[row.Number], ", ")
+			if len(item.MergesAfter) > 0 {
+				waits += "  merges after " + numbered(item.MergesAfter)
 			}
-			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", row.Number, orDash(strValue(row.Issue.Repo)), row.Title, waits)
+			if item.Holder != nil {
+				waits += "  held by " + *item.Holder
+			}
+			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", item.Number, orDash(strValue(item.Repo)), item.Title, waits)
 		}
 	}
 }
