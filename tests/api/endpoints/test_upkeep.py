@@ -281,6 +281,8 @@ def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_
 
     upkeep = opened(committed_api)['upkeep_pass']['id']
     refused(as_agent(committed_api, 'POST', f'/initiatives/{shaped}/fold', upkeep, into=into), 'upkeep_fold_of_a_shaped_initiative')
+    unstamped = committed_api.call_as(AGENT).post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under(AGENT_SESSION))
+    refused(unstamped, 'upkeep_fold_of_a_shaped_initiative')
     ok(as_agent(committed_api, 'POST', f'/initiatives/{folded}/fold', upkeep, into=into))
     person = committed_api.call_as(PERSON)
     assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': into}))) == issues
