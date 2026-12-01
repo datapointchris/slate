@@ -7,19 +7,11 @@ import (
 	"time"
 )
 
-// ScoreWeights weighs each factor of a slot's score. ReplaceThreshold is how
-// far, in log2 units, a slot's score moves before an upkeep finish places it
-// again.
-type ScoreWeights struct {
-	DelayCostOverCost float64 `json:"delay_cost_over_cost"`
-	Focus             float64 `json:"focus"`
-	Age               float64 `json:"age"`
-	ReplaceThreshold  float64 `json:"replace_threshold"`
-}
-
 // Weights is the weights in force, or one row applied before them. Defaults
 // is true where no file was applied, and ID, AppliedTS, AppliedBy and Digest
-// are then nil. Digest is the sha256 of the applied file's bytes.
+// are then nil. Digest is the sha256 of the applied file's bytes. Score holds
+// each score factor's weight and replace_threshold by name, as the API's
+// weights-show.schema.json lists them.
 type Weights struct {
 	ID        *int               `json:"id"`
 	Defaults  bool               `json:"defaults"`
@@ -29,7 +21,7 @@ type Weights struct {
 	Unit      string             `json:"unit"`
 	Basis     string             `json:"basis"`
 	Kinds     map[string]float64 `json:"kinds"`
-	Score     ScoreWeights       `json:"score"`
+	Score     map[string]float64 `json:"score"`
 }
 
 // WeightsWritten is the answer to applying a weights file.
@@ -71,14 +63,16 @@ func (c *Client) SetWeights(ctx context.Context, file string, zone DayZone) (Wei
 // unit of the weights in force, and why.
 type BenefitJudgment struct {
 	BenefitPerWeek float64 `json:"benefit_per_week"`
-	Reason         string  `json:"reason"`
+	BenefitReason  string  `json:"benefit_reason"`
 }
 
-// BenefitWritten is the answer to judging a record's benefit.
+// BenefitWritten is the answer to judging a record's benefit. BenefitUnit is
+// the cost unit in force when it was judged.
 type BenefitWritten struct {
 	Number         int     `json:"number"`
 	BenefitPerWeek float64 `json:"benefit_per_week"`
 	BenefitReason  string  `json:"benefit_reason"`
+	BenefitUnit    string  `json:"benefit_unit"`
 	WriteEffects
 }
 

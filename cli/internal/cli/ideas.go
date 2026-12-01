@@ -350,10 +350,10 @@ func newIdeasEditCommand() *cobra.Command {
 			case !edits && judgment == nil:
 				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--priority/--tag/--pursuit/--benefit-per-week"))
 			case !edits:
-				narrowGrant(cmd, judgmentGrant(args[0])...)
-				return runJudgment(cmd, args[0], *judgment, asJSON, func(client *api.Client) (int, error) {
+				narrowGrant(cmd, judgmentGrant...)
+				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					idea, err := client.GetIdea(cmd.Context(), args[0])
-					return idea.Number, err
+					return idea.Number, api.IdeaWritten{Idea: idea.Idea, WriteEffects: noEffects}, err
 				})
 			default:
 				// No scope reaches an idea's other fields, so a service is refused before any grant.
@@ -389,7 +389,7 @@ func newIdeasEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
 	return cmd
 }
 

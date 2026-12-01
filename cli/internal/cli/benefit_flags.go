@@ -49,44 +49,46 @@ func (b *benefitFlags) judgment(cmd *cobra.Command) (*api.BenefitJudgment, error
 	case strings.TrimSpace(b.reason) == "":
 		return nil, goclikit.UsageError(errors.New("--benefit-reason cannot be empty — say why it is worth that"))
 	}
-	return &api.BenefitJudgment{BenefitPerWeek: b.perWeek, Reason: b.reason}, nil
+	return &api.BenefitJudgment{BenefitPerWeek: b.perWeek, BenefitReason: b.reason}, nil
 }
 
-// judgmentGrant is what an edit that only judges asks a service grant for:
-// slate.records.judge, and slate.records.read where the record is named other
-// than by its number, since the route takes a number.
-func judgmentGrant(ref string) []string {
-	if isItemNumber(strings.TrimPrefix(ref, "#")) {
-		return []string{scopeRecordsJudge}
-	}
-	return []string{scopeRecordsRead, scopeRecordsJudge}
-}
+// editedJSONHelp is the --json help of every edit that takes the benefit flags.
+const editedJSONHelp = "Output the record written, with its side effects and warnings, and any benefit judged under `benefit`, as JSON to stdout"
+
+// judgmentGrant is what an edit that only judges asks a service grant for. It
+// reads the record for the answer it prints, then judges it.
+var judgmentGrant = []string{scopeRecordsRead, scopeRecordsJudge}
 
 func judgedLine(judged api.BenefitWritten) string {
-	return fmt.Sprintf("Judged #%d worth %g per week: %s", judged.Number, judged.BenefitPerWeek, judged.BenefitReason)
+	return fmt.Sprintf("Judged #%d worth %g %s per week: %s", judged.Number, judged.BenefitPerWeek, judged.BenefitUnit, judged.BenefitReason)
 }
 
-// runJudgment writes a judgment that an edit carried with no other field, and
-// reports it. Where ref is no number, numberOf reads the record's number first.
-func runJudgment(cmd *cobra.Command, ref string, judgment api.BenefitJudgment, asJSON bool, numberOf func(*api.Client) (int, error)) error {
+// runJudgment writes a judgment that an edit carried with no other field. read
+// returns the record's number and its kind's written answer, which --json
+// prints with the judgment under `benefit`, as an edit with fields does. A
+// judgment writes no field of the kind's own row, so the record read before it
+// is the record after it.
+func runJudgment(cmd *cobra.Command, judgment api.BenefitJudgment, asJSON bool, read func(*api.Client) (int, any, error)) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
 	}
-	number := strings.TrimPrefix(ref, "#")
-	if !isItemNumber(number) {
-		read, err := numberOf(client)
-		if err != nil {
-			return handleArgumentAPIError(err)
-		}
-		number = strconv.Itoa(read)
-	}
-	judged, err := client.JudgeBenefit(cmd.Context(), number, judgment)
+	number, written, err := read(client)
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	return reportWrite(cmd, asJSON, judged, judged.WriteEffects, judgedLine(judged))
+	judged, err := client.JudgeBenefit(cmd.Context(), strconv.Itoa(number), judgment)
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	if !asJSON {
+		return reportWrite(cmd, false, nil, judged.WriteEffects, judgedLine(judged))
+	}
+	return reportEdit(cmd, true, written, api.WriteEffects{}, "", &judged)
 }
+
+// noEffects is the effects of a record an edit only read, as the API writes an empty list.
+var noEffects = api.WriteEffects{SideEffects: []api.WriteEffect{}, Warnings: []api.WriteEffect{}}
 
 // judgeAfter writes the judgment an edit carried once the edit's fields are
 // written, or nothing where it carried none. A refused judgment leaves the

@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:upkeep:pending:v1",
   "title": "What an upkeep pass would act on now",
-  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. This read writes nothing. `unscored` is always present.",
+  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. `unscored` and `rescorings` leave `waiting` alone, because neither needs an agent. This read writes nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -11,6 +11,7 @@
     "filings",
     "due",
     "unscored",
+    "rescorings",
     "due_read_ts",
     "due_every_hours",
     "open_pass",
@@ -68,7 +69,12 @@
       "minimum": 0
     },
     "unscored": {
-      "description": "The open slots with no benefit judged: active initiatives, ideas, and issues in no active initiative. It leaves waiting alone, and `slate upkeep run --unscored <n>` backfills them.",
+      "description": "The open slots with no benefit judged in the cost unit in force: active initiatives, ideas, and issues in no active initiative. `slate upkeep run --unscored <n>` backfills them.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "rescorings": {
+      "description": "The benefits judged outside a pass and the weights files applied since the last pass. A runner places those slots again with `slate upkeep run` then `finish`, and no agent between.",
       "type": "integer",
       "minimum": 0
     }

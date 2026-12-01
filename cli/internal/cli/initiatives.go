@@ -399,10 +399,10 @@ func newInitiativesEditCommand() *cobra.Command {
 				return goclikit.UsageError(errors.New(
 					"nothing to change — pass at least one of --name/--summary/--description/--priority/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
 			case !edits:
-				narrowGrant(cmd, judgmentGrant(args[0])...)
-				return runJudgment(cmd, args[0], *judgment, asJSON, func(client *api.Client) (int, error) {
+				narrowGrant(cmd, judgmentGrant...)
+				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					initiative, err := client.GetInitiative(cmd.Context(), args[0])
-					return initiative.Number, err
+					return initiative.Number, api.InitiativeWritten{Initiative: initiative.Initiative, WriteEffects: noEffects}, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
@@ -430,7 +430,7 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&notPlanned, "not-planned", nil, notPlannedReplaceHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	benefit.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
 	return cmd
 }
 

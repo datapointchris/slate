@@ -81,6 +81,7 @@ type ScoreFactor struct {
 type RecordScore struct {
 	BenefitPerWeek *float64      `json:"benefit_per_week"`
 	BenefitReason  *string       `json:"benefit_reason"`
+	BenefitUnit    *string       `json:"benefit_unit"`
 	Unit           string        `json:"unit"`
 	Score          *float64      `json:"score"`
 	EffectiveScore *float64      `json:"effective_score"`
@@ -107,8 +108,8 @@ type KindEstimate struct {
 }
 
 // Estimate is one estimate of a record's cost, drawn from the completed records
-// like it. Under five of them TooLittleHistory is true, every percentile is
-// nil, and Kinds is empty.
+// like it. Where the API found too few of them, TooLittleHistory is true,
+// every percentile is nil, and Kinds is empty.
 type Estimate struct {
 	ID               int            `json:"id"`
 	First            bool           `json:"first"`

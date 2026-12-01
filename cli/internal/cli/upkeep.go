@@ -86,9 +86,11 @@ func newUpkeepPendingCommand() *cobra.Command {
 			"so a second runner starts no agent. The watermark's age is how long the oldest\n" +
 			"committed change has waited behind a transaction still open.\n" +
 			"\n" +
-			"A benefit judged outside a pass, and a weights file applied, count as changes,\n" +
-			"so the next finish places the slots again. Unscored counts the open slots with\n" +
-			"no benefit judged. It leaves waiting alone, and `run --unscored` backfills them.",
+			"Two counts leave waiting alone, because neither needs an agent. Rescorings\n" +
+			"counts the benefits judged outside a pass and the weights files applied since\n" +
+			"the last pass. A runner places those slots again with `run` then `finish`, and\n" +
+			"no agent between. Unscored counts the open slots with no benefit judged in the\n" +
+			"cost unit in force, and `run --unscored` backfills them.",
 		Example:     "  slate upkeep pending\n  slate upkeep pending --json | jq .waiting",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
@@ -122,6 +124,10 @@ func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time)
 	if pending.Unscored > 0 {
 		_, _ = fmt.Fprintf(out, "%d %s with no benefit judged; `slate upkeep run --unscored <n>` backfills them\n",
 			pending.Unscored, plural(pending.Unscored, "slot", "slots"))
+	}
+	if pending.Rescorings > 0 {
+		_, _ = fmt.Fprintf(out, "%d %s to place; a pass run then finished with no agent places them\n",
+			pending.Rescorings, plural(pending.Rescorings, "rescoring", "rescorings"))
 	}
 	if pending.OpenPass != nil {
 		open := pending.OpenPass

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"slices"
 	"strconv"
@@ -207,21 +208,17 @@ func printWeights(out io.Writer, weights api.Weights) {
 	field("basis", weights.Basis)
 	field("digest", orDash(strValue(weights.Digest)))
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "\n  KIND\tWEIGHT")
-	kinds := make([]string, 0, len(weights.Kinds))
-	for kind := range weights.Kinds {
-		kinds = append(kinds, kind)
-	}
-	slices.Sort(kinds)
-	for _, kind := range kinds {
-		_, _ = fmt.Fprintf(tw, "  %s\t%g\n", kind, weights.Kinds[kind])
-	}
-	_, _ = fmt.Fprintln(tw, "\n  SCORE FACTOR\tWEIGHT")
-	_, _ = fmt.Fprintf(tw, "  delay_cost_over_cost\t%g\n", weights.Score.DelayCostOverCost)
-	_, _ = fmt.Fprintf(tw, "  focus\t%g\n", weights.Score.Focus)
-	_, _ = fmt.Fprintf(tw, "  age\t%g\n", weights.Score.Age)
-	_, _ = fmt.Fprintf(tw, "  replace_threshold\t%g\n", weights.Score.ReplaceThreshold)
+	printNamedWeights(tw, "KIND", weights.Kinds)
+	printNamedWeights(tw, "SCORE FACTOR", weights.Score)
 	_ = tw.Flush()
+}
+
+// printNamedWeights prints each weight under its name, in name order.
+func printNamedWeights(tw io.Writer, heading string, named map[string]float64) {
+	_, _ = fmt.Fprintf(tw, "\n  %s\tWEIGHT\n", heading)
+	for _, name := range slices.Sorted(maps.Keys(named)) {
+		_, _ = fmt.Fprintf(tw, "  %s\t%g\n", name, named[name])
+	}
 }
 
 func printWeightsList(out io.Writer, rows []api.Weights) {

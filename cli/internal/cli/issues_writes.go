@@ -462,10 +462,10 @@ func newIssuesEditCommand() *cobra.Command {
 			}
 			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0; {
 			case !edits:
-				narrowGrant(cmd, judgmentGrant(args[0])...)
-				return runJudgment(cmd, args[0], *judgment, asJSON, func(client *api.Client) (int, error) {
+				narrowGrant(cmd, judgmentGrant...)
+				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
-					return issue.Number, err
+					return issue.Number, api.IssueWritten{Issue: issue, WriteEffects: noEffects}, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, append(editGrant(in, clear), scopeRecordsJudge)...)
@@ -476,7 +476,7 @@ func newIssuesEditCommand() *cobra.Command {
 		},
 	}
 	v.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
 	return cmd
 }
 

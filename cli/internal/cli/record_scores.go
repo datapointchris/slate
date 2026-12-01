@@ -78,7 +78,11 @@ func printScore(out io.Writer, score api.RecordScore) {
 		_, _ = fmt.Fprintf(out, "\nScore: %.2f, %s\n", *score.Score, bandName(score.Band))
 	}
 	if score.BenefitPerWeek != nil {
-		field("benefit", fmt.Sprintf("%s %s per week: %s", amount(*score.BenefitPerWeek), score.Unit, strValue(score.BenefitReason)))
+		unit := score.Unit
+		if score.BenefitUnit != nil {
+			unit = *score.BenefitUnit
+		}
+		field("benefit", fmt.Sprintf("%s %s per week: %s", amount(*score.BenefitPerWeek), unit, strValue(score.BenefitReason)))
 	}
 	if score.Cost != nil {
 		field("cost", fmt.Sprintf("%s %s, %s spent", amount(*score.Cost), score.Unit, amount(score.Spent)))

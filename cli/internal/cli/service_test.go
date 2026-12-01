@@ -608,9 +608,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "edit", "412", "--priority", "none", "--initiative", "Practical help guides"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
-		{[]string{"issues", "edit", "412", benefit, reason}, judged(412), nil},
 		{
-			[]string{"issues", "edit", "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b", benefit, reason},
+			[]string{"issues", "edit", "412", benefit, reason},
 			openIssue,
 			map[string]string{"/api/v1/records/412/benefit": judged(412)},
 		},
@@ -690,9 +689,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{"initiative":{"number":398}}`,
 			map[string]string{"/api/v1/records/398/benefit": judged(398)},
 		},
-		{[]string{"ideas", "edit", "1860", benefit, reason}, judged(1860), nil},
 		{
-			[]string{"ideas", "edit", "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5d", benefit, reason},
+			[]string{"ideas", "edit", "1860", benefit, reason},
 			`{"number":1860}`,
 			map[string]string{"/api/v1/records/1860/benefit": judged(1860)},
 		},

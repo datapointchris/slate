@@ -4,6 +4,7 @@
   "filings": 2,
   "due": 2,
   "unscored": 2,
+  "rescorings": 1,
   "due_read_ts": null,
   "due_every_hours": 6.0,
   "open_pass": null,

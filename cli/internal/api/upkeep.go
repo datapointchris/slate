@@ -112,15 +112,19 @@ type UpkeepBrief struct {
 	MoreWaiting         int             `json:"more_waiting"`
 }
 
-// UpkeepPending is what a pass would act on now. Waiting is true when it has
-// something to do and no pass is open under a live lease. Unscored counts the
-// open slots with no benefit judged, which leave Waiting alone.
+// UpkeepPending is what a pass would act on now. Waiting is true when an agent
+// has a brief to read and no pass is open under a live lease. Unscored and
+// Rescorings leave Waiting alone. Unscored counts the open slots with no
+// benefit judged in the cost unit in force. Rescorings counts the benefits
+// judged and weights files applied since the last pass, which a pass finished
+// with no agent places.
 type UpkeepPending struct {
 	Waiting             bool        `json:"waiting"`
 	Changes             int         `json:"changes"`
 	Filings             int         `json:"filings"`
 	Due                 int         `json:"due"`
 	Unscored            int         `json:"unscored"`
+	Rescorings          int         `json:"rescorings"`
 	DueReadTS           *time.Time  `json:"due_read_ts"`
 	DueEveryHours       float64     `json:"due_every_hours"`
 	OpenPass            *UpkeepPass `json:"open_pass"`
