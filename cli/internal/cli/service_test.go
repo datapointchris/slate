@@ -547,6 +547,9 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		},
 		{[]string{"initiatives", "progress", "Practical help guides", "--json"}, `[]`, nil},
 		{[]string{"initiatives", "board", "--json"}, `{}`, nil},
+		{[]string{"initiatives", "steps", "Practical help guides", "--json"}, `{}`, nil},
+		{[]string{"issues", "steps", "412", "--json"}, `{}`, nil},
+		{[]string{"forecast", "--by", "initiative", "--json"}, `{}`, nil},
 		{
 			[]string{"tui", "--json"},
 			`{}`,
@@ -813,6 +816,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "unpin", "412"}, openIssue},
 		{[]string{"initiatives", "pin", "Practical help guides"}, `{}`},
 		{[]string{"initiatives", "unpin", "Practical help guides"}, `{}`},
+		{[]string{"initiatives", "step-outcome", "Practical help guides", "--step", "design", "--accepted", "3", "--changed", "1", "--rejected", "2"}, `{}`},
 		{[]string{"ideas", "pin", "1860"}, idea},
 		{[]string{"ideas", "unpin", "1860"}, idea},
 		{[]string{"ideas", "delete", "1860", "--yes"}, idea},

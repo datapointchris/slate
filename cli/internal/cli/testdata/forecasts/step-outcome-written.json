@@ -1,0 +1,14 @@
+{
+  "side_effects": [],
+  "warnings": [],
+  "outcome": {
+    "initiative_number": 24,
+    "step": "design",
+    "accepted": 4,
+    "changed": 2,
+    "rejected": 0,
+    "caught": 6,
+    "recorded_ts": "2026-12-01T20:01:31.557777Z",
+    "recorded_by": "test-person"
+  }
+}

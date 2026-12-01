@@ -183,14 +183,15 @@ func TestTheClassifierReportsOnlyABodiedNotFound(t *testing.T) {
 	}
 }
 
-// The setup commands reach no record, and search, vocabulary and tui name none, so
-// none of them has a missing record to recover from.
+// The setup commands reach no record, and search, vocabulary, forecast and tui
+// name none, so none of them has a missing record to recover from.
 var resourceExempt = map[string]bool{
 	"auth":       true,
 	"config":     true,
 	"update":     true,
 	"search":     true,
 	"vocabulary": true,
+	"forecast":   true,
 	"tui":        true,
 }
 

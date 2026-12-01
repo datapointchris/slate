@@ -1,0 +1,260 @@
+{
+  "generated_ts": "2026-12-01T20:01:31.013442Z",
+  "zone": "UTC",
+  "unit": "units",
+  "weeks_of_history": 8,
+  "runs": 1000,
+  "horizon_weeks": 104,
+  "lanes": [
+    {
+      "lane": "initiative",
+      "weeks_of_closes": 4,
+      "too_little_history": false,
+      "closed_per_week": 20.0,
+      "arriving_per_week": 0.0,
+      "no_finish": false,
+      "note": null,
+      "weeks": [
+        {
+          "week_start": "2026-11-02",
+          "closed": 20.0,
+          "arrived": 0.0
+        },
+        {
+          "week_start": "2026-11-09",
+          "closed": 20.0,
+          "arrived": 0.0
+        },
+        {
+          "week_start": "2026-11-16",
+          "closed": 20.0,
+          "arrived": 0.0
+        },
+        {
+          "week_start": "2026-11-23",
+          "closed": 20.0,
+          "arrived": 0.0
+        }
+      ],
+      "slots": [
+        {
+          "position": 1,
+          "number": 1,
+          "kind": "initiative",
+          "title": "Forecast",
+          "cost_left": 10.0,
+          "cost_basis": "estimate",
+          "cost_ahead": 0.0,
+          "p50_weeks": 1,
+          "p85_weeks": 1,
+          "p50_date": "2026-12-08",
+          "p85_date": "2026-12-08",
+          "initiative": 1,
+          "pursuits": []
+        }
+      ]
+    },
+    {
+      "lane": "free",
+      "weeks_of_closes": 4,
+      "too_little_history": false,
+      "closed_per_week": 20.0,
+      "arriving_per_week": 30.0,
+      "no_finish": true,
+      "note": "no finish while arrivals outrun closes: 30 arriving a week, 20 closed",
+      "weeks": [
+        {
+          "week_start": "2026-11-02",
+          "closed": 20.0,
+          "arrived": 30.0
+        },
+        {
+          "week_start": "2026-11-09",
+          "closed": 20.0,
+          "arrived": 30.0
+        },
+        {
+          "week_start": "2026-11-16",
+          "closed": 20.0,
+          "arrived": 30.0
+        },
+        {
+          "week_start": "2026-11-23",
+          "closed": 20.0,
+          "arrived": 30.0
+        }
+      ],
+      "slots": [
+        {
+          "position": 1,
+          "number": 19,
+          "kind": "issue",
+          "title": "free open from 04 Nov",
+          "cost_left": 10.0,
+          "cost_basis": "estimate",
+          "cost_ahead": 0.0,
+          "p50_weeks": null,
+          "p85_weeks": null,
+          "p50_date": null,
+          "p85_date": null,
+          "initiative": null,
+          "pursuits": []
+        },
+        {
+          "position": 2,
+          "number": 20,
+          "kind": "issue",
+          "title": "free open from 11 Nov",
+          "cost_left": 10.0,
+          "cost_basis": "estimate",
+          "cost_ahead": 10.0,
+          "p50_weeks": null,
+          "p85_weeks": null,
+          "p50_date": null,
+          "p85_date": null,
+          "initiative": null,
+          "pursuits": []
+        },
+        {
+          "position": 3,
+          "number": 21,
+          "kind": "issue",
+          "title": "free open from 18 Nov",
+          "cost_left": 10.0,
+          "cost_basis": "estimate",
+          "cost_ahead": 20.0,
+          "p50_weeks": null,
+          "p85_weeks": null,
+          "p50_date": null,
+          "p85_date": null,
+          "initiative": null,
+          "pursuits": []
+        },
+        {
+          "position": 4,
+          "number": 22,
+          "kind": "issue",
+          "title": "free open from 25 Nov",
+          "cost_left": 10.0,
+          "cost_basis": "estimate",
+          "cost_ahead": 30.0,
+          "p50_weeks": null,
+          "p85_weeks": null,
+          "p50_date": null,
+          "p85_date": null,
+          "initiative": null,
+          "pursuits": []
+        }
+      ]
+    }
+  ],
+  "by": "initiative",
+  "groups": [
+    {
+      "number": 1,
+      "title": "Forecast",
+      "status": "active",
+      "slots": [
+        1
+      ],
+      "p50_date": "2026-12-08",
+      "p85_date": "2026-12-08",
+      "closed_by_week": [
+        {
+          "week_start": "2026-10-05",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-12",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-19",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-26",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-11-02",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-09",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-16",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-23",
+          "closed": 10.0
+        }
+      ],
+      "closed_per_week": 5.0,
+      "days_to_complete": null
+    },
+    {
+      "number": 2,
+      "title": "Finished",
+      "status": "completed",
+      "slots": [],
+      "p50_date": null,
+      "p85_date": null,
+      "closed_by_week": [
+        {
+          "week_start": "2026-10-05",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-12",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-19",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-10-26",
+          "closed": 0.0
+        },
+        {
+          "week_start": "2026-11-02",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-09",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-16",
+          "closed": 10.0
+        },
+        {
+          "week_start": "2026-11-23",
+          "closed": 10.0
+        }
+      ],
+      "closed_per_week": 5.0,
+      "days_to_complete": 21.0
+    },
+    {
+      "number": null,
+      "title": null,
+      "status": null,
+      "slots": [
+        19,
+        20,
+        21,
+        22
+      ],
+      "p50_date": null,
+      "p85_date": null,
+      "closed_by_week": null,
+      "closed_per_week": null,
+      "days_to_complete": null
+    }
+  ]
+}

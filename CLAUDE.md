@@ -86,6 +86,9 @@ at the root instead:
 - **`totals` sums the work over any record, worklog, repo or window.** A
   window's total counts tokens no worklog held, and a repo is no record, so no
   one noun owns the read.
+- **`forecast` dates when each lane's open work finishes.** It walks every slot
+  of both lanes, initiatives and free issues alike, so no one noun owns it.
+  `docs/forecasts.md` says how.
 - **`tui` opens every view**, a tab each, so no one noun owns it. `--view` opens
   at a tab, and `--once` and `--json` read one. `docs/live-board.md` says why.
 
