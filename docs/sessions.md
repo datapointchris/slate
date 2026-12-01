@@ -2,13 +2,13 @@
 
 An agent session is one run of a coding agent, keyed by the id that its runtime
 gave it: `$CLAUDE_CODE_SESSION_ID` for Claude Code. slate records a session the
-first time it holds a claim, joins a worklog, links a commit or reports its
-tokens. `slate sessions` is the CLI, and the API serves it under
+first time it holds a claim, joins a worklog, links a commit or reports what it
+spent. `slate sessions` is the CLI, and the API serves it under
 `/api/v1/sessions`.
 
-## Tokens are counted by kind, never summed across kinds and never priced
+## A session spends amounts by kind, and the weights in force price them
 
-Each count names one of four kinds:
+Each amount names one kind. A Claude Code session reports four:
 
 | Kind | Claude's usage field | What it is |
 | --- | --- | --- |
@@ -17,102 +17,128 @@ Each count names one of four kinds:
 | `cache_read` | `cache_read_input_tokens` | input read from the cache |
 | `output` | `output_tokens` | what the model wrote |
 
-The kinds cost different amounts, and the cost per kind changes by model and
-over time. So a read carries the four counts, and anything that prices them
-does so outside slate.
+Another reporter names its own kinds, such as `hours`. The weights in force
+give each kind a weight ([weights.md](weights.md)). A cost is each amount times
+its kind's weight, summed, in the weights' unit. Focus usage is such a cost
+([focus.md](focus.md)). Every other read carries the amounts by kind and never
+sums across kinds.
 
-## A session's tokens are stored per message
+A kind the weights leave out counts at weight 0. slate keeps it rather than
+refusing the report, because a reporter can start spending a kind before
+anyone declares it.
 
-`message_tokens` holds one row per model message that a session reported: its
-four counts, when it was written, its model, the subagent whose transcript held
-it, and the worklog span that held the session then. The row's key is the
-message alone, with no surrogate, because the row mirrors a message that the
-transcript already names.
+- A report carrying such a kind warns `kinds_undeclared`.
+- Applying weights that leave out a reported kind warns the same.
+- `GET /weights` lists each under `undeclared_kinds`, with its amount in all.
+  `slate weights show` prints them at weight 0.
+
+## A session's amounts are stored per moment and kind
+
+`cost_amounts` holds one row per moment that a session reported and kind that
+it spent there. Each row holds the amount, when it was spent, its model, the
+subagent whose transcript held it, and the worklog span that held the session
+then. The key is the moment's own key and the kind, with no surrogate, because
+the row mirrors a moment that the reporter already names. For Claude Code a
+moment is one model message.
 
 Claude Code can continue a session under a new id. The new transcript repeats
-the parent's messages, with their ids. So the session that reports a message
-first holds it, and a later report naming it warns
-`messages_held_by_another_session`. Each message then counts once.
+the parent's messages, with their ids. So the session that reports a key first
+holds it, and a later report naming it warns
+`moments_held_by_another_session`. Each moment then counts once.
 
-A message is the grain at which any window can split. A seven-day window, or one
-day in any time zone, may cut through a span. A message has one moment, so it
-falls on one side of every edge. Any sum, over any grouping or window, reads
-these same rows. `slate totals` sums them over any record, worklog, repo or
-window ([totals.md](totals.md)).
+A moment is the grain at which any window can split. A seven-day window, or one
+day in any time zone, may cut through a span. A moment falls on one side of
+every edge. Any sum, over any grouping or window, reads these same rows.
+`slate totals` sums them over any record, worklog, repo or window
+([totals.md](totals.md)).
 
 - *Rejected:* one row per span with its sums. A window whose edge cuts the
   span would need the sum split by time, which the row cannot give.
+- *Rejected:* one column per token kind. A kind beyond the four would need a
+  migration, and weights could not price it.
 - *Rejected:* the audit trail on these rows. A report replaces a session's
   rows wholesale, and the transcript is already their record. Each report that
   changes them sets `agent_sessions.usage_reported_ts`, and that row's audit
   names who reported. A report that changes nothing is not audited.
 
-## Each message goes to the span that held its moment
+## Each moment goes to the span that held it
 
 A span holds the moments from its `started_ts` up to its `ended_ts`. A span
 still open in a worklog whose claim ended or ran out stops where the claim
-did, and every read gives that moment as its `ended_ts`. A message that no span
+did, and every read gives that moment as its `ended_ts`. A moment that no span
 holds is the session's alone, so a window's total
 includes time outside every worklog. A session is in one worklog at a time
-([worklogs.md](worklogs.md)), so each message lands in one place.
+([worklogs.md](worklogs.md)), so each moment lands in one place.
 
-The API places each message when the report arrives. It compares the
-message's `written_ts`, on the agent's clock, with the span's times, on the
+The API places each moment when the report arrives. It compares the
+moment's `spent_ts`, on the agent's clock, with the span's times, on the
 API's.
 
-Deleting a record deletes its worklogs and their spans. Their messages stay,
-as the session's alone, so a window still counts the tokens they spent.
+Deleting a record deletes its worklogs and their spans. Their moments stay,
+as the session's alone, so a window still counts what they spent.
 
 ## A report replaces the session's last one
 
-`PUT /sessions/{id}/usage` takes every message on which the session has spent
-tokens so far:
+`PUT /sessions/{id}/amounts` takes every moment at which the session has spent
+so far:
 
 ```json
 {
   "host": "desk",
-  "messages": [
+  "moments": [
     {
       "key": "msg_011Cge8ZoRhMyNdctMJv3o1S",
-      "written_ts": "2026-11-02T12:51:05.698Z",
+      "spent_ts": "2026-11-02T12:51:05.698Z",
       "model": "claude-opus-5-5",
       "subagent": null,
-      "tokens": {"uncached_input": 2, "cache_write": 32623, "cache_read": 20679, "output": 141}
+      "amounts": {"uncached_input": 2, "cache_write": 32623, "cache_read": 20679, "output": 141}
     }
   ]
 }
 ```
 
-`key` is the provider's message id, or where the message was read when it has
-none. Either way it is unique across sessions. Each message that the report
-names is upserted on its key. A row is written only when something that the
-report carries for it differs from what slate holds. Each row that the report
-omits is deleted. So a session resumed under its own id reports its whole
-transcript again and counts nothing twice. A report naming exactly what slate
-holds writes nothing and warns `usage_unchanged`.
+`key` is the reporter's key for the moment. For Claude Code it is the
+provider's message id, or where the message was read when it has none. Either
+way it is unique across sessions, and a report names each key once. An amount
+is a finite number, zero or more, and a moment names at least one kind.
+
+Each moment and kind that the report names is upserted on its key and kind. A
+row is written only when something that the report carries for it differs from
+what slate holds. Each row that the report omits is deleted. So a session
+resumed under its own id reports its whole transcript again and counts nothing
+twice. A report naming exactly what slate holds writes nothing and warns
+`usage_unchanged`.
 
 A report replaces only one it read at least as far as. A transcript only
 grows, so a report that read less is an earlier read, or one that came back
-empty or cut. Its newest message from the session's own transcript must be no
+empty or cut. Its newest moment from the session's own transcript must be no
 older than the newest slate holds from it, and the same holds for each
-subagent's transcript slate holds messages from. A report that falls short in
-any of them changes nothing, and warns `usage_stale` naming each one. A
-message's output never shrinks either, so a read that caught a message
-mid-write keeps the figure slate holds.
+subagent's transcript slate holds moments from. A report that falls short in
+any of them changes nothing, and warns `usage_stale` naming each one. An
+amount never shrinks either, so a read that caught a message mid-write keeps
+the figure slate holds.
 
-The session's row is locked while a report replaces its messages. Two reports
+The session's row is locked while a report replaces its moments. Two reports
 of one session, such as a turn's and the session's last, then apply one after
 the other, and whichever read less changes nothing.
 
-The write takes counts, never a transcript, so any agent reports its own the
-same way. `GET /sessions/{id}` reads the session back: its message count, and
-its tokens in all, in each span, and outside every worklog. A worklog's read
-sums its spans', and `slate worklogs show` prints that line. A sum over no
-reported message is null, never zero, so a span nobody reported for never
-reads as having spent nothing. The part outside every worklog is a count once
-the session has reported any message, and zero when every one fell in a
-worklog. A session that works only inside worklogs is common, and null there
-would say it never reported.
+`PUT /sessions/{id}/usage` takes the same report from a CLI released before
+amounts, as `messages` that each carry `written_ts` and `tokens`. It writes
+`message_tokens`, and a trigger copies each row's four kinds into
+`cost_amounts`, so both routes feed the same reads. The trigger leaves alone a
+key that another session holds. `slate sessions report` sends to `/usage` only
+where the API answers `/amounts` as no route.
+
+The write takes amounts, never a transcript, so any agent reports its own the
+same way. `GET /sessions/{id}` reads the session back: its moment count as
+`message_count`, and its amounts in all, in each span, and outside every
+worklog. Beside each sum of amounts, `tokens` carries the four token kinds among
+them. A worklog's read sums its spans', and `slate worklogs show` prints that
+line. A sum over no reported moment is null, never zero, so a span nobody
+reported for never reads as having spent nothing. The part outside every
+worklog is a sum once the session has reported any moment, and zero when every
+one fell in a worklog. A session that works only inside worklogs is common, and
+null there would say it never reported.
 
 ## `slate sessions report` counts each message in a Claude Code transcript once
 
@@ -128,6 +154,9 @@ to `agent-<id>.jsonl` under `<project>/<session>/subagents/`. An older Claude
 Code wrote it flat beside the session as `<project>/agent-<id>.jsonl`, which
 names no session. So a flat one counts only where the session's own
 transcript names the subagent's id in a tool result's `agentId`.
+
+The report sends each message's four token kinds as one moment's amounts,
+zero included, so every moment of a Claude Code session reports the same kinds.
 
 `usage.iterations` lists each model call behind a message. The report reads
 the top-level `usage`, never the iterations. In Claude Code 2.1.316's

@@ -106,9 +106,9 @@ A new command takes a noun unless no one noun owns what it reads.
   cannot write it. pytest's Postgres holds both roles, migrates as `slate` and
   runs every test as `slate_app`. A test that seeds the trail takes the
   `app_writes_the_trail` fixture. The actor is the person's `actor` or the client
-  id, set per transaction by `bind_actor`. `message_tokens` opts out, because
-  its rows mirror a transcript, and each report that changes them is audited
-  on `agent_sessions`.
+  id, set per transaction by `bind_actor`. `cost_amounts` and `message_tokens`
+  opt out, because their rows mirror a transcript, and each report that
+  changes them is audited on `agent_sessions`.
 - **Every committed title and summary is scored for hard-to-read sentences
   after the write**, by a session listener in
   `hard_to_read_sentence_checks/written_text.py`, so no write path calls it.

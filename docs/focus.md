@@ -78,23 +78,34 @@ and usage still reads.
 *Rejected:* equal shares when no focus is set. Every pursuit would weigh the
 same, however little it matters this month.
 
-## Usage is output tokens, split evenly across the pursuits that a worklog reaches
+## Usage is weighted cost, split evenly across the pursuits that a worklog reaches
 
 The window opens at the later of the focus's start and `USAGE_WINDOW` in
 `services/focus_standing.py` before the read, and ends at the read. `window`
 gives both instants.
 
-- **Each worklog's output in the window splits evenly across the pursuits its
+A worklog's cost is each amount its sessions spent in it, times its kind's
+weight in force, summed ([weights.md](weights.md)). `unit` names what it counts
+in, the weights' unit. A kind the weights leave out counts 0
+([sessions.md](sessions.md)). So a build that reads the cache for hours costs
+what the weights say that reading costs.
+
+- **Each worklog's cost in the window splits evenly across the pursuits its
   record reaches.** An idea or an initiative reaches its own pursuits. An issue
   reaches its initiative's, as an issue's read shows them. A worklog on an
-  initiative in two pursuits gives each half its output.
-- **`usage` is a pursuit's part of the output that every pursuit drew.** The
-  pursuits' usages sum to 1 where any drew some. `split_output_tokens` is the
-  split count it comes from, so it may hold a fraction. Every other token count
-  slate answers is a whole number, so this one carries its own name.
-- **`unattributed` is the output that reached no pursuit.** `output_tokens` and
-  `worklog_count` are the worklogs whose record reaches none.
-  `outside_worklogs_output_tokens` is what sessions spent in no worklog.
+  initiative in two pursuits gives each half its cost.
+- **`usage` is a pursuit's part of the cost that every pursuit drew.** The
+  pursuits' usages sum to 1 where any drew some. `split_cost` is the split cost
+  it comes from. `split_output_tokens` is the output split the same way, kept
+  beside it for readers of output. Each may hold a fraction.
+- **`unattributed` is the cost that reached no pursuit.** `cost` and
+  `worklog_count` are the worklogs whose record reaches none, and
+  `outside_worklogs_cost` is what sessions spent in no worklog.
+  `output_tokens` and `outside_worklogs_output_tokens` are the output of each.
+
+*Rejected:* output tokens as usage. Output is a small part of what a session
+spends, so a pursuit whose work reads the cache for hours drew far more than
+its output showed.
 
 The focus splits each worklog across the pursuits of its own record, or of its
 issue's initiative, as `services/record_pursuits.py` reads them
@@ -111,7 +122,7 @@ fewer.
 
 `factor` reads 0.5 at the share, toward 1 under it and toward 0 over it. A
 share of 0 reads 0, because any work at all is over it. `pursuits` lists the
-furthest under its share first: the highest factor, then the least output,
+furthest under its share first: the highest factor, then the least cost,
 then the number.
 
 ```text
@@ -133,11 +144,11 @@ and rank would stop being the stored order. A reader applies the factor as a
 write. *Rejected:* a share column on the pursuit. A focus starts, changes and
 ends, and a column keeps neither the statement nor the history.
 
-## Pursuits listed are the active ones and any other that drew output
+## Pursuits listed are the active ones and any other that drew cost
 
 Every active pursuit has a row. A pursuit that is not active has a row only
-where it drew output in the window, with its `status`, and with `share` and
-`factor` null. Its output still counts in every other pursuit's
+where it drew cost in the window, with its `status`, and with `share` and
+`factor` null. Its cost still counts in every other pursuit's
 `usage`, because that work happened.
 
 `services/focus_standing.py` computes the read, and `services/focuses.py`
@@ -167,23 +178,25 @@ lists, with its status now.
   `services/focuses.py` reads. The API answers each focus with that instant as
   `held_until`. A focus that lapsed reads the same days after the next set
   stamps its `ended_ts`.
-- **`split_output_tokens_on_day` is the output written that day while the
-  focus held.** So output written before the focus began counts on no day. A
-  day with no output still has an entry: each pursuit's usage over its window,
-  with that day's output 0.
+- **`split_cost_on_day` is the cost spent that day while the focus held.** So
+  cost spent before the focus began counts on no day. A day with no cost still
+  has an entry: each pursuit's usage over its window, with that day's cost 0.
+  `split_output_tokens_on_day` is the output written that day, split the same
+  way.
 - **Each day lists the pursuits as `GET /focus` would list them now.** It lists
-  every pursuit active now, and any other whose work drew output in the day's
+  every pursuit active now, and any other whose work drew cost in the day's
   window, with `share` and `factor` null. Each record reaches the pursuits it
   reaches now, and an earlier focus's unnamed shares fill from the pursuits
   active now. So an earlier day can differ from what `GET /focus` answered on
   that day.
 
-One query reads every day's output. Each window's and each day's bounds are
-breakpoints, and Postgres's `width_bucket` sums each worklog's output between
-neighboring breakpoints. A window adds the stretches between its bounds.
-`GET /focus` reads through the same query with its window's two bounds. So a
-worklog's total in a window is the same integer for both reads, and the split
-matches the standing's to the last bit.
+One query reads every day's amounts. Each window's and each day's bounds are
+breakpoints, and Postgres's `width_bucket` sums each worklog's amounts by kind
+between neighboring breakpoints. A window adds the stretches between its
+bounds. `GET /focus` reads through the same query with its window's two bounds.
+Each kind's sum is a whole number for both reads, and both weigh the kinds in
+the same order. So a worklog's cost in a window is the same for both reads, and
+the split matches the standing's to the last bit.
 
 *Rejected:* a query per day. Each day's window would read the same messages
 again. *Rejected:* summing by the hour. A window that opens `USAGE_WINDOW`

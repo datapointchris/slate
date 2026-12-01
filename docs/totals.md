@@ -1,7 +1,7 @@
 # Totals
 
 `slate totals` sums the work over one scope: how many worklogs, sessions,
-messages and links of each kind it holds, and its tokens by kind. The API
+messages and links of each kind it holds, and its amounts by kind. The API
 serves it at `GET /api/v1/totals`, and `slate.records.read` reaches it.
 
 Each count is named `<noun>_count`, as `message_count` is on a session's read,
@@ -11,13 +11,13 @@ linked none. A new link kind appears in it with no change here.
 
 ## Every total is derived on read, and none is stored
 
-Tokens come from `message_tokens`, links from `worklog_links`, and sessions and
+Amounts come from `cost_amounts`, links from `worklog_links`, and sessions and
 worklogs from `worklog_spans` and `worklogs`. Each read sums those rows over
-its scope. So a report that replaces a session's tokens, or a link added to a
+its scope. So a report that replaces a session's amounts, or a link added to a
 worklog that ended, shows in the next read with nothing to recompute.
 
 This is a rollup over a star schema, the shape from which a data warehouse
-reports. `message_tokens` and `worklog_links` are the fact tables. Record, repo
+reports. `cost_amounts` and `worklog_links` are the fact tables. Record, repo
 and time are the dimensions, and each scope is a slice on them, as an OLAP
 cube's slice is.
 
@@ -34,7 +34,7 @@ record's totals calls it rather than summing a second way.
 | a pursuit's number | its own worklogs, each idea and initiative in it, and what each of those initiatives reaches |
 | a worklog's name | that worklog |
 | `repo` | the worklogs of the issues whose `repo` is that name; an empty name reaches the issues on no repo |
-| none | every worklog, and every message no worklog held |
+| none | every worklog, and every moment no worklog held |
 
 Named together, they narrow together. `slate totals 2072 --repo slate` is the
 initiative's worklogs on slate's issues.
@@ -74,15 +74,16 @@ count in both.
 
 | Figure | Counted when |
 | --- | --- |
-| messages and tokens | the message was written inside the window |
+| messages and amounts | the moment was spent inside the window |
 | links of each kind | the link was made inside the window |
-| sessions | the session was in one of the scope's worklogs while the window was open, or spent a counted token |
+| sessions | the session was in one of the scope's worklogs while the window was open, or spent a counted amount |
 | worklogs | the worklog was under way during the window, or took a link inside it |
 
 A window is half open, as every bounded read is. `since` is the first instant
-inside it, and `until` the first instant past it. A message has one moment, so
-an edge that cuts a span splits the span's tokens exactly. A span or worklog
-whose claim ran out stopped where the claim did, though no write has ended it.
+inside it, and `until` the first instant past it. A moment falls on one side of
+every edge, so an edge that cuts a span splits the span's amounts exactly. A
+span or worklog whose claim ran out stopped where the claim did, though no
+write has ended it.
 
 A link counts once per ref within a kind. A pull request two goes at one issue
 both linked is one pull request.
@@ -90,48 +91,54 @@ both linked is one pull request.
 ## A session counts where it worked or what it spent
 
 One rule covers every scope. A session counts when it was in one of the
-scope's worklogs during the window, or spent a token the total counts.
+scope's worklogs during the window, or spent an amount the total counts.
 
 - For a record, that is the sessions that joined any of its worklogs.
 - For a window with no other scope, it is the sessions in any worklog then,
-  and the sessions with a message in the window outside every worklog.
+  and the sessions with a moment in the window outside every worklog.
 
-A session in a worklog that never reported its tokens still counts, because
+A session in a worklog that never reported what it spent still counts, because
 it worked there.
 
 ## A total naming no record, worklog or repo counts time outside every worklog
 
-A message that no span held belongs to its session alone
+A moment that no span held belongs to its session alone
 ([sessions.md](sessions.md)). A total that names none of the three counts it,
-and `tokens_outside_worklogs` is that part of `tokens`. Where any message in
-the window was reported, that part is a count, zero when every one fell in a
+and `amounts_outside_worklogs` is that part of `amounts`. Where any moment in
+the window was reported, that part is a sum, zero when every one fell in a
 worklog. A total naming any of the three reaches only worklogs, so that field
 is null there, and the scope says why.
 
-## Tokens are counted by kind, and split by model and by step
+## Amounts are summed by kind, and split by model and by step
 
-Each count names one of the kinds [sessions.md](sessions.md) gives, and nothing
-sums across them. `tokens_by_model` gives each model's messages and tokens. A
-kind's cost differs by model, and pricing happens outside slate, so a reader
-needs the split to price a total. `tokens` is null while no message in the
-scope was reported, never zero.
+Each amount names a kind that a session reported ([sessions.md](sessions.md)),
+and nothing sums across kinds. `amounts` is `{kind: number}`, null while no
+moment in the scope was reported, never empty. Beside each `amounts`, `tokens`
+carries the four token kinds among them, so a reader of tokens reads the same
+sums. `tokens_by_model` gives each model's messages, amounts and tokens. A
+kind's price differs by model, so a reader pricing a total by model needs the
+split.
+
+`message_count` counts moments. A group's moments are its rows of the kind it
+holds most of, because every moment of one reporter reports the same kinds.
+Counting distinct keys over every kind's row read four times the rows.
 
 `by_step` splits the work by the step each worklog names
 ([worklogs.md](worklogs.md)). It shows whether a step, such as a design
 review, was worth what it spent. Each row holds `step`, `worklog_count`,
-`session_count`, `message_count` and `tokens`, and the rows come in the order
-shape, design, preflight, build, retro. Worklogs that name no step come last,
-with a null `step`, which `slate totals` prints as `none`.
+`session_count`, `message_count`, `amounts` and `tokens`, and the rows come in
+the order shape, design, preflight, build, retro. Worklogs that name no step
+come last, with a null `step`, which `slate totals` prints as `none`.
 
-- **A row counts the messages that a worklog at that step held.** A message
-  outside every worklog counts in `tokens_outside_worklogs` instead. So the
-  rows' tokens and that figure sum to `tokens` in every scope.
+- **A row counts the moments that a worklog at that step held.** A moment
+  outside every worklog counts in `amounts_outside_worklogs` instead. So the
+  rows' amounts and that figure sum to `amounts` in every scope.
 - **Its worklogs and sessions follow the rules above**, narrowed to the step.
   A session that worked in two steps counts in both rows, so the rows'
   sessions need not sum to `session_count`. The rows' worklogs do sum to
   `worklog_count`, because a worklog names one step.
-- **A row's `tokens` is null while none of its messages was reported**, as
-  `tokens` is, so a step whose sessions never reported reads as unknown rather
+- **A row's `amounts` is null while none of its moments was reported**, as
+  `amounts` is, so a step whose sessions never reported reads as unknown rather
   than free.
 
 ```text
