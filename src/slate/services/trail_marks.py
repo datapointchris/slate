@@ -42,8 +42,8 @@ UNRECORDED_WRITES = {
     'cost_moments': "it is written beside its session's audited usage_reported_ts",
     'feed_epochs': 'no score reads it',
     'message_tokens': "it is written beside its session's audited usage_reported_ts",
-    'record_estimates': 'it is written in the transaction that inserts its record',
-    'record_estimate_kinds': 'it is written in the transaction that inserts its record',
+    'record_estimates': "it is written beside its record's insert, a promotion, or an upkeep finish's audited state",
+    'record_estimate_kinds': "it is written beside its record's insert, a promotion, or an upkeep finish's audited state",
     'upkeep_findings': 'no score reads it',
     'upkeep_passes.lease_until_ts': 'no score reads it',
 }

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import status
+from sqlalchemy import text
 
 from tests.api.endpoints.test_upkeep import PERSON
 from tests.api.endpoints.test_upkeep import file
@@ -141,3 +142,29 @@ def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_un
     assert ok(client.get(f'/records/{outside}'))['score']['inherited_from'] is None
     unestimated = ok(client.get(f'/records/{idea}'))['score']
     assert (unestimated['cost'], unestimated['cost_basis']) == (275.0, 'median_of_all_open')
+
+
+def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_holds_none(committed_api):
+    """Records created before the estimate listener hold none. A completed one stays without."""
+    person = committed_api.call_as(PERSON)
+    ok(person.put('/weights', json={'file': TOKENS.read_text()}))
+    for step in range(1, 7):
+        done = file(person, f'Sync step {step}', repo='sync')
+        spend(person, done, f'done-{step}', uncached_input=100, output=10 * step)
+        ok(person.patch(f'/issues/{done}', json={'status': 'completed'}))
+    plan = ok(person.post('/initiatives', json={'name': 'Resumable sync', 'summary': 'A sync resumes.'}))['initiative']['number']
+    crash = file(person, 'Resume a sync after a crash', repo='sync', initiative=plan)
+    reboot = file(person, 'Resume a sync after a reboot', repo='sync', initiative=plan)
+    ok(person.put(f'/records/{plan}/benefit', json={'benefit_per_week': 1000.0, 'benefit_reason': 'Every sync gets faster'}))
+    with committed_api.superuser.begin() as connection:
+        connection.execute(
+            text('DELETE FROM record_estimates WHERE record_number = ANY(:numbers)'), {'numbers': [plan, crash, reboot, done]}
+        )
+    assert ok(person.get(f'/records/{plan}'))['score']['cost_basis'] == 'no_estimate'
+
+    lines = finished(committed_api, opened(committed_api)['upkeep_pass']['id'])['lines']
+    assert {'label': 'estimated', 'text': '3 open records gained a first estimate'} in lines
+    person = committed_api.call_as(PERSON)
+    assert ok(person.get(f'/records/{plan}'))['score']['cost_basis'] == 'estimate'
+    assert [ok(person.get(f'/records/{number}'))['estimate']['first']['first'] for number in (crash, reboot)] == [True, True]
+    assert ok(person.get(f'/records/{done}'))['estimate'] is None

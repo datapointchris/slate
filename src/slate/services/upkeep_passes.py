@@ -65,6 +65,7 @@ from slate.services.change_feed import watermark
 from slate.services.change_feed import watermark_age
 from slate.services.check_due import due_checks
 from slate.services.claim_views import live_claims_on_every_record
+from slate.services.estimates import estimate_records_without_one
 from slate.services.held_plans import holding_claims
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
@@ -914,7 +915,8 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: s
 
     Placing writes `placed_score` on each open record whose effective score moved past the replace
     threshold, stamped with the pass, in its transaction. A judgment or a placement alone settles no
-    finding.
+    finding. Before placing, each open record holding no estimate gains its first, so the placement
+    reads it.
     """
     upkeep = refuse_unless_open(locked_pass(session, pass_id), pass_id, now)
     refuse_another_client(upkeep, actor)
@@ -928,16 +930,25 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: s
             finding.state, finding.settled_pass_id, finding.settled_ts = 'written', upkeep.id, now
     upkeep.state, upkeep.ended_ts, upkeep.ended_by = 'finished', now, actor
     session.flush()
+    estimated = estimate_records_without_one(session)
     with writes_stamped(session, upkeep.stamp):
         placed = place(session, score_all(session, now, zone), now)
     upkeep.summary = {
         **(upkeep.summary or {}),
         'placed': [{'number': p.number, 'placed_from': p.placed_from, 'placed_at': p.placed_at} for p in placed],
+        'estimated': estimated,
     }
     summary = summarize_pass(session, upkeep, rows, reached)
     upkeep.summary = {**upkeep.summary, 'changes_read': summary.changes_read, 'writes': len(summary.writes)}
     session.flush()
-    logger.info('upkeep_pass_finished', upkeep_pass=upkeep.id, writes=len(rows), owed=len(summary.owed), placed=len(placed))
+    logger.info(
+        'upkeep_pass_finished',
+        upkeep_pass=upkeep.id,
+        writes=len(rows),
+        owed=len(summary.owed),
+        placed=len(placed),
+        estimated=len(estimated),
+    )
     return summary
 
 
@@ -1026,6 +1037,8 @@ def summarize_pass(session: Session, upkeep: Pass, rows: Sequence[Any], reached:
     placed = [schemas.PlacedSlot.model_validate(slot) for slot in held.get('placed', [])]
     if placed:
         lines.append(schemas.UpkeepLine(label='placed', text=f'{len(placed)} slots moved past the replace threshold'))
+    if estimated := held.get('estimated'):
+        lines.append(schemas.UpkeepLine(label='estimated', text=f'{len(estimated)} open records gained a first estimate'))
     for hold in held.get('held_by_person', []):
         lines.append(schemas.UpkeepLine(label='held', text=f'{hold["number"]} {hold["field"]}, changed back by a person, left alone'))
     for hold in held.get('held_by_claim', []):

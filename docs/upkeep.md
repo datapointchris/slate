@@ -212,7 +212,9 @@ Both answer 409 and name the field and the person's write, or the claim.
 ## `finish` settles and moves the cursor, and `undo` writes back what still holds
 
 `finish` settles each finding that a stamped write reached, ends the pass
-`finished`, and moves the cursor to the pass's end. It then places each slot
+`finished`, and moves the cursor to the pass's end. Next it writes a first
+estimate for each open record that has none, as [weights.md](weights.md) says.
+Its summary's `estimated` line gives their count. It then places each slot
 whose score moved past the weights' `replace_threshold`, under the pass's
 stamp. Its summary lists each write as a line, such as `edited  57 acceptance`
 or `judged  58 2 per week: Every sync starts clean`. The summary's `placed`

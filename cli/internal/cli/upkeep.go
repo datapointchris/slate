@@ -368,7 +368,9 @@ func newUpkeepFinishCommand() *cobra.Command {
 			"settles as written. One neither written nor left stays owed, and heads the next\n" +
 			"brief. A pass no longer open is refused, naming who ended it and how.\n" +
 			"\n" +
-			"The finish then places each open slot whose effective score moved more than\n" +
+			"The finish then writes a first estimate for each open record that has none,\n" +
+			"such as one created before slate estimated records, and an estimated line\n" +
+			"counts them. It places each open slot whose effective score moved more than\n" +
 			"the weights' replace_threshold from where it was placed, stamped with the pass.\n" +
 			"A judgment or a placement alone settles no finding.",
 		Example:     "  slate upkeep finish 12\n  slate upkeep finish 12 --json | jq .summary.lines",

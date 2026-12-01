@@ -14,7 +14,8 @@ the estimate keeps their numbers and no percentiles.
 A record's first estimate is written as the transaction creating it commits, by a listener, so
 every path creating a record writes one. The listener writes it in a savepoint and logs a failure,
 so a failed estimate leaves the record without one rather than failing its create. A promotion's
-new kind writes a later one beside it.
+new kind writes a later one beside it. An open record that holds none, because it was created
+before the listener or its estimate failed, gains its first at an upkeep pass's finish.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from sqlalchemy import event
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy import union_all
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import UOWTransaction
@@ -44,6 +46,7 @@ from slate.models.record import Kind
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import weighted_cost
+from slate.services.open_records import is_open
 from slate.services.record_reach import reach_pairs
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
@@ -61,6 +64,8 @@ PATHS_RATIO = 0.5
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
+# The open records holding no estimate that one upkeep finish estimates, newest first.
+FIRST_ESTIMATES_PER_FINISH = 2000
 
 type Amounts = dict[str, float]
 
@@ -231,6 +236,34 @@ def write_estimates(session: Session, numbers: Collection[int], history: History
     session.flush()
     logger.info('records_estimated', records=len(drafts), weights=history.weights.id, reference=len(history.completed))
     return drafts
+
+
+def open_records_without_an_estimate(session: Session, limit: int) -> list[int]:
+    """Each open issue, initiative and idea that holds no estimate, newest first, up to `limit`."""
+    estimated = select(models.RecordEstimate.record_number)
+    kinds = [
+        select(model.number).where(is_open(kind), model.number.not_in(estimated))
+        for model, kind in ((models.Issue, Kind.ISSUE), (models.Initiative, Kind.INITIATIVE), (models.Idea, Kind.IDEA))
+    ]
+    unestimated = union_all(*kinds).subquery('unestimated')
+    return list(session.scalars(select(unestimated.c.number).order_by(unestimated.c.number.desc()).limit(limit)))
+
+
+def estimate_records_without_one(session: Session) -> list[int]:
+    """Write a first estimate for each open record holding none, up to `FIRST_ESTIMATES_PER_FINISH`, and answer their numbers.
+
+    A failure costs only these estimates, as the listener's does, and answers none.
+    """
+    numbers = open_records_without_an_estimate(session, FIRST_ESTIMATES_PER_FINISH)
+    if not numbers:
+        return []
+    try:
+        with session.begin_nested():
+            write_estimates(session, numbers)
+    except Exception:  # an estimate only orders work, so its failure never fails the pass that writes it
+        logger.exception('records_estimate_failed', records=numbers)
+        return []
+    return numbers
 
 
 def latest_estimates(session: Session, numbers: Collection[int] | None = None) -> dict[int, models.RecordEstimate]:

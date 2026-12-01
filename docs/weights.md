@@ -132,6 +132,11 @@ then prints `too little history: <count> records like it`.
 - **A failed estimate costs only the estimate.** The listener writes it in a
   savepoint and logs `records_estimate_failed`. The record's create still
   commits, with no estimate, as a record from before estimates has none.
+- **A record created before the listener gains its first estimate at an
+  upkeep pass's finish.** So does an open record whose estimate failed. The
+  finish writes each, up to `FIRST_ESTIMATES_PER_FINISH`, before it places
+  the slots, so the placement reads them. That first estimate was written
+  after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind. `slate show` prints the first, then the latest where
   there are several.
