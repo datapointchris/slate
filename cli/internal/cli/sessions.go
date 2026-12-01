@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"maps"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -126,7 +127,7 @@ func newSessionsReportCommand() *cobra.Command {
 }
 
 // momentsReport sends each message's four token kinds as its amounts, zero
-// included, so every moment reports the same kinds.
+// included.
 func momentsReport(host *string, messages []transcript.Message) api.SessionAmountsReport {
 	report := api.SessionAmountsReport{Host: host, Moments: make([]api.MomentAmounts, 0, len(messages))}
 	for _, m := range messages {
@@ -260,9 +261,10 @@ func spentLine(amounts api.Amounts, tokens *api.Tokens) string {
 	return strings.Join(parts, " · ")
 }
 
-// amountDigits writes an amount as groupedDigits does, with its fraction where it has one.
+// amountDigits writes an amount as groupedDigits does, with its fraction to two places where it
+// has one. A sum of fractional amounts carries a float's tail, such as 0.6000000000000001.
 func amountDigits(amount float64) string {
-	whole, fraction, _ := strings.Cut(strconv.FormatFloat(amount, 'f', -1, 64), ".")
+	whole, fraction, _ := strings.Cut(strconv.FormatFloat(math.Round(amount*100)/100, 'f', -1, 64), ".")
 	digits, err := strconv.Atoi(whole)
 	if err != nil {
 		return whole

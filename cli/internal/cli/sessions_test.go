@@ -56,3 +56,17 @@ func TestSessionsReport_SendsAmountsAndAnAPIBeforeAmountsTakesTokens(t *testing.
 		}
 	}
 }
+
+func TestAmountDigits_GroupsTheWholeAndKeepsTwoPlaces(t *testing.T) {
+	for amount, want := range map[float64]string{
+		1.5:                "1.5",
+		1234567:            "1,234,567",
+		0.25:               "0.25",
+		0.6000000000000001: "0.6",
+		0.4:                "0.4",
+	} {
+		if got := amountDigits(amount); got != want {
+			t.Errorf("amountDigits(%v) = %q, want %q", amount, got, want)
+		}
+	}
+}

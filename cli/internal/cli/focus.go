@@ -71,14 +71,17 @@ func newFocusShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Show the focus in force and each pursuit's share, usage, factor and last work",
-		Long: "Usage is a pursuit's part of the cost every pursuit drew in the window, which\n" +
-			"opens at the later of the focus's start and 30 days ago. Cost is each amount a\n" +
-			"session spent times its kind's weight in force, in the weights' unit, and a kind\n" +
-			"no weights declare counts 0. A worklog's cost splits evenly across the pursuits\n" +
-			"its record reaches, an issue through its initiative. A share marked (rest) is\n" +
-			"the focus leaving that pursuit unnamed, so it takes an even part of what the\n" +
-			"named shares left. With no focus in force, SHARE and FACTOR read -, and usage\n" +
-			"still reads.\n" +
+		Long: "Usage is a pursuit's part of the cost every pursuit drew in the window. The\n" +
+			"window opens at the later of the focus's start and the API's usage window, and\n" +
+			"the output prints both ends.\n" +
+			"\n" +
+			"Cost is each amount a session spent times its kind's weight in force, in the\n" +
+			"weights' unit. A kind the weights leave out counts 0. With no weights applied,\n" +
+			"cost counts output tokens. A worklog's cost splits evenly across the pursuits its\n" +
+			"record reaches, an issue through its initiative. A share marked (rest) is the\n" +
+			"focus leaving that pursuit unnamed, so it takes an even part of what the named\n" +
+			"shares left. With no focus in force, SHARE and FACTOR read -, and usage still\n" +
+			"reads.\n" +
 			"\n" +
 			"UNATTRIBUTED is the cost of worklogs whose record reaches no pursuit, and the\n" +
 			"cost sessions spent in no worklog. --json keeps each output token count beside\n" +
@@ -396,14 +399,14 @@ func printFocusStanding(out io.Writer, standing api.FocusStanding, now time.Time
 			}
 			_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n",
 				pursuit.Number, pursuit.Status, share, fraction(pursuit.Usage), fractionOrDash(pursuit.Factor),
-				groupedDigits(int(math.Round(pursuit.SplitCost))), pursuit.WorklogCount, touched, pursuit.Name)
+				amountDigits(pursuit.SplitCost), pursuit.WorklogCount, touched, pursuit.Name)
 		}
 		_ = tw.Flush()
 	}
 	unattributed := standing.Unattributed
 	_, _ = fmt.Fprintf(out, "\nUNATTRIBUTED  %s in %d %s reaching no pursuit · %s in no worklog\n",
-		groupedDigits(int(math.Round(unattributed.Cost))), unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
-		groupedDigits(int(math.Round(unattributed.OutsideWorklogsCost))))
+		amountDigits(unattributed.Cost), unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
+		amountDigits(unattributed.OutsideWorklogsCost))
 }
 
 // noFigure stands in a cell for a share or factor that the read holds none of, and for a usage

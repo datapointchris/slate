@@ -483,7 +483,16 @@ func costCell(cost float64) gotermboard.Cell {
 	if cost <= 0 {
 		return gotermboard.C(noFigure, dimCode)
 	}
-	return gotermboard.C(shortTokenCount(cost), "")
+	return gotermboard.C(shortCost(cost), "")
+}
+
+// shortCost writes a cost from a thousand up as shortTokenCount does, and a smaller one with its
+// fraction, so a unit such as hours never reads 0.4 as 0.
+func shortCost(cost float64) string {
+	if cost >= 1e3 {
+		return shortTokenCount(cost)
+	}
+	return amountDigits(cost)
 }
 
 func touchedCell(touched *time.Time, now time.Time) gotermboard.Cell {
@@ -682,8 +691,8 @@ func (b *pursuitsBoard) totalPanel(view pursuitsView, now time.Time) gotermboard
 		if standing := b.standing.Value(); view.viewing == 0 && view.read {
 			unattributed := standing.Unattributed
 			lines = append(lines, gotermboard.Line{}, heading("Reaching no pursuit"), plainLine(fmt.Sprintf("%s %s in %d %s · %s in no worklog",
-				shortTokenCount(unattributed.Cost), standing.Unit, unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
-				shortTokenCount(unattributed.OutsideWorklogsCost))))
+				shortCost(unattributed.Cost), standing.Unit, unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
+				shortCost(unattributed.OutsideWorklogsCost))))
 		}
 		return lines
 	}

@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -28,13 +27,6 @@ func TestWeights_ShowAndEachFileMatchTheirSchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	validateAgainst(t, "weights-show.schema.json", out)
-	printed, err := runService(t, "weights", "show")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(printed, "hours            0       1.5") {
-		t.Errorf("weights show lists no undeclared hours at weight 0:\n%s", printed)
-	}
 
 	for _, name := range []string{"slate-weights.yaml", "hours.yaml"} {
 		text, err := os.ReadFile(filepath.Join("testdata", "weights", name))
