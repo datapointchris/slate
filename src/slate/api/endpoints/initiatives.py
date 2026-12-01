@@ -52,6 +52,7 @@ from slate.services.initiatives import require_reason_when_dropped
 from slate.services.initiatives import validate_status
 from slate.services.initiatives import work_order
 from slate.services.likely_duplicates import warn_likely_duplicates
+from slate.services.plan_overlaps import shared_paths_in_cut
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
@@ -242,6 +243,22 @@ def read_progress(
         active = select(models.Initiative).where(models.Initiative.status == 'active').order_by(*work_order())
         initiatives = list(session.scalars(apply_row_limit(active, limit)).all())
     return initiatives_progress(session, initiatives, zone, window)
+
+
+@router.get('/shared-paths', response_model=schemas.SharedPaths, status_code=status.HTTP_200_OK)
+def read_shared_paths(
+    session: DbSession,
+    pursuit: Annotated[
+        str | None, Query(description="A pursuit's number or exact name: its active initiatives in place of the default cut")
+    ] = None,
+):
+    """Which plans in a cut of the active initiatives change the same files, every open issue of each counted, ready or blocked.
+
+    The default cut is every claimed active initiative, then the unclaimed ones that come next in
+    the queue's order of initiatives. Two plans share each `<repo>:<path>` that `meeting` finds
+    between their open issues in either direction, as `slate next`'s overlaps do.
+    """
+    return shared_paths_in_cut(session, dt.datetime.now(dt.UTC), pursuit)
 
 
 @router.get('/{id:path}/steps', response_model=schemas.InitiativeStepRecommendations, status_code=status.HTTP_200_OK)

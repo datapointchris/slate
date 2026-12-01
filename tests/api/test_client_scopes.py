@@ -57,6 +57,7 @@ SCOPED_BODIES_DOCUMENT = Path(__file__).parent / 'testdata' / 'scoped-bodies.jso
 # names the issue by number, as the CLI sends them.
 SCOPED_URLS = {
     f'{API_PREFIX}/records': '/records?search=scheduler',
+    f'{API_PREFIX}/records/placed-scores': '/records/placed-scores?since=2026-11-01T00:00:00Z',
     f'{API_PREFIX}/records/{{number}}': '/records/{issue}',
     f'{API_PREFIX}/records/{{number}}/changes': '/records/{issue}/changes',
     f'{API_PREFIX}/records/{{number}}/checks': '/records/{issue}/checks',
@@ -86,6 +87,7 @@ SCOPED_URLS = {
     f'{API_PREFIX}/initiatives/board': '/initiatives/board',
     f'{API_PREFIX}/initiatives/board/text': '/initiatives/board/text',
     f'{API_PREFIX}/initiatives/progress': '/initiatives/progress?initiative={initiative}',
+    f'{API_PREFIX}/initiatives/shared-paths': '/initiatives/shared-paths',
     f'{API_PREFIX}/repos/board': '/repos/board',
     f'{API_PREFIX}/sessions/{{id}}': f'/sessions/{RUN_POD_SESSION}',
     f'{API_PREFIX}/tags': '/tags',

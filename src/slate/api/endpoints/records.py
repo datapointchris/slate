@@ -1,10 +1,15 @@
-"""Any record by its number, whatever kind holds it, what an issue or an initiative waits on, and its checks."""
+"""Any record by its number, whatever kind holds it, what an issue or an initiative waits on, and its checks.
 
+Every open record's placed score by day reads here too, because it spans every kind.
+"""
+
+import datetime as dt
 from typing import Annotated
 from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
+from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 from sqlalchemy import select
@@ -16,6 +21,7 @@ from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.request_zone import RequestZone
+from slate.api.time_window import TimeWindowQuery
 from slate.models.record import Kind
 from slate.schemas.record_read import IdeaRecord
 from slate.schemas.record_read import InitiativeRecord
@@ -28,6 +34,7 @@ from slate.services.initiative_views import counted
 from slate.services.initiative_views import initiative_detail
 from slate.services.issue_views import calendar_now
 from slate.services.issue_views import fresh_issue_detail
+from slate.services.placed_score_days import placed_score_days
 from slate.services.pursuits import pursuit_detail
 from slate.services.record_benefits import judge
 from slate.services.record_changes import record_changes
@@ -75,6 +82,21 @@ def read_many(
     idea has no status, so it lists among the unclosed.
     """
     return listed_records(session, search, list(Kind) if kind is None else [kind], limit)
+
+
+@router.get('/placed-scores', response_model=schemas.PlacedScoreDays, status_code=status.HTTP_200_OK)
+def read_placed_scores(session: DbSession, zone: RequestZone, window: TimeWindowQuery) -> schemas.PlacedScoreDays:
+    """Each open record's placed score at the end of each calendar day the window touches, replayed from the audit trail.
+
+    `since` is required, because the read answers one score per day. `until` left out is now. The
+    days are calendar days in `timezone`. A record shows where its placed score is set now or was
+    written inside the window.
+    """
+    if window.since is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail='since is required, because the read answers one score per day'
+        )
+    return placed_score_days(session, zone, window.since, window.until or dt.datetime.now(dt.UTC))
 
 
 def scored(session: Session, record: models.Record, scores: Scores) -> dict[str, Any]:

@@ -4,7 +4,8 @@
 of a plan sitting behind its edges count as much as its ready ones. Two plans share each path that
 `meeting` returns in either direction, on a repo both name, written `<repo>:<path>`. Both
 directions count, because a directory on one side meets several files on the other.
-`slate next`, an initiative's hold and the upkeep brief read this, so they name the same paths.
+`slate next`, an initiative's hold, the upkeep brief and the plans tab of `slate tui` read this, so
+they name the same paths.
 """
 
 from __future__ import annotations
@@ -20,10 +21,18 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
+from slate import schemas
 from slate.models.record import Kind
+from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
+from slate.services.initiatives import work_order
 from slate.services.issue_paths import meeting
 from slate.services.open_records import is_open
+from slate.services.record_pursuits import filtered_pursuit
+from slate.services.record_pursuits import in_pursuit
+
+# How many unclaimed initiatives the default cut of shared paths takes after the claimed ones.
+NEXT_IN_ORDER = 10
 
 
 @dataclass(frozen=True)
@@ -141,6 +150,35 @@ def plans_of(issues: Iterable[PathIssue]) -> dict[int, list[PathIssue]]:
         if issue.initiative is not None:
             plans[issue.initiative].append(issue)
     return plans
+
+
+def shared_paths_in_cut(session: Session, now: dt.datetime, pursuit: int | str | None) -> schemas.SharedPaths:
+    """The default cut, or one pursuit's active initiatives, with each pair in it that shares a path."""
+    held = live_claims_on_every_record(session, now)
+    query = select(models.Initiative.number, models.Initiative.name).where(models.Initiative.status == 'active').order_by(*work_order())
+    narrowed = None if pursuit is None else filtered_pursuit(session, pursuit)
+    if narrowed is not None:
+        query = query.where(in_pursuit(session, Kind.INITIATIVE, narrowed.number))
+    active = session.execute(query).all()
+    unclaimed = [row for row in active if row.number not in held]
+    cut = [row for row in active if row.number in held] + (unclaimed if narrowed is not None else unclaimed[:NEXT_IN_ORDER])
+    plans = plans_of(open_issues_naming_paths(session))
+    in_cut = {number: plans.get(number, []) for number, _ in cut}
+    return schemas.SharedPaths(
+        pursuit=None if narrowed is None else schemas.PursuitSummary(number=narrowed.number, name=narrowed.name),
+        next_in_order=None if narrowed is not None else NEXT_IN_ORDER,
+        plans=[
+            schemas.SharedPathsPlan(
+                number=number,
+                name=name,
+                holder=None if number not in held else held[number].holder,
+                issues_naming_paths=len(in_cut[number]),
+                paths=sum(len(paths) for paths in paths_by_repo(in_cut[number]).values()),
+            )
+            for number, name in cut
+        ],
+        pairs=[schemas.SharedPathsPair(initiatives=(a, b), paths=paths) for a, b, paths in plan_pairs(in_cut, in_cut)],
+    )
 
 
 def plan_pairs(plans: Mapping[int, list[PathIssue]], asking: Iterable[int]) -> list[tuple[int, int, list[str]]]:
