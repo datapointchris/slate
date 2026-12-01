@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:weights:file:v1",
+  "title": "A slate weights file",
+  "description": "What `slate weights set --file` applies, written as YAML or JSON. `cost` declares the unit every cost and benefit counts in and each reported kind's weight into one cost. `score` weighs each factor of a slot's score. slate stores the sha256 of the file's bytes as its digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cost"],
+  "properties": {
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "basis", "kinds"],
+      "properties": {
+        "unit": {
+          "description": "The name every view prints beside a cost or a benefit, such as hours or input-token-equivalents.",
+          "type": "string",
+          "minLength": 1
+        },
+        "basis": {
+          "description": "Where the weights came from and as of when, so a reader can judge them.",
+          "type": "string",
+          "minLength": 1
+        },
+        "kinds": {
+          "description": "Each kind a reporter sends, and its weight into one cost. A kind named for a token kind (uncached_input, cache_write, cache_read, output) reads that count from each session's usage.",
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "number", "minimum": 0 }
+        }
+      }
+    },
+    "score": {
+      "description": "Each factor's weight in a slot's score. Left out, each takes its default.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "delay_cost_over_cost": {
+          "description": "The weight of log2 of the payback rate, benefit per week over the cost left.",
+          "type": "number",
+          "minimum": 0,
+          "default": 1.0
+        },
+        "focus": {
+          "description": "The weight of log2 of the focus factor of the pursuits the record reaches.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0.5
+        },
+        "age": {
+          "description": "The weight of log2 of one plus the weeks since the record was created.",
+          "type": "number",
+          "minimum": 0,
+          "default": 0.1
+        },
+        "replace_threshold": {
+          "description": "How far, in log2 units, a slot's score moves before an upkeep finish places it again. 1.0 places it once its payback rate doubles or halves.",
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "default": 1.0
+        }
+      }
+    }
+  }
+}

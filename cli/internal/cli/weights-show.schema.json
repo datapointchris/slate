@@ -1,0 +1,55 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:weights:show:v1",
+  "title": "The weights in force",
+  "description": "What `slate weights show --json` prints: the newest applied weights file, or slate's defaults where none was applied. A job keeping a deployment's file compares `digest` with the sha256 of its file, and applies the file where they differ. Each row of `slate weights list --json` has the same shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "defaults", "applied_ts", "applied_by", "digest", "unit", "basis", "kinds", "score"],
+  "properties": {
+    "id": {
+      "description": "The applied row's id, null on the defaults.",
+      "type": ["integer", "null"]
+    },
+    "defaults": {
+      "description": "True where no weights file was applied: unit `units`, one kind `units` at weight 1.",
+      "type": "boolean"
+    },
+    "applied_ts": {
+      "type": ["string", "null"],
+      "format": "date-time"
+    },
+    "applied_by": {
+      "description": "The person's username or the service client's id that applied the file.",
+      "type": ["string", "null"]
+    },
+    "digest": {
+      "description": "The sha256 of the applied file's bytes, as `sha256sum` prints it. Null on the defaults.",
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "basis": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kinds": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["delay_cost_over_cost", "focus", "age", "replace_threshold"],
+      "properties": {
+        "delay_cost_over_cost": { "type": "number", "minimum": 0 },
+        "focus": { "type": "number", "minimum": 0 },
+        "age": { "type": "number", "minimum": 0 },
+        "replace_threshold": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    }
+  }
+}

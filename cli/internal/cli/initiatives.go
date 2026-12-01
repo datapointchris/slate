@@ -171,6 +171,7 @@ func newInitiativesShowCommand() *cobra.Command {
 				return err
 			}
 			defer noteChanges(cmd, shown.Changes)
+			shown.recordScoring = readScoring(cmd, client, initiative.Number)
 			if asJSON {
 				return encodeJSON(cmd.OutOrStdout(), shown)
 			}
@@ -187,6 +188,7 @@ func newInitiativesShowCommand() *cobra.Command {
 // the show read, as every show of one prints it.
 type initiativeShown struct {
 	api.InitiativeDetail
+	recordScoring
 	Issues  []api.Issue    `json:"issues"`
 	Changes *recordChanges `json:"changes,omitempty"`
 }
@@ -213,6 +215,7 @@ func printInitiativeShown(cmd *cobra.Command, shown initiativeShown) {
 		printIssuesTable(out, shown.Issues, now)
 		noteInheritedPriority(cmd, shown.Issues)
 	}
+	printScoring(out, shown.recordScoring)
 	printChanges(out, shown.Changes, now)
 }
 
@@ -325,6 +328,7 @@ func newInitiativesEditCommand() *cobra.Command {
 		tags        []string
 		pursuits    []string
 		notPlanned  []string
+		benefit     benefitFlags
 		asJSON      bool
 	)
 	cmd := &cobra.Command{
@@ -335,15 +339,26 @@ func newInitiativesEditCommand() *cobra.Command {
 			"--pursuit \"\" or --not-planned \"\" empties it; each of its issues reads the new\n" +
 			"tags and pursuits as its own too. A step checked before it was marked not\n" +
 			"planned stays checked. Status moves through complete, drop, shelve and reopen,\n" +
-			"and its place in the queue through reorder.",
+			"and its place in the queue through reorder.\n" +
+			"\n" +
+			benefitHelpLong + " An initiative's benefit is judged for its outcome, and\n" +
+			"each issue inside it takes its score unless the issue's own is higher.\n" +
+			"\n" +
+			"A service's grant asks for slate.records.plan for any field, and for\n" +
+			"slate.records.judge for a benefit.",
 		Example: "  slate initiatives edit \"Ship the tracker\" --priority urgent\n" +
 			"  slate initiatives edit 1491 --autofix=false\n" +
 			"  slate initiatives edit 1491 --tag security --pursuit \"Data Warehouse\"\n" +
-			"  slate initiatives edit 1491 --not-planned design --not-planned retro",
+			"  slate initiatives edit 1491 --not-planned design --not-planned retro\n" +
+			"  slate initiatives edit 1491 --benefit-per-week 40 --benefit-reason \"Every agent reads the order it ranks\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
-		Annotations: scopesForService(scopeRecordsPlan),
+		Annotations: scopesForService(scopeRecordsPlan, scopeRecordsJudge, scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			judgment, err := benefit.judgment(cmd)
+			if err != nil {
+				return err
+			}
 			f := cmd.Flags()
 			if readFlagIntent(f, "name") == flagClears {
 				return goclikit.UsageError(errors.New("--name cannot be emptied — every initiative carries one"))
@@ -378,8 +393,21 @@ func newInitiativesEditCommand() *cobra.Command {
 			if readFlagIntent(f, "description") == flagClears {
 				clear = append(clear, "description")
 			}
-			if in == (api.InitiativeUpdateInput{}) && len(clear) == 0 && !f.Changed("pursuit") {
-				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --name/--summary/--description/--priority/--autofix/--tag/--pursuit/--not-planned"))
+			edits := in != (api.InitiativeUpdateInput{}) || len(clear) > 0 || f.Changed("pursuit")
+			switch {
+			case !edits && judgment == nil:
+				return goclikit.UsageError(errors.New(
+					"nothing to change — pass at least one of --name/--summary/--description/--priority/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
+			case !edits:
+				narrowGrant(cmd, judgmentGrant(args[0])...)
+				return runJudgment(cmd, args[0], *judgment, asJSON, func(client *api.Client) (int, error) {
+					initiative, err := client.GetInitiative(cmd.Context(), args[0])
+					return initiative.Number, err
+				})
+			case judgment != nil:
+				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
+			default:
+				narrowGrant(cmd, scopeRecordsPlan)
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -388,7 +416,7 @@ func newInitiativesEditCommand() *cobra.Command {
 			if in.Pursuits, err = pursuitsEdited(cmd, client, f, pursuits); err != nil {
 				return err
 			}
-			return writeInitiativeUpdate(cmd, client, args[0], in, clear, asJSON, "Updated")
+			return writeInitiativeUpdate(cmd, client, args[0], in, clear, asJSON, "Updated", judgment)
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "New name")
@@ -401,6 +429,7 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	cmd.Flags().StringArrayVar(&notPlanned, "not-planned", nil, notPlannedReplaceHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
+	benefit.register(cmd)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }
@@ -414,20 +443,27 @@ func runInitiativeUpdate(cmd *cobra.Command, ref string, in api.InitiativeUpdate
 	if err != nil {
 		return handleAPIError(err)
 	}
-	return writeInitiativeUpdate(cmd, client, ref, in, clear, asJSON, verb)
+	return writeInitiativeUpdate(cmd, client, ref, in, clear, asJSON, verb, nil)
 }
 
+// writeInitiativeUpdate applies a PATCH, then the benefit judgment where the
+// edit carried one, and reports the initiative it left.
 func writeInitiativeUpdate(
 	cmd *cobra.Command, client *api.Client, ref string, in api.InitiativeUpdateInput, clear []string, asJSON bool, verb string,
+	judgment *api.BenefitJudgment,
 ) error {
 	written, err := client.UpdateInitiative(cmd.Context(), ref, in, clear, issueZone())
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
 	initiative := written.Initiative
+	judged, judgeErr := judgeAfter(cmd, client, initiative.Number, judgment)
 	summary := fmt.Sprintf("%s initiative #%d %q (%s)", verb, initiative.Number, initiative.Name, initiative.Status)
-	if err := reportWrite(cmd, asJSON, written, written.WriteEffects, summary); err != nil {
+	if err := reportEdit(cmd, asJSON, written, written.WriteEffects, summary, judged); err != nil {
 		return err
+	}
+	if judgeErr != nil {
+		return judgeErr
 	}
 	if err := honoredTagWrite(in.Tags, initiative.Number, initiative.Tags); err != nil {
 		return err

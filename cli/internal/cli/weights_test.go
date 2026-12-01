@@ -1,0 +1,46 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"gopkg.in/yaml.v3"
+)
+
+func TestWeights_ShowAndEachFileMatchTheirSchemas(t *testing.T) {
+	recorded, err := os.ReadFile(filepath.Join("testdata", "weights", "show.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(recorded)
+	}))
+	t.Cleanup(api.Close)
+	handToken(t, api.URL, "handed-access-token")
+	out, err := runService(t, "weights", "show", "--json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	validateAgainst(t, "weights-show.schema.json", out)
+
+	for _, name := range []string{"slate-weights.yaml", "hours.yaml"} {
+		text, err := os.ReadFile(filepath.Join("testdata", "weights", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file map[string]any
+		if err := yaml.Unmarshal(text, &file); err != nil {
+			t.Fatal(err)
+		}
+		document, err := json.Marshal(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		validateAgainst(t, "weights.schema.json", string(document))
+	}
+}

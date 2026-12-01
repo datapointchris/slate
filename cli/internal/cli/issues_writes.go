@@ -410,6 +410,9 @@ type issueEditFlags struct {
 	initiative, parent, discoveredFrom, deferredUntil string
 	labels, tags, paths                               []string
 	autofix                                           bool
+	benefit                                           benefitFlags
+	// judging is set once the benefit flags read as a judgment, so a run judging alone has something to change.
+	judging bool
 }
 
 func newIssuesEditCommand() *cobra.Command {
@@ -431,25 +434,45 @@ func newIssuesEditCommand() *cobra.Command {
 			"issue's own, so it takes its parent's or its initiative's.\n" +
 			"--autofix=false keeps it and its children from an unattended fix.\n" +
 			"\n" +
+			benefitHelpLong + "\n" +
+			"\n" +
 			"A service's grant asks for slate.records.recheck where the description is\n" +
-			"the only change, and for slate.records.plan otherwise.",
+			"the only change, for slate.records.plan for any other field, and for\n" +
+			"slate.records.judge for a benefit.",
 		Example: "  slate issues edit 412 --priority urgent\n" +
 			"  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
-			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01",
+			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01\n" +
+			"  slate issues edit 412 --benefit-per-week 2000000 --benefit-reason \"Every sync after it starts clean\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
-		Annotations: scopesForService(scopeRecordsPlan, scopeRecordsRecheck),
+		Annotations: scopesForService(scopeRecordsPlan, scopeRecordsRecheck, scopeRecordsJudge, scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			judgment, err := v.benefit.judgment(cmd)
+			if err != nil {
+				return err
+			}
+			v.judging = judgment != nil
 			in, clear, err := v.update(cmd)
 			if err != nil {
 				return err
 			}
-			narrowGrant(cmd, editGrant(in, clear)...)
-			return runIssueUpdate(cmd, args[0], in, clear, asJSON, "Updated")
+			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0; {
+			case !edits:
+				narrowGrant(cmd, judgmentGrant(args[0])...)
+				return runJudgment(cmd, args[0], *judgment, asJSON, func(client *api.Client) (int, error) {
+					issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
+					return issue.Number, err
+				})
+			case judgment != nil:
+				narrowGrant(cmd, append(editGrant(in, clear), scopeRecordsJudge)...)
+			default:
+				narrowGrant(cmd, editGrant(in, clear)...)
+			}
+			return runIssueUpdate(cmd, args[0], in, clear, asJSON, "Updated", judgment)
 		},
 	}
 	v.register(cmd)
@@ -475,6 +498,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringArrayVar(&v.tags, "tag", nil, tagReplaceHelp)
 	f.StringArrayVar(&v.paths, "path", nil, issuePathHelp+"; replaces the set, empty removes every path")
 	f.BoolVar(&v.autofix, "autofix", false, autofixSetHelp)
+	v.benefit.register(cmd)
 }
 
 // update settles every refusal that needs no server state, then builds the body
@@ -552,7 +576,7 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		}
 	}
 	sort.Strings(clear)
-	if in == (api.IssueUpdateInput{}) && len(clear) == 0 {
+	if in == (api.IssueUpdateInput{}) && len(clear) == 0 && !v.judging {
 		return api.IssueUpdateInput{}, nil, goclikit.UsageError(errors.New("nothing to change — pass at least one field flag"))
 	}
 	return in, clear, nil
@@ -574,8 +598,9 @@ func editGrant(in api.IssueUpdateInput, clear []string) []string {
 	return []string{scopeRecordsRecheck}
 }
 
-// runIssueUpdate applies a PATCH and reports the issue it left.
-func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear []string, asJSON bool, verb string) error {
+// runIssueUpdate applies a PATCH, then the benefit judgment where the edit
+// carried one, and reports the issue it left.
+func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear []string, asJSON bool, verb string, judgment *api.BenefitJudgment) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
@@ -584,10 +609,16 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	if err := reportIssueWrite(cmd, asJSON, written, verb); err != nil {
+	issue := written.Issue
+	judged, judgeErr := judgeAfter(cmd, client, issue.Number, judgment)
+	summary := fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status)
+	if err := reportEdit(cmd, asJSON, written, written.WriteEffects, summary, judged); err != nil {
 		return err
 	}
-	return honoredTagWrite(in.Tags, written.Issue.Number, written.Issue.Tags)
+	if judgeErr != nil {
+		return judgeErr
+	}
+	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
 }
 
 func reportIssueWrite(cmd *cobra.Command, asJSON bool, written api.IssueWritten, verb string) error {

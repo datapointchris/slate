@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:upkeep:pending:v1",
   "title": "What an upkeep pass would act on now",
-  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. This read writes nothing.",
+  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. This read writes nothing. `unscored` is always present.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,7 @@
     "changes",
     "filings",
     "due",
+    "unscored",
     "due_read_ts",
     "due_every_hours",
     "open_pass",
@@ -64,6 +65,11 @@
     "watermark_age_seconds": {
       "description": "How long the oldest committed change has waited behind a transaction still open.",
       "type": "number",
+      "minimum": 0
+    },
+    "unscored": {
+      "description": "The open slots with no benefit judged: active initiatives, ideas, and issues in no active initiative. It leaves waiting alone, and `slate upkeep run --unscored <n>` backfills them.",
+      "type": "integer",
       "minimum": 0
     }
   },

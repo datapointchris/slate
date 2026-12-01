@@ -199,6 +199,7 @@ func NewRootCommand() *cobra.Command {
 	root.AddCommand(inGroup(groupPlanning,
 		withAPIFlag(newPursuitsCommand()),
 		withAPIFlag(newFocusCommand()),
+		newWeightsCommand(),
 		withAPIFlag(newIdeasCommand()),
 		withAPIFlag(newInitiativesCommand()),
 		withAPIFlag(newIssuesCommand()),

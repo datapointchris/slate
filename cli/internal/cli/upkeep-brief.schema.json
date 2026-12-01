@@ -13,6 +13,8 @@
     "findings",
     "held_by_person",
     "held_by_claim",
+    "unscored",
+    "cost_unit",
     "watermark_age_seconds",
     "more_waiting"
   ],
@@ -191,6 +193,52 @@
       "description": "Changes past this pass's range, which the next pass reads.",
       "type": "integer",
       "minimum": 0
+    },
+    "unscored": {
+      "description": "Each slot with no benefit judged that a change since the last pass touched, then up to the --unscored count more, head of today's order first. A change to an issue inside an active initiative touches the initiative's slot. The agent judges each with --benefit-per-week and --benefit-reason on the record's edit.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "listed_because",
+          "judged"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "kind": {
+            "description": "issue, initiative or idea, or gone where the record was deleted since.",
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listed_because": {
+            "description": "changed where a change touched it, asked where the run asked for more.",
+            "enum": [
+              "changed",
+              "asked"
+            ]
+          },
+          "judged": {
+            "description": "True once a benefit is written, so a brief read again shows what is left.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "cost_unit": {
+      "description": "The unit of the weights in force, which each benefit is judged per week in.",
+      "type": "string",
+      "minLength": 1
     }
   },
   "definitions": {

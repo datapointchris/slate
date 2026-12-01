@@ -51,8 +51,10 @@ func newShowCommand() *cobra.Command {
 			"number names one record whatever its kind. A worklog is named under its\n" +
 			"record's number, so 412.2 is the second worklog on #412. It prints what that\n" +
 			"kind's own show prints: `slate show 412` and `slate issues show 412` read the\n" +
-			"same. A record's show ends with its latest changes, newest first: each write\n" +
-			"to the record and to the rows hanging off it.",
+			"same. An issue, initiative or idea shows its score, each factor with its\n" +
+			"weight, its payback band, and its cost estimate. A record's show ends with its\n" +
+			"latest changes, newest first: each write to the record and to the rows hanging\n" +
+			"off it.",
 		Example:     "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
@@ -89,12 +91,14 @@ func newShowCommand() *cobra.Command {
 			}
 			defer noteChanges(cmd, changes)
 			shown := recordShown{Kind: record.Kind, Number: record.Number}
+			scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
 			var print func()
 			switch record.Kind {
 			case api.RecordKindIdea:
-				shown.Record = ideaShown{IdeaDetail: *record.Idea, Changes: changes}
+				shown.Record = ideaShown{IdeaDetail: *record.Idea, recordScoring: scoring, Changes: changes}
 				print = func() {
 					printIdeaDetail(out, *record.Idea, now)
+					printScoring(out, scoring)
 					printChanges(out, changes, now)
 				}
 			case api.RecordKindInitiative:
@@ -103,12 +107,14 @@ func newShowCommand() *cobra.Command {
 					return err
 				}
 				initiative.Changes = changes
+				initiative.recordScoring = scoring
 				shown.Record = initiative
 				print = func() { printInitiativeShown(cmd, initiative) }
 			case api.RecordKindIssue:
-				shown.Record = issueShown{IssueDetail: *record.Issue, Changes: changes}
+				shown.Record = issueShown{IssueDetail: *record.Issue, recordScoring: scoring, Changes: changes}
 				print = func() {
 					printIssueDetail(out, *record.Issue, now)
+					printScoring(out, scoring)
 					printChanges(out, changes, now)
 				}
 			case api.RecordKindPursuit:
