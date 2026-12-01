@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:upkeep:pending:v1",
   "title": "What an upkeep pass would act on now",
-  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. `unscored` and `rescorings` leave `waiting` alone, because neither needs an agent. This read writes nothing.",
+  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. A claim counts only once it stops holding an unscored slot, in `claims_ended`. `unscored` and `rescorings` leave `waiting` alone, because neither needs an agent. This read writes nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,6 +10,7 @@
     "changes",
     "filings",
     "due",
+    "claims_ended",
     "unscored",
     "rescorings",
     "due_read_ts",
@@ -34,6 +35,11 @@
     },
     "due": {
       "description": "The records due for a check, counted once every due_every_hours; 0 between.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "claims_ended": {
+      "description": "Each unscored slot whose claim stopped holding it since the last finished pass opened, where no live claim holds it now. That pass may have been refused its judgment, so the next brief lists it as claim_ended. A claim on an issue counts for the issue's slot. It turns `waiting` true.",
       "type": "integer",
       "minimum": 0
     },

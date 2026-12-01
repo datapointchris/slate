@@ -3,6 +3,7 @@
   "changes": 2,
   "filings": 2,
   "due": 2,
+  "claims_ended": 0,
   "unscored": 2,
   "rescorings": 1,
   "due_read_ts": null,

@@ -80,8 +80,10 @@ func newUpkeepPendingCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "pending",
 		Short: "Say whether a pass has anything to do: the changes, filings and due records waiting",
-		Long: "Counts only writes to the fields and edges a brief reads, and filings. Claims,\n" +
-			"worklogs, sessions and a pass's own writes never count. Records due for a check\n" +
+		Long: "Counts only writes to the fields and edges a brief reads, and filings. Worklogs,\n" +
+			"sessions and a pass's own writes never count. A claim counts only once it\n" +
+			"stops holding an unscored slot, as claims_ended, because the last pass may\n" +
+			"have been refused that slot's judgment. Records due for a check\n" +
 			"count once per due_every_hours, a value the API sets. A pass open under a live lease reads as nothing to do,\n" +
 			"so a second runner starts no agent. The watermark's age is how long the oldest\n" +
 			"committed change has waited behind a transaction still open.\n" +
@@ -121,6 +123,10 @@ func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time)
 	}
 	_, _ = fmt.Fprintf(out, "%s: %d %s, %d %s, %d due\n", verdict,
 		pending.Changes, plural(pending.Changes, "change", "changes"), pending.Filings, plural(pending.Filings, "filing", "filings"), pending.Due)
+	if pending.ClaimsEnded > 0 {
+		_, _ = fmt.Fprintf(out, "%d unscored %s let go by a claim since the last pass\n",
+			pending.ClaimsEnded, plural(pending.ClaimsEnded, "slot", "slots"))
+	}
 	if pending.Unscored > 0 {
 		_, _ = fmt.Fprintf(out, "%d %s with no benefit judged; `slate upkeep run --unscored <n>` backfills them\n",
 			pending.Unscored, plural(pending.Unscored, "slot", "slots"))

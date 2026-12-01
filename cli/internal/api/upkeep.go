@@ -83,7 +83,8 @@ type HeldRecord struct {
 }
 
 // UnscoredSlot is a slot with no benefit judged, for the agent to judge.
-// ListedBecause is changed where a change since the last pass touched it, and
+// ListedBecause is changed where a change since the last pass touched it,
+// claim_ended where a claim stopped holding it since the last pass opened, and
 // asked where the runner asked for more with --unscored. Judged turns true
 // once a benefit is written.
 type UnscoredSlot struct {
@@ -113,7 +114,9 @@ type UpkeepBrief struct {
 }
 
 // UpkeepPending is what a pass would act on now. Waiting is true when an agent
-// has a brief to read and no pass is open under a live lease. Unscored and
+// has a brief to read and no pass is open under a live lease. ClaimsEnded
+// counts each unscored slot whose claim stopped holding it since the last
+// finished pass opened, so that pass may have been refused its judgment. Unscored and
 // Rescorings leave Waiting alone. Unscored counts the open slots with no
 // benefit judged in the cost unit in force. Rescorings counts the benefits
 // judged and weights files applied since the last pass, which a pass finished
@@ -123,6 +126,7 @@ type UpkeepPending struct {
 	Changes             int         `json:"changes"`
 	Filings             int         `json:"filings"`
 	Due                 int         `json:"due"`
+	ClaimsEnded         int         `json:"claims_ended"`
 	Unscored            int         `json:"unscored"`
 	Rescorings          int         `json:"rescorings"`
 	DueReadTS           *time.Time  `json:"due_read_ts"`
