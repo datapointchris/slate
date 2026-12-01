@@ -1,4 +1,8 @@
-"""The read of any record by its number: the kind that holds it, and that kind's whole read."""
+"""The read of any record by its number: the kind that holds it, that kind's whole read, and its score and estimates.
+
+`score` is null on a pursuit, and on a closed or shelved record. `estimate` is null on a pursuit,
+and on a record no estimate was written for.
+"""
 
 from typing import Annotated
 from typing import Literal
@@ -10,21 +14,28 @@ from slate.schemas.idea import IdeaDetail
 from slate.schemas.initiative import InitiativeDetail
 from slate.schemas.issue import IssueDetail
 from slate.schemas.pursuit import PursuitDetail
+from slate.schemas.record_scores import RecordEstimates
+from slate.schemas.record_scores import RecordScore
 
 
-class IssueRecord(BaseModel):
+class ScoredRecord(BaseModel):
+    score: RecordScore | None = None
+    estimate: RecordEstimates | None = None
+
+
+class IssueRecord(ScoredRecord):
     kind: Literal['issue'] = 'issue'
     number: int
     record: IssueDetail
 
 
-class InitiativeRecord(BaseModel):
+class InitiativeRecord(ScoredRecord):
     kind: Literal['initiative'] = 'initiative'
     number: int
     record: InitiativeDetail
 
 
-class IdeaRecord(BaseModel):
+class IdeaRecord(ScoredRecord):
     kind: Literal['idea'] = 'idea'
     number: int
     record: IdeaDetail

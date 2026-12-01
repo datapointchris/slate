@@ -48,14 +48,22 @@ def read_pending(session: DbSession, zone: RequestZone, settings: SlateSettings)
 
 @router.post('/passes', response_model=schemas.UpkeepPassOpened, status_code=status.HTTP_201_CREATED)
 def open_(
-    session: DbSession, zone: RequestZone, settings: SlateSettings, caller: CurrentCaller, effects: Effects
+    session: DbSession,
+    zone: RequestZone,
+    settings: SlateSettings,
+    caller: CurrentCaller,
+    effects: Effects,
+    body: schemas.UpkeepRun | None = None,
 ) -> schemas.UpkeepPassOpened:
     """Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 
+    The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
+    more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
     A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
     One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
     """
-    brief = upkeep_passes.open_pass(session, caller_actor(caller), writing_session(), now(), zone, settings, effects)
+    asked = body.unscored if body is not None else 0
+    brief = upkeep_passes.open_pass(session, caller_actor(caller), writing_session(), now(), zone, settings, effects, asked)
     session.commit()
     return effects.answer(schemas.UpkeepPassOpened, brief=brief)
 
@@ -103,16 +111,19 @@ def leave(
 
 
 @router.post('/passes/{pass_id}/finish', response_model=schemas.UpkeepPassFinished, status_code=status.HTTP_200_OK)
-def finish(pass_id: int, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassFinished:
-    """End the pass `finished`, settle each owed finding a stamped write reached, and move the cursor to its end.
+def finish(pass_id: int, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassFinished:
+    """End the pass `finished`, settle each owed finding a stamped write reached, move the cursor to its end, and place each slot.
 
-    Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
+    Each open record whose effective score moved past the replace threshold is placed at it,
+    stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
     and a lapsed one answers 409 `upkeep_pass_lapsed`.
     """
-    summary = upkeep_passes.finish(session, pass_id, caller_actor(caller), now())
+    summary = upkeep_passes.finish(session, pass_id, caller_actor(caller), now(), zone)
     session.commit()
     if summary.written:
         effects.did(WriteEffectCode.FINDINGS_SETTLED, f'Settled {len(summary.written)} findings its writes reached.')
+    if summary.placed:
+        effects.did(WriteEffectCode.SLOTS_PLACED, f'Placed {len(summary.placed)} slots whose scores moved past the replace threshold.')
     return effects.answer(schemas.UpkeepPassFinished, summary=summary)
 
 

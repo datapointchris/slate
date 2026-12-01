@@ -34,6 +34,7 @@ from slate.services.initiative_folds import undo_fold
 from slate.services.record_changes import key_parts
 from slate.services.record_changes import records_of_rows
 from slate.services.stored_rows import insert_stored_row
+from slate.services.upkeep_passes import PLACEMENT_FIELDS
 from slate.services.upkeep_passes import dependency_numbers
 from slate.services.upkeep_passes import pass_stamps
 from slate.services.upkeep_passes import stamped_rows
@@ -61,7 +62,7 @@ def undo_update(session: Session, table: Table, row: Any, number: int | None) ->
     fields = []
     keys = keyed(table, row.record_id)
     for field, sides in sorted(row.changes.items()):
-        if field in TOUCHED_FIELDS or field not in table.c:
+        if field in TOUCHED_FIELDS or field in PLACEMENT_FIELDS or field not in table.c:
             continue
         found = session.execute(
             text(

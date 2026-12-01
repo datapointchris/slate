@@ -11,7 +11,16 @@ from tests.util import show_status_and_response
 PERSON = OIDCIdentity(subject='person-subject', client_id='slate-cli-test', username='river')
 AGENT = ScopedClient(
     client_id='slate-svc-upkeep',
-    scopes=frozenset({'slate.records.read', 'slate.records.plan', 'slate.records.recheck', 'slate.upkeep.run', 'slate.initiatives.fold'}),
+    scopes=frozenset(
+        {
+            'slate.records.read',
+            'slate.records.plan',
+            'slate.records.recheck',
+            'slate.records.judge',
+            'slate.upkeep.run',
+            'slate.initiatives.fold',
+        }
+    ),
 )
 AGENT_SESSION = 'upkeep-agent-session'
 TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
@@ -293,3 +302,47 @@ def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_
     assert [(field['table'], field['outcome']) for field in undone['fields']] == [('initiative_folds', 'written_back')]
     assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': folded}))) == issues
     ok(person.post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under()))
+
+
+def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
+    """A judgment under the pass settles no finding and is undone with it. The placement it caused stays until the next finish."""
+    person = committed_api.call_as(PERSON)
+    retry = file(person, 'Retry the upload when the network drops', repo='sync')
+    again = file(person, 'Retry the upload when the network drops out', repo='sync')
+    urgent = file(person, 'Stop the sync deleting local edits', repo='sync', priority=1)
+    assert ok(person.get('/upkeep/pending'))['unscored'] == 3
+
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert [(slot['number'], slot['listed_because'], slot['judged']) for slot in brief['unscored']] == [
+        (retry, 'changed', False),
+        (again, 'changed', False),
+        (urgent, 'changed', False),
+    ]
+    assert brief['cost_unit'] == 'units'
+    ok(
+        as_agent(
+            committed_api, 'PUT', f'/records/{retry}/benefit', upkeep, benefit_per_week=2.0, reason='Uploads finish on a flaky network'
+        )
+    )
+    summary = finished(committed_api, upkeep)
+    assert [finding['numbers'] for finding in summary['owed'] if finding['kind'] == 'duplicate'] == [[retry, again]]
+    assert [slot['number'] for slot in summary['placed']] == [retry]
+    assert [(line['label'], line['text']) for line in summary['lines'] if line['label'] in ('judged', 'placed')] == [
+        ('judged', f'{retry} 2 per week: Uploads finish on a flaky network'),
+        ('placed', '1 slots moved past the replace threshold'),
+    ]
+
+    waiting = ok(committed_api.call_as(PERSON).get('/upkeep/pending'))
+    assert (waiting['changes'], waiting['filings'], waiting['unscored']) == (0, 0, 2)
+    backfill = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'unscored': 1}, headers=under(AGENT_SESSION)))['brief']
+    assert backfill['changes'] == []
+    assert [(slot['number'], slot['listed_because']) for slot in backfill['unscored']] == [(urgent, 'asked')]
+
+    undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
+    assert sorted((field['field'], field['outcome']) for field in undone['fields']) == [
+        ('benefit_per_week', 'written_back'),
+        ('benefit_reason', 'written_back'),
+    ]
+    score = ok(committed_api.client.get(f'/records/{retry}'))['score']
+    assert (score['band'], score['placed_score'] is not None) == ('unscored', True)

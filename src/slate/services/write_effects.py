@@ -112,6 +112,18 @@ class WriteEffectCode(enum.StrEnum):
     FIELD_WRITTEN_BACK = 'field_written_back'
     FIELD_MOVED_SINCE = 'field_moved_since'
     NO_UNDO = 'no_undo'
+    # Each slot an upkeep finish placed at a new score.
+    SLOTS_PLACED = 'slots_placed'
+
+    # A weights set keeping the row it replaced, or naming a file already in force, or moving the cost
+    # unit that every judged benefit counts in.
+    WEIGHTS_REPLACED = 'weights_replaced'
+    WEIGHTS_UNCHANGED = 'weights_unchanged'
+    COST_UNIT_CHANGED = 'cost_unit_changed'
+
+    # A benefit judgment that replaced an earlier one, and a fold giving its target the folded record's.
+    BENEFIT_REJUDGED = 'benefit_rejudged'
+    BENEFIT_CARRIED = 'benefit_carried'
 
     # A side effect of deleting a record that numbers were folded into: each such number goes with it.
     REDIRECT_DELETED = 'redirect_deleted'

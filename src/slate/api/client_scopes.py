@@ -21,9 +21,9 @@ WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Every read of a record of any kind, of who holds which, of the documents, comments and checks
     # on it, of the change feed and the upkeep passes over it, of the order records come due for a
-    # check, of the work's totals, of the focus and each pursuit's standing against it, and of the
-    # values each flag accepts. An issue in a series often has no description of its own, so a
-    # reader judging it needs its initiative's.
+    # check, of the work's totals, of the focus and each pursuit's standing against it, of the
+    # weights in force and those applied before, and of the values each flag accepts. An issue in a
+    # series often has no description of its own, so a reader judging it needs its initiative's.
     'slate.records.read': frozenset(
         {
             ('GET', f'{API_PREFIX}/changes'),
@@ -62,6 +62,8 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/tags/{{name}}'),
             ('GET', f'{API_PREFIX}/totals'),
             ('GET', f'{API_PREFIX}/vocabulary'),
+            ('GET', f'{API_PREFIX}/weights'),
+            ('GET', f'{API_PREFIX}/weights/history'),
             ('GET', f'{API_PREFIX}/worklogs'),
             ('GET', f'{API_PREFIX}/worklogs/current'),
             ('GET', f'{API_PREFIX}/worklogs/{{name}}'),
@@ -181,6 +183,12 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/finish'),
         }
     ),
+    # Applying a weights file as the row in force, for a job that sets a deployment's declared cost
+    # kinds and score weights from the file it keeps. Every earlier row stays.
+    'slate.weights.write': frozenset({('PUT', f'{API_PREFIX}/weights')}),
+    # Judging what having an issue, initiative or idea done is worth per week, and why, for an
+    # upkeep pass that scores each slot. A judgment under a pass is stamped and undone with it.
+    'slate.records.judge': frozenset({('PUT', f'{API_PREFIX}/records/{{number}}/benefit')}),
     # Folding one initiative into another, for an upkeep pass merging two plans for one problem. The
     # handler refuses a service client an initiative holding a pitch or a design document.
     'slate.initiatives.fold': frozenset({('POST', f'{API_PREFIX}/initiatives/{{id:path}}/fold')}),

@@ -67,6 +67,7 @@ CARRIED_BY_FOLD = {
     models.RecordPursuit.__tablename__: 'moved where the target holds pursuits and lacks them',
     models.RecordRedirect.__tablename__: 'retargeted at the target',
     models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
+    models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
 }
 
 
@@ -106,6 +107,7 @@ class FoldedRows:
     pursuits_dropped: list[PursuitSummary] = field(default_factory=list)
     redirects_retargeted: list[int] = field(default_factory=list)
     pinned: bool = False
+    benefit_carried: bool = False
 
 
 def lock_fold(session: Session, idea_ref: str, into_ref: int | str) -> tuple[models.Idea, models.Record]:
@@ -256,6 +258,7 @@ def fold_rows_into(
         .join(models.Record, models.Record.number == model.number)
         .where(model.number == idea)
     ).one()
+    folded.benefit_carried = carry_benefit(session, idea, target)
     run(session, delete(model).where(model.number == idea))
     run(session, delete(models.Record).where(models.Record.number == idea))
     session.execute(
@@ -276,6 +279,19 @@ def fold_rows_into(
     session.expire_all()
     logger.info('record_folded', kind=kind, folded=idea, target=target, reason=reason, worklogs=len(folded.worklogs), claims=folded.claims)
     return folded
+
+
+def carry_benefit(session: Session, idea: int, target: int) -> bool:
+    """Give the target the folded record's judged benefit where the target holds none, so the judgment outlives the fold."""
+    judged = session.execute(select(models.Record.benefit_per_week, models.Record.benefit_reason).where(models.Record.number == idea)).one()
+    if judged.benefit_per_week is None:
+        return False
+    carried = (
+        update(models.Record)
+        .where(models.Record.number == target, models.Record.benefit_per_week.is_(None))
+        .values(benefit_per_week=judged.benefit_per_week, benefit_reason=judged.benefit_reason)
+    )
+    return bool(returned(session, carried.returning(models.Record.number)))
 
 
 def union_into(
@@ -330,6 +346,8 @@ def name_folded_rows(folded: FoldedRows, effects: WriteEffects) -> None:
             f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue takes its initiative's pursuits.",
             pursuit.number,
         )
+    if folded.benefit_carried:
+        effects.did(WriteEffectCode.BENEFIT_CARRIED, f"#{target} takes #{idea}'s judged benefit, as it held none.", target)
     if folded.pinned:
         effects.warn(WriteEffectCode.PIN_DROPPED, f"Dropped #{idea}'s pin; #{target} keeps its own place in the queue.", target)
 

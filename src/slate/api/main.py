@@ -50,6 +50,7 @@ from slate.api.endpoints import tags
 from slate.api.endpoints import totals
 from slate.api.endpoints import upkeep
 from slate.api.endpoints import vocabulary
+from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
@@ -97,6 +98,7 @@ RESOURCE_ROUTERS: tuple[tuple[str, APIRouter], ...] = (
     ('/totals', totals.router),
     ('/upkeep', upkeep.router),
     ('/vocabulary', vocabulary.router),
+    ('/weights', weights.router),
     ('/worklogs', worklogs.router),
 )
 

@@ -1,0 +1,11 @@
+# A team counting cost in hours, which weighs payback twice as heavily as slate's defaults do.
+cost:
+  unit: hours
+  basis: one hour of one person's time, 2026-11
+  kinds:
+    hours: 1.0
+score:
+  delay_cost_over_cost: 2.0
+  focus: 0.25
+  age: 0.1
+  replace_threshold: 0.5
