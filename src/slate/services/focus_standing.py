@@ -29,6 +29,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID
 
@@ -49,6 +50,7 @@ from sqlalchemy.orm import selectinload
 from slate import models
 from slate import schemas
 from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import amounts_of
 from slate.services.cost_amounts import weighted_cost
 from slate.services.focuses import focus_in_force
@@ -62,6 +64,8 @@ from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
 USAGE_WINDOW = dt.timedelta(days=30)
+# The unit focus usage counts in under slate's defaults, which weigh output alone.
+OUTPUT_TOKENS = 'output tokens'
 # The token kind whose split each read carries beside the cost.
 OUTPUT = 'output'
 
@@ -117,7 +121,7 @@ def split_spend(spends: Mapping[int, WorklogSpend], reached: Mapping[int, list[i
     """Each worklog's cost and output, by worklog id, split evenly across the pursuits its record reaches.
 
     The worklogs go in id order, so two reads holding the same worklogs add each pursuit's parts in
-    the same order and agree to the last bit.
+    the same order. They agree to the last bit wherever each worklog's cost does.
     """
     drawn = DrawnCost()
     for worklog_id in sorted(spends):
@@ -148,13 +152,14 @@ def amounts_by_stretch(session: Session, breakpoints: Sequence[dt.datetime]) -> 
         stretch = literal(1, Integer)
     else:
         stretch = func.width_bucket(
-            models.CostAmount.spent_ts, bindparam('thresholds', list(breakpoints), type_=ARRAY(DateTime(timezone=True)))
+            models.CostMoment.spent_ts, bindparam('thresholds', list(breakpoints), type_=ARRAY(DateTime(timezone=True)))
         )
     per_span = apply_time_window(
-        select(models.CostAmount.span_id, stretch.label('stretch'), models.CostAmount.kind, AMOUNT_SUM)
-        .where(models.CostAmount.span_id.is_not(None))
-        .group_by(models.CostAmount.span_id, 'stretch', models.CostAmount.kind),
-        models.CostAmount.spent_ts,
+        select(models.CostMoment.span_id, stretch.label('stretch'), models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.is_not(None))
+        .group_by(models.CostMoment.span_id, 'stretch', models.CostAmount.kind),
+        models.CostMoment.spent_ts,
         TimeWindow(since=breakpoints[0], until=breakpoints[-1]),
         zone=None,
     ).subquery('per_span')
@@ -174,8 +179,9 @@ class CostByStretch:
 
     Each worklog keeps its stretches in order and its running amount of each kind across them, so a
     window's amounts are two bisections and a subtraction rather than a pass over every stretch.
-    Each kind's amount in a window is then the same number that a query over the window alone sums,
-    and so is the cost weighed from them.
+    Where every amount is a whole number, each kind's amount in a window is the same number that a
+    query over the window alone sums, and so is the cost weighed from them. A fractional kind such as
+    hours can differ in the last bits, because the subtraction adds in another order.
     """
 
     def __init__(self, session: Session, breakpoints: Sequence[dt.datetime], weights: Mapping[str, float]):
@@ -209,17 +215,33 @@ class CostByStretch:
         return split_spend(spends, self.reached)
 
 
+def focus_weights(session: Session) -> WeightsInForce:
+    """The weights focus usage counts in: the weights in force, or output alone where no weights file was applied.
+
+    slate's defaults declare `units`, which no reporter sends, so under them every amount weighs 0
+    and every pursuit's usage would read 0. Output alone is what focus counted before amounts.
+    """
+    weights = weights_in_force(session)
+    return replace(weights, unit=OUTPUT_TOKENS, kinds={OUTPUT: 1.0}) if weights.row is None else weights
+
+
 def drawn_cost(session: Session, window: schemas.FocusWindow, weights: WeightsInForce | None = None) -> DrawnCost:
-    """Each worklog's cost in the window, in the weights in force, split evenly across the pursuits its record reaches."""
-    kinds = (weights or weights_in_force(session)).kinds
+    """Each worklog's cost in the window, in the weights focus counts in, split evenly across the pursuits its record reaches."""
+    kinds = (weights or focus_weights(session)).kinds
     return CostByStretch(session, [window.since, window.until], kinds).drawn(window.since, window.until)
 
 
 def spent_outside_worklogs(session: Session, window: schemas.FocusWindow) -> dict[str, float]:
     """What sessions spent in the window while in no worklog, by kind."""
-    query = select(models.CostAmount.kind, AMOUNT_SUM).where(models.CostAmount.span_id.is_(None)).group_by(models.CostAmount.kind)
+    query = (
+        select(models.CostAmount.kind, AMOUNT_SUM)
+        .select_from(models.CostMoment)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.is_(None))
+        .group_by(models.CostAmount.kind)
+    )
     return amounts_of(
-        session.execute(apply_time_window(query, models.CostAmount.spent_ts, TimeWindow(since=window.since, until=window.until), zone=None))
+        session.execute(apply_time_window(query, models.CostMoment.spent_ts, TimeWindow(since=window.since, until=window.until), zone=None))
     )
 
 
@@ -295,7 +317,7 @@ def furthest_under_first(row: schemas.PursuitFigures) -> tuple:
 def focus_standing(session: Session, now: dt.datetime, zone: str) -> schemas.FocusStanding:
     """The focus in force at `now`, and each pursuit's standing against it over the window ending `now`."""
     focus = focus_in_force(session, now, zone)
-    weights = weights_in_force(session)
+    weights = focus_weights(session)
     window = usage_window(None if focus is None else focus.started_ts, now)
     drawn = drawn_cost(session, window, weights)
     pursuits = pursuits_listed(session, drawn.cost)

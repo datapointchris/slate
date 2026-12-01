@@ -23,7 +23,6 @@ import math
 import statistics
 from collections import defaultdict
 from collections.abc import Collection
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 import structlog
@@ -42,6 +41,9 @@ from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.record import Kind
+from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import ITS_AMOUNTS
+from slate.services.cost_amounts import weighted_cost
 from slate.services.record_reach import reach_pairs
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
@@ -101,9 +103,10 @@ def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     reach = reach_pairs().subquery('reach')
     per_span = (
-        select(models.CostAmount.span_id, models.CostAmount.kind, func.sum(models.CostAmount.amount).label('amount'))
-        .where(models.CostAmount.span_id.is_not(None), models.CostAmount.kind == any_(declared))
-        .group_by(models.CostAmount.span_id, models.CostAmount.kind)
+        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.is_not(None), models.CostAmount.kind == any_(declared))
+        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
         .subquery('per_span')
     )
     rows = session.execute(
@@ -118,10 +121,6 @@ def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts
     for row in rows:
         amounts[row.number][row.kind] = float(row.amount)
     return {number: spent for number, spent in amounts.items() if any(spent.values())}
-
-
-def weighted(amounts: Mapping[str, float], weights: Mapping[str, float]) -> float:
-    return sum(weights.get(kind, 0.0) * amount for kind, amount in amounts.items())
 
 
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
@@ -209,7 +208,7 @@ def draft_estimate(history: History, target: Likeness, first: bool) -> models.Re
     if len(like) < TOO_LITTLE_HISTORY:
         return estimate
     estimate.cost_p10, estimate.cost_p50, estimate.cost_p90 = deciles(
-        [weighted(history.amounts[record.number], history.weights.kinds) for record in like]
+        [weighted_cost(history.amounts[record.number], history.weights.kinds) for record in like]
     )
     for kind in sorted(history.weights.kinds):
         values = [history.amounts[record.number].get(kind, 0.0) for record in like]

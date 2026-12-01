@@ -1,7 +1,8 @@
 """Sum what sessions spent by kind, and the token counts each read carries beside the amounts.
 
-`cost_amounts` holds one row per reported moment and kind. A read sums each kind over the rows its
-scope reaches. The token kinds among them also go out as `tokens`, so a reader that decodes tokens
+`cost_moments` holds one row per reported moment, and `cost_amounts` one per moment and kind. A read
+narrows the moments to its scope by their session, span and time, and sums each kind over their
+amounts. The token kinds among them also go out as `tokens`, so a reader that decodes tokens
 reads the counts it read before amounts existed. A sum over no reported moment is None, never zero.
 """
 
@@ -19,6 +20,8 @@ from slate import models
 from slate import schemas
 
 AMOUNT_SUM = func.sum(models.CostAmount.amount).label('amount')
+# Joins a query on `cost_moments` to each moment's amounts.
+ITS_AMOUNTS = models.CostAmount.key == models.CostMoment.key
 
 
 def added(parts: Iterable[Mapping[str, float] | None]) -> dict[str, float] | None:
@@ -58,9 +61,10 @@ def amounts_by_span(session: Session, span_ids: Iterable[int]) -> dict[int, dict
     if not ids:
         return {}
     query = (
-        select(models.CostAmount.span_id, models.CostAmount.kind, AMOUNT_SUM)
-        .where(models.CostAmount.span_id.in_(ids))
-        .group_by(models.CostAmount.span_id, models.CostAmount.kind)
+        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.in_(ids))
+        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
     )
     by_span: dict[int, list] = defaultdict(list)
     for row in session.execute(query):

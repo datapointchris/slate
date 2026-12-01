@@ -45,6 +45,7 @@ from slate.models.worklog import WORKLOG_STEPS
 from slate.models.worklog import estimate_column
 from slate.models.worklog import with_worklog_claim
 from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_of
 from slate.services.cost_amounts import tokens_in
@@ -92,25 +93,25 @@ def overlapping(
 
 
 def in_worklog_spans(query: Select) -> Select:
-    """Join a query on `cost_amounts` to the worklog span each amount was spent in, leaving out amounts no worklog held."""
-    return query.join(models.WorklogSpan, models.CostAmount.span_id == models.WorklogSpan.id)
+    """Join a query on `cost_moments` to the worklog span each moment was spent in, leaving out moments no worklog held."""
+    return query.join(models.WorklogSpan, models.CostMoment.span_id == models.WorklogSpan.id)
 
 
-def counted_amounts(query: Select, worklog_ids: Sequence[int] | None, window: TimeWindow) -> Select:
-    """Narrow a query on `cost_amounts` to the amounts a total counts: in its worklogs' spans, and spent in its window."""
+def counted_moments(query: Select, worklog_ids: Sequence[int] | None, window: TimeWindow) -> Select:
+    """Narrow a query on `cost_moments` to the moments a total counts: in its worklogs' spans, and spent in its window."""
     if worklog_ids is not None:
         query = in_worklog_spans(query).where(models.WorklogSpan.worklog_id.in_(worklog_ids))
-    return apply_time_window(query, models.CostAmount.spent_ts, window, zone=None)
+    return apply_time_window(query, models.CostMoment.spent_ts, window, zone=None)
 
 
-def counted_amounts_with_worklog(query: Select, worklog_ids: Sequence[int] | None, window: TimeWindow) -> Select:
-    """Narrow a query on `cost_amounts` as `counted_amounts` does, outer-joined to the worklog that held each amount.
+def counted_moments_with_worklog(query: Select, worklog_ids: Sequence[int] | None, window: TimeWindow) -> Select:
+    """Narrow a query on `cost_moments` as `counted_moments` does, outer-joined to the worklog that held each moment.
 
-    An amount that no worklog held joins none, so its worklog's step reads null, as a worklog's naming no step does.
+    A moment that no worklog held joins none, so its worklog's step reads null, as a worklog's naming no step does.
     """
     if worklog_ids is None:
-        query = query.outerjoin(models.WorklogSpan, models.CostAmount.span_id == models.WorklogSpan.id)
-    return counted_amounts(query, worklog_ids, window).outerjoin(models.Worklog, models.WorklogSpan.worklog_id == models.Worklog.id)
+        query = query.outerjoin(models.WorklogSpan, models.CostMoment.span_id == models.WorklogSpan.id)
+    return counted_moments(query, worklog_ids, window).outerjoin(models.Worklog, models.WorklogSpan.worklog_id == models.Worklog.id)
 
 
 def session_counts(
@@ -127,8 +128,8 @@ def session_counts(
     if worklog_ids is not None:
         in_worklogs = in_worklogs.where(models.WorklogSpan.worklog_id.in_(worklog_ids))
     per_span = apply_time_window(
-        select(models.CostAmount.session_id, models.CostAmount.span_id).group_by(models.CostAmount.session_id, models.CostAmount.span_id),
-        models.CostAmount.spent_ts,
+        select(models.CostMoment.session_id, models.CostMoment.span_id).group_by(models.CostMoment.session_id, models.CostMoment.span_id),
+        models.CostMoment.spent_ts,
         window,
         zone=None,
     ).subquery('per_span')
@@ -191,22 +192,23 @@ class SpentGroup:
 
 
 def spent_groups(session: Session, worklog_ids: Sequence[int] | None, window: TimeWindow) -> list[SpentGroup]:
-    """The counted amounts by kind, and their moments, grouped by model, by whether no worklog held them, and by the holder's step.
-
-    A group's moments are its rows of the kind it holds most of. Every moment of one model reports
-    the same kinds, so that is each moment once, and counting distinct keys took eight times as long.
-    """
-    outside = models.CostAmount.span_id.is_(None).label('outside')
-    grouping = (models.CostAmount.model, outside, models.Worklog.step)
-    query = counted_amounts_with_worklog(
-        select(*grouping, models.CostAmount.kind, AMOUNT_SUM, func.count().label('rows')), worklog_ids, window
+    """The counted moments, and their amounts by kind, grouped by model, by whether no worklog held them, and by the holder's step."""
+    outside = models.CostMoment.span_id.is_(None).label('outside')
+    grouping = (models.CostMoment.model, outside, models.Worklog.step)
+    moments = counted_moments_with_worklog(
+        select(*grouping, func.count().label('moments')).select_from(models.CostMoment), worklog_ids, window
+    )
+    sums = counted_moments_with_worklog(
+        select(*grouping, models.CostAmount.kind, AMOUNT_SUM).select_from(models.CostMoment).join(models.CostAmount, ITS_AMOUNTS),
+        worklog_ids,
+        window,
     )
     by_group: dict[tuple, list[Row]] = defaultdict(list)
-    for row in session.execute(query.group_by(*grouping, models.CostAmount.kind)):
+    for row in session.execute(sums.group_by(*grouping, models.CostAmount.kind)):
         by_group[(row.model, row.outside, row.step)].append(row)
     return [
-        SpentGroup(model, held_by_none, step, max(row.rows for row in rows), amounts_of(rows))
-        for (model, held_by_none, step), rows in by_group.items()
+        SpentGroup(row.model, row.outside, row.step, row.moments, amounts_of(by_group[(row.model, row.outside, row.step)]))
+        for row in session.execute(moments.group_by(*grouping))
     ]
 
 

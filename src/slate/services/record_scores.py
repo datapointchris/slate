@@ -54,9 +54,9 @@ from slate.models.record import Kind
 from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import CostBasis
 from slate.schemas.record_scores import FactorName
+from slate.services.cost_amounts import weighted_cost
 from slate.services.estimates import latest_estimates
 from slate.services.estimates import reach_amounts
-from slate.services.estimates import weighted
 from slate.services.focus_standing import drawn_cost
 from slate.services.focus_standing import filled_shares
 from slate.services.focus_standing import pursuit_figures
@@ -332,7 +332,7 @@ def read_score_inputs(session: Session, now: dt.datetime, zone: str) -> ScoreInp
     weights = weights_in_force(session)
     records = scorable_records(session)
     estimates = latest_estimates(session, list(records))
-    spent = {number: weighted(amounts, weights.kinds) for number, amounts in reach_amounts(session, weights.kinds).items()}
+    spent = {number: weighted_cost(amounts, weights.kinds) for number, amounts in reach_amounts(session, weights.kinds).items()}
     medians, median_of_all = open_medians(records, estimates, weights)
     inputs = ScoreInputs(
         weights=weights,

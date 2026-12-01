@@ -9,9 +9,10 @@ output once for all of them.
   elapsed time. The last day of the focus in force ends at the read, so its window is the
   standing's own.
 - **One query reads every day's amounts.** Each window's and each day's bounds are breakpoints for
-  `CostByStretch`, which `GET /focus` reads through with its window's two bounds. So each
-  worklog's amounts in a window are the same numbers for both reads, and the figures agree to the
-  last bit.
+  `CostByStretch`, which `GET /focus` reads through with its window's two bounds. Where every
+  amount is a whole number, each worklog's amounts in a window are the same numbers for both
+  reads, and the figures agree to the last bit. A fractional kind such as hours can differ in the
+  last bits.
 - **Every day reads the pursuits as they stand now.** A day lists the pursuits active now and any
   other that drew cost in its window. Each record reaches the pursuits it reaches now. So an
   earlier day can differ from what `GET /focus` answered on that day.
@@ -32,6 +33,7 @@ from slate.api.exceptions import NotFoundException
 from slate.services.focus_standing import USAGE_WINDOW
 from slate.services.focus_standing import CostByStretch
 from slate.services.focus_standing import filled_shares
+from slate.services.focus_standing import focus_weights
 from slate.services.focus_standing import furthest_under_first
 from slate.services.focus_standing import listed
 from slate.services.focus_standing import pursuit_figures
@@ -42,7 +44,6 @@ from slate.services.focuses import focus_view
 from slate.services.focuses import held_until
 from slate.services.time_window import day_starts
 from slate.services.time_window import last_day_before
-from slate.services.weights import weights_in_force
 
 logger = structlog.get_logger()
 
@@ -95,7 +96,7 @@ def focus_usage_by_day(session: Session, now: dt.datetime, zone: str, focus_id: 
     now = now.astimezone(dt.UTC)
     stopped = now if focus is None else min(held_until(focus, zone), now)
     days = focus_days(None if focus is None else focus.started_ts.astimezone(dt.UTC), stopped, ZoneInfo(zone))
-    weights = weights_in_force(session)
+    weights = focus_weights(session)
     bounds = sorted({bound for day in days for bound in (day.window.since, day.spent_since, day.window.until)})
     spent = CostByStretch(session, bounds, weights.kinds)
     drawn = [(day, spent.drawn(day.window.since, day.window.until), spent.drawn(day.spent_since, day.window.until)) for day in days]
