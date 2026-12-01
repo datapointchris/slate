@@ -109,6 +109,11 @@ A new command takes a noun unless no one noun owns what it reads.
   id, set per transaction by `bind_actor`. `message_tokens` opts out, because
   its rows mirror a transcript, and each report that changes them is audited
   on `agent_sessions`.
+- **Write an opted-out table only beside an audited row.** `score_all` holds
+  one derivation of every score until the trail shows a commit, as
+  `services/trail_marks.py` reads it. When a write leaves no trail row, every
+  scored read keeps the scores from before it. `docs/weights.md` says what else
+  ends a derivation.
 - **Every committed title and summary is scored for hard-to-read sentences
   after the write**, by a session listener in
   `hard_to_read_sentence_checks/written_text.py`, so no write path calls it.
