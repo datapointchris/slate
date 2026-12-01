@@ -5,9 +5,12 @@ import datetime as dt
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
+from slate.database.base import Base
+from slate.models.record_change import RECORDED
 from slate.services.record_scores import HELD_FOR
 from slate.services.record_scores import SCORES
 from slate.services.record_scores import score_all
+from slate.services.trail_marks import UNRECORDED_WRITES
 
 LABEL = 'INSERT INTO issue_labels (slug, description) VALUES (:slug, :slug)'
 
@@ -41,3 +44,10 @@ def test_reads_share_one_derivation_until_any_write_commits(committed_api):
         session.execute(text(LABEL), {'slug': 'own'})
         assert score_all(session, now, 'UTC') is not held
     assert SCORES.held['UTC'].scores is held
+
+
+def test_every_opt_out_from_the_trail_says_why_no_held_score_goes_stale():
+    tables = Base.metadata.sorted_tables
+    opted_out = {table.name for table in tables if not table.info.get(RECORDED, True)}
+    opted_out |= {f'{table.name}.{column.name}' for table in tables for column in table.columns if not column.info.get(RECORDED, True)}
+    assert opted_out == set(UNRECORDED_WRITES), 'list each opt-out in UNRECORDED_WRITES with why its writes leave no held score stale'

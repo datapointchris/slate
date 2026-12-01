@@ -238,19 +238,19 @@ score it already answers.
 
 **The process derives every open record's score once and hands that derivation
 to each read until a write commits.** A derivation reads the reach of every
-record's work, the focus's usage window and each record's pursuits. With about
-4,500 issues and 400,000 message rows, that takes about a second. So
-`score_all` holds one derivation per zone, until one of these happens:
+record's work, the focus's usage window and each record's pursuits. Its cost
+grows with the records and message rows that slate holds. So `score_all` holds
+one derivation per zone, until one of these happens:
 
-- **A write commits.** Every write leaves a row in `audit_trail`. A table that
-  opts out is written only beside an audited row. `services/trail_marks.py`
-  marks the oldest transaction still running, and counts the trail rows at or
-  above it. The count grows even when the committing transaction drew an
-  earlier id than the last commit's.
+- **A write commits.** Every write leaves a row in `audit_trail`.
+  `services/trail_marks.py` marks the oldest transaction still running, and
+  counts the trail rows at or above it. The count grows even when the
+  committing transaction drew an earlier id than the last commit's. Its
+  `UNRECORDED_WRITES` lists each table that opts out of the trail, with why a
+  write to it leaves no held score stale.
 - **The day changes in the reader's zone.** The day can change the focus in
   force.
-- **A minute passes.** A score drifts with its age and its usage window. The
-  age factor moves by under 1.5e-4 a minute.
+- **`HELD_FOR` passes.** A score drifts with its age and its usage window.
 
 A transaction that has written reads its own rows, so it derives on its own and
 holds nothing. Readers that miss together wait on one derivation. So a burst of

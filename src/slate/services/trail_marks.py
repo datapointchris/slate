@@ -1,9 +1,9 @@
 """Where the audit trail stood when a value was derived, so a later read can tell whether any write has committed since.
 
-Every write to a slate table leaves a row in `audit_trail` in its own transaction. A table that opts
-out is written only beside an audited row: a session's `message_tokens` beside its
-`agent_sessions` row, and a record's estimates beside the record or the upkeep pass. So the trail
-rows that a transaction sees stand for the committed state of every table.
+Every write to a slate table leaves a row in `audit_trail` in its own transaction. Each table or
+column that opts out with `RECORDED: False` is in `UNRECORDED_WRITES`, beside why a write to it
+leaves no held score stale. So the trail rows that a transaction sees stand for the committed state
+that a score reads.
 
 A mark holds the watermark `pg_snapshot_xmin(pg_current_snapshot())`, the oldest transaction still
 running, and how many trail rows at or above it were visible. Every transaction below the
@@ -11,7 +11,7 @@ watermark has ended, so no row below it appears later. Each later commit adds ro
 so the count only grows, and an equal count says that nothing has committed since. The trail's
 largest `id` would miss a transaction that drew its `id` early and committed late, which is why
 `change_feed` orders by `xact_id` too. The count covers only rows written since the oldest running
-transaction began, which the `(xact_id, id)` index reads in a fraction of a millisecond.
+transaction began, so it scans a short range of the `(xact_id, id)` index.
 
 A transaction that has written sees its own uncommitted rows, so its count says nothing about
 what has committed.
@@ -32,6 +32,19 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate.services.change_feed import as_xid8
 from slate.services.change_feed import watermark
+
+# Each table, or `table.column`, that opts out of the trail, and why a write to it leaves no held score stale.
+# A test fails while the models declare an opt-out missing here.
+UNRECORDED_WRITES = {
+    'audit_trail': 'it is the trail',
+    'audit_trail_tables': 'no score reads it',
+    'feed_epochs': 'no score reads it',
+    'message_tokens': "it is written beside its session's audited usage_reported_ts",
+    'record_estimates': 'it is written in the transaction that inserts its record',
+    'record_estimate_kinds': 'it is written in the transaction that inserts its record',
+    'upkeep_findings': 'no score reads it',
+    'upkeep_passes.lease_until_ts': 'no score reads it',
+}
 
 
 @dataclass(frozen=True)
