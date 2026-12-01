@@ -99,6 +99,7 @@ class WriteEffectCode(enum.StrEnum):
     REFS_MOVED = 'refs_moved'
     TAGS_MOVED = 'tags_moved'
     PURSUITS_MOVED = 'pursuits_moved'
+    STEP_OUTCOMES_MOVED = 'step_outcomes_moved'
     REDIRECT_RETARGETED = 'redirect_retargeted'
     RECORD_REDIRECTED = 'record_redirected'
     PIN_DROPPED = 'pin_dropped'

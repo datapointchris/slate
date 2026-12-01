@@ -32,6 +32,7 @@ from sqlalchemy import insert
 from sqlalchemy import select
 from sqlalchemy import update
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import aliased
 
 from slate import models
 from slate.api.exceptions import with_article
@@ -68,6 +69,7 @@ CARRIED_BY_FOLD = {
     models.RecordRedirect.__tablename__: 'retargeted at the target',
     models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
     models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
+    models.StepOutcome.__tablename__: "moved, its counts added to the target's where it holds the step, as the step's worklogs move",
 }
 
 
@@ -105,6 +107,7 @@ class FoldedRows:
     tags: int = 0
     pursuits: int = 0
     pursuits_dropped: list[PursuitSummary] = field(default_factory=list)
+    step_outcomes: list[str] = field(default_factory=list)
     redirects_retargeted: list[int] = field(default_factory=list)
     pinned: bool = False
     benefit_carried: bool = False
@@ -242,6 +245,7 @@ def fold_rows_into(
 
     folded.refs = union_into(session, models.RecordRef, models.RecordRef.ref, idea, target)
     folded.tags = union_into(session, models.RecordTag, models.RecordTag.tag_id, idea, target)
+    folded.step_outcomes = carry_step_outcomes(session, idea, target)
     target_kind = session.scalar(select(models.Record.kind).where(models.Record.number == target))
     if target_kind in HOLD_PURSUITS:
         folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
@@ -296,6 +300,29 @@ def carry_benefit(session: Session, idea: int, target: int) -> bool:
     return bool(returned(session, carried.returning(models.Record.number)))
 
 
+def carry_step_outcomes(session: Session, idea: int, target: int) -> list[str]:
+    """Move each step outcome to the target, adding its counts to the target's where it holds the step, and answer the steps moved."""
+    outcome = models.StepOutcome
+    folded = aliased(outcome)
+    steps = sorted(session.scalars(select(outcome.step).where(outcome.initiative_number == idea)))
+    if not steps:
+        return []
+    run(
+        session,
+        update(outcome)
+        .where(outcome.initiative_number == target, folded.initiative_number == idea, folded.step == outcome.step)
+        .values(
+            accepted=outcome.accepted + folded.accepted,
+            changed=outcome.changed + folded.changed,
+            rejected=outcome.rejected + folded.rejected,
+        ),
+    )
+    held = select(outcome.step).where(outcome.initiative_number == target)
+    run(session, update(outcome).where(outcome.initiative_number == idea, outcome.step.not_in(held)).values(initiative_number=target))
+    run(session, delete(outcome).where(outcome.initiative_number == idea))
+    return steps
+
+
 def union_into(
     session: Session, model: type[models.RecordRef | models.RecordTag | models.RecordPursuit], key, idea: int, target: int
 ) -> int:
@@ -339,6 +366,12 @@ def name_folded_rows(folded: FoldedRows, effects: WriteEffects) -> None:
     for code, count, noun in links:
         if count:
             effects.did(code, f'Moved {counted(count, noun)} to #{target} that it did not already carry.', target)
+    if folded.step_outcomes:
+        effects.did(
+            WriteEffectCode.STEP_OUTCOMES_MOVED,
+            f"Moved the outcome of {', '.join(folded.step_outcomes)} to #{target}, adding to any it held, as the steps' worklogs moved.",
+            target,
+        )
     for number in folded.redirects_retargeted:
         effects.did(WriteEffectCode.REDIRECT_RETARGETED, f'#{number} now leads to #{target}, as #{idea} does.', target)
     effects.did(WriteEffectCode.RECORD_REDIRECTED, f'#{idea} now leads to #{target}.', target)

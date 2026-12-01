@@ -126,8 +126,9 @@ func NewRootCommand() *cobra.Command {
 			"`slate issues edit` by changing the last word. These take no noun:\n" +
 			"`slate next` is the order to take the work in, `slate show <number>`\n" +
 			"and `slate search <words>` read every kind, `slate totals` sums the work\n" +
-			"over any record, worklog, repo or window, and `slate tui` opens a live board\n" +
-			"with a tab per view.\n" +
+			"over any record, worklog, repo or window, `slate forecast` dates when each\n" +
+			"lane's open work finishes, and `slate tui` opens a live board with a tab\n" +
+			"per view.\n" +
 			"\n" +
 			"Ideas, initiatives, issues and pursuits share one number sequence, so a\n" +
 			"number names one record whatever its kind. A worklog is named under its\n" +
@@ -194,6 +195,7 @@ func NewRootCommand() *cobra.Command {
 		withAPIFlag(newShowCommand()),
 		withAPIFlag(newSearchCommand()),
 		withAPIFlag(newTotalsCommand()),
+		withAPIFlag(newForecastCommand()),
 		tui,
 	)...)
 	root.AddCommand(inGroup(groupPlanning,

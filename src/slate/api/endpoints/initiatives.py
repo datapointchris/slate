@@ -24,10 +24,13 @@ from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
 from slate.api.time_window import TimeWindowQuery
+from slate.config import Settings
+from slate.config import get_settings
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.record import Kind
 from slate.models.record_change import STAMP
 from slate.models.upkeep_pass import PASS_STAMP
+from slate.models.worklog import ReviewedStep
 from slate.services.claims import end_with_record
 from slate.services.idea_folds import name_folded_rows
 from slate.services.initiative_board import initiative_board
@@ -64,6 +67,9 @@ from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.row_limit import RowLimit
 from slate.services.row_limit import apply_row_limit
+from slate.services.step_recommendations import initiative_step_recommendations
+from slate.services.step_recommendations import outcome_view
+from slate.services.step_recommendations import record_step_outcome
 from slate.services.steps_not_planned import set_steps_not_planned
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffects
@@ -73,6 +79,7 @@ logger = structlog.get_logger()
 router = APIRouter()
 
 InitiativeSort = Literal['score', 'open', 'newest']
+SlateSettings = Annotated[Settings, Depends(get_settings)]
 
 InitiativeStatusQuery = Annotated[
     str,
@@ -235,6 +242,31 @@ def read_progress(
         active = select(models.Initiative).where(models.Initiative.status == 'active').order_by(*work_order())
         initiatives = list(session.scalars(apply_row_limit(active, limit)).all())
     return initiatives_progress(session, initiatives, zone, window)
+
+
+@router.get('/{id:path}/steps', response_model=schemas.InitiativeStepRecommendations, status_code=status.HTTP_200_OK)
+def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings):
+    """Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides."""
+    return initiative_step_recommendations(session, initiative, settings.steps.rule)
+
+
+@router.put('/{id:path}/steps/{step}/outcome', response_model=schemas.StepOutcomeWritten, status_code=status.HTTP_200_OK)
+def write_step_outcome(
+    initiative: InitiativeFromPath,
+    step: ReviewedStep,
+    request: schemas.StepOutcomeWrite,
+    session: DbSession,
+    caller: CurrentCaller,
+    effects: Effects,
+):
+    """Record how many of the step's review points were accepted, changed and rejected. A later write replaces them.
+
+    `build` records none, because a pull request's review judges each of the build's issues.
+    """
+    outcome = record_step_outcome(session, initiative, step, request, caller_actor(caller))
+    session.commit()
+    session.refresh(outcome)
+    return effects.answer(schemas.StepOutcomeWritten, outcome=outcome_view(outcome))
 
 
 @router.get('/{id:path}', response_model=schemas.InitiativeDetail, status_code=status.HTTP_200_OK)

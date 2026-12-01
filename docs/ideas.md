@@ -169,6 +169,7 @@ kind's routes answer. Its side effects name each move:
 | `claims_moved`, `comments_moved`, `checks_moved` | the count of each that moved, and the waits on the claims |
 | `document_moved` | each document, with its new address and why it was renamed |
 | `refs_moved`, `tags_moved`, `pursuits_moved` | the count of each the record did not already carry |
+| `step_outcomes_moved` | only when an initiative folds: each step it recorded an outcome for. The counts add to the record's own outcome for that step |
 | `redirect_retargeted` | a number that led to the idea now leads to the record |
 | `record_redirected` | the idea's number now leads to the record |
 

@@ -86,6 +86,20 @@
     "design",
     "retro"
   ],
+  "initiative_reviewed_steps": [
+    "shape",
+    "design",
+    "preflight",
+    "retro"
+  ],
+  "forecast_lanes": [
+    "initiative",
+    "free"
+  ],
+  "forecast_groupings": [
+    "initiative",
+    "pursuit"
+  ],
   "pursuit_statuses": [
     "active",
     "someday",

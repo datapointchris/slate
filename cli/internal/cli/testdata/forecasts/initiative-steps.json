@@ -1,0 +1,101 @@
+{
+  "number": 24,
+  "title": "Asked",
+  "unit": "units",
+  "issues": 0,
+  "repos": 0,
+  "bandit": "majority_thompson_arm_over_nearest_outcomes",
+  "rule": {
+    "statement": null
+  },
+  "rule_decides": true,
+  "steps": [
+    {
+      "step": "shape",
+      "recommendation": null,
+      "note": "no catch recorded: the rule decides",
+      "expected_catch": null,
+      "expected_cost": null,
+      "catch_per_cost": null,
+      "baseline_catch_per_cost": 0.02,
+      "probability_run_beats_baseline": null,
+      "history": {
+        "outcomes": 0,
+        "like_numbers": [],
+        "caught": 0,
+        "cost": 0.0
+      },
+      "planned": true,
+      "outcome": null,
+      "cost": null
+    },
+    {
+      "step": "design",
+      "recommendation": null,
+      "note": "too little history: 1 design outcome like it, so the rule decides",
+      "expected_catch": null,
+      "expected_cost": null,
+      "catch_per_cost": null,
+      "baseline_catch_per_cost": 0.02,
+      "probability_run_beats_baseline": null,
+      "history": {
+        "outcomes": 1,
+        "like_numbers": [
+          25
+        ],
+        "caught": 2,
+        "cost": 100.0
+      },
+      "planned": true,
+      "outcome": {
+        "initiative_number": 24,
+        "step": "design",
+        "accepted": 5,
+        "changed": 3,
+        "rejected": 9,
+        "caught": 8,
+        "recorded_ts": "2026-12-01T20:51:02.053940Z",
+        "recorded_by": "test-person"
+      },
+      "cost": 100.0
+    },
+    {
+      "step": "preflight",
+      "recommendation": null,
+      "note": "no catch recorded: the rule decides",
+      "expected_catch": null,
+      "expected_cost": null,
+      "catch_per_cost": null,
+      "baseline_catch_per_cost": 0.02,
+      "probability_run_beats_baseline": null,
+      "history": {
+        "outcomes": 0,
+        "like_numbers": [],
+        "caught": 0,
+        "cost": 0.0
+      },
+      "planned": true,
+      "outcome": null,
+      "cost": null
+    },
+    {
+      "step": "retro",
+      "recommendation": null,
+      "note": "no catch recorded: the rule decides",
+      "expected_catch": null,
+      "expected_cost": null,
+      "catch_per_cost": null,
+      "baseline_catch_per_cost": 0.02,
+      "probability_run_beats_baseline": null,
+      "history": {
+        "outcomes": 0,
+        "like_numbers": [],
+        "caught": 0,
+        "cost": 0.0
+      },
+      "planned": true,
+      "outcome": null,
+      "cost": null
+    }
+  ]
+}

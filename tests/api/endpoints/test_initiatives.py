@@ -9,6 +9,7 @@ from sqlalchemy import update
 from slate import models
 from slate import schemas
 from slate.services.initiatives import ROUTED_NAMES
+from slate.services.initiatives import ROUTED_SUFFIXES
 from tests.session_database import insert_test_data_transactional
 from tests.util import check_step
 from tests.util import place_scores
@@ -328,9 +329,9 @@ def test_the_burnup_counts_an_issue_moved_in_from_its_move_and_a_canceled_one_ou
     assert dt.datetime.fromisoformat(steps[-1]['ts']) > now
 
 
-@pytest.mark.parametrize('routed', sorted(ROUTED_NAMES))
+@pytest.mark.parametrize('routed', [*sorted(ROUTED_NAMES), *(f'release{suffix}' for suffix in ROUTED_SUFFIXES)])
 def test_an_initiative_cannot_take_the_name_of_a_route(client, routed):
-    """Each path under `/initiatives` is reached before an initiative named for it could be read by name."""
+    """Each path under `/initiatives`, and each name ending in a routed suffix such as `release/steps`, reaches a route before the name."""
     assert ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': routed}), status.HTTP_422_UNPROCESSABLE_CONTENT)
     assert ok(client.patch(f'{INITIATIVES}/Ship the issue tracker', json={'name': routed}), status.HTTP_422_UNPROCESSABLE_CONTENT)
 

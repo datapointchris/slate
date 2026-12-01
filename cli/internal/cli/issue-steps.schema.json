@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:issue-steps:v1",
+  "$defs": {
+    "DepthHistory": {
+      "description": "The completed issues nearest this one that were taken at one depth, and what they cost.",
+      "properties": {
+        "depth": {
+          "enum": [
+            "one_shot",
+            "plan",
+            "design"
+          ],
+          "title": "Depth",
+          "type": "string"
+        },
+        "issues": {
+          "title": "Issues",
+          "type": "integer"
+        },
+        "like_numbers": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Like Numbers",
+          "type": "array"
+        },
+        "cost_p50": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The median cost of those with a recorded cost",
+          "title": "Cost P50"
+        }
+      },
+      "required": [
+        "depth",
+        "issues",
+        "like_numbers",
+        "cost_p50"
+      ],
+      "title": "DepthHistory",
+      "type": "object"
+    },
+    "RuleInForce": {
+      "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.",
+      "properties": {
+        "statement": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null where the deployment names no rule",
+          "title": "Statement"
+        }
+      },
+      "required": [
+        "statement"
+      ],
+      "title": "RuleInForce",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "number": {
+      "title": "Number",
+      "type": "integer"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "depth": {
+      "description": "Read from the documents it holds: a design, a plan, or neither for one shot",
+      "enum": [
+        "one_shot",
+        "plan",
+        "design"
+      ],
+      "title": "Depth",
+      "type": "string"
+    },
+    "documents": {
+      "description": "The names of the documents it holds",
+      "items": {
+        "type": "string"
+      },
+      "title": "Documents",
+      "type": "array"
+    },
+    "recommendation": {
+      "anyOf": [
+        {
+          "enum": [
+            "one_shot",
+            "plan",
+            "design"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Null while no catch is recorded for an issue",
+      "title": "Recommendation"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    },
+    "history": {
+      "items": {
+        "$ref": "#/$defs/DepthHistory"
+      },
+      "title": "History",
+      "type": "array"
+    },
+    "rule": {
+      "$ref": "#/$defs/RuleInForce"
+    },
+    "rule_decides": {
+      "title": "Rule Decides",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "status",
+    "depth",
+    "documents",
+    "recommendation",
+    "note",
+    "unit",
+    "history",
+    "rule",
+    "rule_decides"
+  ],
+  "title": "IssueSteps",
+  "type": "object"
+}

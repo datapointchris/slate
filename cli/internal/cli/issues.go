@@ -93,6 +93,7 @@ func newIssuesCommand() *cobra.Command {
 	add(issueGroupRead,
 		newIssuesListCommand(),
 		goclikit.WithRecoveryHints(newIssuesShowCommand(), issueHints...),
+		goclikit.WithRecoveryHints(newIssuesStepsCommand(), issueHints...),
 	)
 	add(issueGroupFile,
 		goclikit.WithRecoveryHints(newIssuesCreateCommand(), joinedHints(issueHints, initiativeHints)...),

@@ -140,7 +140,7 @@ def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt
     """Recreate the folded initiative, move back each issue and document still in the target, and drop the redirect.
 
     Answers what it left, in words: each issue or document that moved again since, and the rows that
-    stay with the target, which are worklogs, claims, comments, checks, refs, tags and pursuits.
+    stay with the target, which are worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes.
     """
     left: list[str] = []
     if session.scalar(select(models.Record.number).where(models.Record.number == fold.number)) is not None:
@@ -173,7 +173,8 @@ def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt
             .where(models.DocumentRedirect.record_number == fold.number)
             .execution_options(synchronize_session=False)
         )
-    left.append(f"worklogs, claims, comments, checks, refs, tags and pursuits stay on #{fold.into_number}, since #{fold.number}'s fold")
+    kept = 'worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes'
+    left.append(f"{kept} stay on #{fold.into_number}, since #{fold.number}'s fold")
     fold.undone_ts, fold.undone_by = now, actor
     session.expire_all()
     return left

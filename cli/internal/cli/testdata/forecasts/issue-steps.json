@@ -1,0 +1,34 @@
+{
+  "number": 27,
+  "title": "Taken in one shot",
+  "status": "open",
+  "depth": "one_shot",
+  "documents": [],
+  "recommendation": null,
+  "note": "no catch recorded for an issue's depth: the rule decides",
+  "unit": "units",
+  "history": [
+    {
+      "depth": "design",
+      "issues": 0,
+      "like_numbers": [],
+      "cost_p50": null
+    },
+    {
+      "depth": "plan",
+      "issues": 0,
+      "like_numbers": [],
+      "cost_p50": null
+    },
+    {
+      "depth": "one_shot",
+      "issues": 0,
+      "like_numbers": [],
+      "cost_p50": null
+    }
+  ],
+  "rule": {
+    "statement": null
+  },
+  "rule_decides": true
+}

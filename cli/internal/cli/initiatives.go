@@ -51,6 +51,7 @@ func newInitiativesCommand() *cobra.Command {
 		newInitiativesShowCommand(),
 		newInitiativesProgressCommand(),
 		newInitiativesBoardCommand(),
+		newInitiativesStepsCommand(),
 	)...)
 	cmd.AddCommand(inGroup(groupChanging,
 		newInitiativesCreateCommand(),
@@ -65,6 +66,7 @@ func newInitiativesCommand() *cobra.Command {
 		newInitiativesFoldCommand(),
 		newInitiativesPinCommand(),
 		newInitiativesUnpinCommand(),
+		newInitiativesStepOutcomeCommand(),
 		newInitiativesDeleteCommand(),
 	)...)
 	return cmd

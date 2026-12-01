@@ -20,8 +20,11 @@ from slate.models.pursuit import PURSUIT_STATUSES
 from slate.models.record import PRIORITIES
 from slate.models.record import Kind
 from slate.models.worklog import OPTIONAL_STEPS
+from slate.models.worklog import REVIEWED_STEPS
 from slate.models.worklog import WORKLOG_LINK_KINDS
 from slate.models.worklog import WORKLOG_STEPS
+from slate.schemas.forecasts import ForecastGrouping
+from slate.schemas.forecasts import Lane
 from slate.schemas.idea import FIELDS_OF_KIND
 from slate.schemas.idea import IDEA_ENDINGS
 from slate.schemas.idea import SHARED_FIELDS
@@ -58,6 +61,9 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'initiative_sorts': list(get_args(InitiativeSort)),
         'initiative_statuses_closed': TERMINAL_INITIATIVE_STATUSES,
         'initiative_optional_steps': OPTIONAL_STEPS,
+        'initiative_reviewed_steps': list(REVIEWED_STEPS),
+        'forecast_lanes': list(get_args(Lane)),
+        'forecast_groupings': list(get_args(ForecastGrouping)),
         'pursuit_statuses': [*PURSUIT_STATUSES, initiatives.ALL_STATUSES],
         'record_kinds': [kind.value for kind in Kind],
         'document_kinds': DOCUMENT_KINDS,

@@ -1,0 +1,38 @@
+"""When each lane's open work finishes.
+
+No one noun owns this read. It walks every slot of the order, initiatives and free issues alike,
+so it sits at its own path rather than under `/initiatives` or `/issues`.
+"""
+
+import datetime as dt
+from typing import Annotated
+
+from fastapi import APIRouter
+from fastapi import Query
+from fastapi import status
+
+from slate import schemas
+from slate.api.callers import DbSession
+from slate.api.request_zone import RequestZone
+from slate.schemas.forecasts import ForecastGrouping
+from slate.schemas.forecasts import Lane
+from slate.services.forecasts import LANES
+from slate.services.forecasts import forecast
+
+router = APIRouter()
+
+
+@router.get('', response_model=schemas.Forecast, status_code=status.HTTP_200_OK)
+def read_forecast(
+    session: DbSession,
+    zone: RequestZone,
+    lane: Annotated[Lane | None, Query(description='One lane; both where none is named')] = None,
+    by: Annotated[ForecastGrouping | None, Query(description='Group the slots by initiative or by pursuit')] = None,
+) -> schemas.Forecast:
+    """Each lane's p50 and p85 finish for every slot in the order, from a Monte Carlo over the cost it closed each week.
+
+    A lane whose arrivals outrun its closes gets no dates, and neither does one with under four
+    whole weeks of closes. `by` groups the same slots, and `by=initiative` adds each initiative's
+    cost closed each week and a completed one's days from its first worklog to its completion.
+    """
+    return forecast(session, dt.datetime.now(dt.UTC), zone, (lane,) if lane is not None else LANES, by)

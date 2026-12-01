@@ -1,4 +1,4 @@
-"""The JSON Schemas the CLI commits for a weights file and for `slate weights show --json`, generated from the API's models.
+"""The JSON Schemas the CLI commits for a weights file and for each `--json` that prints an API answer whole, generated from its model.
 
 `slate weights schema` prints the first, so a deployment's CI checks a file against what the API
 accepts. The CLI's suite validates `weights show --json` against the second. A stale file is
@@ -17,10 +17,13 @@ CLI_SCHEMAS = Path(__file__).parents[2] / 'cli' / 'internal' / 'cli'
 GENERATED: dict[str, tuple[str, type[BaseModel], Literal['validation', 'serialization']]] = {
     'weights.schema.json': ('urn:slate:weights:file:v1', schemas.WeightsFile, 'validation'),
     'weights-show.schema.json': ('urn:slate:weights:show:v1', schemas.WeightsInForce, 'serialization'),
+    'forecast.schema.json': ('urn:slate:forecast:v1', schemas.Forecast, 'serialization'),
+    'initiative-steps.schema.json': ('urn:slate:initiative-steps:v1', schemas.InitiativeStepRecommendations, 'serialization'),
+    'issue-steps.schema.json': ('urn:slate:issue-steps:v1', schemas.IssueSteps, 'serialization'),
 }
 
 
-def test_the_cli_commits_the_weights_schemas_the_api_models_generate():
+def test_the_cli_commits_the_schemas_the_api_models_generate():
     stale = []
     for name, (identifier, model, mode) in GENERATED.items():
         schema = {'$schema': 'https://json-schema.org/draft/2020-12/schema', '$id': identifier, **model.model_json_schema(mode=mode)}

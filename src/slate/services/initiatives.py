@@ -89,6 +89,9 @@ def listed_initiatives(query: Select, initiative_status: str, session: Session) 
 
 # Each is a literal path under /initiatives, which routing reaches before an initiative named for it.
 ROUTED_NAMES = frozenset({'progress', 'board', 'board/text'})
+# Each ends a route under /initiatives/{id} whose method the bare /initiatives/{id} also answers, so a
+# name ending in one reaches that route: GET .../steps rather than the read, DELETE .../pin rather than the delete.
+ROUTED_SUFFIXES = ('/steps', '/pin')
 
 
 def refuse_routed_name(name: str) -> None:
@@ -97,6 +100,11 @@ def refuse_routed_name(name: str) -> None:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=f'{name!r} is the path GET /initiatives/{name} reads, so it cannot name an initiative. Name it in other words.',
+        )
+    if suffix := next((suffix for suffix in ROUTED_SUFFIXES if name.endswith(suffix)), None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f'{name!r} ends in {suffix!r}, which routes /initiatives/{name} to another read or write. Name it in other words.',
         )
 
 
