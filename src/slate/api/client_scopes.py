@@ -21,8 +21,9 @@ WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Every read of a record of any kind, of who holds which, of the documents, comments and checks
     # on it, of the change feed and the upkeep passes over it, of the order records come due for a
-    # check, of the work's totals, of the focus and each pursuit's standing against it, of the
-    # weights in force and those applied before, and of the values each flag accepts. An issue in a
+    # check, of the work's totals, of each lane's forecast and each step's recommendation, of the
+    # focus and each pursuit's standing against it, of the weights in force and those applied
+    # before, and of the values each flag accepts. An issue in a
     # series often has no description of its own, so a reader judging it needs its initiative's.
     'slate.records.read': frozenset(
         {
@@ -45,15 +46,18 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/focus'),
             ('GET', f'{API_PREFIX}/focus/history'),
             ('GET', f'{API_PREFIX}/focus/usage'),
+            ('GET', f'{API_PREFIX}/forecasts'),
             ('GET', f'{API_PREFIX}/ideas'),
             ('GET', f'{API_PREFIX}/ideas/{{id}}'),
             ('GET', f'{API_PREFIX}/initiatives'),
             ('GET', f'{API_PREFIX}/initiatives/{{id:path}}'),
+            ('GET', f'{API_PREFIX}/initiatives/{{id:path}}/steps'),
             ('GET', f'{API_PREFIX}/initiatives/board'),
             ('GET', f'{API_PREFIX}/initiatives/board/text'),
             ('GET', f'{API_PREFIX}/initiatives/progress'),
             ('GET', f'{API_PREFIX}/issues'),
             ('GET', f'{API_PREFIX}/issues/{{id}}'),
+            ('GET', f'{API_PREFIX}/issues/{{id}}/steps'),
             ('GET', f'{API_PREFIX}/queue'),
             ('GET', f'{API_PREFIX}/queue/board'),
             ('GET', f'{API_PREFIX}/repos/board'),

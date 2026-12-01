@@ -80,6 +80,20 @@ class CheckSettings:
         self.days: int = int(os.environ.get('SLATE_CHECK_DAYS') or 30)
 
 
+# What decides which steps run where a deployment names no rule of its own.
+DEFAULT_STEP_RULE = 'Each initiative runs every step it plans'
+
+
+class StepSettings:
+    """The rule a deployment runs its initiatives' steps by, which every step recommendation prints beside itself.
+
+    A recommendation drawn from history changes nothing, so the reader sees which of the two decides.
+    """
+
+    def __init__(self) -> None:
+        self.rule: str = (os.environ.get('SLATE_STEP_RULE') or '').strip() or DEFAULT_STEP_RULE
+
+
 class HardToReadSentencesSettings:
     """Where the API sends each title and summary it writes, to be scored for hard-to-read sentences.
 
@@ -109,6 +123,7 @@ class Settings:
         self.oidc = OIDCSettings()
         self.postgres = PostgresSettings()
         self.checks = CheckSettings()
+        self.steps = StepSettings()
         self.hard_to_read_sentences = HardToReadSentencesSettings()
         self.report_inbox = ReportInboxSettings()
 

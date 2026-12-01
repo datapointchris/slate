@@ -27,6 +27,8 @@ from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
 from slate.api.time_window import TimeWindowQuery
+from slate.config import Settings
+from slate.config import get_settings
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.record import Kind
@@ -68,6 +70,7 @@ from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.row_limit import RowLimit
+from slate.services.step_recommendations import issue_steps
 from slate.services.time_window import apply_time_window
 from slate.services.vocabulary import validate_lookup
 from slate.services.wait_cycles import read_wait_graph
@@ -496,6 +499,12 @@ def delete(issue: IssueFromPath, session: DbSession, caller: CurrentCaller, effe
     session.commit()
     logger.info('issue_deleted', number=deleted.number)
     return effects.answer(schemas.RecordDeleted, deleted=deleted)
+
+
+@router.get('/{id}/steps', response_model=schemas.IssueSteps, status_code=status.HTTP_200_OK)
+def read_steps(issue: IssueFromPath, session: DbSession, settings: Annotated[Settings, Depends(get_settings)]):
+    """This issue's planning depth, read from its documents, and what like issues cost at each depth, beside the rule that decides."""
+    return issue_steps(session, issue, settings.steps.rule)
 
 
 @router.post('/{id}/rank', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)

@@ -1,0 +1,467 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:forecast:v1",
+  "$defs": {
+    "ForecastGroup": {
+      "description": "The slots of one initiative or pursuit, finishing when the last of them does.",
+      "properties": {
+        "number": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The initiative or pursuit; null for the slots in none",
+          "title": "Number"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Title"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The initiative's or pursuit's status",
+          "title": "Status"
+        },
+        "slots": {
+          "description": "The group's slots, in the order",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Slots",
+          "type": "array"
+        },
+        "p50_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its last slot's p50 date; null where any slot has none",
+          "title": "P50 Date"
+        },
+        "p85_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P85 Date"
+        },
+        "closed_by_week": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/WeekClosed"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An initiative's cost closed each week of the window; null for a pursuit",
+          "title": "Closed By Week"
+        },
+        "closed_per_week": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Closed Per Week"
+        },
+        "days_to_complete": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A completed initiative's days from its first worklog to its completion; null while open",
+          "title": "Days To Complete"
+        }
+      },
+      "required": [
+        "number",
+        "title",
+        "status",
+        "slots",
+        "p50_date",
+        "p85_date",
+        "closed_by_week",
+        "closed_per_week",
+        "days_to_complete"
+      ],
+      "title": "ForecastGroup",
+      "type": "object"
+    },
+    "LaneForecast": {
+      "description": "One lane: its history's rates, whether it can finish, and each slot's finish.",
+      "properties": {
+        "lane": {
+          "enum": [
+            "initiative",
+            "free"
+          ],
+          "title": "Lane",
+          "type": "string"
+        },
+        "weeks_of_closes": {
+          "description": "Whole weeks since the lane first closed work with a recorded cost, at most the window",
+          "title": "Weeks Of Closes",
+          "type": "integer"
+        },
+        "too_little_history": {
+          "title": "Too Little History",
+          "type": "boolean"
+        },
+        "closed_per_week": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The mean cost closed a week; null with too little history",
+          "title": "Closed Per Week"
+        },
+        "arriving_per_week": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Arriving Per Week"
+        },
+        "no_finish": {
+          "description": "Arrivals outrun closes, so no slot gets a date",
+          "title": "No Finish",
+          "type": "boolean"
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why no slot has a date, as the CLI prints it; null where they have one",
+          "title": "Note"
+        },
+        "weeks": {
+          "items": {
+            "$ref": "#/$defs/WeekOfFlow"
+          },
+          "title": "Weeks",
+          "type": "array"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/SlotForecast"
+          },
+          "title": "Slots",
+          "type": "array"
+        }
+      },
+      "required": [
+        "lane",
+        "weeks_of_closes",
+        "too_little_history",
+        "closed_per_week",
+        "arriving_per_week",
+        "no_finish",
+        "note",
+        "weeks",
+        "slots"
+      ],
+      "title": "LaneForecast",
+      "type": "object"
+    },
+    "SlotForecast": {
+      "description": "One slot of a lane, in the order, with what it and the slots ahead of it have left to cost.",
+      "properties": {
+        "position": {
+          "description": "1 for the slot taken first",
+          "title": "Position",
+          "type": "integer"
+        },
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "kind": {
+          "enum": [
+            "initiative",
+            "issue"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "cost_left": {
+          "title": "Cost Left",
+          "type": "number"
+        },
+        "cost_basis": {
+          "enum": [
+            "estimate",
+            "median_of_open",
+            "median_of_all_open",
+            "no_estimate",
+            "past_median",
+            "initiative_estimate"
+          ],
+          "title": "Cost Basis",
+          "type": "string"
+        },
+        "cost_ahead": {
+          "description": "What every slot ahead of it in the lane has left",
+          "title": "Cost Ahead",
+          "type": "number"
+        },
+        "p50_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Weeks until half the runs finish it; null past the horizon or with no forecast",
+          "title": "P50 Weeks"
+        },
+        "p85_weeks": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P85 Weeks"
+        },
+        "p50_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P50 Date"
+        },
+        "p85_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "P85 Date"
+        },
+        "initiative": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "An issue's initiative; an initiative's slot names itself",
+          "title": "Initiative"
+        },
+        "pursuits": {
+          "items": {
+            "type": "integer"
+          },
+          "title": "Pursuits",
+          "type": "array"
+        }
+      },
+      "required": [
+        "position",
+        "number",
+        "kind",
+        "title",
+        "cost_left",
+        "cost_basis",
+        "cost_ahead",
+        "p50_weeks",
+        "p85_weeks",
+        "p50_date",
+        "p85_date",
+        "initiative",
+        "pursuits"
+      ],
+      "title": "SlotForecast",
+      "type": "object"
+    },
+    "WeekClosed": {
+      "properties": {
+        "week_start": {
+          "format": "date",
+          "title": "Week Start",
+          "type": "string"
+        },
+        "closed": {
+          "title": "Closed",
+          "type": "number"
+        }
+      },
+      "required": [
+        "week_start",
+        "closed"
+      ],
+      "title": "WeekClosed",
+      "type": "object"
+    },
+    "WeekOfFlow": {
+      "description": "One whole week of a lane's history: the cost it closed, and the cost of the work filed into it.",
+      "properties": {
+        "week_start": {
+          "description": "The Monday the week starts on, in the read's zone",
+          "format": "date",
+          "title": "Week Start",
+          "type": "string"
+        },
+        "closed": {
+          "title": "Closed",
+          "type": "number"
+        },
+        "arrived": {
+          "title": "Arrived",
+          "type": "number"
+        }
+      },
+      "required": [
+        "week_start",
+        "closed",
+        "arrived"
+      ],
+      "title": "WeekOfFlow",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "generated_ts": {
+      "format": "date-time",
+      "title": "Generated Ts",
+      "type": "string"
+    },
+    "zone": {
+      "title": "Zone",
+      "type": "string"
+    },
+    "unit": {
+      "description": "The cost unit of the weights in force, which every cost here counts in",
+      "title": "Unit",
+      "type": "string"
+    },
+    "weeks_of_history": {
+      "description": "The whole weeks before this one that the rates may read",
+      "title": "Weeks Of History",
+      "type": "integer"
+    },
+    "runs": {
+      "title": "Runs",
+      "type": "integer"
+    },
+    "horizon_weeks": {
+      "description": "How far a run looks; a slot no run finishes inside it has no date",
+      "title": "Horizon Weeks",
+      "type": "integer"
+    },
+    "lanes": {
+      "items": {
+        "$ref": "#/$defs/LaneForecast"
+      },
+      "title": "Lanes",
+      "type": "array"
+    },
+    "by": {
+      "anyOf": [
+        {
+          "enum": [
+            "initiative",
+            "pursuit"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "By"
+    },
+    "groups": {
+      "description": "Each initiative or pursuit `by` names; empty without `by`",
+      "items": {
+        "$ref": "#/$defs/ForecastGroup"
+      },
+      "title": "Groups",
+      "type": "array"
+    }
+  },
+  "required": [
+    "generated_ts",
+    "zone",
+    "unit",
+    "weeks_of_history",
+    "runs",
+    "horizon_weeks",
+    "lanes",
+    "by",
+    "groups"
+  ],
+  "title": "Forecast",
+  "type": "object"
+}

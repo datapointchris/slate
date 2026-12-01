@@ -48,6 +48,12 @@ from slate.schemas.focus import PursuitFigures
 from slate.schemas.focus import PursuitStanding
 from slate.schemas.focus import PursuitUsageOnDay
 from slate.schemas.focus import UnattributedUsage
+from slate.schemas.forecasts import Forecast
+from slate.schemas.forecasts import ForecastGroup
+from slate.schemas.forecasts import LaneForecast
+from slate.schemas.forecasts import SlotForecast
+from slate.schemas.forecasts import WeekClosed
+from slate.schemas.forecasts import WeekOfFlow
 from slate.schemas.idea import Became
 from slate.schemas.idea import Idea
 from slate.schemas.idea import IdeaCreate
@@ -142,6 +148,15 @@ from slate.schemas.repo_board import BoardRepo
 from slate.schemas.repo_board import ReadyIssue
 from slate.schemas.repo_board import RepoBoard
 from slate.schemas.repo_board import RepoRollup
+from slate.schemas.step_recommendations import DepthHistory
+from slate.schemas.step_recommendations import InitiativeStepRecommendations
+from slate.schemas.step_recommendations import IssueSteps
+from slate.schemas.step_recommendations import RuleInForce
+from slate.schemas.step_recommendations import StepHistory
+from slate.schemas.step_recommendations import StepOutcome
+from slate.schemas.step_recommendations import StepOutcomeWrite
+from slate.schemas.step_recommendations import StepOutcomeWritten
+from slate.schemas.step_recommendations import StepRecommendation
 from slate.schemas.tag import Tag
 from slate.schemas.tag import TagCreate
 from slate.schemas.tag import TagDeleted
@@ -357,6 +372,21 @@ __all__ = [
     'UnattributedUsage',
     'Vocabulary',
     'WorkTotals',
+    'Forecast',
+    'ForecastGroup',
+    'LaneForecast',
+    'SlotForecast',
+    'WeekClosed',
+    'WeekOfFlow',
+    'DepthHistory',
+    'InitiativeStepRecommendations',
+    'IssueSteps',
+    'RuleInForce',
+    'StepHistory',
+    'StepOutcome',
+    'StepOutcomeWrite',
+    'StepOutcomeWritten',
+    'StepRecommendation',
     'Worklog',
     'WorklogFinish',
     'WorklogJoin',

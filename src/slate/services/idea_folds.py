@@ -68,6 +68,7 @@ CARRIED_BY_FOLD = {
     models.RecordRedirect.__tablename__: 'retargeted at the target',
     models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
     models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
+    models.StepOutcome.__tablename__: 'none, because only an initiative records a step outcome',
 }
 
 

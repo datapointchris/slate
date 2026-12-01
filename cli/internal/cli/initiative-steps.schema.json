@@ -1,0 +1,308 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:initiative-steps:v1",
+  "$defs": {
+    "RuleInForce": {
+      "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.",
+      "properties": {
+        "statement": {
+          "title": "Statement",
+          "type": "string"
+        }
+      },
+      "required": [
+        "statement"
+      ],
+      "title": "RuleInForce",
+      "type": "object"
+    },
+    "StepHistory": {
+      "description": "The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on.",
+      "properties": {
+        "outcomes": {
+          "description": "Outcomes of the step with a recorded cost, on initiatives other than this one",
+          "title": "Outcomes",
+          "type": "integer"
+        },
+        "like_numbers": {
+          "description": "The initiatives behind it, nearest first",
+          "items": {
+            "type": "integer"
+          },
+          "title": "Like Numbers",
+          "type": "array"
+        },
+        "caught": {
+          "title": "Caught",
+          "type": "integer"
+        },
+        "cost": {
+          "title": "Cost",
+          "type": "number"
+        }
+      },
+      "required": [
+        "outcomes",
+        "like_numbers",
+        "caught",
+        "cost"
+      ],
+      "title": "StepHistory",
+      "type": "object"
+    },
+    "StepOutcome": {
+      "properties": {
+        "initiative_number": {
+          "title": "Initiative Number",
+          "type": "integer"
+        },
+        "step": {
+          "enum": [
+            "shape",
+            "design",
+            "preflight",
+            "build",
+            "retro"
+          ],
+          "title": "Step",
+          "type": "string"
+        },
+        "accepted": {
+          "title": "Accepted",
+          "type": "integer"
+        },
+        "changed": {
+          "title": "Changed",
+          "type": "integer"
+        },
+        "rejected": {
+          "title": "Rejected",
+          "type": "integer"
+        },
+        "caught": {
+          "description": "Accepted plus changed",
+          "title": "Caught",
+          "type": "integer"
+        },
+        "recorded_ts": {
+          "format": "date-time",
+          "title": "Recorded Ts",
+          "type": "string"
+        },
+        "recorded_by": {
+          "title": "Recorded By",
+          "type": "string"
+        }
+      },
+      "required": [
+        "initiative_number",
+        "step",
+        "accepted",
+        "changed",
+        "rejected",
+        "caught",
+        "recorded_ts",
+        "recorded_by"
+      ],
+      "title": "StepOutcome",
+      "type": "object"
+    },
+    "StepRecommendation": {
+      "properties": {
+        "step": {
+          "enum": [
+            "shape",
+            "design",
+            "preflight",
+            "build",
+            "retro"
+          ],
+          "title": "Step",
+          "type": "string"
+        },
+        "recommendation": {
+          "anyOf": [
+            {
+              "enum": [
+                "run",
+                "skip"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What history would do; null where it is too thin to say",
+          "title": "Recommendation"
+        },
+        "note": {
+          "title": "Note",
+          "type": "string"
+        },
+        "expected_catch": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Catch"
+        },
+        "expected_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Expected Cost"
+        },
+        "catch_per_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The posterior mean of the points it catches per unit of cost",
+          "title": "Catch Per Cost"
+        },
+        "baseline_catch_per_cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Every step's points caught over their cost, pooled",
+          "title": "Baseline Catch Per Cost"
+        },
+        "probability_run_beats_baseline": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The posterior probability that running it catches more per unit of cost than the baseline",
+          "title": "Probability Run Beats Baseline"
+        },
+        "history": {
+          "$ref": "#/$defs/StepHistory"
+        },
+        "planned": {
+          "description": "Whether this initiative plans the step, which the rule reads",
+          "title": "Planned",
+          "type": "boolean"
+        },
+        "outcome": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StepOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This initiative's own outcome at the step, where recorded"
+        },
+        "cost": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What this initiative's worklogs at the step spent; null where none reported",
+          "title": "Cost"
+        }
+      },
+      "required": [
+        "step",
+        "recommendation",
+        "note",
+        "expected_catch",
+        "expected_cost",
+        "catch_per_cost",
+        "baseline_catch_per_cost",
+        "probability_run_beats_baseline",
+        "history",
+        "planned",
+        "outcome",
+        "cost"
+      ],
+      "title": "StepRecommendation",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "number": {
+      "title": "Number",
+      "type": "integer"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "unit": {
+      "title": "Unit",
+      "type": "string"
+    },
+    "issues": {
+      "description": "Its issues, less those canceled, which size it",
+      "title": "Issues",
+      "type": "integer"
+    },
+    "repos": {
+      "description": "The repos its issues name",
+      "title": "Repos",
+      "type": "integer"
+    },
+    "bandit": {
+      "const": "thompson_sampling_over_nearest_outcomes",
+      "title": "Bandit",
+      "type": "string"
+    },
+    "rule": {
+      "$ref": "#/$defs/RuleInForce"
+    },
+    "rule_decides": {
+      "description": "Always true: the rule decides, and the recommendation is printed beside it",
+      "title": "Rule Decides",
+      "type": "boolean"
+    },
+    "steps": {
+      "items": {
+        "$ref": "#/$defs/StepRecommendation"
+      },
+      "title": "Steps",
+      "type": "array"
+    }
+  },
+  "required": [
+    "number",
+    "title",
+    "unit",
+    "issues",
+    "repos",
+    "bandit",
+    "rule",
+    "rule_decides",
+    "steps"
+  ],
+  "title": "InitiativeStepRecommendations",
+  "type": "object"
+}

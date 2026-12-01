@@ -39,6 +39,7 @@ from slate.models.record_check import CheckVerdict
 from slate.models.record_check import RecordCheck
 from slate.models.record_redirect import RecordRedirect
 from slate.models.record_ref import RecordRef
+from slate.models.step_outcome import StepOutcome
 from slate.models.tag import RecordTag
 from slate.models.tag import Tag
 from slate.models.upkeep_pass import UpkeepFinding
@@ -101,6 +102,7 @@ __all__ = [
     'RecordRedirect',
     'RecordRef',
     'RecordTag',
+    'StepOutcome',
     'Tag',
     'UpkeepFinding',
     'UpkeepPass',
