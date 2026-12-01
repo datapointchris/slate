@@ -11,13 +11,15 @@ linked none. A new link kind appears in it with no change here.
 
 ## Every total is derived on read, and none is stored
 
-Amounts come from `cost_amounts`, links from `worklog_links`, and sessions and
-worklogs from `worklog_spans` and `worklogs`. Each read sums those rows over
+Moments come from `cost_moments`, their amounts from `cost_amounts`, links
+from `worklog_links`, and sessions and worklogs from `worklog_spans` and
+`worklogs`. Each read sums those rows over
 its scope. So a report that replaces a session's amounts, or a link added to a
 worklog that ended, shows in the next read with nothing to recompute.
 
 This is a rollup over a star schema, the shape from which a data warehouse
-reports. `cost_amounts` and `worklog_links` are the fact tables. Record, repo
+reports. `cost_moments`, `cost_amounts` and `worklog_links` are the fact
+tables. Record, repo
 and time are the dimensions, and each scope is a slice on them, as an OLAP
 cube's slice is.
 
@@ -119,9 +121,8 @@ sums. `tokens_by_model` gives each model's messages, amounts and tokens. A
 kind's price differs by model, so a reader pricing a total by model needs the
 split.
 
-`message_count` counts moments. A group's moments are its rows of the kind it
-holds most of, because every moment of one reporter reports the same kinds.
-Counting distinct keys over every kind's row read four times the rows.
+`message_count` counts a group's rows in `cost_moments`, so a moment counts
+once whatever kinds it reported.
 
 `by_step` splits the work by the step each worklog names
 ([worklogs.md](worklogs.md)). It shows whether a step, such as a design

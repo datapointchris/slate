@@ -90,6 +90,11 @@ in, the weights' unit. A kind the weights leave out counts 0
 ([sessions.md](sessions.md)). So a build that reads the cache for hours costs
 what the weights say that reading costs.
 
+With no weights applied, the focus weighs output tokens alone, at 1 each, and
+`unit` reads `output tokens`. slate's defaults declare only `units`. No session
+reports that kind, so under them every pursuit would draw 0, and every factor
+would read 1. `focus_weights` in `services/focus_standing.py` makes that choice.
+
 - **Each worklog's cost in the window splits evenly across the pursuits its
   record reaches.** An idea or an initiative reaches its own pursuits. An issue
   reaches its initiative's, as an issue's read shows them. A worklog on an
@@ -194,9 +199,11 @@ One query reads every day's amounts. Each window's and each day's bounds are
 breakpoints, and Postgres's `width_bucket` sums each worklog's amounts by kind
 between neighboring breakpoints. A window adds the stretches between its
 bounds. `GET /focus` reads through the same query with its window's two bounds.
-Each kind's sum is a whole number for both reads, and both weigh the kinds in
-the same order. So a worklog's cost in a window is the same for both reads, and
-the split matches the standing's to the last bit.
+Where every amount is a whole number, each kind's sum is exact for both reads,
+and both weigh the kinds in the same order. So a worklog's cost in a window is
+the same for both reads, and the split matches the standing's to the last bit.
+A fractional kind such as `hours` can differ in the last bits, because a
+window's running sums add in another order than one sum over it.
 
 *Rejected:* a query per day. Each day's window would read the same messages
 again. *Rejected:* summing by the hour. A window that opens `USAGE_WINDOW`
