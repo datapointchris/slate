@@ -44,8 +44,8 @@ commit order.
 ## The feed waits behind an open transaction, and `watermark_age_seconds` says for how long
 
 While one transaction stays open, every row committed after it began waits
-behind the watermark. Each request in slate commits in milliseconds, so the
-feed lags by about that. `slate upkeep pending` and every brief carry
+behind the watermark. The feed lags by as long as the oldest open transaction
+has run. `slate upkeep pending` and every brief carry
 `watermark_age_seconds`: how long the oldest committed row has waited. A value
 past a few seconds names a stuck transaction, which `pg_stat_activity` shows.
 

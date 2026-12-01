@@ -55,8 +55,7 @@
     }
   ],
   "owed": [],
-  "overlaps": [],
-  "duplicates": [
+  "findings": [
     {
       "id": 1,
       "key": "duplicate:1:2",
@@ -73,11 +72,7 @@
       "settled_pass": null,
       "settled_ts": null,
       "note": null
-    }
-  ],
-  "missing_edges": [],
-  "clusters": [],
-  "due": [
+    },
     {
       "id": 2,
       "key": "due:1:never_checked:never",

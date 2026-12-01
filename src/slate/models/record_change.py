@@ -62,6 +62,9 @@ FLOW = 'record_changes_flow'
 WRITERS_FLOW = text("nullif(current_setting('audit.flow_id', true), '')")
 # The session key naming what stamps a write's `job_run_id`, which `bind_writer_stamp` sets.
 STAMP = 'record_changes_stamp'
+# Every write moves these. So a row changing nothing else touched its record without writing it,
+# and no person reverts one.
+TOUCHED_FIELDS = frozenset({'updated_ts'})
 # A table's `info` key naming the column a person knows its rows by, as a tag by its name. A change
 # to a row holding one of its keys reads that name beside the key.
 KNOWN_BY = 'record_changes_known_by'

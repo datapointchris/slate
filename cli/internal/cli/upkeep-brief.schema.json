@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:upkeep:brief:v1",
   "title": "What an upkeep pass's agent reads",
-  "description": "What `slate upkeep run --json` and `slate upkeep show <pass> --brief --json` print: the changes since the last finished pass, the findings owed from before it, the findings slate computed now by kind, and the fields and records the agent leaves alone.",
+  "description": "What `slate upkeep run --json` and `slate upkeep show <pass> --brief --json` print: the changes since the last finished pass, the findings owed from before it, the findings slate computed now, each keyed by its kind, and the fields and records the agent leaves alone.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -10,11 +10,7 @@
     "changes_read",
     "changes",
     "owed",
-    "overlaps",
-    "duplicates",
-    "missing_edges",
-    "clusters",
-    "due",
+    "findings",
     "held_by_person",
     "held_by_claim",
     "watermark_age_seconds",
@@ -110,31 +106,8 @@
         "$ref": "#/definitions/finding"
       }
     },
-    "overlaps": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/finding"
-      }
-    },
-    "duplicates": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/finding"
-      }
-    },
-    "missing_edges": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/finding"
-      }
-    },
-    "clusters": {
-      "type": "array",
-      "items": {
-        "$ref": "#/definitions/finding"
-      }
-    },
-    "due": {
+    "findings": {
+      "description": "The findings this pass computed, grouped by kind in the order the kind enum lists them, each group oldest first.",
       "type": "array",
       "items": {
         "$ref": "#/definitions/finding"

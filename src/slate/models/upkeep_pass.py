@@ -86,6 +86,8 @@ class UpkeepPass(Base):
     read_due: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
     ended_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # On an abandoned pass, the finished one whose finish counted its writes, so that pass's undo reverses them.
+    credited_to_pass_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('upkeep_passes.id'), nullable=True)
     # What the finish counted, as `slate upkeep finish` printed it.
     summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     undone_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

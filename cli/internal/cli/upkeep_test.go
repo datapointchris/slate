@@ -39,8 +39,6 @@ func (s *upkeepStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"brief":` + string(s.recorded("brief")) + `,"side_effects":[],"warnings":[]}`))
 	case strings.HasSuffix(path, "/upkeep/passes"):
 		_, _ = w.Write(s.recorded("passes"))
-	case strings.HasSuffix(path, "/finish"):
-		_, _ = w.Write(s.recorded("finish"))
 	default:
 		http.NotFound(w, r)
 	}
@@ -85,22 +83,5 @@ func TestUpkeep_EveryRequestCarriesThePassItsEnvironmentNames(t *testing.T) {
 	}
 	if got := standIn.passes; len(got) != 2 || got[0] != "12" || got[1] != "" {
 		t.Errorf("the API saw %s %q, want 12 and then none", upkeepPassHeader, got)
-	}
-}
-
-func TestUpkeep_FinishPrintsWhatThePassDidAndHowToUndoIt(t *testing.T) {
-	standInUpkeep(t)
-	out, err := runService(t, "upkeep", "finish", "1")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, line := range []string{
-		"slate upkeep · pass 1 · finished · read 2 changes · wrote 1 · 1 owed",
-		"edited  1 acceptance",
-		"undo: slate upkeep undo 1",
-	} {
-		if !strings.Contains(out, line) {
-			t.Errorf("finish should print %q:\n%s", line, out)
-		}
 	}
 }

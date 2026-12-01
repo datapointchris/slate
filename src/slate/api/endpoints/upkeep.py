@@ -80,7 +80,7 @@ def read_brief(pass_id: int, session: DbSession, zone: RequestZone, settings: Sl
 
 @router.post('/passes/{pass_id}/renew', response_model=schemas.UpkeepPassRenewed, status_code=status.HTTP_200_OK)
 def renew(pass_id: int, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassRenewed:
-    """Move the pass's lease 90 minutes on, as every stamped write does. Only its opener renews it."""
+    """Move the pass's lease on, as every stamped write does. Only its opener renews it."""
     upkeep = upkeep_passes.renew(session, pass_id, caller_actor(caller), now())
     session.commit()
     return effects.answer(schemas.UpkeepPassRenewed, upkeep_pass=upkeep_passes.pass_read(session, upkeep))

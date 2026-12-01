@@ -95,13 +95,13 @@ OverlapKind = Literal['issue', 'initiative']
 
 @dataclass(frozen=True)
 class PlanOverlap:
-    """Another record's work that changes paths a plan or an issue changes: who holds it, where held, and the paths shared."""
+    """Held work that changes paths a plan or an issue changes: who holds it, until when, and the paths shared."""
 
     number: int
     kind: OverlapKind
     title: str
-    holder: str | None
-    expires_ts: dt.datetime | None
+    holder: str
+    expires_ts: dt.datetime
     paths: list[str]
 
 

@@ -21,6 +21,7 @@ from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
+from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
 from slate.api.time_window import TimeWindowQuery
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
@@ -191,13 +192,14 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
 
     Its issues and documents move to the target, and its number then leads there. What it waited on
     and what waited on it move to the target, as does every row on its number, as an idea's fold
-    moves them. `holder`'s claim on it moves to the target. Under an upkeep pass, an initiative
-    holding a pitch or a design document answers 409 `upkeep_fold_of_a_shaped_initiative`, because
-    only a person folds a shaped one. `slate upkeep undo` puts back the issues and documents.
+    moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
+    under an upkeep pass, an initiative holding a pitch or a design document answers 409
+    `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
+    undo` puts back the issues and documents.
     """
-    by_upkeep = str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
+    only_unshaped = isinstance(caller, ScopedClient) or str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
     actor = caller_actor(caller)
-    folded = fold_initiative(session, id, request.into, actor, request.holder or actor, by_upkeep, dt.datetime.now(dt.UTC), effects)
+    folded = fold_initiative(session, id, request.into, actor, request.holder or actor, only_unshaped, dt.datetime.now(dt.UTC), effects)
     name_record(folded.folded)
     name_folded_rows(folded.rows, effects)
     session.commit()

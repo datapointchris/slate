@@ -71,7 +71,8 @@ func newNextCommand() *cobra.Command {
 			"Each row says which of them it unblocks, and every row shows unless -n caps it.\n" +
 			"An initiative's claim moves nothing under --for, so its holder reads the plan whole.\n" +
 			"--rounds groups that plan by round: round 1 waits on nothing open, and each\n" +
-			"later round waits only on rounds before it, so a round's issues can run together.",
+			"later round waits only on rounds before it, so a round's issues can start together.\n" +
+			"A merge edge holds no start, so it moves no round, and the row names it instead.",
 		Example: "  slate next\n" +
 			"  slate next --for 1544\n" +
 			"  slate next --for 1544 --rounds\n" +
@@ -249,6 +250,9 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 	for _, overlap := range row.Overlaps {
 		notes = append(notes, overlapNote(overlap))
 	}
+	for _, overlap := range row.ReadyOverlaps {
+		notes = append(notes, fmt.Sprintf("shares paths with ready #%d on %s", overlap.Number, strings.Join(overlap.Paths, ", ")))
+	}
 	if len(row.Unblocks) > 0 {
 		waiting := make([]string, len(row.Unblocks))
 		for i, number := range row.Unblocks {
@@ -326,24 +330,30 @@ func (v *readyQueueFlags) filter(cmd *cobra.Command) (api.ReadyFilter, error) {
 	return filter, nil
 }
 
-// overlapNote names the other work changing a row's paths, who holds it, and
+// overlapNote names the held work changing a row's paths, who holds it, and
 // every path the two share.
 func overlapNote(overlap api.PathOverlap) string {
-	held := "free"
-	if overlap.Holder != nil {
-		held = "held by " + *overlap.Holder
-	}
-	return fmt.Sprintf("overlaps %s #%d %s on %s", overlap.Kind, overlap.Number, held, strings.Join(overlap.Paths, ", "))
+	return fmt.Sprintf("overlaps %s #%d held by %s on %s", overlap.Kind, overlap.Number, overlap.Holder, strings.Join(overlap.Paths, ", "))
 }
 
 // printPlanRounds prints a plan's issues by round, each with its repo, the
-// issues it waits on, and its title. A row with no round, such as the
-// initiative's own, is left out.
+// issues it waits on to start and to merge, and its title. A row with no
+// round, such as the initiative's own, is left out.
 func printPlanRounds(out io.Writer, rows []api.QueueRow) {
+	mergesAfter := map[int][]string{}
+	for _, row := range rows {
+		if row.Issue != nil {
+			for _, held := range row.Issue.MergeHeldBy {
+				mergesAfter[row.Number] = append(mergesAfter[row.Number], "#"+strconv.Itoa(held.Number))
+			}
+		}
+	}
 	after := map[int][]string{}
 	for _, row := range rows {
 		for _, waiting := range row.Unblocks {
-			after[waiting] = append(after[waiting], "#"+strconv.Itoa(row.Number))
+			if !slices.Contains(mergesAfter[waiting], "#"+strconv.Itoa(row.Number)) {
+				after[waiting] = append(after[waiting], "#"+strconv.Itoa(row.Number))
+			}
 		}
 	}
 	byRound := map[int][]api.QueueRow{}
@@ -365,6 +375,9 @@ func printPlanRounds(out io.Writer, rows []api.QueueRow) {
 			waits := ""
 			if len(after[row.Number]) > 0 {
 				waits = "  after " + strings.Join(after[row.Number], ", ")
+			}
+			if len(mergesAfter[row.Number]) > 0 {
+				waits += "  merges after " + strings.Join(mergesAfter[row.Number], ", ")
 			}
 			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", row.Number, orDash(strValue(row.Issue.Repo)), row.Title, waits)
 		}

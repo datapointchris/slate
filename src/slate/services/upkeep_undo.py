@@ -1,6 +1,7 @@
 """Undo an upkeep pass: write back each value it changed, where its value still holds, and name the rest.
 
-Each trail row stamped with the pass is undone newest first. Where the pass updated a field, the
+Each trail row stamped with the pass, or with an abandoned pass that its finish credited, is undone
+newest first. Where the pass updated a field, the
 field is written back to its old value only where it still holds the pass's value. A later edit by
 anyone then stays. Where the pass added an edge, the undo removes it, and an edge that the pass
 removed returns. A fold moves its issues and documents back. A comment and a check verdict have no undo, and the answer names each.
@@ -26,12 +27,15 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.database.base import Base
+from slate.models.record_change import TOUCHED_FIELDS
 from slate.models.record_change import bind_writer_stamp
 from slate.models.upkeep_pass import undo_stamp
 from slate.services.initiative_folds import undo_fold
-from slate.services.upkeep_passes import TOUCHED_FIELDS
+from slate.services.record_changes import key_parts
+from slate.services.record_changes import records_of_rows
+from slate.services.stored_rows import insert_stored_row
 from slate.services.upkeep_passes import dependency_numbers
-from slate.services.upkeep_passes import records_of_rows
+from slate.services.upkeep_passes import pass_stamps
 from slate.services.upkeep_passes import stamped_rows
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
@@ -42,8 +46,7 @@ EDGE_TABLES = frozenset({models.IssueDependency.__tablename__, models.Initiative
 
 def keyed(table: Table, record_id: str) -> str:
     """The row's primary key, in the order the audit trigger joined it, as JSON for `jsonb_populate_record`."""
-    columns = [column.name for column in table.primary_key.columns]
-    return json.dumps(dict(zip(columns, record_id.split(','), strict=True)))
+    return json.dumps(key_parts(table.name, record_id))
 
 
 def row_match(table: Table) -> str:
@@ -94,11 +97,7 @@ def undo_edge(session: Session, table: Table, row: Any, number: int | None) -> s
         return schemas.UndoneField(**common, outcome='written_back', pass_value='added', written_back='removed')
     if present:
         return schemas.UndoneField(**common, outcome='moved_since', pass_value='removed')
-    old = {column: sides.get('old') for column, sides in row.changes.items()}
-    session.execute(
-        text(f'INSERT INTO {table.name} SELECT * FROM jsonb_populate_record(NULL::{table.name}, CAST(:row AS jsonb))'),
-        {'row': json.dumps(old)},
-    )
+    insert_stored_row(session, table.name, {column: sides.get('old') for column, sides in row.changes.items()})
     return schemas.UndoneField(**common, outcome='written_back', pass_value='removed', written_back='added')
 
 
@@ -114,7 +113,14 @@ def undo(
         )
     if upkeep.undone_ts is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f'pass {pass_id} was undone by {upkeep.undone_by} already')
-    rows = list(reversed(stamped_rows(session, [upkeep.stamp])))
+    if upkeep.credited_to_pass_id is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"pass {upkeep.credited_to_pass_id}'s finish counted pass {pass_id}'s writes, "
+            f'so `slate upkeep undo {upkeep.credited_to_pass_id}` reverses them',
+        )
+    credited = session.scalars(select(models.UpkeepPass).where(models.UpkeepPass.credited_to_pass_id == upkeep.id)).all()
+    rows = list(reversed(stamped_rows(session, pass_stamps(session, upkeep))))
     # A fold's request writes nothing else, and `undo_fold` puts back every row its transaction wrote.
     folds = {row.xact_id for row in rows if row.table_name == models.InitiativeFold.__tablename__ and row.operation == 'insert'}
     rows = [row for row in rows if row.xact_id not in folds or row.table_name == models.InitiativeFold.__tablename__]
@@ -157,6 +163,7 @@ def undo(
                 )
             case 'no_undo':
                 effects.warn(WriteEffectCode.NO_UNDO, f'Left {where}{undone.table}: a {undone.table} row has no undo.', undone.number)
-    upkeep.undone_ts, upkeep.undone_by = now, actor
+    for undone_pass in (upkeep, *credited):
+        undone_pass.undone_ts, undone_pass.undone_by = now, actor
     session.flush()
     return upkeep, fields

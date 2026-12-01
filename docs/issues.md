@@ -115,7 +115,8 @@ carries only what a board draws, and no `record`:
   write names to move the row past the place beside it, and the rows that it
   passes, or the 409 that write would answer. The rank write's own rule works
   each out, so a board makes the move it offers. A claimed row's is null.
-- an initiative's `open_count`, and an issue's `overlaps`
+- an initiative's `open_count`, an issue's `overlaps`, and a free issue's
+  `ready_overlaps`
 - on a claimed row, `holder`, `held_through`, and the claim's `expires_ts` and
   `waiting`. Where `held_through` names an initiative, its claim holds the
   row, so the expiry and the wait are that claim's.
@@ -143,10 +144,11 @@ that is not ready yet, because that is the plan, and each names in `unblocks` wh
 directly. The CLI's default cap does not apply, since a cut plan reads as a smaller one.
 
 Each row of a plan also carries its `round`. Round 1 waits on nothing open. Each later round waits
-only on rounds before it, so a round's issues can run at once. This is a topological sort by
-levels, as a build system schedules each target once its inputs are built. Every open edge counts,
-a merge edge included, because a round lands as a unit. `slate next --for <record> --rounds`
-prints the plan grouped by round, each issue naming what it waits on.
+only on rounds before it, so a round's issues can start at once. This is a topological sort by
+levels, as a build system schedules each target once its inputs are built. A merge edge holds no
+start, so it moves no round, as readiness reads it. The row's `merge_held_by` names it instead.
+`slate next --for <record> --rounds` prints the plan grouped by round, each issue naming what it
+starts after and what it merges after.
 
 ## A decision waits on a person, so it is decided rather than built
 
@@ -469,21 +471,22 @@ A plan's paths are those of every open issue in its initiative, ready or
 blocked. Two plans share each path that `meeting` returns in either direction,
 on a repo that both name. Both directions count, because a directory on one side
 meets several files on the other. Each shared path is written
-`<repo>:<path>`. `services/plan_overlaps.py` computes it for `next`, for a
-hold, and for the upkeep brief, so all three name the same paths.
+`<repo>:<path>`. `services/plan_overlaps.py` is the one place that computes
+shared paths, so every read naming an overlap names the same paths.
 
-`next` marks each row's `overlaps`, so the collision shows before anyone takes
+`next` marks each row's overlaps, so the collision shows before anyone takes
 the work:
 
-| Row | Its `overlaps` read |
-| --- | --- |
-| an issue | each claimed plan, and each other claimed issue |
-| a free issue | each claimed plan, each other claimed issue, and each other ready row |
-| an initiative | every open issue of its plan against each claimed plan and each claimed issue |
+| Row | `overlaps` reads held work | `ready_overlaps` reads free work |
+| --- | --- | --- |
+| an issue | each claimed plan, and each other claimed issue | nothing |
+| a free issue | each claimed plan, and each other claimed issue | each other free ready row |
+| an initiative | every open issue of its plan against each claimed plan and each claimed issue | nothing |
 
 Each overlap is `{number, kind, title, holder, expires_ts, paths}`. `kind` is
-`initiative` for a claimed plan and `issue` for one issue. `holder` and
-`expires_ts` are null for a ready row that nobody holds.
+`initiative` for a claimed plan and `issue` for one claimed issue. Each ready
+overlap is `{number, title, paths}`. Free work sits in its own field because a
+reader of `overlaps` defers each row it names as held.
 
 Holding a claim warns `claimed_overlapping_paths` for each overlap with work
 that another holder claims, on an issue and on an initiative alike. Nothing

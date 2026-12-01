@@ -4,16 +4,17 @@ This is the merge `slate initiatives fold` writes, as an idea's fold does in `id
 issues move first, then what its initiative rows wait on, then every row on its number through
 `fold_rows_into`, which retires the number. What waited on it waits on the target.
 
-An upkeep pass may fold only an unshaped initiative, one holding no pitch and no design
-document. Shaped and designed initiatives merge rarely, so a person decides those. A person may
-fold any initiative. Each fold keeps an `initiative_folds` row holding the initiative's rows and
-what moved, so `slate upkeep undo` puts the issues and documents back.
+A service client, or any caller under an upkeep pass, may fold only an unshaped initiative, one
+holding no pitch and no design document. Shaped and designed initiatives merge rarely, so a person
+decides those. Keying the rule on the caller as well as the pass means the upkeep client cannot
+skip it by leaving its pass header off. A person may fold any initiative outside a pass. Each fold
+keeps an `initiative_folds` row holding the initiative's rows and what moved, so `slate upkeep
+undo` puts the issues and documents back.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-import json
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,7 +24,6 @@ from sqlalchemy import and_
 from sqlalchemy import delete
 from sqlalchemy import exists
 from sqlalchemy import select
-from sqlalchemy import text
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
@@ -35,6 +35,8 @@ from slate.services.idea_folds import fold_rows_into
 from slate.services.idea_folds import returned
 from slate.services.idea_folds import settle_claims
 from slate.services.record_lookup import resolve_initiative
+from slate.services.stored_rows import insert_stored_row
+from slate.services.stored_rows import row_as_json
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -48,10 +50,6 @@ class FoldedInitiative:
     into: int
     issues: list[int]
     rows: FoldedRows
-
-
-def row_as_json(session: Session, table: str, column: str, value: Any) -> dict[str, Any]:
-    return session.execute(text(f'SELECT to_jsonb(t) FROM {table} AS t WHERE t.{column} = :value'), {'value': value}).scalar_one()
 
 
 def lock_initiatives(session: Session, ref: str, into_ref: Any) -> tuple[models.Initiative, models.Initiative]:
@@ -80,10 +78,10 @@ def refuse_shaped(session: Session, initiative: models.Initiative) -> None:
 
 
 def fold_initiative(
-    session: Session, ref: str, into_ref: Any, actor: str, holder: str, by_upkeep: bool, now: dt.datetime, effects: WriteEffects
+    session: Session, ref: str, into_ref: Any, actor: str, holder: str, only_unshaped: bool, now: dt.datetime, effects: WriteEffects
 ) -> FoldedInitiative:
     folded, target = lock_initiatives(session, ref, into_ref)
-    if by_upkeep:
+    if only_unshaped:
         refuse_shaped(session, folded)
     number, into, folded_id, target_id = folded.number, target.number, folded.id, target.id
     settle_claims(session, number, into, holder, now, effects)
@@ -148,14 +146,8 @@ def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt
     if session.scalar(select(models.Record.number).where(models.Record.number == fold.number)) is not None:
         return [f'#{fold.number} exists again, so its fold was undone already']
     session.execute(delete(models.RecordRedirect).where(models.RecordRedirect.number == fold.number))
-    session.execute(
-        text('INSERT INTO records SELECT * FROM jsonb_populate_record(NULL::records, CAST(:row AS jsonb))'),
-        {'row': json.dumps(fold.record_row)},
-    )
-    session.execute(
-        text('INSERT INTO initiatives SELECT * FROM jsonb_populate_record(NULL::initiatives, CAST(:row AS jsonb))'),
-        {'row': json.dumps(fold.initiative_row)},
-    )
+    insert_stored_row(session, models.Record.__tablename__, fold.record_row)
+    insert_stored_row(session, models.Initiative.__tablename__, fold.initiative_row)
     folded_id = fold.initiative_row['id']
     target_id = session.scalar(select(models.Initiative.id).where(models.Initiative.number == fold.into_number))
     if fold.moved_issue_ids:

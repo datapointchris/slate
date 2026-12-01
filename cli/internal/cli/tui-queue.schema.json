@@ -136,7 +136,7 @@
         },
         "open_count": {"description": "An initiative's unclosed issues. Null on any other row.", "type": ["integer", "null"]},
         "overlaps": {
-          "description": "Each claimed plan or claimed issue changing paths this row changes, and for a free issue each other free issue in the queue doing so.",
+          "description": "Each claimed plan or claimed issue changing paths this row changes.",
           "type": "array",
           "items": {
             "type": "object",
@@ -146,8 +146,8 @@
               "number": {"type": "integer"},
               "kind": {"description": "initiative for a claimed plan, whose every open issue counts; issue for one issue.", "enum": ["initiative", "issue"]},
               "title": {"type": "string"},
-              "holder": {"description": "Null for a free issue nobody holds.", "type": ["string", "null"]},
-              "expires_ts": {"type": ["string", "null"], "format": "date-time"},
+              "holder": {"type": "string"},
+              "expires_ts": {"type": "string", "format": "date-time"},
               "paths": {"description": "Each <repo>:<path> that either side's paths meet.", "type": "array", "items": {"type": "string"}}
             }
           }

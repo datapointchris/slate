@@ -19,18 +19,27 @@ slate upkeep finish 12               # settles what was written, moves the curso
 slate upkeep undo 12                 # a person, later, where the pass got it wrong
 ```
 
-| Verb | Flags | Who runs it |
-| --- | --- | --- |
-| `pending` | `--json` | the runner, on a timer |
-| `run` | `--json` | the runner |
-| `leave <pass> <finding>...` | `--note` | the agent, for each finding it judged needs nothing |
-| `renew <pass>` | none | the agent, during a long read with no write |
-| `finish <pass>` | `--json` | the runner, once the agent exits |
-| `undo <pass>` | `--json` | a person |
-| `show <pass>` | `--json`, `--brief` | anyone |
-| `list` | `-n`/`--limit`, `--json` | anyone |
+| Verb | Who runs it |
+| --- | --- |
+| `pending` | the runner, on a timer |
+| `run` | the runner |
+| `leave <pass> <finding>...` | the agent, for each finding it judged needs nothing |
+| `renew <pass>` | the agent, during a long read with no write |
+| `finish <pass>` | the runner, once the agent exits |
+| `undo <pass>` | a person |
+| `show <pass>` | anyone |
+| `list` | anyone |
 
-`run --json` prints the brief alone, so its warnings go to stderr.
+`slate upkeep <verb> --help` lists each verb's flags. `run --json` prints the
+brief alone, so its warnings go to stderr.
+
+Constants in `services/upkeep_passes.py` set each limit of a pass:
+
+- `LEASE`: how long a pass stays open with no stamped write
+- `BRIEF_CHANGES`: the trail rows one pass covers
+- `DUE_EVERY`: how often a pass reads the records due for a check
+- `RECHECK_BATCH`: how many of those records it reads
+- `CLUSTER_SIZE` and `CLUSTER_SHARED_STEMS`: what makes a cluster of free issues
 
 ## `pending` counts only what a brief would read, so a quiet tracker starts no agent
 
@@ -40,13 +49,13 @@ brief acts on:
 - a write to a field that the brief reads: an issue's title, description,
   acceptance, paths, repo, status, initiative, parent or type; an initiative's
   name, summary, description or status; an idea's title or description
-- any insert or delete of an issue, initiative or idea, counted again as
-  `filings`
+- any insert or delete of an issue, initiative or idea. Each insert also
+  counts as a filing, in `filings`.
 - any write to a dependency edge, an initiative's edge, or a ref
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
 one. A claim, a worklog or a comment is never counted either. Records due for
-a check count once every 6 hours, as `due`.
+a check count once each `DUE_EVERY`, as `due`.
 
 `waiting` is true when something counted and no pass is open under a live
 lease. The CLI commits a JSON Schema of each `--json` answer:
@@ -59,21 +68,23 @@ lease. The CLI commits a JSON Schema of each `--json` answer:
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
 
-## One pass is open at a time, under a 90-minute lease
+## One pass is open at a time, under a lease
 
 A partial unique index on `upkeep_passes` admits one row in state `open`. A
-second `run` answers 409 `upkeep_pass_open` and names the holder. The lease
-is longer than a runner's 60-minute agent timeout. Each stamped write moves
-it on, and `renew` moves it on with no write. Kubernetes' `Lease` object works
+second `run` answers 409 `upkeep_pass_open` and names the holder. `LEASE` must
+outlast the longest stretch a runner's agent goes without a write, or its pass
+lapses under it. Each stamped write moves the lease on, and `renew` moves it
+on with no write, for a longer read. Kubernetes' `Lease` object works
 the same way. It holds a leader only while the leader keeps renewing it.
 
 Once the lease runs out, the pass is lapsed:
 
 - every write under it, and `finish`, answers 409 `upkeep_pass_lapsed`
 - the next `run` ends it `abandoned` and warns `upkeep_pass_abandoned`
-- the next `finish` counts its stamped writes as that pass's own
+- the next `finish` credits that pass with its stamped writes: its summary
+  counts them, and its `undo` reverses them
 
-Each pass covers up to 2000 trail rows. `more_waiting` counts the rest. The
+Each pass covers up to `BRIEF_CHANGES` trail rows. `more_waiting` counts the rest. The
 cursor moves only at `finish`. So a crash reads the same changes again, while
 each finding is carried rather than raised twice.
 
@@ -92,6 +103,11 @@ Each failed condition answers 409: `upkeep_pass_unknown`, `upkeep_pass_ended`,
 `upkeep_pass_lapsed` or `upkeep_pass_not_yours`. A read ignores the header.
 The `/upkeep` routes ignore it too. Each of them names its pass in the path.
 
+The header is the only mark of a pass's write. When the agent sends a write
+without it, the write is an ordinary one by its client. No hold refuses it,
+no finding settles, and `undo` cannot reach it. The fold refuses a shaped
+initiative to every service client, so that rule holds without the header.
+
 ## `assemble_brief` names what changed, what slate found, and what upkeep may not write
 
 `assemble_brief` in `services/upkeep_passes.py` builds the brief. `run`
@@ -102,17 +118,25 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `upkeep_pass` | the pass, with its cursors, lease and `restored` |
 | `changes_read`, `changes` | the counted rows, grouped by the record each reaches, with its fields and writers |
 | `owed` | each finding from an earlier pass still unsettled, first |
-| `overlaps` | each plan that a change touched, where it shares paths with another plan or with an issue that another holder claims |
-| `duplicates` | two open records that read alike |
-| `missing_edges` | an issue whose text names another open issue, as `#123` or `issue 123`, with no edge, parent or duplicate between them |
-| `clusters` | three or more free issues on one repo that share a path and two title stems, toward an initiative |
-| `due` | every incoming filing, and every 6 hours up to 20 other records due for a check |
+| `findings` | each finding this pass computed, grouped by `kind` in the order below |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
 
 Each finding carries an `id`, its `kind`, the `numbers` it is about, a
-`summary`, and `detail`. An overlap's `detail` holds `kind`, `paths`, and
-either both plans' titles or the issue's `holder`.
+`summary`, and `detail`. `FINDING_KINDS` in `models/upkeep_pass.py` lists the
+kinds:
+
+- **`overlap`**: each plan that a change touched, where it shares paths with
+  another plan or with an issue that another holder claims. Its `detail`
+  holds `kind`, `paths`, and either both plans' titles or the issue's `holder`.
+- **`duplicate`**: two open records that read alike
+- **`missing_edge`**: an issue whose text names another open issue, as `#123`
+  or `issue 123`, with no edge, parent or duplicate between them
+- **`cluster`**: at least `CLUSTER_SIZE` free issues on one repo, each sharing
+  a path and `CLUSTER_SHARED_STEMS` title stems with another, toward an
+  initiative
+- **`due`**: every incoming filing, and once each `DUE_EVERY` up to
+  `RECHECK_BATCH` other records due for a check
 
 ## A finding stays owed until a stamped write or a `leave` settles it
 
@@ -130,17 +154,23 @@ the audit trail, because each finding keeps its own settling.
 
 ## Two holds refuse a pass's write: a person's reversal, and another holder's live claim
 
-Before each flush of a stamped session, `services/upkeep_holds.py` checks
-every row it would write.
+As a stamped session commits, `services/upkeep_holds.py` reads each trail row
+that the transaction wrote under the pass. The audit trigger writes those rows
+for the ORM, Core statements and raw SQL alike, so no write path escapes the
+check. `records_of_rows` in `services/record_changes.py` names the records
+each row is part of, by the links that `slate show` reads. A refusal rolls the
+whole transaction back.
 
 - **`upkeep_held_by_person`**: a person wrote this field after a pass wrote
   it. From then on every pass is refused that field. An undo counts as a
   person's reversal, whatever session runs it. Until someone reverts a field,
   it stays open to passes. So a session's own filing holds nothing.
 - **`upkeep_held_by_claim`**: another holder has a live claim on the record,
-  or on the initiative whose plan holds it. A worker then never sees its issue
-  canceled, or its paths rewritten, mid-build. The session that holds the
-  claim may still write.
+  or on the initiative whose plan holds it at `build`. A worker then never
+  sees its issue canceled, moved, or its paths rewritten, mid-build. The
+  claims are read when the pass admits the request, so a free filing placed
+  into a claimed plan is not held. An edge holds only the record that waits.
+  The session that holds the claim may still write.
 
 Both answer 409 and name the field and the person's write, or the claim.
 
@@ -163,7 +193,9 @@ pass's stamped rows newest first:
 - **A comment or a check's verdict**: no undo, marked `no_undo`.
 
 Each write that the undo makes is stamped `upkeep-undo/<id>`, so the person
-hold then covers it. Undo refuses an open pass, and one already undone.
+hold then covers it. Undo refuses an open pass, and one already undone. It
+also refuses an abandoned pass that a later finish credited, and names that
+pass, whose undo reverses both.
 
 ## An upkeep pass folds only an unshaped initiative
 
@@ -172,14 +204,16 @@ one problem. The issues and documents move, and the folded number leads to
 the other, as an idea's fold does. Each fold keeps an `initiative_folds` row,
 so `undo` can put it back.
 
-When a pass tries to fold an initiative that holds a pitch or a design
-document, the API answers 409 `upkeep_fold_of_a_shaped_initiative`. Shaped
-initiatives merge rarely, so a person decides those.
+When a service client, or any caller under a pass, tries to fold an initiative
+that holds a pitch or a design document, the API answers 409
+`upkeep_fold_of_a_shaped_initiative`. Shaped initiatives merge rarely, so a
+person decides those.
 
-## Two scopes reach upkeep
+## Two scopes write upkeep, and `slate.records.read` reads it
 
-- **`slate.upkeep.run`**: `pending`, `run`, `list`, `show`, the brief, `renew`,
-  `leave` and `finish`
+- **`slate.upkeep.run`**: `run`, `renew`, `leave` and `finish`
 - **`slate.initiatives.fold`**: `slate initiatives fold`
+- **`slate.records.read`**: `pending`, `list`, `show` and the brief, as it
+  reaches every read
 
 Every other write under a pass needs the scope that reaches its route.

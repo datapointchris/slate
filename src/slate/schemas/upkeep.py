@@ -106,21 +106,17 @@ class HeldRecord(BaseModel):
 class UpkeepBrief(BaseModel):
     """What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
 
-    `owed` are findings earlier passes left unsettled, which head the brief. Each other list holds
-    the findings this pass computed. `watermark_age_seconds` is how long the oldest committed change
-    has waited behind the feed's watermark. `more_waiting` counts the changes after this pass's
-    range, which the next pass reads.
+    `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
+    this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+    `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
+    watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
     """
 
     upkeep_pass: UpkeepPassRead
     changes_read: int
     changes: list[ChangedRecord]
     owed: list[UpkeepFinding]
-    overlaps: list[UpkeepFinding]
-    duplicates: list[UpkeepFinding]
-    missing_edges: list[UpkeepFinding]
-    clusters: list[UpkeepFinding]
-    due: list[UpkeepFinding]
+    findings: list[UpkeepFinding]
     held_by_person: list[HeldField]
     held_by_claim: list[HeldRecord]
     watermark_age_seconds: float

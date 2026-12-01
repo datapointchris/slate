@@ -126,7 +126,7 @@ the agent session that wrote it. A person's own write has none.
 `slate show` and each kind's own show print no changes unless `--changes
 <count>` is given. Each change line then names its actor and its writer's session,
 or says `by hand` where a person wrote it. Most reads want only the record.
-Its changes often ran longer than the record itself. A failed read leaves the record printed
+A failed read leaves the record printed
 and names the failure on stderr. A `--changes` the caller set makes the failure
 the command's, because the changes are then what it asked for. `--json` reads
 no changes unless `--changes` is set. An insert holds the whole row, so a

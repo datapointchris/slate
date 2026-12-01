@@ -31,7 +31,7 @@ func newUpkeepCommand() *cobra.Command {
 			"A runner reads `pending`, opens a pass with `run` when something waits, and sets\n" +
 			"SLATE_UPKEEP_PASS to its id for the agent. Every request slate sends then carries\n" +
 			"the Slate-Upkeep-Pass header, so each write is stamped with the pass and renews\n" +
-			"its 90-minute lease. The agent settles a finding by writing to one of its records,\n" +
+			"its lease. The agent settles a finding by writing to one of its records,\n" +
 			"or with `leave` where nothing needs writing. The runner then runs `finish`.\n" +
 			"\n" +
 			"A pass never writes a field a person changed back after a pass wrote it, nor a\n" +
@@ -77,12 +77,12 @@ func newUpkeepPendingCommand() *cobra.Command {
 		Short: "Say whether a pass has anything to do: the changes, filings and due records waiting",
 		Long: "Counts only writes to the fields and edges a brief reads, and filings. Claims,\n" +
 			"worklogs, sessions and a pass's own writes never count. Records due for a check\n" +
-			"count once every 6 hours. A pass open under a live lease reads as nothing to do,\n" +
+			"count once per due_every_hours, a value the API sets. A pass open under a live lease reads as nothing to do,\n" +
 			"so a second runner starts no agent. The watermark's age is how long the oldest\n" +
 			"committed change has waited behind a transaction still open.",
 		Example:     "  slate upkeep pending\n  slate upkeep pending --json | jq .waiting",
 		Args:        cobra.NoArgs,
-		Annotations: scopesForService(scopeUpkeepRun),
+		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -195,11 +195,14 @@ func printUpkeepBrief(out io.Writer, brief api.UpkeepBrief) {
 		}
 		_, _ = fmt.Fprintf(out, "  %s%s %s · %s by %s\n", number, filed, title, strings.Join(change.Fields, ", "), strings.Join(change.Writers, ", "))
 	}
-	printFindings(out, "overlaps", brief.Overlaps)
-	printFindings(out, "duplicates", brief.Duplicates)
-	printFindings(out, "missing edges", brief.MissingEdges)
-	printFindings(out, "clusters", brief.Clusters)
-	printFindings(out, "due", brief.Due)
+	kind := ""
+	for _, finding := range brief.Findings {
+		if finding.Kind != kind {
+			kind = finding.Kind
+			_, _ = fmt.Fprintf(out, "\n%s\n", strings.ReplaceAll(kind, "_", " "))
+		}
+		_, _ = fmt.Fprintf(out, "  %d  %s\n", finding.ID, finding.Summary)
+	}
 	if len(brief.HeldByPerson) > 0 {
 		_, _ = fmt.Fprintln(out, "\nheld by a person: leave these fields")
 		for _, held := range brief.HeldByPerson {
@@ -273,7 +276,7 @@ func newUpkeepLeaveCommand() *cobra.Command {
 func newUpkeepRenewCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:         "renew <pass>",
-		Short:       "Move an open pass's lease 90 minutes on, as each stamped write does",
+		Short:       "Move an open pass's lease on, as each stamped write does",
 		Example:     "  slate upkeep renew 12",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeUpkeepRun),
@@ -390,7 +393,7 @@ func newUpkeepShowCommand() *cobra.Command {
 			"A pass no longer open has no brief to read.",
 		Example:     "  slate upkeep show 12\n  slate upkeep show 12 --brief --json",
 		Args:        cobra.ExactArgs(1),
-		Annotations: scopesForService(scopeUpkeepRun),
+		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			pass, err := passArg(args[0])
 			if err != nil {
@@ -440,7 +443,7 @@ func newUpkeepListCommand() *cobra.Command {
 		Short:       "List the passes, the newest first, each with its state and what it wrote",
 		Example:     "  slate upkeep list\n  slate upkeep list -n 5 --json",
 		Args:        cobra.NoArgs,
-		Annotations: scopesForService(scopeUpkeepRun),
+		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := newAPIClient(cmd)
 			if err != nil {

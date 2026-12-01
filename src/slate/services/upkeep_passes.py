@@ -47,6 +47,8 @@ from slate import models
 from slate import schemas
 from slate.config import Settings
 from slate.models.record import Kind
+from slate.models.record_change import TOUCHED_FIELDS
+from slate.models.upkeep_pass import FINDING_KINDS
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.upkeep_pass import pass_stamp
 from slate.services.change_feed import Cursor
@@ -61,7 +63,7 @@ from slate.services.change_feed import watermark
 from slate.services.change_feed import watermark_age
 from slate.services.check_due import due_checks
 from slate.services.claim_views import live_claims_on_every_record
-from slate.services.held_plans import held_plans
+from slate.services.held_plans import holding_claims
 from slate.services.likely_duplicates import likely_duplicates_of_open
 from slate.services.likely_duplicates import open_records
 from slate.services.open_records import is_open
@@ -72,6 +74,8 @@ from slate.services.plan_overlaps import overlaps_with_held
 from slate.services.plan_overlaps import plan_pairs
 from slate.services.plan_overlaps import plans_of
 from slate.services.plan_overlaps import shared_paths
+from slate.services.record_changes import KIND_TABLES
+from slate.services.record_changes import records_of_rows
 from slate.services.record_summaries import record_summaries
 from slate.services.upkeep_holds import held_fields
 from slate.services.write_effects import WriteEffectCode
@@ -83,7 +87,8 @@ Change = models.RecordChange
 Pass = models.UpkeepPass
 Finding = models.UpkeepFinding
 
-# Longer than a runner's 60-minute agent timeout, so a run that writes nothing for a while keeps its pass.
+# Longer than the longest stretch a runner's agent goes without a write, or its pass lapses under it.
+# `renew` covers a longer read.
 LEASE = dt.timedelta(minutes=90)
 # The trail rows one pass covers, whatever they hold. `more_waiting` counts what waits past them.
 BRIEF_CHANGES = 2000
@@ -102,10 +107,7 @@ BRIEF_FIELDS = {
     models.Initiative.__tablename__: ('name', 'summary', 'description', 'status'),
     models.Idea.__tablename__: ('title', 'description'),
 }
-# Every write moves these, so a row changing nothing else touched its record without writing it.
-TOUCHED_FIELDS = frozenset({'updated_ts'})
 BRIEF_EDGES = (models.IssueDependency.__tablename__, models.InitiativeDependency.__tablename__, models.RecordRef.__tablename__)
-KIND_TABLES = {model.__tablename__: model for model in (models.Issue, models.Initiative, models.Idea, models.Pursuit)}
 
 # A number a text names as an issue: `#123`, or the numbers after `issue` or `issues`.
 NAMED_NUMBER = re.compile(r'#(\d{2,7})\b')
@@ -178,10 +180,14 @@ def pass_reads(session: Session, passes: Sequence[Pass]) -> list[schemas.UpkeepP
     ids = [upkeep.id for upkeep in passes]
     if not ids:
         return []
+    stamps_of = {id_: [pass_stamp(id_)] for id_ in ids}
+    for credited in session.scalars(select(Pass).where(Pass.credited_to_pass_id.in_(ids))):
+        if credited.credited_to_pass_id is not None:
+            stamps_of[credited.credited_to_pass_id].append(credited.stamp)
     writes = dict(
         session.execute(
             select(Change.job_run_id, func.count())
-            .where(Change.job_run_id.in_([pass_stamp(id_) for id_ in ids]), a_write())
+            .where(Change.job_run_id.in_([stamp for stamps in stamps_of.values() for stamp in stamps]), a_write())
             .group_by(Change.job_run_id)
         ).all()
     )
@@ -208,7 +214,7 @@ def pass_reads(session: Session, passes: Sequence[Pass]) -> list[schemas.UpkeepP
             ended_by=upkeep.ended_by,
             undone_ts=upkeep.undone_ts,
             undone_by=upkeep.undone_by,
-            writes=writes.get(upkeep.stamp, 0),
+            writes=sum(writes.get(stamp, 0) for stamp in stamps_of[upkeep.id]),
             owed=owed.get(upkeep.id, 0),
         )
         for upkeep in passes
@@ -352,51 +358,6 @@ def open_pass(
     brief = assemble_brief(session, upkeep, now, zone, settings)
     logger.info('upkeep_pass_opened', upkeep_pass=upkeep.id, changes=brief.changes_read, owed=len(brief.owed), restored=restored)
     return brief
-
-
-# --- which records a trail row reaches
-
-
-def records_of_rows(session: Session, rows: Sequence[Any]) -> dict[int, set[int]]:
-    """Each trail row's id, with the numbers of the records it reaches: its own record, or both ends of an edge."""
-    uuids: dict[str, set[UUID]] = defaultdict(set)
-    for row in rows:
-        if row.table_name in KIND_TABLES:
-            uuids[row.table_name].add(UUID(row.record_id))
-        elif row.table_name == models.IssueDependency.__tablename__:
-            uuids[models.Issue.__tablename__].update(UUID(part) for part in row.record_id.split(','))
-        elif row.table_name == models.InitiativeDependency.__tablename__:
-            uuids[models.Initiative.__tablename__].add(UUID(row.record_id.split(',')[0]))
-    numbers: dict[tuple[str, UUID], int] = {}
-    for table, ids in uuids.items():
-        model = KIND_TABLES[table]
-        numbers.update(((table, id_), number) for id_, number in session.execute(select(model.id, model.number).where(model.id.in_(ids))))
-
-    def number_in(changes: dict[str, Any], column: str) -> set[int]:
-        sides = changes.get(column) or {}
-        return {int(value) for value in sides.values() if value is not None}
-
-    reached: dict[int, set[int]] = {}
-    for row in rows:
-        found: set[int] = set()
-        if row.table_name in KIND_TABLES:
-            number = numbers.get((row.table_name, UUID(row.record_id)))
-            found = {number} if number is not None else number_in(row.changes, 'number')
-        elif row.table_name == models.Record.__tablename__:
-            found = {int(row.record_id)}
-        elif row.table_name == models.IssueDependency.__tablename__:
-            found = {numbers[key] for part in row.record_id.split(',') if (key := (models.Issue.__tablename__, UUID(part))) in numbers}
-        elif row.table_name == models.InitiativeDependency.__tablename__:
-            initiative, _, depends_on = row.record_id.partition(',')
-            found = {int(depends_on)} | (
-                {numbers[key]} if (key := (models.Initiative.__tablename__, UUID(initiative))) in numbers else set()
-            )
-        elif row.table_name in (models.InitiativeFold.__tablename__, models.RecordRedirect.__tablename__):
-            found = number_in(row.changes, 'number') | number_in(row.changes, 'into_number') | number_in(row.changes, 'to_number')
-        else:
-            found = number_in(row.changes, 'record_number')
-        reached[row.id] = found
-    return reached
 
 
 # --- the brief
@@ -679,12 +640,10 @@ def person_holds(session: Session, touched: set[int]) -> list[schemas.HeldField]
 
 
 def claim_holds(session: Session, numbers: Iterable[int], now: dt.datetime) -> list[schemas.HeldRecord]:
-    held = live_claims_on_every_record(session, now)
-    plans = held_plans(session, held)
+    holding = holding_claims(session, now)
     records = []
     for number in sorted(set(numbers)):
-        claim = held.get(number) or plans.get(number)
-        if claim is not None:
+        if (claim := holding.get(number)) is not None:
             through = None if claim.record_number == number else claim.record_number
             records.append(schemas.HeldRecord(number=number, holder=claim.holder, expires_ts=claim.expires_ts, through=through))
     return records
@@ -727,60 +686,47 @@ def assemble_brief(session: Session, upkeep: Pass, now: dt.datetime, zone: str, 
         'held_by_person': [hold.model_dump(mode='json') for hold in held_by_person],
         'held_by_claim': [hold.model_dump(mode='json') for hold in held_by_claim],
     }
-    epoch = session.get_one(models.FeedEpoch, upkeep.epoch_id)
-    more = session.scalar(
-        select(func.count())
-        .select_from(Change)
-        .where(in_epoch(epoch), after(to_cursor(upkeep)), Change.xact_id < watermark(), counted_change())
-    )
     session.flush()
-
-    def of_kind(kind: str) -> list[schemas.UpkeepFinding]:
-        return [finding_read(finding) for finding in new if finding.kind == kind]
-
-    return schemas.UpkeepBrief(
-        upkeep_pass=pass_read(session, upkeep),
-        changes_read=len(rows),
-        changes=summarize_by_record(session, rows, reached),
-        owed=[finding_read(finding) for finding in carried],
-        overlaps=of_kind('overlap'),
-        duplicates=of_kind('duplicate'),
-        missing_edges=of_kind('missing_edge'),
-        clusters=of_kind('cluster'),
-        due=of_kind('due'),
-        held_by_person=held_by_person,
-        held_by_claim=held_by_claim,
-        watermark_age_seconds=watermark_age(session, now).total_seconds(),
-        more_waiting=more or 0,
-    )
+    return compose_brief(session, upkeep, rows, reached, new, carried, now)
 
 
 def brief(session: Session, pass_id: int, now: dt.datetime, zone: str, settings: Settings) -> schemas.UpkeepBrief:
     """An open pass's brief read again. It stores nothing new, since its findings were stored at open."""
     upkeep = refuse_unless_open(session.get(Pass, pass_id), pass_id, now)
     rows = range_rows(session, upkeep)
-    reached = records_of_rows(session, rows)
     findings = session.scalars(select(Finding).where(Finding.briefed_pass_id == upkeep.id).order_by(Finding.id)).all()
     new = [finding for finding in findings if finding.found_pass_id == upkeep.id]
+    carried = [finding for finding in findings if finding.found_pass_id != upkeep.id]
+    return compose_brief(session, upkeep, rows, records_of_rows(session, rows), new, carried, now)
+
+
+def compose_brief(
+    session: Session,
+    upkeep: Pass,
+    rows: Sequence[Any],
+    reached: dict[int, set[int]],
+    new: Sequence[Finding],
+    carried: Sequence[Finding],
+    now: dt.datetime,
+) -> schemas.UpkeepBrief:
+    """The brief from its parts: the pass's rows, its new findings in the order of their kinds, and those carried."""
     held = upkeep.summary or {}
-
-    def of_kind(kind: str) -> list[schemas.UpkeepFinding]:
-        return [finding_read(finding) for finding in new if finding.kind == kind]
-
+    epoch = session.get_one(models.FeedEpoch, upkeep.epoch_id)
+    more = session.scalar(
+        select(func.count())
+        .select_from(Change)
+        .where(in_epoch(epoch), after(to_cursor(upkeep)), Change.xact_id < watermark(), counted_change())
+    )
     return schemas.UpkeepBrief(
         upkeep_pass=pass_read(session, upkeep),
         changes_read=len(rows),
         changes=summarize_by_record(session, rows, reached),
-        owed=[finding_read(finding) for finding in findings if finding.found_pass_id != upkeep.id],
-        overlaps=of_kind('overlap'),
-        duplicates=of_kind('duplicate'),
-        missing_edges=of_kind('missing_edge'),
-        clusters=of_kind('cluster'),
-        due=of_kind('due'),
+        owed=[finding_read(finding) for finding in carried],
+        findings=[finding_read(finding) for finding in sorted(new, key=lambda finding: (FINDING_KINDS.index(finding.kind), finding.id))],
         held_by_person=[schemas.HeldField.model_validate(hold) for hold in held.get('held_by_person', [])],
         held_by_claim=[schemas.HeldRecord.model_validate(hold) for hold in held.get('held_by_claim', [])],
         watermark_age_seconds=watermark_age(session, now).total_seconds(),
-        more_waiting=0,
+        more_waiting=more or 0,
     )
 
 
@@ -804,13 +750,25 @@ def leave(session: Session, pass_id: int, actor: str, finding_ids: list[int], no
     return [findings[id_] for id_ in finding_ids]
 
 
-def credited_stamps(session: Session, upkeep: Pass) -> list[str]:
-    """The pass's stamp and each abandoned pass's since the last finished one, whose writes this finish counts."""
+def credit_abandoned(session: Session, upkeep: Pass) -> None:
+    """Credit `upkeep` with each pass abandoned since the last finished one. Its finish counts their writes, and its undo reverses them."""
     finished = last_finished(session)
     abandoned = session.scalars(
-        select(Pass.id).where(Pass.state == 'abandoned', Pass.id < upkeep.id, Pass.id > (finished.id if finished is not None else 0))
+        select(Pass).where(
+            Pass.state == 'abandoned',
+            Pass.credited_to_pass_id.is_(None),
+            Pass.id < upkeep.id,
+            Pass.id > (finished.id if finished is not None else 0),
+        )
     ).all()
-    return [upkeep.stamp, *(pass_stamp(id_) for id_ in abandoned)]
+    for credited in abandoned:
+        credited.credited_to_pass_id = upkeep.id
+
+
+def pass_stamps(session: Session, upkeep: Pass) -> list[str]:
+    """The pass's stamp, and the stamp of each abandoned pass that its finish credited."""
+    credited = session.scalars(select(Pass.id).where(Pass.credited_to_pass_id == upkeep.id).order_by(Pass.id)).all()
+    return [upkeep.stamp, *(pass_stamp(id_) for id_ in credited)]
 
 
 def stamped_rows(session: Session, stamps: list[str]) -> Sequence[Any]:
@@ -821,7 +779,9 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime) -> sche
     """Settle each owed finding a stamped write reached, end the pass `finished`, and move the cursor to its end."""
     upkeep = refuse_unless_open(locked_pass(session, pass_id), pass_id, now)
     refuse_another_client(upkeep, actor)
-    rows = stamped_rows(session, credited_stamps(session, upkeep))
+    credit_abandoned(session, upkeep)
+    session.flush()
+    rows = stamped_rows(session, pass_stamps(session, upkeep))
     reached = records_of_rows(session, rows)
     written = set().union(*reached.values()) if reached else set()
     for finding in session.scalars(select(Finding).where(Finding.state == 'owed').with_for_update()):
@@ -850,7 +810,7 @@ def write_line(row: Any, numbers: list[int], titles: dict[int, str]) -> schemas.
             return schemas.UpkeepLine(label='duplicate', text=f'{number} → {numbers[1] if len(numbers) > 1 else "?"}')
         if 'initiative_id' in changes:
             return schemas.UpkeepLine(label='placed', text=f'{number} moved to another initiative')
-        fields = ', '.join(sorted(set(changes) - {'updated_ts'}))
+        fields = ', '.join(sorted(set(changes) - TOUCHED_FIELDS))
         return schemas.UpkeepLine(label='edited', text=f'{number} {fields}')
     if row.table_name == models.IssueDependency.__tablename__ and len(numbers) == 2:
         dependent, depended = numbers
@@ -938,7 +898,7 @@ def show(session: Session, pass_id: int) -> schemas.UpkeepPassShown:
     upkeep = session.get(Pass, pass_id)
     if upkeep is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f'no upkeep pass {pass_id}; `slate upkeep list` names each')
-    rows = stamped_rows(session, [upkeep.stamp])
+    rows = stamped_rows(session, pass_stamps(session, upkeep))
     summary = summarize_pass(session, upkeep, rows, records_of_rows(session, rows))
     findings = session.scalars(
         select(Finding)

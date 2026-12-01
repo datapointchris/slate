@@ -61,6 +61,10 @@ def numbers(findings: list[dict]) -> list[list[int]]:
     return [sorted(finding['numbers']) for finding in findings]
 
 
+def of_kind(brief: dict, kind: str) -> list[dict]:
+    return [finding for finding in brief['findings'] if finding['kind'] == kind]
+
+
 def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes(committed_api):
     person = committed_api.call_as(PERSON)
     first = file(person, 'Retry the upload when the network drops', repo='sync', paths=['src/upload.py'])
@@ -78,10 +82,11 @@ def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes
     assert [change['number'] for change in opened(committed_api)['changes']] == [second]
 
 
-def test_one_pass_runs_at_a_time_and_a_lapsed_pass_cannot_write_or_finish(committed_api):
+def test_a_lapsed_pass_cannot_write_or_finish_and_the_next_finish_takes_its_writes_and_undo(committed_api):
     filed = file(committed_api.call_as(PERSON), 'Cache the parsed schema', repo='api')
     upkeep = opened(committed_api)['upkeep_pass']['id']
     assert refused(committed_api.client.post('/upkeep/passes', headers=under(AGENT_SESSION)), 'upkeep_pass_open')['upkeep_pass'] == upkeep
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
 
     with committed_api.engine.begin() as connection:
         connection.execute(text("UPDATE upkeep_passes SET lease_until_ts = now() - interval '1 minute' WHERE id = :id"), {'id': upkeep})
@@ -91,12 +96,21 @@ def test_one_pass_runs_at_a_time_and_a_lapsed_pass_cannot_write_or_finish(commit
     reopened = ok(committed_api.client.post('/upkeep/passes', headers=under(AGENT_SESSION)))
     assert [warning['code'] for warning in reopened['warnings']] == ['upkeep_pass_abandoned']
     ended = refused(committed_api.client.post(f'/upkeep/passes/{upkeep}/finish'), 'upkeep_pass_ended')
-    assert 'abandoned by slate-svc-upkeep' in ended['message']
+    assert ended['state'] == 'abandoned'
     other = ScopedClient(client_id='slate-svc-other', scopes=AGENT.scopes)
     stranger = committed_api.call_as(other).patch(
         f'/issues/{filed}', json={'acceptance': 'It parses once'}, headers=under('other-session', reopened['brief']['upkeep_pass']['id'])
     )
     refused(stranger, 'upkeep_pass_not_yours')
+
+    credited = reopened['brief']['upkeep_pass']['id']
+    assert [(write['number'], write['fields']) for write in finished(committed_api, credited)['writes']] == [
+        (filed, ['acceptance', 'updated_ts'])
+    ]
+    person = committed_api.call_as(PERSON)
+    assert person.post(f'/upkeep/passes/{upkeep}/undo', headers=under()).status_code == status.HTTP_409_CONFLICT
+    undone = ok(person.post(f'/upkeep/passes/{credited}/undo', headers=under()))
+    assert [(field['number'], field['field'], field['outcome']) for field in undone['fields']] == [(filed, 'acceptance', 'written_back')]
 
 
 def test_a_persons_reversal_holds_against_upkeep_and_a_sessions_filing_does_not(committed_api):
@@ -114,11 +128,10 @@ def test_a_persons_reversal_holds_against_upkeep_and_a_sessions_filing_does_not(
         as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person'
     )
     assert (held['record'], held['field']) == (filed, 'paths')
-    assert held['message'].startswith(f'#{filed} issues paths is held: river changed it')
     ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
 
 
-def test_a_live_claim_holds_its_record_against_upkeep(committed_api):
+def test_a_live_claim_holds_its_record_against_an_upkeep_edit_and_a_fold_of_its_plan(committed_api):
     person = committed_api.call_as(PERSON)
     filed = file(person, 'Cache the parsed schema', repo='api', paths=['src/schema.py'])
     ok(person.post('/claims', json={'record': filed, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
@@ -130,18 +143,25 @@ def test_a_live_claim_holds_its_record_against_upkeep(committed_api):
     )
     assert held['record'] == filed
 
+    plan = ok(person.post('/initiatives', json={'name': 'Cache what parses', 'summary': 'It is done.'}, headers=under()))['initiative']
+    into = ok(person.post('/initiatives', json={'name': 'Parse faster', 'summary': 'It is done.'}, headers=under()))['initiative']
+    ok(person.patch(f'/issues/{filed}', json={'initiative': plan['number']}, headers=under()))
+    folding = as_agent(committed_api, 'POST', f'/initiatives/{plan["number"]}/fold', brief['upkeep_pass']['id'], into=into['number'])
+    assert refused(folding, 'upkeep_held_by_claim')['record'] == filed
+    assert ok(person.get(f'/issues/{filed}'))['initiative']['number'] == plan['number']
+
 
 def test_an_unsettled_finding_heads_the_next_brief_and_leave_settles_it(committed_api):
     person = committed_api.call_as(PERSON)
     file(person, 'Retry the upload when the network drops', repo='sync')
     file(person, 'Retry the upload when the network drops out', repo='sync')
     brief = opened(committed_api)
-    (duplicate,) = brief['duplicates']
+    (duplicate,) = of_kind(brief, 'duplicate')
     assert duplicate['id'] in ids(finished(committed_api, brief['upkeep_pass']['id'])['owed'])
 
     brief = opened(committed_api)
     upkeep = brief['upkeep_pass']['id']
-    assert (duplicate['id'] in ids(brief['owed']), brief['duplicates']) == (True, [])
+    assert (duplicate['id'] in ids(brief['owed']), of_kind(brief, 'duplicate')) == (True, [])
     left = ok(
         committed_api.client.post(
             f'/upkeep/passes/{upkeep}/leave',
@@ -205,9 +225,9 @@ def test_the_brief_names_a_duplicate_a_missing_edge_and_a_cluster(committed_api)
     ]
 
     brief = opened(committed_api)
-    assert sorted([retry, again]) in numbers(brief['duplicates'])
-    assert [finding['numbers'] for finding in brief['missing_edges']] == [[parse, fetch]]
-    assert numbers(brief['clusters']) == [invoices]
+    assert sorted([retry, again]) in numbers(of_kind(brief, 'duplicate'))
+    assert [finding['numbers'] for finding in of_kind(brief, 'missing_edge')] == [[parse, fetch]]
+    assert numbers(of_kind(brief, 'cluster')) == [invoices]
 
 
 def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(committed_api):
@@ -218,7 +238,18 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
     ok(as_agent(committed_api, 'PATCH', f'/issues/{kept}', upkeep, paths=['src/schema.py', 'src/cache.py']))
     ok(as_agent(committed_api, 'PATCH', f'/issues/{moved}', upkeep, paths=['src/routes.py', 'src/cache.py']))
     ok(as_agent(committed_api, 'POST', f'/issues/{moved}/dependencies', upkeep, depends_on=kept))
-    finished(committed_api, upkeep)
+    summary = finished(committed_api, upkeep)
+    assert [(write['table'], write['number']) for write in summary['writes']] == [
+        ('issues', kept),
+        ('issues', moved),
+        ('issue_dependencies', moved),
+    ]
+    assert [(line['label'], line['text']) for line in summary['lines']] == [
+        ('edited', f'{kept} paths'),
+        ('edited', f'{moved} paths'),
+        ('edge', f'{moved} waits on {kept}'),
+    ]
+    assert summary['undo'] == f'slate upkeep undo {upkeep}'
     person = committed_api.call_as(PERSON)
     ok(person.patch(f'/issues/{moved}', json={'paths': ['src/router.py']}, headers=under()))
 

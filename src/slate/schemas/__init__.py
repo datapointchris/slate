@@ -107,6 +107,7 @@ from slate.schemas.queue import QueueBoardRow
 from slate.schemas.queue import QueueFilter
 from slate.schemas.queue import QueueMove
 from slate.schemas.queue import QueueRowMoves
+from slate.schemas.queue import ReadyOverlap
 from slate.schemas.record import RecordDependencyCreate
 from slate.schemas.record import RecordListed
 from slate.schemas.record import RecordPin
@@ -294,6 +295,7 @@ __all__ = [
     'QueueMove',
     'QueueRowMoves',
     'ReadyIssue',
+    'ReadyOverlap',
     'RecordChange',
     'RecordCheck',
     'RecordCheckCreate',

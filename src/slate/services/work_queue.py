@@ -66,6 +66,7 @@ from slate.schemas.ready_filter import RecordGroupings
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
+from slate.services.held_plans import issue_step
 from slate.services.idea_views import idea_views
 from slate.services.initiative_views import IssueCounts
 from slate.services.initiative_views import initiative_views
@@ -96,10 +97,6 @@ from slate.services.record_work import record_work
 from slate.services.vocabulary import validate_lookup
 
 type Row = IssueRow | InitiativeRow | IdeaRow
-
-
-def issue_step(issue_type: str) -> Step:
-    return 'decide' if issue_type == 'decision' else 'build'
 
 
 def initiative_step(stage: str, not_planned_steps: Collection[str], open_count: int) -> Step | None:
@@ -221,7 +218,7 @@ def path_overlaps(overlaps: Iterable[PlanOverlap]) -> list[schemas.PathOverlap]:
 
 
 def name_overlaps(session: Session, placement: QueuePlacement[Row], held: Mapping[int, models.Claim]) -> None:
-    """Fill each row's `overlaps`, as `schemas.QueueRowBase` says each kind of row reads them."""
+    """Fill each row's `overlaps` and `ready_overlaps`, as `schemas.QueueRowBase` says each kind of row reads them."""
     issues = open_issues_naming_paths(session)
     by_number = {issue.number: issue for issue in issues}
     plans = plans_of(issues)
@@ -235,12 +232,15 @@ def name_overlaps(session: Session, placement: QueuePlacement[Row], held: Mappin
             continue
         if not isinstance(row, IssueRow) or (issue := by_number.get(row.number)) is None:
             continue
-        found = overlaps_with_held([issue], {issue.initiative} if issue.initiative is not None else set(), work, titles)
+        row.overlaps = path_overlaps(
+            overlaps_with_held([issue], {issue.initiative} if issue.initiative is not None else set(), work, titles)
+        )
         if issue.initiative is None and row.number in queued:
-            for other in queued_issues:
-                if other.number != issue.number and (paths := shared_paths([issue], [other])):
-                    found.append(PlanOverlap(other.number, 'issue', other.title, None, None, paths))
-        row.overlaps = path_overlaps(found)
+            row.ready_overlaps = [
+                schemas.ReadyOverlap(number=other.number, title=other.title, paths=paths)
+                for other in queued_issues
+                if other.number != issue.number and (paths := shared_paths([issue], [other]))
+            ]
 
 
 # A queue filter narrows ideas and initiatives too when it is a grouping, or the initiative whose own row
@@ -336,7 +336,10 @@ def queue_as_measured(
 
     if filters.step in (None, 'decide', 'build'):
         issues = queued_issues(session, readiness, filters, filters.step, held, None if work is None else work.unblocks)
-        rounds = plan_rounds(work.unblocks) if work is not None else {}
+        merge_held_by = {
+            number: readiness.merge_held_by.get(issue_id, ()) for number, issue_id in readiness.unclosed_issue_by_number.items()
+        }
+        rounds = plan_rounds(work.unblocks, merge_held_by) if work is not None else {}
         for issue, view in zip(issues, issue_views(session, issues, zone, readiness), strict=True):
             spot = issue_spot(readiness, issue)
             issue_row = IssueRow(

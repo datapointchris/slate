@@ -83,18 +83,14 @@ type HeldRecord struct {
 }
 
 // UpkeepBrief is what an agent reads to run a pass: the changes since the last
-// finished pass, the findings owed from before it, the ones found now by kind,
-// and what a person or a claim holds.
+// finished pass, the findings owed from before it, the ones found now in the
+// order of their kinds, and what a person or a claim holds.
 type UpkeepBrief struct {
 	UpkeepPass          UpkeepPass      `json:"upkeep_pass"`
 	ChangesRead         int             `json:"changes_read"`
 	Changes             []ChangedRecord `json:"changes"`
 	Owed                []UpkeepFinding `json:"owed"`
-	Overlaps            []UpkeepFinding `json:"overlaps"`
-	Duplicates          []UpkeepFinding `json:"duplicates"`
-	MissingEdges        []UpkeepFinding `json:"missing_edges"`
-	Clusters            []UpkeepFinding `json:"clusters"`
-	Due                 []UpkeepFinding `json:"due"`
+	Findings            []UpkeepFinding `json:"findings"`
 	HeldByPerson        []HeldField     `json:"held_by_person"`
 	HeldByClaim         []HeldRecord    `json:"held_by_claim"`
 	WatermarkAgeSeconds float64         `json:"watermark_age_seconds"`

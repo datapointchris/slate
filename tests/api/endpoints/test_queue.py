@@ -339,14 +339,16 @@ def test_an_issue_filed_and_claimed_after_readiness_was_measured_lists_under_its
         assert (row['number'], row['holder'], row['priority'], row['placed_by']) == (late, 'agent-a', 2, 'own')
 
 
-def test_a_ready_issue_names_each_held_issue_changing_the_same_code(client):
+def test_a_ready_issue_names_each_held_issue_and_each_other_ready_issue_changing_the_same_code(client):
     held = issue(client, 'Rework the router', repo='webapp', paths=['src/api'])
     hold(client, held, 'agent-a')
-    issue(client, 'Log each request', repo='webapp', paths=['src/api/main.py'])
+    logged = issue(client, 'Log each request', repo='webapp', paths=['src/api/main.py'])
+    timed = issue(client, 'Time each request', repo='webapp', paths=['src/api/main.py'])
 
-    (row,) = ok(client.get(QUEUE))['queue']
-    overlaps = [(overlap['number'], overlap['kind'], overlap['holder'], overlap['paths']) for overlap in row['overlaps']]
+    rows = {row['number']: row for row in ok(client.get(QUEUE))['queue']}
+    overlaps = [(overlap['number'], overlap['kind'], overlap['holder'], overlap['paths']) for overlap in rows[logged]['overlaps']]
     assert overlaps == [(held, 'issue', 'agent-a', ['webapp:src/api', 'webapp:src/api/main.py'])]
+    assert [(overlap['number'], overlap['paths']) for overlap in rows[logged]['ready_overlaps']] == [(timed, ['webapp:src/api/main.py'])]
 
 
 def pin(client, noun: str, ref: int, **body) -> dict:

@@ -177,11 +177,15 @@ def upgrade() -> None:
         sa.Column('read_due', sa.Boolean(), server_default=sa.text('false'), nullable=False),
         sa.Column('ended_ts', sa.DateTime(timezone=True), nullable=True),
         sa.Column('ended_by', sa.Text(), nullable=True),
+        sa.Column('credited_to_pass_id', sa.BigInteger(), nullable=True),
         sa.Column('summary', postgresql.JSONB(astext_type=sa.Text()), nullable=True),
         sa.Column('undone_ts', sa.DateTime(timezone=True), nullable=True),
         sa.Column('undone_by', sa.Text(), nullable=True),
         sa.CheckConstraint("(state = 'open') = (ended_ts IS NULL)", name=op.f('ck_upkeep_passes_upkeep_pass_ending_is_whole')),
         sa.CheckConstraint("state IN ('open', 'finished', 'abandoned')", name=op.f('ck_upkeep_passes_upkeep_pass_state_is_known')),
+        sa.ForeignKeyConstraint(
+            ['credited_to_pass_id'], ['upkeep_passes.id'], name=op.f('fk_upkeep_passes_credited_to_pass_id_upkeep_passes')
+        ),
         sa.ForeignKeyConstraint(['epoch_id'], ['feed_epochs.id'], name=op.f('fk_upkeep_passes_epoch_id_feed_epochs')),
         sa.PrimaryKeyConstraint('id', name=op.f('pk_upkeep_passes')),
     )
