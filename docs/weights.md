@@ -253,8 +253,11 @@ one derivation per zone, until one of these happens:
 - **`HELD_FOR` passes.** A score drifts with its age and its usage window.
 
 A transaction that has written reads its own rows, so it derives on its own and
-holds nothing. Readers that miss together wait on one derivation. So a burst of
-reads after a write derives once. The heaviest query sums each record's tokens
+holds nothing. Readers that miss board the next derivation for their zone, as
+writers share a group commit. So a burst of reads after a write derives once.
+When that derivation fails, each reader aboard gets its error. A derivation
+opens a connection of its own, so it never waits for one that a waiting reader
+holds. The heaviest query sums each record's tokens
 per worklog span before it joins the reach of the work. So the join reads one
 row per span rather than one per message.
 

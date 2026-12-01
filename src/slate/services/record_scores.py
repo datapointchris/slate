@@ -47,11 +47,13 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 import structlog
+from sqlalchemy import URL
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.database.session import unpooled_engine
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.schemas.record_scores import Band
@@ -512,8 +514,7 @@ def derive_scores(session: Session, now: dt.datetime, zone: str) -> Scores:
 
 # --- one derivation held for every read until a write commits
 
-# A score drifts with its age factor and its usage window, so a derivation serves reads for this
-# long at most. A minute moves the age factor by under 1.5e-4, and the usage window by a minute in thirty days.
+# A score drifts with its age factor and its usage window, so a derivation serves reads for this long at most.
 HELD_FOR = dt.timedelta(minutes=1)
 
 
@@ -528,23 +529,46 @@ class HeldScores:
         return self.day == day and abs(now - self.derived_at) <= HELD_FOR
 
 
+@dataclass
+class Derivation:
+    """One derivation for a zone and a day. Each reader aboard takes its scores, or raises its error."""
+
+    ended: threading.Event = field(default_factory=threading.Event)
+    held: HeldScores | None = None
+    error: BaseException | None = None
+
+    def scores(self) -> Scores:
+        self.ended.wait()
+        if self.error is not None:
+            raise self.error
+        if self.held is None:
+            raise RuntimeError('a derivation ended with neither scores nor an error')
+        return self.held.scores
+
+
 class ScoresMemo:
     """One derivation of every score for each zone, which every read takes until a write commits.
 
     A score depends on the committed rows and on `now`. `committed_since` tells whether any write
     has committed since the derivation's mark. `now` reaches a score through its age, through the
     usage window, and through the day in the reader's zone, which decides the focus in force. So a
-    derivation serves reads on its own day, for at most `HELD_FOR`. Readers that miss together wait
-    on one derivation rather than each running their own.
+    derivation serves reads on its own day, for at most `HELD_FOR`.
 
-    A transaction that has written derives in its own session, because it reads its own rows, and
-    holds nothing. Any other derivation runs in a session of its own that never commits. Its rows
-    stay loaded once it closes, so no commit in a reader's session expires what the memo holds.
+    Readers that miss board the next derivation for their zone and day, as writers share a group
+    commit. The reader that opens it leads it once the zone's last derivation ends. The leader
+    closes boarding before it takes its mark, so the mark covers every commit that a reader aboard
+    saw. A failed derivation hands its error to each reader aboard, so none of them derives again.
+
+    A derivation runs on `unpooled_engine`, so it never waits for a pooled connection that a
+    waiting reader holds. Its session never commits, and its rows stay loaded once it closes. So no
+    commit in a reader's session expires what the memo holds. A transaction that has written
+    derives in its own session, because it reads its own rows, and holds nothing.
     """
 
     def __init__(self) -> None:
         self.guard = threading.Lock()
         self.deriving: dict[str, threading.Lock] = {}
+        self.boarding: dict[tuple[str, dt.date], Derivation] = {}
         self.held: dict[str, HeldScores] = {}
 
     def scores(self, session: Session, now: dt.datetime, zone: str) -> Scores:
@@ -556,17 +580,39 @@ class ScoresMemo:
         if held is not None and not moved and held.serves(day, now):
             return held.scores
         with self.guard:
+            derivation = self.boarding.get((zone, day))
+            leads = derivation is None
+            if derivation is None:
+                derivation = self.boarding[(zone, day)] = Derivation()
             deriving = self.deriving.setdefault(zone, threading.Lock())
-        with deriving:
-            held = self.held.get(zone)
-            if held is not None and held.serves(day, now) and committed_since(session, held.mark) is False:
-                return held.scores
-            with Session(bind=session.get_bind().engine, autoflush=False) as own:
-                mark = mark_trail(own)
-                scores = derive_scores(own, now, zone)
-            self.held[zone] = HeldScores(mark, day, now, scores)
-            logger.info('scores_derived', zone=zone, records=len(scores.by_number), watermark=mark.watermark, trail_rows=mark.rows)
-            return scores
+        if leads:
+            with deriving:
+                with self.guard:
+                    del self.boarding[(zone, day)]
+                self.lead(derivation, session.get_bind().engine.url, now, zone, day)
+        return derivation.scores()
+
+    def lead(self, derivation: Derivation, url: URL, now: dt.datetime, zone: str, day: dt.date) -> None:
+        """Derive for every reader aboard, or hand them the held derivation where nothing committed while they waited."""
+        try:
+            with Session(bind=unpooled_engine(url), autoflush=False) as own:
+                held = self.held.get(zone)
+                if held is None or not held.serves(day, now) or committed_since(own, held.mark) is not False:
+                    held = HeldScores(mark_trail(own), day, now, derive_scores(own, now, zone))
+                    self.held[zone] = held
+                    logger.info(
+                        'scores_derived',
+                        zone=zone,
+                        records=len(held.scores.by_number),
+                        watermark=held.mark.watermark,
+                        trail_rows=held.mark.rows,
+                    )
+            derivation.held = held
+        except BaseException as error:
+            derivation.error = error
+            raise
+        finally:
+            derivation.ended.set()
 
 
 SCORES = ScoresMemo()

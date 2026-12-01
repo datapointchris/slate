@@ -1,7 +1,10 @@
 """Every scored read takes one held derivation until a write commits, a late commit with an earlier trail id included."""
 
 import datetime as dt
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
+from sqlalchemy import create_engine
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
@@ -44,6 +47,26 @@ def test_reads_share_one_derivation_until_any_write_commits(committed_api):
         session.execute(text(LABEL), {'slug': 'own'})
         assert score_all(session, now, 'UTC') is not held
     assert SCORES.held['UTC'].scores is held
+
+
+def test_readers_holding_every_pooled_connection_still_get_their_scores(committed_api):
+    engine = create_engine(committed_api.engine.url, pool_size=2, max_overflow=0, pool_timeout=1)
+    sessions = sessionmaker(bind=engine, autoflush=False)
+    now = dt.datetime.now(dt.UTC)
+    every_connection_held = threading.Barrier(2)
+
+    def read():
+        with sessions() as session:
+            session.execute(text('SELECT 1'))
+            every_connection_held.wait()
+            return score_all(session, now, 'UTC')
+
+    try:
+        with ThreadPoolExecutor(2) as readers:
+            first, second = [reading.result() for reading in [readers.submit(read) for _ in range(2)]]
+    finally:
+        engine.dispose()
+    assert first is second
 
 
 def test_every_opt_out_from_the_trail_says_why_no_held_score_goes_stale():
