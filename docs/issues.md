@@ -358,9 +358,10 @@ says what it reaches. Below the pins, the placed score decides.
 The queue is a list of slots, and `services/issue_readiness.py` derives each
 issue's place in it on every read. A slot is one of:
 
-- an active initiative, with every unpinned issue in it
+- an active initiative, with each issue in it that does not stand alone
 - an idea, or an active initiative with no unclosed issue
-- an issue in no active initiative, or a pinned issue
+- an issue in no active initiative, a pinned issue, or an issue placed above
+  its initiative
 
 Slots sort by the score an upkeep pass last placed on them, highest first.
 [weights.md](weights.md) says how a score is reached, and that a pass places a
@@ -370,9 +371,17 @@ no pass has scored sorts after every scored one, oldest first, by number.
 
 Inside an initiative, its issues sort by their own rank. So an initiative's
 work runs together, and the initiative's placed score decides where all of it
-falls. An issue whose own score is higher than its initiative's still runs in
-the initiative's slot, because it belongs with that plan. Its effective score
-and band are the initiative's, and `slate show` still prints its own.
+falls. Each issue in the slot takes the initiative's score. `slate show` still
+prints the issue's own.
+
+**When an issue's own score is higher than its initiative's placed score, the
+issue leaves the slot.** It stands alone at its own score. In the slot it would
+wait behind every slot scored between the two, though it pays back sooner than
+its plan. An upkeep finish makes the call. The finish writes each issue in the
+slot at the slot's placed score. It writes each issue that leaves at its own
+score, whatever the threshold. So `slate next` reads the call from the two
+placed scores. The issue leaves or returns only when a pass places it. Its
+`placed_by` reads `own`, and a hand move answers 409, as any slot's does.
 
 So a record's place is its pin, then whether its slot is scored, then the
 slot's placed score, then the slot's number, then its rank inside its
@@ -391,6 +400,7 @@ it is blocked.
 ```text
 pinned     issue 51
 3.2 week   initiative 12 ── issue 40 (rank 3) ── issue 44 (rank 9)
+2.6 week   issue 45, in initiative 15 and judged above it
 2.0 week   issue 52, in no initiative
 0.7 month  initiative 15 ── issue 41 (rank 4) ── issue 43 (rank 8)
 unscored   idea 60, then idea 61
@@ -426,8 +436,8 @@ saying why.
 - *Rejected:* a rank write on initiatives and ideas. Every one of them is a
   slot, and the placed score orders slots, so neither kind has a rank route
   rather than one that refuses every call.
-- *Rejected:* giving an issue whose own score beats its initiative's a slot of
-  its own. The plan's issues ship together, so the slot keeps them together.
+- *Rejected:* keeping an issue whose own score beats its initiative's inside
+  the slot. Its plan's lower score would hold back work that pays back sooner.
 
 ## A pin holds a record above every score until it is lifted or the record closes
 

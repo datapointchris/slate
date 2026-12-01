@@ -725,7 +725,7 @@ def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.d
     """
     records = scorable_records(session)
     unscored = unscored_slots(records, weights_in_force(session).unit)
-    slots = {records[number].slot for number in touched if number in records}
+    slots = {records[number].slot_without_own_score for number in touched if number in records}
     changed = [number for number in unscored if number in slots]
     listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
     if asked:

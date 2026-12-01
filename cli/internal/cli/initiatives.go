@@ -336,7 +336,7 @@ func newInitiativesEditCommand() *cobra.Command {
 			"and its place in the queue through its benefit, or a pin.\n" +
 			"\n" +
 			benefitHelpLong + " An initiative's benefit is judged for its outcome, and\n" +
-			"each unpinned issue inside it takes its score.\n" +
+			"each issue inside it takes its score, unless the issue's own is higher.\n" +
 			"\n" +
 			"A service's grant asks for slate.records.plan for any field, and for\n" +
 			"slate.records.judge for a benefit.",
