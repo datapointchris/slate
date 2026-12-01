@@ -18,12 +18,14 @@ func newPinCommand(kind, closes, example string) *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "pin <" + kind + ">",
-		Short: "Hold an " + kind + " at the top of `slate next`, above every priority",
-		Long: "A pin is the one way work crosses a priority. It stands until `unpin`, or\n" +
-			"until the " + kind + " " + closes + ".\n" +
+		Short: "Hold an " + kind + " at the top of `slate next`, above every score",
+		Long: "A pin is the one way work goes ahead of its score. It stands until `unpin`,\n" +
+			"or until the " + kind + " " + closes + ".\n" +
 			"Whatever the pinned work waits on sorts just ahead of it. Pinned records sort\n" +
-			"among themselves by priority, then rank. Only a person reaches this, so an\n" +
-			"automated order never pins its own favorite.",
+			"among themselves by score, then rank. Only a person reaches this, so an\n" +
+			"automated order never pins its own favorite. A service holding\n" +
+			"slate.pins.carry files an issue pinned for the person who chose it first, as\n" +
+			"`issues create --pin-for` says, and pins nothing else.",
 		Example:     example,
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
@@ -50,7 +52,7 @@ func newUnpinCommand(kind, example string) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:         "unpin <" + kind + ">",
-		Short:       "Return an " + kind + " to the place its priority and rank give it",
+		Short:       "Drop an " + kind + "'s pin, so its score places it again",
 		Example:     example,
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
@@ -94,10 +96,15 @@ func newIdeasUnpinCommand() *cobra.Command {
 	return newUnpinCommand("idea", "  slate ideas unpin 1530")
 }
 
-// withPin is a detail view's priority, followed by the pin that holds the record ahead of it.
-func withPin(priority string, pinnedTS *time.Time, pinnedBy *string) string {
+// withPin is a detail view's band, followed by the pin that holds the record
+// ahead of it, and the ref that carried the pin where a service's filing did.
+func withPin(band string, pinnedTS *time.Time, pinnedBy, pinnedVia *string) string {
 	if pinnedTS == nil {
-		return priority
+		return band
 	}
-	return fmt.Sprintf("%s — pinned ahead of every priority by %s on %s", priority, orDash(strValue(pinnedBy)), localDay(*pinnedTS))
+	pin := fmt.Sprintf("%s — pinned ahead of every score by %s on %s", band, orDash(strValue(pinnedBy)), localDay(*pinnedTS))
+	if pinnedVia != nil {
+		pin += ", via " + *pinnedVia
+	}
+	return pin
 }

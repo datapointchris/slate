@@ -12,7 +12,7 @@ type PinInput struct {
 	Host    *string `json:"host,omitempty"`
 }
 
-// PinIssue holds an issue ahead of every priority until it is unpinned or closed.
+// PinIssue holds an issue ahead of every score until it is unpinned or closed.
 func (c *Client) PinIssue(ctx context.Context, ref string, pin PinInput, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
 	if err := c.send(ctx, http.MethodPost, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), pin, &written); err != nil {
@@ -21,7 +21,7 @@ func (c *Client) PinIssue(ctx context.Context, ref string, pin PinInput, zone Da
 	return written, nil
 }
 
-// UnpinIssue returns an issue to the place its priority and rank give it.
+// UnpinIssue drops an issue's pin, so its score places it again.
 func (c *Client) UnpinIssue(ctx context.Context, ref string, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
 	if err := c.send(ctx, http.MethodDelete, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), nil, &written); err != nil {
@@ -30,7 +30,7 @@ func (c *Client) UnpinIssue(ctx context.Context, ref string, zone DayZone) (Issu
 	return written, nil
 }
 
-// PinInitiative holds an initiative and its issues ahead of every priority
+// PinInitiative holds an initiative and its issues ahead of every score
 // until it is unpinned, finished or shelved.
 func (c *Client) PinInitiative(ctx context.Context, ref string, pin PinInput) (InitiativeWritten, error) {
 	var written InitiativeWritten
@@ -40,7 +40,7 @@ func (c *Client) PinInitiative(ctx context.Context, ref string, pin PinInput) (I
 	return written, nil
 }
 
-// UnpinInitiative returns an initiative to the place its priority and rank give it.
+// UnpinInitiative drops an initiative's pin, so its score places it again.
 func (c *Client) UnpinInitiative(ctx context.Context, ref string) (InitiativeWritten, error) {
 	var written InitiativeWritten
 	if err := c.send(ctx, http.MethodDelete, initiativePath(ref)+"/pin", nil, &written); err != nil {
@@ -49,7 +49,7 @@ func (c *Client) UnpinInitiative(ctx context.Context, ref string) (InitiativeWri
 	return written, nil
 }
 
-// PinIdea holds an idea ahead of every priority until it is unpinned. A
+// PinIdea holds an idea ahead of every score until it is unpinned. A
 // promotion keeps the pin on the number.
 func (c *Client) PinIdea(ctx context.Context, ref string, pin PinInput) (IdeaWritten, error) {
 	var written IdeaWritten
@@ -59,7 +59,7 @@ func (c *Client) PinIdea(ctx context.Context, ref string, pin PinInput) (IdeaWri
 	return written, nil
 }
 
-// UnpinIdea returns an idea to the place its priority and rank give it.
+// UnpinIdea drops an idea's pin, so its score places it again.
 func (c *Client) UnpinIdea(ctx context.Context, ref string) (IdeaWritten, error) {
 	var written IdeaWritten
 	if err := c.send(ctx, http.MethodDelete, ideaPath(ref)+"/pin", nil, &written); err != nil {

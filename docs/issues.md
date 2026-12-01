@@ -461,10 +461,24 @@ unscored  idea 60
   unpinned initiative stands alone at its pin.
 - **What a pinned issue waits on sorts just ahead of it**, taking the pin with it,
   by the same rule that raises a blocker.
-- **Only a person pins.** No scope lists the routes, so a scoped client answers
-  403. An automated order can then never pin its own favorite. A token belongs to
-  a person whichever session holds it, so `pinned_session` names the agent session
-  that sent it, where one did, beside `pinned_by`.
+- **Only a person chooses a pin.** A person sets one through the pin routes,
+  which no scope reaches, so a scoped client answers 403 there. An automated
+  order can then never pin its own favorite. A token belongs to a person
+  whichever session holds it, so `pinned_session` names the agent session that
+  sent it, where one did, beside `pinned_by`.
+- **A service's filing may carry a pin that a person chose first.** When a
+  person marks work to come first, such as a capture marked now, the service
+  filing it sends `pin_for` with that person and `pin_via` with the ref that
+  carried the choice, such as `capture/<id>`. `slate issues create --pin-for
+  --pin-via` sends the pair. Only the `slate.pins.carry` scope admits it, and
+  that scope files nothing else. `slate.records.plan`, the scope of a job
+  ordering the work, files no pin. `pinned_by` names the person, `pinned_via`
+  names the ref, and the audit trail names the service as the actor. The
+  issue still files as `incoming`. Once accepted, it heads the queue at the
+  person's pin, without waiting for a score. A filing sends both fields or
+  neither. When a person's filing sends them, it answers 403, because the pin
+  route signs a person's pin as them. `slate show` adds `via <ref>` to the pin,
+  and `slate next` notes `pinned via <ref>` on its row.
 - **A pin ends with the record.** Closing an issue, or finishing or shelving an
   initiative, clears it and answers `pin_cleared`. A promotion keeps the pin on
   the number, and promoting into `someday` clears it as shelving does.

@@ -319,6 +319,41 @@ func TestIssueCreateFields_OffersEveryInitiativeThatTakesIssues(t *testing.T) {
 	}
 }
 
+// A service files a capture marked now with its person's pin, and a half pin
+// is refused before any request.
+func TestIssuesCreate_CarriesAPersonsPinWithTheRefThatCarriedIt(t *testing.T) {
+	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
+	var sent map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/initiatives":
+			_, _ = w.Write([]byte(`[]`))
+		case "/api/v1/issues":
+			_ = json.NewDecoder(r.Body).Decode(&sent)
+			_, _ = w.Write([]byte(`{"issue":{"number":2900,"title":"t","status":"incoming"}}`))
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	asService(t, serviceIDP(t).URL, srv.URL, serviceSecret)
+	filing := []string{"issues", "create", "--title", "t", "--status", "incoming", "--session", ""}
+
+	if _, err := runService(t, append(filing, "--pin-for", "chris", "--pin-via", "capture/01a1b689")...); err != nil {
+		t.Fatalf("issues create: %v", err)
+	}
+	if sent["pin_for"] != "chris" || sent["pin_via"] != "capture/01a1b689" {
+		t.Errorf("sent pin_for %v and pin_via %v, want chris and capture/01a1b689", sent["pin_for"], sent["pin_via"])
+	}
+
+	sent = nil
+	_, err := runService(t, append(filing, "--pin-for", "chris")...)
+	if exitCodeFor(err) != 2 || sent != nil {
+		t.Errorf("--pin-for alone = %v with %v sent, want a usage error before any request", err, sent)
+	}
+}
+
 // An issue a session files links to the issue the session's worklog is on,
 // unless the flag names another or none.
 func TestIssuesCreate_DiscoveredFromDefaultsToTheSessionsIssue(t *testing.T) {

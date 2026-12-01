@@ -592,7 +592,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 	if issue.DuplicateOf != nil {
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
-	field("band", withPin(scoreLine(issue.ScoreStanding), issue.PinnedTS, issue.PinnedBy))
+	field("band", withPin(scoreLine(issue.ScoreStanding), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
 	field("repo", orDash(strValue(issue.Repo)))
 	if issue.Initiative != nil {
 		field("initiative", fmt.Sprintf("%d %s", issue.Initiative.Number, issue.Initiative.Name))

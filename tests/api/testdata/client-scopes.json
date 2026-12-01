@@ -31,6 +31,9 @@
   "slate.issues.close": [
     "PATCH /api/v1/issues/{id}"
   ],
+  "slate.pins.carry": [
+    "POST /api/v1/issues"
+  ],
   "slate.records.judge": [
     "PUT /api/v1/records/{number}/benefit"
   ],

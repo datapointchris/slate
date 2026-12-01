@@ -385,10 +385,11 @@ func TestService_ARejectedTokenNamesTheAPIItWasSentTo(t *testing.T) {
 }
 
 // scopedBody is one body a scope may send to a route whose handler narrows
-// it: only these fields, and where each names any, a status among Statuses on
-// a record whose status is among From.
+// it: only these fields, each of Required, and where each names any, a status
+// among Statuses on a record whose status is among From.
 type scopedBody struct {
 	Fields   []string `json:"fields"`
+	Required []string `json:"required"`
 	Statuses []string `json:"statuses"`
 	From     []string `json:"from"`
 }
@@ -396,6 +397,11 @@ type scopedBody struct {
 func (b scopedBody) admits(body map[string]any, heldStatus string) bool {
 	for field := range body {
 		if !slices.Contains(b.Fields, field) {
+			return false
+		}
+	}
+	for _, field := range b.Required {
+		if _, sent := body[field]; !sent {
 			return false
 		}
 	}
@@ -672,6 +678,11 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 				"/api/v1/initiatives":      `[{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5c","name":"Practical help guides"}]`,
 				"/api/v1/worklogs/current": worklog,
 			},
+		},
+		{
+			[]string{"issues", "create", "--title", "Undo drops the last edit", "--status", "incoming", "--session", "", "--pin-for", "chris", "--pin-via", "capture/01a1b689"},
+			`{}`,
+			map[string]string{"/api/v1/initiatives": `[]`},
 		},
 		{[]string{"initiatives", "create", "--name", "Practical help guides", "--summary", "A person finds the guide they need", "--priority", "high"}, `{}`, nil},
 		{[]string{"initiatives", "edit", "Practical help guides", "--priority", "high"}, `{}`, nil},

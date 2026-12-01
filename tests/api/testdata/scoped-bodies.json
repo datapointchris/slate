@@ -61,5 +61,63 @@
         ]
       }
     ]
+  },
+  "POST /api/v1/issues": {
+    "slate.records.plan": [
+      {
+        "fields": [
+          "acceptance",
+          "autofix",
+          "deferred_until_date",
+          "depends_on",
+          "description",
+          "discovered_from",
+          "initiative",
+          "labels",
+          "paths",
+          "priority",
+          "refs",
+          "repo",
+          "status",
+          "tags",
+          "title",
+          "type"
+        ],
+        "statuses": [
+          "incoming"
+        ]
+      }
+    ],
+    "slate.pins.carry": [
+      {
+        "fields": [
+          "acceptance",
+          "autofix",
+          "deferred_until_date",
+          "depends_on",
+          "description",
+          "discovered_from",
+          "initiative",
+          "labels",
+          "paths",
+          "pin_for",
+          "pin_via",
+          "priority",
+          "refs",
+          "repo",
+          "status",
+          "tags",
+          "title",
+          "type"
+        ],
+        "required": [
+          "pin_for",
+          "pin_via"
+        ],
+        "statuses": [
+          "incoming"
+        ]
+      }
+    ]
   }
 }

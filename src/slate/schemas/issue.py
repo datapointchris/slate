@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator
 from pydantic import StringConstraints
+from pydantic import model_validator
 
 from slate.models.issue import DependencyHolds
 from slate.schemas.claim import Claim
@@ -75,7 +76,8 @@ class IssueCreate(RecordModel):
     """`status` takes `incoming` for work filed by a machine, which waits there until accepted.
 
     `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
-    `refs` are linked as the caller, each once.
+    `refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service
+    carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
     """
 
     title: str
@@ -95,6 +97,14 @@ class IssueCreate(RecordModel):
     tags: list[str] = []
     depends_on: list[IssueRef] = []
     refs: list[RefText] = []
+    pin_for: Actor | None = None
+    pin_via: RefText | None = None
+
+    @model_validator(mode='after')
+    def pin_names_its_person_and_carrier(self):
+        if (self.pin_for is None) != (self.pin_via is None):
+            raise ValueError('pin_for and pin_via go together: the person whose pin it is, and the ref that carried it')
+        return self
 
 
 class IssueUpdate(RecordModel):
@@ -156,6 +166,8 @@ class Issue(InPursuits, ScoreStanding):
     `flow_id` is the flow of the work that filed it. `last_check` is its latest check, and
     `check_request` someone asking that it be checked next, each null where there is none.
     `refs` is each key or URL that the issue names as what it came from, oldest first.
+    `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
+    marked now, and null where the person pinned it themselves.
     """
 
     id: UUID
@@ -174,6 +186,7 @@ class Issue(InPursuits, ScoreStanding):
     pinned_ts: dt.datetime | None = None
     pinned_by: str | None = None
     pinned_session: str | None = None
+    pinned_via: str | None = None
     flow_id: str | None = None
     deferred_until_date: dt.date | None = None
     claim: Claim | None = None

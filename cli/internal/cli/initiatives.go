@@ -780,7 +780,7 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
 		_, _ = fmt.Fprintf(out, "  reason:     %s\n", reason)
 	}
 	band := bandColor(p, initiative.EffectiveBand)(scoreLine(initiative.ScoreStanding))
-	_, _ = fmt.Fprintf(out, "  band:       %s\n", withPin(band, initiative.PinnedTS, initiative.PinnedBy))
+	_, _ = fmt.Fprintf(out, "  band:       %s\n", withPin(band, initiative.PinnedTS, initiative.PinnedBy, nil))
 	if !initiative.Autofix {
 		_, _ = fmt.Fprintf(out, "  autofix:    off\n")
 	}
