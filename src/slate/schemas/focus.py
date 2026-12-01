@@ -91,12 +91,13 @@ class FocusWindow(BaseModel):
 
 
 class PursuitFigures(BaseModel):
-    """One pursuit's share, output, usage and factor over one window.
+    """One pursuit's share, cost, usage and factor over one window.
 
-    `split_output_tokens` is the pursuit's part of the output of every worklog in the window whose
-    record reaches it, each worklog's split evenly across the pursuits it reaches, so it may hold a
-    fraction. `usage` is that over the output every pursuit drew, so the pursuits' usages sum to 1
-    where any drew some.
+    `split_cost` is the pursuit's part of the cost of every worklog in the window whose record
+    reaches it, in the unit the weights in force declare. Each worklog's cost splits evenly across
+    the pursuits it reaches, so it may hold a fraction. `usage` is that over the cost every pursuit
+    drew, so the pursuits' usages sum to 1 where any drew some. `split_output_tokens` is the same
+    split of the worklogs' output tokens alone.
 
     `share` is null where no focus is in force, or the pursuit is not active. `share_named` says
     the focus named it, rather than the pursuit taking its part of what the named shares left.
@@ -107,6 +108,7 @@ class PursuitFigures(BaseModel):
     number: int
     share: float | None
     share_named: bool
+    split_cost: float
     split_output_tokens: float
     worklog_count: int
     usage: float
@@ -126,25 +128,29 @@ class PursuitStanding(PursuitFigures):
 
 
 class UnattributedUsage(BaseModel):
-    """The window's output that reached no pursuit.
+    """The window's cost that reached no pursuit.
 
-    `output_tokens` and `worklog_count` are the worklogs whose record reaches none.
-    `outside_worklogs_output_tokens` is what sessions spent while in no worklog.
+    `cost`, `output_tokens` and `worklog_count` are the worklogs whose record reaches none.
+    `outside_worklogs_cost` and `outside_worklogs_output_tokens` are what sessions spent while in no worklog.
     """
 
+    cost: float
     output_tokens: int
     worklog_count: int
+    outside_worklogs_cost: float
     outside_worklogs_output_tokens: int
 
 
 class FocusStanding(BaseModel):
     """The focus in force, and each pursuit's standing against it, as of `window.until`.
 
-    `focus` is null where none is in force. `pursuits` holds every active pursuit and every other
-    one that drew output in the window, the furthest under its share first.
+    `focus` is null where none is in force. `unit` is what each cost counts in, from the weights in
+    force. `pursuits` holds every active pursuit and every other one that drew cost in the window,
+    the furthest under its share first.
     """
 
     focus: Focus | None
+    unit: str
     window: FocusWindow
     pursuits: list[PursuitStanding]
     unattributed: UnattributedUsage
@@ -159,9 +165,11 @@ class FocusUsagePursuit(PursuitSummary):
 class PursuitUsageOnDay(PursuitFigures):
     """One pursuit's figures over one day's window.
 
-    `split_output_tokens_on_day` is its part of the output written that day while the focus held.
+    `split_cost_on_day` is its part of the cost spent that day while the focus held, and
+    `split_output_tokens_on_day` its part of the output tokens.
     """
 
+    split_cost_on_day: float
     split_output_tokens_on_day: float
 
 
@@ -170,7 +178,7 @@ class FocusUsageDay(BaseModel):
 
     `window` ends at the day's midnight in the request's `timezone`, or where the focus stopped
     holding on its last day: the read, its end, or its `until_date` passing. `pursuits` lists every
-    pursuit active now and every other one that drew output in the window, the furthest under its
+    pursuit active now and every other one that drew cost in the window, the furthest under its
     share first.
     """
 
@@ -180,7 +188,7 @@ class FocusUsageDay(BaseModel):
 
 
 class FocusUsage(BaseModel):
-    """Each day of a focus, oldest first, with each pursuit's output, usage, share and factor.
+    """Each day of a focus, oldest first, with each pursuit's cost, usage, share and factor.
 
     `focus` is null where the read named none and none is in force, and the days are then the last
     `USAGE_DAYS` in `services/focus_usage_by_day.py`, with null shares. A focus longer than that
@@ -190,10 +198,12 @@ class FocusUsage(BaseModel):
     pursuit that any day lists, in number order.
 
     Each day's figures read the pursuits active now, and place each record in its pursuits as they
-    stand now. So only the last day of the focus in force is sure to equal `GET /focus`.
+    stand now. So only the last day of the focus in force is sure to equal `GET /focus`. `unit`
+    is what each cost counts in, from the weights in force.
     """
 
     focus: Focus | None
+    unit: str
     since: dt.datetime
     until: dt.datetime
     days_in_focus: int | None

@@ -57,7 +57,7 @@ from slate.schemas.record_scores import FactorName
 from slate.services.estimates import latest_estimates
 from slate.services.estimates import reach_amounts
 from slate.services.estimates import weighted
-from slate.services.focus_standing import drawn_output
+from slate.services.focus_standing import drawn_cost
 from slate.services.focus_standing import filled_shares
 from slate.services.focus_standing import pursuit_figures
 from slate.services.focus_standing import pursuits_listed
@@ -290,8 +290,8 @@ def focus_factors(session: Session, now: dt.datetime, zone: str) -> dict[int, fl
     focus = focus_in_force(session, now, zone)
     if focus is None:
         return None
-    drawn = drawn_output(session, usage_window(focus.started_ts, now))
-    pursuits = pursuits_listed(session, drawn.output)
+    drawn = drawn_cost(session, usage_window(focus.started_ts, now))
+    pursuits = pursuits_listed(session, drawn.cost)
     figures = pursuit_figures(drawn, [pursuit.number for pursuit in pursuits], filled_shares(focus, pursuits))
     return {number: figure.factor for number, figure in figures.items() if figure.factor is not None}
 

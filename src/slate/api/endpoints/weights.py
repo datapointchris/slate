@@ -13,6 +13,7 @@ from slate.services.weights import in_force
 from slate.services.weights import set_weights
 from slate.services.weights import weights_history
 from slate.services.weights import weights_in_force
+from slate.services.weights import weights_in_force_view
 from slate.services.weights import weights_view
 from slate.services.write_effects import Effects
 
@@ -20,10 +21,13 @@ logger = structlog.get_logger()
 router = APIRouter()
 
 
-@router.get('', response_model=schemas.Weights, status_code=status.HTTP_200_OK)
-def read_in_force(session: DbSession) -> schemas.Weights:
-    """The newest applied weights, or slate's defaults where none was applied: unit `units`, one kind at weight 1."""
-    return weights_view(weights_in_force(session))
+@router.get('', response_model=schemas.WeightsInForce, status_code=status.HTTP_200_OK)
+def read_in_force(session: DbSession) -> schemas.WeightsInForce:
+    """The newest applied weights, or slate's defaults where none was applied: unit `units`, one kind at weight 1.
+
+    `undeclared_kinds` lists each kind some session reported that they leave out, so it counts at weight 0.
+    """
+    return weights_in_force_view(session, weights_in_force(session))
 
 
 @router.get('/history', response_model=list[schemas.Weights], status_code=status.HTTP_200_OK)
@@ -40,4 +44,4 @@ def set_(body: schemas.WeightsSet, session: DbSession, caller: CurrentCaller, ef
     """
     weights = set_weights(session, body, caller_actor(caller), effects)
     session.commit()
-    return effects.answer(schemas.WeightsWritten, weights=weights_view(weights))
+    return effects.answer(schemas.WeightsWritten, weights=weights_in_force_view(session, weights))

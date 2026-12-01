@@ -7,6 +7,7 @@ from pydantic import Field
 
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
+from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokenEstimate
 from slate.schemas.tokens import TokensByKind
 
@@ -29,11 +30,12 @@ class TotalsScope(RecordModel):
 
 
 class ModelTokens(RecordModel):
-    """One model's messages and their tokens by kind, so a reader can price each kind at that model's rate."""
+    """One model's messages and what they spent by kind, so a reader can price each kind at that model's rate."""
 
     model: str | None = None
     message_count: int
     tokens: TokensByKind
+    amounts: AmountsByKind
 
 
 class StepTotals(RecordModel):
@@ -48,6 +50,7 @@ class StepTotals(RecordModel):
     session_count: int
     message_count: int
     tokens: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
 
 
 class WorkTotals(RecordModel):
@@ -63,6 +66,9 @@ class WorkTotals(RecordModel):
     design, preflight, build, retro, with the worklogs naming no step last. Its tokens and
     `tokens_outside_worklogs` sum to `tokens`.
 
+    Each `amounts` holds every kind spent, and each `tokens` the token kinds among them.
+    `amounts_outside_worklogs` is the part of `amounts` no worklog held, as `tokens_outside_worklogs` is.
+
     `estimate` is what the scope's record expected to spend, so a reader sets `tokens` beside it
     kind by kind. It is null where the scope names no record, or no preflight worklog on the record
     holds one. The worklog, repo and window narrow `tokens` and never the estimate.
@@ -75,6 +81,8 @@ class WorkTotals(RecordModel):
     message_count: int
     tokens: TokensByKind | None = None
     tokens_outside_worklogs: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
+    amounts_outside_worklogs: AmountsByKind | None = None
     tokens_by_model: list[ModelTokens]
     by_step: list[StepTotals]
     estimate: PreflightEstimate | None = None

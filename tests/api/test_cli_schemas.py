@@ -16,7 +16,7 @@ from slate import schemas
 CLI_SCHEMAS = Path(__file__).parents[2] / 'cli' / 'internal' / 'cli'
 GENERATED: dict[str, tuple[str, type[BaseModel], Literal['validation', 'serialization']]] = {
     'weights.schema.json': ('urn:slate:weights:file:v1', schemas.WeightsFile, 'validation'),
-    'weights-show.schema.json': ('urn:slate:weights:show:v1', schemas.Weights, 'serialization'),
+    'weights-show.schema.json': ('urn:slate:weights:show:v1', schemas.WeightsInForce, 'serialization'),
 }
 
 

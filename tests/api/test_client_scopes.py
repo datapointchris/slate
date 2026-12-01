@@ -145,6 +145,11 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'messages': [{'key': 'msg_1', 'written_ts': '2026-11-02T12:00:00Z', 'tokens': {'cache_read': 900, 'output': 40}}]},
         status.HTTP_200_OK,
     ),
+    (SESSIONS, 'PUT', f'{API_PREFIX}/sessions/{{id}}/amounts'): (
+        f'/sessions/{RUN_POD_SESSION}/amounts',
+        {'moments': [{'key': 'msg_1', 'spent_ts': '2026-11-02T12:00:00Z', 'amounts': {'cache_read': 900, 'output': 40}}]},
+        status.HTTP_200_OK,
+    ),
     (CLAIM, 'POST', f'{API_PREFIX}/claims/{{record}}/release'): (
         '/claims/{neighbor}/release',
         {'released_by': SERVICE},

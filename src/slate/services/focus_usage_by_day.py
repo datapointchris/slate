@@ -1,4 +1,4 @@
-"""Each day of a focus, with each pursuit's output that day and its standing over the window ending at the day's end.
+"""Each day of a focus, with each pursuit's cost that day and its standing over the window ending at the day's end.
 
 `services/focus_standing.py` computes every figure. This module lays out the days and reads the
 output once for all of them.
@@ -8,12 +8,12 @@ output once for all of them.
   The window is a span of instants, so one across a change of clocks holds `USAGE_WINDOW` of
   elapsed time. The last day of the focus in force ends at the read, so its window is the
   standing's own.
-- **One query reads every day's output.** Each window's and each day's bounds are breakpoints for
-  `OutputByStretch`, which `GET /focus` reads through with its window's two bounds. So each
-  worklog's total in a window is the same integer for both reads, and the figures agree to the
+- **One query reads every day's amounts.** Each window's and each day's bounds are breakpoints for
+  `CostByStretch`, which `GET /focus` reads through with its window's two bounds. So each
+  worklog's amounts in a window are the same numbers for both reads, and the figures agree to the
   last bit.
 - **Every day reads the pursuits as they stand now.** A day lists the pursuits active now and any
-  other that drew output in its window. Each record reaches the pursuits it reaches now. So an
+  other that drew cost in its window. Each record reaches the pursuits it reaches now. So an
   earlier day can differ from what `GET /focus` answered on that day.
 """
 
@@ -30,7 +30,7 @@ from slate import models
 from slate import schemas
 from slate.api.exceptions import NotFoundException
 from slate.services.focus_standing import USAGE_WINDOW
-from slate.services.focus_standing import OutputByStretch
+from slate.services.focus_standing import CostByStretch
 from slate.services.focus_standing import filled_shares
 from slate.services.focus_standing import furthest_under_first
 from slate.services.focus_standing import listed
@@ -42,6 +42,7 @@ from slate.services.focuses import focus_view
 from slate.services.focuses import held_until
 from slate.services.time_window import day_starts
 from slate.services.time_window import last_day_before
+from slate.services.weights import weights_in_force
 
 logger = structlog.get_logger()
 
@@ -51,11 +52,11 @@ USAGE_DAYS = 30
 
 @dataclass(frozen=True)
 class FocusDay:
-    """One day of the read, with the window that holds its figures and the instant from which its own output counts."""
+    """One day of the read, with the window that holds its figures and the instant from which its own cost counts."""
 
     day: dt.date
     window: schemas.FocusWindow
-    output_since: dt.datetime
+    spent_since: dt.datetime
 
 
 def focus_days(started: dt.datetime | None, stopped: dt.datetime, zone: ZoneInfo) -> list[FocusDay]:
@@ -73,8 +74,8 @@ def focus_days(started: dt.datetime | None, stopped: dt.datetime, zone: ZoneInfo
         day = first_day + dt.timedelta(days=offset)
         until = min(day_starts(day + dt.timedelta(days=1), zone), stopped)
         begins = day_starts(day, zone)
-        output_since = begins if started is None else max(started, begins)
-        days.append(FocusDay(day=day, window=usage_window(started, until), output_since=output_since))
+        spent_since = begins if started is None else max(started, begins)
+        days.append(FocusDay(day=day, window=usage_window(started, until), spent_since=spent_since))
     return days
 
 
@@ -94,16 +95,22 @@ def focus_usage_by_day(session: Session, now: dt.datetime, zone: str, focus_id: 
     now = now.astimezone(dt.UTC)
     stopped = now if focus is None else min(held_until(focus, zone), now)
     days = focus_days(None if focus is None else focus.started_ts.astimezone(dt.UTC), stopped, ZoneInfo(zone))
-    output = OutputByStretch(session, sorted({bound for day in days for bound in (day.window.since, day.output_since, day.window.until)}))
-    drawn = [(day, output.drawn(day.window.since, day.window.until), output.drawn(day.output_since, day.window.until)) for day in days]
-    pursuits = pursuits_listed(session, {number for _, window, _ in drawn for number in window.output})
+    weights = weights_in_force(session)
+    bounds = sorted({bound for day in days for bound in (day.window.since, day.spent_since, day.window.until)})
+    spent = CostByStretch(session, bounds, weights.kinds)
+    drawn = [(day, spent.drawn(day.window.since, day.window.until), spent.drawn(day.spent_since, day.window.until)) for day in days]
+    pursuits = pursuits_listed(session, {number for _, window, _ in drawn for number in window.cost})
     shares = filled_shares(focus, pursuits)
     answered = []
     for day, window, on_day in drawn:
-        numbers = [pursuit.number for pursuit in pursuits if listed(pursuit, window.output)]
+        numbers = [pursuit.number for pursuit in pursuits if listed(pursuit, window.cost)]
         figures = pursuit_figures(window, numbers, shares)
         rows = [
-            schemas.PursuitUsageOnDay(**figures[number].model_dump(), split_output_tokens_on_day=on_day.output.get(number, 0.0))
+            schemas.PursuitUsageOnDay(
+                **figures[number].model_dump(),
+                split_cost_on_day=on_day.cost.get(number, 0.0),
+                split_output_tokens_on_day=on_day.output.get(number, 0.0),
+            )
             for number in numbers
         ]
         answered.append(
@@ -119,7 +126,8 @@ def focus_usage_by_day(session: Session, now: dt.datetime, zone: str, focus_id: 
         days_in_focus = (days[-1].day - focus.started_ts.astimezone(ZoneInfo(zone)).date()).days + 1
     return schemas.FocusUsage(
         focus=None if focus is None else focus_view(focus, now, zone),
-        since=days[0].output_since if days else stopped,
+        unit=weights.unit,
+        since=days[0].spent_since if days else stopped,
         until=days[-1].window.until if days else stopped,
         days_in_focus=days_in_focus,
         pursuits=[

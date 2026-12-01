@@ -1,4 +1,4 @@
-"""Tokens counted by kind, the one shape every read and write of usage carries."""
+"""Tokens counted by kind, and the amounts by kind that every read of cost carries beside them."""
 
 from __future__ import annotations
 
@@ -22,6 +22,10 @@ class TokensByKind(BaseModel):
     def __add__(self, other: TokensByKind) -> TokensByKind:
         """Each kind added to the same kind, so `sum(parts, TokensByKind())` totals parts kind by kind."""
         return TokensByKind(**{kind: getattr(self, kind) + getattr(other, kind) for kind in TokensByKind.model_fields})
+
+
+# Each kind's amount, by the kind's name. The weights in force weigh each into one cost, and a kind they leave out at 0.
+type AmountsByKind = dict[str, float]
 
 
 class TokenEstimate(BaseModel):

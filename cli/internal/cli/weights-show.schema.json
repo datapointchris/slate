@@ -39,10 +39,30 @@
       ],
       "title": "ScoreWeights",
       "type": "object"
+    },
+    "UndeclaredKind": {
+      "additionalProperties": false,
+      "description": "A kind some session reported that the weights in force do not declare, so it counts at weight 0, and its amount in all.",
+      "properties": {
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "amount": {
+          "title": "Amount",
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "amount"
+      ],
+      "title": "UndeclaredKind",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "The weights in force: the newest applied row, or slate's defaults where none was applied.\n\n`id`, `applied_ts`, `applied_by` and `digest` are null on the defaults. `digest` is the sha256\nof the applied file's bytes, as `sha256sum` prints it.",
+  "description": "The weights in force, with each kind reported that they leave at weight 0, by kind name.",
   "properties": {
     "id": {
       "anyOf": [
@@ -111,6 +131,13 @@
     },
     "score": {
       "$ref": "#/$defs/ScoreWeights"
+    },
+    "undeclared_kinds": {
+      "items": {
+        "$ref": "#/$defs/UndeclaredKind"
+      },
+      "title": "Undeclared Kinds",
+      "type": "array"
     }
   },
   "required": [
@@ -122,8 +149,9 @@
     "unit",
     "basis",
     "kinds",
-    "score"
+    "score",
+    "undeclared_kinds"
   ],
-  "title": "Weights",
+  "title": "WeightsInForce",
   "type": "object"
 }

@@ -10,6 +10,7 @@ from pydantic import Field
 from pydantic import model_validator
 
 from slate.schemas.record import RecordModel
+from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokensByKind
 from slate.schemas.worklog import NonBlank
 from slate.schemas.write_effects import Written
@@ -41,22 +42,27 @@ class SessionUsageReport(RecordModel):
 
 
 class SessionSpan(RecordModel):
-    """The session's time in one worklog, and the tokens it spent there: null while no message it reported landed there."""
+    """The session's time in one worklog, and what it spent there: null while no moment it reported landed there.
+
+    `amounts` is each kind spent, and `tokens` the token kinds among them.
+    """
 
     worklog: str
     record_number: int
     started_ts: dt.datetime
     ended_ts: dt.datetime | None = None
     tokens: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
 
 
 class AgentSession(RecordModel):
-    """A session slate has seen, with its tokens by kind: in all, in each span, and outside every worklog.
+    """A session slate has seen, with what it spent by kind: in all, in each span, and outside every worklog.
 
-    `message_count` counts the messages slate holds for it. `usage_reported_ts` is when a report last
-    changed them, and null until one has. Each sum is null while no message it covers was reported.
-    `tokens_outside_worklogs` is a count once the session reported any message, and zero when every
+    `message_count` counts the moments slate holds for it. `usage_reported_ts` is when a report last
+    changed them, and null until one has. Each sum is null while no moment it covers was reported.
+    `amounts_outside_worklogs` is a count once the session reported any moment, and zero when every
     one fell in a worklog, so a session working only inside worklogs never reads as unreported.
+    Each `amounts` holds every kind spent, and each `tokens` the token kinds among them.
     """
 
     id: str
@@ -66,6 +72,8 @@ class AgentSession(RecordModel):
     message_count: int
     tokens: TokensByKind | None = None
     tokens_outside_worklogs: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
+    amounts_outside_worklogs: AmountsByKind | None = None
     spans: list[SessionSpan]
 
 

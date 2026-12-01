@@ -151,11 +151,14 @@ class WriteEffectCode(enum.StrEnum):
     # A worklog edit that left an estimate on a worklog no total reads it from.
     ESTIMATE_OFF_PREFLIGHT = 'estimate_off_preflight'
 
-    # Warnings on a usage report: it matched what slate holds, it read less of the session than
-    # slate holds, or another session reported some of its messages first.
+    # Warnings on a usage or amounts report: it matched what slate holds, it read less of the
+    # session than slate holds, or another session reported some of its messages or moments first.
     USAGE_UNCHANGED = 'usage_unchanged'
     USAGE_STALE = 'usage_stale'
     MESSAGES_HELD_BY_ANOTHER_SESSION = 'messages_held_by_another_session'
+    MOMENTS_HELD_BY_ANOTHER_SESSION = 'moments_held_by_another_session'
+    # An amounts report named a kind that the weights in force leave out, so it counts at weight 0.
+    KINDS_UNDECLARED = 'kinds_undeclared'
 
     # Warnings on writing a document version that wrote nothing, or names no worklog.
     DOCUMENT_UNCHANGED = 'document_unchanged'

@@ -4,6 +4,7 @@ from slate.models.claim import Claim
 from slate.models.claim import ClaimEnding
 from slate.models.claim import ClaimWait
 from slate.models.comment import Comment
+from slate.models.cost_amount import CostAmount
 from slate.models.document import Document
 from slate.models.document import DocumentKind
 from slate.models.document import DocumentVersion
@@ -84,6 +85,7 @@ __all__ = [
     'IssueLabelAssignment',
     'IssueStatus',
     'IssueType',
+    'CostAmount',
     'MessageTokens',
     'Pursuit',
     'PursuitStatus',

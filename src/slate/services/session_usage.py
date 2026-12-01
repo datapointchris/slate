@@ -1,22 +1,28 @@
-"""Replace a session's tokens from its report, each message placed in the span it was spent in, and sum them back.
+"""Replace what a session spent from its report, each moment placed in the span it was spent in, and sum it back.
 
-A message belongs to the span whose interval holds its `written_ts`: from the span's start until it
-ended, or until its worklog's claim stopped holding when the span outlived the claim. A message no
-span holds is the session's alone. A session's spans never overlap, so each message lands once.
+`replace_amounts` takes a report of amounts by kind, one row per moment and kind in
+`cost_amounts`. `replace_usage` takes the token report that CLIs released before it send, and writes
+`message_tokens`, which a trigger forwards into `cost_amounts`. Every read sums `cost_amounts`.
 
-A report names every message the session has spent tokens on. Each one it names is upserted, and a
-row is written only when something the report carries for it differs from what slate holds. Each
-row it leaves out is deleted. So reporting the same transcript again writes nothing.
+A moment belongs to the span whose interval holds its time: from the span's start until it ended,
+or until its worklog's claim stopped holding when the span outlived the claim. A moment no span
+holds is the session's alone. A session's spans never overlap, so each moment lands once.
+
+A report names every moment the session has spent at. Each one it names is upserted, and a row is
+written only when something the report carries for it differs from what slate holds. Each row it
+leaves out is deleted. So reporting the same transcript again writes nothing.
 
 A report replaces only a report it read at least as far as, transcript by transcript. It changes
-nothing when its newest message from the session's own transcript, or from any subagent's slate
-holds, is older than the newest slate holds there, or missing. A message's output never shrinks
-either. A transcript only grows, so a smaller read is an earlier one, or one that failed partway.
+nothing when its newest moment from the session's own transcript, or from any subagent's slate
+holds, is older than the newest slate holds there, or missing. No amount shrinks either. A
+transcript only grows, so a smaller read is an earlier one, or one that failed partway.
 """
 
 from __future__ import annotations
 
 import datetime as dt
+from collections import Counter
+from collections import defaultdict
 from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Sequence
@@ -38,6 +44,11 @@ from sqlalchemy.orm import selectinload
 
 from slate import models
 from slate import schemas
+from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import added
+from slate.services.cost_amounts import amounts_of
+from slate.services.cost_amounts import tokens_or_none
+from slate.services.weights import weights_in_force
 from slate.services.worklogs import record_session
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
@@ -51,10 +62,11 @@ TOKEN_COLUMNS = {
     'cache_read': models.MessageTokens.cache_read_tokens,
     'output': models.MessageTokens.output_tokens,
 }
-TOKEN_SUMS = tuple(func.coalesce(func.sum(column), 0).label(kind) for kind, column in TOKEN_COLUMNS.items())
 
 # What a report sets on a message's row, so an upsert writes the row only when one of these changed.
 REPORTED_COLUMNS = ('written_ts', 'model', 'subagent', *(column.key for column in TOKEN_COLUMNS.values()), 'span_id')
+# What an amounts report sets on each of a moment's rows beside its amount, which never shrinks.
+MOMENT_COLUMNS = ('spent_ts', 'model', 'subagent', 'span_id')
 
 
 def span_placer(spans: Iterable[models.WorklogSpan], now: dt.datetime) -> Callable[[dt.datetime], int | None]:
@@ -149,15 +161,15 @@ def replace_usage(
         agent.usage_reported_ts = now
         logger.info('session_usage_replaced', session_id=session_id, messages=len(rows), written=written, deleted=deleted)
     else:
-        effects.warn(WriteEffectCode.USAGE_UNCHANGED, unchanged_message(agent, len(rows), effects))
+        effects.warn(WriteEffectCode.USAGE_UNCHANGED, unchanged_message(agent, len(rows), 'messages', effects))
     return agent
 
 
-def unchanged_message(agent: models.AgentSession, messages: int, effects: WriteEffects) -> str:
+def unchanged_message(agent: models.AgentSession, count: int, noun: str, effects: WriteEffects) -> str:
     if agent.usage_reported_ts is None:
-        return f'Session {agent.id} reported no messages it holds, and slate holds none for it. Nothing changed.'
+        return f'Session {agent.id} reported nothing, and slate holds nothing for it. Nothing changed.'
     reported = effects.moment(agent.usage_reported_ts)
-    return f'Session {agent.id} reported the same {messages} messages it reported at {reported}. Nothing changed.'
+    return f'Session {agent.id} reported the same {count} {noun} it reported at {reported}. Nothing changed.'
 
 
 def stale_message(
@@ -178,48 +190,125 @@ def held_elsewhere_message(session_id: str, held_elsewhere: Sequence) -> str:
     return f'Session {session_id} reported messages another session reported first, so they count there: {holders}.'
 
 
-def tokens_of(row) -> schemas.TokensByKind:
-    return schemas.TokensByKind(**{kind: getattr(row, kind) for kind in TOKEN_COLUMNS})
+def replace_amounts(
+    session: Session, session_id: str, report: schemas.SessionAmountsReport, now: dt.datetime, effects: WriteEffects
+) -> models.AgentSession:
+    """Make the session's moments the report's, each kind's amount in the span it was spent in.
 
-
-def summed(parts: Iterable[schemas.TokensByKind | None]) -> schemas.TokensByKind | None:
-    """Each kind summed over the parts that hold a count, or None when none does."""
-    counted = [part for part in parts if part is not None]
-    return sum(counted, schemas.TokensByKind()) if counted else None
-
-
-def tokens_by_span(session: Session, span_ids: Iterable[int]) -> dict[int, schemas.TokensByKind]:
-    """Each span's tokens by kind, over the messages placed in it. A span with none is left out."""
-    ids = list(span_ids)
-    if not ids:
-        return {}
-    query = (
-        select(models.MessageTokens.span_id, *TOKEN_SUMS)
-        .where(models.MessageTokens.span_id.in_(ids))
-        .group_by(models.MessageTokens.span_id)
+    The session's row is locked first, as `replace_usage` locks it. A moment another session
+    reported first stays that session's in every kind, so a key never splits across sessions. No
+    amount shrinks, so a read that caught a moment mid-write keeps the figure slate holds. A kind
+    that the weights in force leave out is kept, and warns, because it counts at weight 0.
+    """
+    record_session(session, session_id, report.host)
+    agent = session.scalars(select(models.AgentSession).where(models.AgentSession.id == session_id).with_for_update()).one()
+    newest_held = (
+        select(models.CostAmount.subagent, func.max(models.CostAmount.spent_ts))
+        .where(models.CostAmount.session_id == session_id)
+        .group_by(models.CostAmount.subagent)
     )
-    return {row.span_id: tokens_of(row) for row in session.execute(query)}
+    held_through: dict[str | None, dt.datetime] = {subagent: newest for subagent, newest in session.execute(newest_held)}
+    read_through: dict[str | None, dt.datetime] = {}
+    for moment in report.moments:
+        read_through[moment.subagent] = max(moment.spent_ts, read_through.get(moment.subagent, moment.spent_ts))
+    short = {
+        transcript: held for transcript, held in held_through.items() if transcript not in read_through or read_through[transcript] < held
+    }
+    if short:
+        effects.warn(WriteEffectCode.USAGE_STALE, stale_message(agent.id, short, read_through, effects))
+        return agent
+    keys = bindparam('report_keys', [moment.key for moment in report.moments], type_=ARRAY(Text))
+    held_elsewhere = session.execute(
+        select(models.CostAmount.key, models.CostAmount.session_id)
+        .where(models.CostAmount.key == any_(keys), models.CostAmount.session_id != session_id)
+        .distinct()
+    ).all()
+    taken = {row.key for row in held_elsewhere}
+    if taken:
+        by_holder = Counter(row.session_id for row in held_elsewhere)
+        holders = ', '.join(f'{count} by session {holder}' for holder, count in sorted(by_holder.items()))
+        effects.warn(
+            WriteEffectCode.MOMENTS_HELD_BY_ANOTHER_SESSION,
+            f'Session {session_id} reported moments another session reported first, so they count there: {holders}.',
+        )
+    declared = weights_in_force(session).kinds
+    undeclared = sorted({kind for moment in report.moments for kind in moment.amounts} - declared.keys())
+    if undeclared:
+        effects.warn(
+            WriteEffectCode.KINDS_UNDECLARED,
+            f'The weights in force declare no {", ".join(undeclared)}, so each counts at weight 0 until a weights file declares it.',
+        )
+    span_holding = span_placer(session_spans(session, session_id), now)
+    rows = [
+        {
+            'session_id': session_id,
+            'key': moment.key,
+            'kind': kind,
+            'spent_ts': moment.spent_ts,
+            'model': moment.model,
+            'subagent': moment.subagent,
+            'amount': amount,
+            'span_id': span_holding(moment.spent_ts),
+        }
+        for moment in report.moments
+        if moment.key not in taken
+        for kind, amount in moment.amounts.items()
+    ]
+    written = 0
+    if rows:
+        reported = insert(models.CostAmount)
+        stored = models.CostAmount.__table__.c
+        upsert = reported.on_conflict_do_update(
+            index_elements=['key', 'kind'],
+            set_={
+                **{name: reported.excluded[name] for name in MOMENT_COLUMNS},
+                'amount': func.greatest(stored.amount, reported.excluded.amount),
+            },
+            where=and_(
+                stored.session_id == reported.excluded.session_id,
+                or_(
+                    stored.amount < reported.excluded.amount,
+                    *(stored[name].is_distinct_from(reported.excluded[name]) for name in MOMENT_COLUMNS),
+                ),
+            ),
+        ).returning(models.CostAmount.key)
+        written = len(session.execute(upsert, rows).all())
+    kept = bindparam('kept_keys', [moment.key for moment in report.moments], type_=ARRAY(Text))
+    left_out = delete(models.CostAmount).where(models.CostAmount.session_id == session_id, models.CostAmount.key != all_(kept))
+    deleted = len(session.execute(left_out.returning(models.CostAmount.key)).all())
+    if written or deleted:
+        agent.usage_reported_ts = now
+        logger.info('session_amounts_replaced', session_id=session_id, moments=len(report.moments), written=written, deleted=deleted)
+    else:
+        effects.warn(WriteEffectCode.USAGE_UNCHANGED, unchanged_message(agent, len(report.moments), 'moments', effects))
+    return agent
 
 
 def session_view(session: Session, agent: models.AgentSession, now: dt.datetime) -> schemas.AgentSession:
-    """The session with its tokens in all, in each span, and outside every worklog, as it last reported them.
+    """The session with what it spent in all, in each span, and outside every worklog, as it last reported it.
 
-    A sum over no reported message is None, so a span nobody reported for never reads as having spent nothing.
+    A sum over no reported moment is None, so a span nobody reported for never reads as having spent nothing.
     """
-    query = (
-        select(models.MessageTokens.span_id, func.count().label('messages'), *TOKEN_SUMS)
-        .where(models.MessageTokens.session_id == agent.id)
-        .group_by(models.MessageTokens.span_id)
-    )
-    rows = session.execute(query).all()
-    by_span = {row.span_id: tokens_of(row) for row in rows}
+    rows = session.execute(
+        select(models.CostAmount.span_id, models.CostAmount.kind, AMOUNT_SUM)
+        .where(models.CostAmount.session_id == agent.id)
+        .group_by(models.CostAmount.span_id, models.CostAmount.kind)
+    ).all()
+    moments = session.scalar(select(func.count(models.CostAmount.key.distinct())).where(models.CostAmount.session_id == agent.id))
+    held: dict[int | None, list] = defaultdict(list)
+    for row in rows:
+        held[row.span_id].append(row)
+    by_span = {span_id: amounts_of(span_rows) for span_id, span_rows in held.items()}
+    outside = by_span.get(None, {}) if rows else None
+    total = added(by_span.values())
     spans = [
         schemas.SessionSpan(
             worklog=span.worklog.name,
             record_number=span.worklog.record_number,
             started_ts=span.started_ts,
             ended_ts=span.held_until(now),
-            tokens=by_span.get(span.id),
+            tokens=tokens_or_none(by_span.get(span.id)),
+            amounts=by_span.get(span.id),
         )
         for span in session_spans(session, agent.id)
     ]
@@ -228,8 +317,10 @@ def session_view(session: Session, agent: models.AgentSession, now: dt.datetime)
         host=agent.host,
         first_seen_ts=agent.first_seen_ts,
         usage_reported_ts=agent.usage_reported_ts,
-        message_count=sum(row.messages for row in rows),
-        tokens=summed(by_span.values()),
-        tokens_outside_worklogs=by_span.get(None, schemas.TokensByKind()) if rows else None,
+        message_count=moments or 0,
+        tokens=tokens_or_none(total),
+        tokens_outside_worklogs=tokens_or_none(outside),
+        amounts=total,
+        amounts_outside_worklogs=outside,
         spans=spans,
     )
