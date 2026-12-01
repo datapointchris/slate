@@ -35,6 +35,7 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from typing import NamedTuple
 from typing import get_args
 from uuid import UUID
 
@@ -342,7 +343,10 @@ def read_score_inputs(session: Session, now: dt.datetime, zone: str) -> ScoreInp
 
 @dataclass(frozen=True)
 class RecordScoring:
-    """One open record's own score, where judged, and where the order would place it."""
+    """One open record's own score, where judged, and where the order would place it.
+
+    `effective_band` is the band of the score `effective` took, and `unscored` where it took none.
+    """
 
     record: OpenRecord
     own: Scored | None
@@ -351,6 +355,7 @@ class RecordScoring:
     spent: float
     effective: float | None
     inherited_from: int | None
+    effective_band: Band = 'unscored'
 
 
 def record_focus_factor(inputs: ScoreInputs, number: int) -> float:
@@ -396,46 +401,60 @@ class Scores:
     def unscored_slots(self) -> list[int]:
         return unscored_slots(self.inputs.records, self.inputs.weights.unit)
 
+    def of(self, number: int) -> RecordScoring | None:
+        """An open record's scoring, or None for a closed or shelved record, which has no score."""
+        return self.by_number.get(number)
+
+
+class Effective(NamedTuple):
+    """Where the order would place a record: the score, its band, and the record whose score it took, where not its own."""
+
+    value: float | None
+    band: Band
+    through: int | None
+
+
+UNSCORED_EFFECTIVE = Effective(None, 'unscored', None)
+
 
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     inputs = read_score_inputs(session, now, zone)
     owned = {number: own_score(inputs, record, now) for number, record in inputs.records.items()}
 
-    def value(number: int | None) -> float | None:
-        if number is None or number not in owned or owned[number][0] is None:
-            return None
-        scored = owned[number][0]
-        return None if scored is None else scored.value
+    def own_effective(number: int | None) -> Effective:
+        scored = owned[number][0] if number is not None and number in owned else None
+        return UNSCORED_EFFECTIVE if scored is None else Effective(scored.value, scored.band, None)
 
-    def slot_value(record: OpenRecord) -> tuple[float | None, int | None]:
-        own, through = value(record.number), None
-        if record.kind == Kind.ISSUE and (initiative := value(record.initiative)) is not None and (own is None or initiative > own):
-            own, through = initiative, record.initiative
-        return own, through
+    def slot_effective(record: OpenRecord) -> Effective:
+        own = own_effective(record.number)
+        initiative = own_effective(record.initiative) if record.kind == Kind.ISSUE else UNSCORED_EFFECTIVE
+        if initiative.value is not None and (own.value is None or initiative.value > own.value):
+            return initiative._replace(through=record.initiative)
+        return own
 
-    effective: dict[int, tuple[float | None, int | None]] = {}
+    effective: dict[int, Effective] = {}
     walking: set[int] = set()
 
-    def place(number: int) -> tuple[float | None, int | None]:
+    def place(number: int) -> Effective:
         if number in effective:
             return effective[number]
         if number in walking:
-            return None, None
+            return UNSCORED_EFFECTIVE
         walking.add(number)
-        best, through = slot_value(inputs.records[number])
+        best = slot_effective(inputs.records[number])
         for waiter in inputs.waiters.get(number, []):
-            raised, _ = place(waiter)
-            if raised is not None and (best is None or raised > best):
-                best, through = raised, waiter
+            raised = place(waiter)
+            if raised.value is not None and (best.value is None or raised.value > best.value):
+                best = raised._replace(through=waiter)
         walking.discard(number)
-        effective[number] = (best, through)
-        return best, through
+        effective[number] = best
+        return best
 
     by_number = {}
     for number, record in inputs.records.items():
-        best, through = place(number)
+        best = place(number)
         scored, factor, age = owned[number]
-        by_number[number] = RecordScoring(record, scored, factor, age, inputs.spent.get(number, 0.0), best, through)
+        by_number[number] = RecordScoring(record, scored, factor, age, inputs.spent.get(number, 0.0), best.value, best.through, best.band)
     return Scores(inputs, by_number)
 
 
@@ -476,6 +495,7 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
         unit=weights.unit,
         score=None if scored is None else scored.value,
         effective_score=scoring.effective,
+        effective_band=scoring.effective_band,
         inherited_from=scoring.inherited_from,
         band='unscored' if scored is None else scored.band,
         rate=None if scored is None else scored.rate,
@@ -489,8 +509,23 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
     )
 
 
-def record_score(session: Session, number: int, now: dt.datetime, zone: str) -> schemas.RecordScore | None:
-    return score_view(score_all(session, now, zone), number)
+def effective_band(scores: Scores, number: int) -> Band:
+    """The band of a record's effective score, and `unscored` for a closed or shelved record, which has none."""
+    scoring = scores.of(number)
+    return 'unscored' if scoring is None else scoring.effective_band
+
+
+def score_standing(scores: Scores, number: int, placed_score: float | None) -> schemas.ScoreStanding:
+    """The score fields a record's read carries. A closed or shelved record keeps its placed score and has no effective one."""
+    scoring = scores.of(number)
+    if scoring is None:
+        return schemas.ScoreStanding(placed_score=placed_score)
+    return schemas.ScoreStanding(
+        placed_score=placed_score,
+        effective_score=scoring.effective,
+        effective_band=scoring.effective_band,
+        score_inherited_from=scoring.inherited_from,
+    )
 
 
 @dataclass(frozen=True)

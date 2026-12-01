@@ -82,7 +82,7 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 			client := api.New(server.URL, server.Client())
 			writer := newRankAndPinWriter(client)
 			in := tabInputs{client: client, writer: writer, initiatives: func() *initiativesBoard {
-				return newInitiativesBoard(client, writer, "", boardScope{kind: scopePerTier, perTier: defaultBoardPerTier}, "")
+				return newInitiativesBoard(client, writer, "", boardScope{kind: scopePerBand, perBand: defaultBoardPerBand}, "")
 			}}
 			tabs, err := openTabs(tuiTabList(in), test.view)
 			if err != nil {

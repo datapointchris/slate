@@ -111,10 +111,7 @@ func (v progressView) fit(text string, used int) string {
 
 func (v progressView) print(progress api.InitiativeProgress) {
 	p, initiative, states := v.p, progress.Initiative, progress.States
-	number, label, color := "#"+strconv.Itoa(initiative.Number), initiativeStanding(initiative), tierColor(p, initiative.Priority)
-	if initiative.Status != "active" {
-		color = p.Magenta
-	}
+	number, label, color := "#"+strconv.Itoa(initiative.Number), initiativeStanding(initiative), initiativeStandingColor(p, initiative)
 	used := utf8.RuneCountInString(number) + 2 + utf8.RuneCountInString(label) + 2
 	v.line("%s  %s  %s", p.Cyan(number), color(label), p.Bold(v.fit(initiative.Name, used)))
 
@@ -266,19 +263,15 @@ func (v progressView) claimedSection(heading string, issues []api.Issue) {
 }
 
 // nextSection lists the head of the queue, each row with the step it asks
-// for and the priority it sorts at.
+// for and the band of its score.
 func (v progressView) nextSection(next []api.QueueRow) {
 	rows := make([]progressRow, 0, len(next))
 	plain := func(text string) string { return text }
 	for _, row := range next {
-		priority := priorityName(row.Priority)
-		if row.Issue != nil {
-			priority = priorityCell(*row.Issue)
-		}
 		rows = append(rows, progressRow{
 			number: row.Number,
-			cells:  []string{row.Step, priority},
-			colors: []func(string) string{plain, tierColor(v.p, row.Priority)},
+			cells:  []string{row.Step, bandCell(row.Band, row.ScoreInheritedFrom)},
+			colors: []func(string) string{plain, bandColor(v.p, row.Band)},
 			title:  row.Title,
 		})
 	}

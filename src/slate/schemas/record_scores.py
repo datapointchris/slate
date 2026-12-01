@@ -7,6 +7,7 @@ factor and band means.
 import datetime as dt
 from typing import Annotated
 from typing import Literal
+from typing import get_args
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
@@ -15,8 +16,11 @@ from pydantic import StringConstraints
 
 from slate.schemas.write_effects import Written
 
-# How soon the work pays back its cost, from its payback rate. Views print a band; nothing sorts or filters on one.
+# How soon the work pays back its cost, from its payback rate, fastest first. Views name, color and
+# roll up rows by band, and `GET /issues?band=` keeps one. The order reads the placed score, never a band.
 Band = Literal['week', 'month', 'quarter', 'longer', 'no_benefit', 'unscored']
+BANDS: tuple[Band, ...] = get_args(Band)
+BAND_FILTER = f"The band of the issue's effective score: {', '.join(BANDS)}. A closed issue reads unscored"
 # Where a score's cost came from, one per edge case of the bands' decision table.
 CostBasis = Literal['estimate', 'median_of_open', 'median_of_all_open', 'no_estimate', 'past_median']
 FactorName = Literal['delay_cost_over_cost', 'focus', 'age']
@@ -53,9 +57,10 @@ class RecordScore(BaseModel):
     """A record's score and how it was reached.
 
     `score` is the record's own: the weighted sum of `factors`, null while no benefit is judged.
-    `effective_score` is where the order would place it: its own, else the slot's that holds it,
-    raised to the most valuable score among what waits on it. `inherited_from` names the record
-    whose score it took, where that is not its own. `cost` is in `unit`, and `cost_basis` says which
+    `band` is the band of that own score. `effective_score` is where the order would place it: its
+    own, else the slot's that holds it, raised to the most valuable score among what waits on it.
+    `effective_band` is the band of that score. `inherited_from` names the record whose score it
+    took, where that is not its own. `cost` is in `unit`, and `cost_basis` says which
     edge case set it. `benefit_unit` is the unit the benefit was judged in. Where it differs from
     `unit`, the record is unscored until it is judged again. `note` is the line `slate show` prints.
     """
@@ -66,6 +71,7 @@ class RecordScore(BaseModel):
     unit: str
     score: float | None
     effective_score: float | None
+    effective_band: Band
     inherited_from: int | None
     band: Band
     rate: float | None
@@ -76,6 +82,22 @@ class RecordScore(BaseModel):
     placed_score: float | None
     placed_ts: dt.datetime | None
     note: str
+
+
+class ScoreStanding(BaseModel):
+    """Where the score places a record now, carried on its read for the views that name and color it by band.
+
+    `placed_score` is the record's own placed score, which an upkeep finish writes, and the queue
+    sorts its slot by it. `effective_score` and `effective_band` are its effective score now and that
+    score's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record
+    whose score it took, where that is not its own. A closed or shelved record has no score, so it
+    reads null, `unscored` and null.
+    """
+
+    placed_score: float | None = None
+    effective_score: float | None = None
+    effective_band: Band = 'unscored'
+    score_inherited_from: int | None = None
 
 
 class KindEstimate(BaseModel):

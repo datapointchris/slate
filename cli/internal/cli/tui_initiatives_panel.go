@@ -59,7 +59,7 @@ func closesLines(closes api.BoardCloses, now time.Time) []gotermboard.Line {
 	}
 }
 
-// rollupPanel is a tier's or a repo's panel: its issues by state and its closes.
+// rollupPanel is a band's or a repo's panel: its issues by state and its closes.
 func rollupPanel(label gotermboard.Line, counts api.BoardCounts, now time.Time) []gotermboard.Line {
 	lines := []gotermboard.Line{
 		label,
@@ -73,7 +73,7 @@ func rollupPanel(label gotermboard.Line, counts api.BoardCounts, now time.Time) 
 
 func (b *initiativesBoard) initiativePanel(initiative api.BoardInitiative, long api.BoardInitiativeText, rows cursorRowReads, read api.InitiativeBoard, now time.Time, width int) []gotermboard.Line {
 	lines := []gotermboard.Line{
-		{gotermboard.C(strconv.Itoa(initiative.Number)+"  ", gotermboard.Bold), gotermboard.C(priorityName(initiative.Priority), tierCode(initiative.Priority)+gotermboard.Bold)},
+		{gotermboard.C(strconv.Itoa(initiative.Number)+"  ", gotermboard.Bold), gotermboard.C(scoreLine(initiative.ScoreStanding), bandCode(initiative.EffectiveBand)+gotermboard.Bold)},
 		heading(initiative.Name),
 	}
 	if long.Summary != "" {
@@ -203,7 +203,7 @@ func tokenLines(totals api.WorkTotals) []gotermboard.Line {
 }
 
 func (b *initiativesBoard) issuePanel(issue api.BoardIssue, excerpt string, read api.Issue, isRead bool, worklogs []api.Worklog, worked bool, now time.Time, width int) []gotermboard.Line {
-	facts := []string{issue.Type, priorityName(issue.EffectivePriority)}
+	facts := []string{issue.Type, bandCell(issue.EffectiveBand, issue.ScoreInheritedFrom)}
 	if issue.Repo != nil {
 		facts = append(facts, *issue.Repo)
 	}

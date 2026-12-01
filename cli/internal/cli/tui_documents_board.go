@@ -306,7 +306,7 @@ func (b *documentsBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 // documentsNotice says why the table holds no record, where the rows would be.
 func documentsNotice(said gotermboard.Cell) gotermboard.Group {
 	return gotermboard.Group{
-		Key: "documents", Title: gotermboard.Line{gotermboard.C("documents", tierTone)},
+		Key: "documents", Title: gotermboard.Line{gotermboard.C("documents", groupTone)},
 		Heading: true, Still: true, Below: []gotermboard.Line{{said}},
 	}
 }

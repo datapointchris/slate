@@ -187,9 +187,10 @@ holds every word, in any order. A word that is a number, as `2175` or `#2175`,
 also matches the record with that number. That record lists first, ahead of the
 records whose text cites it, because a reader typing a number is looking for
 that record. It reads every status, because the record a reader remembers may
-be the one that closed. Unclosed records come next, then the most urgent, then
-the newest. An idea has no status, so it sorts with the unclosed. A pursuit
-has no priority, so it sorts as none among its peers. `kind`
+be the one that closed. Unclosed records come next, then the highest placed
+score, then the newest. Each row carries its `placed_score`, null where no
+upkeep pass placed it. An idea has no status, so it sorts with the unclosed. A
+pursuit has no score, so it sorts with the unscored among its peers. `kind`
 narrows the list to one kind. `slate search <words>` prints it. `slate issues
 list --search <words>` asks `GET /issues?search=` instead, beside every issue
 filter, and matches a number the same way. A number that a fold retired
@@ -372,7 +373,7 @@ grouping.
 
 A pursuit holds no work. `slate next` never lists one, a claim on one is
 refused with 422 before anything is taken, and a reorder refuses it. It lends no
-priority, because the tiers stay on initiatives and a pin moves a pursuit's
+score, because the score stays on the work it holds and a pin moves a pursuit's
 work. `slate totals` on a pursuit sums each idea and initiative in it, as
 [totals.md](totals.md) gives.
 
@@ -392,7 +393,7 @@ and each step checked on it:
                 #21 Audit the cluster roles (completed) · 0 open, 2 done, 0 canceled
 ```
 
-So a low-priority initiative is found and counted from the effort it serves. The
+So a low-scored initiative is found and counted from the effort it serves. The
 CLI reads the lines from `GET /initiatives?pursuit=<n>&status=all`, and `--json`
 carries those rows as `initiative_rows`. The rows are one section of the show, so
 a failed read prints each initiative by number and name, warns why, and `--json`

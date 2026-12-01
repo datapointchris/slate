@@ -551,7 +551,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			[]string{"tui", "--json"},
 			`{}`,
 			map[string]string{
-				"/api/v1/initiatives/board":    `{"tiers":[{"priority":2,"initiative_count":1}],"initiatives":[{"number":412,"priority":2}]}`,
+				"/api/v1/initiatives/board":    `{"bands":[{"band":"week","initiative_count":1}],"initiatives":[{"number":412,"effective_band":"week"}]}`,
 				"/api/v1/initiatives/progress": `[]`,
 			},
 		},
@@ -649,8 +649,6 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"dependencies", "add", "412", "--depends-on", "411"}, openIssue, nil},
 		{[]string{"dependencies", "remove", "412", "--depends-on", "411"}, openIssue, nil},
 		{[]string{"issues", "reorder", "412", "--after", "398"}, openIssue, nil},
-		{[]string{"initiatives", "reorder", "Practical help guides", "--before", "398"}, `{}`, nil},
-		{[]string{"ideas", "reorder", "412", "--after", "398"}, `{}`, nil},
 		{
 			[]string{"ideas", "create", "--title", "Run review rounds on a schedule", "--ref", "capture/01a1b689"},
 			`{"idea":{"number":1860,"title":"t","refs":[{"ref":"capture/01a1b689","kind":"key"}]}}`,

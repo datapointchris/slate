@@ -1,6 +1,6 @@
-"""A person's pin: a record held ahead of every priority in the queue until someone unpins or closes it.
+"""A person's pin: a record held ahead of every score in the queue until someone unpins or closes it.
 
-The pin is the one way work crosses a priority, so no scope reaches its routes and an automated
+The pin is the one way a person places work over its score, so no scope reaches its routes and an automated
 order can never pin its own favorite. A token is its person's whichever session holds it, so the
 pin records the agent session where one sent it.
 """

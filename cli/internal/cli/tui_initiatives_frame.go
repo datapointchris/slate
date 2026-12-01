@@ -27,8 +27,8 @@ const boardFirstColumnWidth = 30
 // readingWidth is the most a description spreads across, because long lines of prose read badly.
 const readingWidth = 100
 
-// tierBarCells leaves a tier's bar room for its percent and its 14-day spark at 120 columns.
-const tierBarCells = 20
+// rollupBarCells leaves a group's bar room for its percent and its 14-day spark at 120 columns.
+const rollupBarCells = 20
 
 var boardColumns = slices.Concat(
 	[]gotermboard.Column{{Title: "", Min: boardFirstColumnWidth}},
@@ -55,7 +55,7 @@ func indexBoardText(read api.InitiativeBoardText) boardText {
 
 // Frame is gotermboard.Board's.
 func (b *initiativesBoard) Frame(now time.Time, grouping string) gotermboard.Frame {
-	grouping = cmp.Or(grouping, groupingTier)
+	grouping = cmp.Or(grouping, groupingBand)
 	read := b.initiatives.Value()
 	frame := gotermboard.Frame{Columns: boardColumns}
 	b.places = map[string]queuePlace{}
@@ -91,13 +91,13 @@ func (b *initiativesBoard) Frame(now time.Time, grouping string) gotermboard.Fra
 		}
 		frame.Groups = append(frame.Groups, groups...)
 	case groupingInitiative:
-		frame.Groups = append(frame.Groups, b.initiativeGroups(ordered, "", nil, ordered, drawn)...)
+		frame.Groups = append(frame.Groups, b.initiativeGroups(ordered, "", nil, drawn)...)
 	default:
-		for _, tier := range boardTiers(read) {
-			if tier.InitiativeCount == 0 {
+		for _, band := range boardBands(read) {
+			if band.InitiativeCount == 0 {
 				continue
 			}
-			frame.Groups = append(frame.Groups, b.tierGroup(tier, ordered, drawn))
+			frame.Groups = append(frame.Groups, b.bandGroup(band, ordered, drawn))
 		}
 	}
 	return frame
@@ -146,68 +146,53 @@ func totalGroup(read api.InitiativeBoard, now time.Time) gotermboard.Group {
 	}
 }
 
-func (b *initiativesBoard) tierGroup(tier boardTier, ordered []api.BoardInitiative, drawn boardDraw) gotermboard.Group {
-	var inTier []api.BoardInitiative
+func (b *initiativesBoard) bandGroup(band boardBand, ordered []api.BoardInitiative, drawn boardDraw) gotermboard.Group {
+	var inBand []api.BoardInitiative
 	showing := 0
 	for _, initiative := range ordered {
-		if !tier.holds(initiative) {
+		if !band.holds(initiative) {
 			continue
 		}
-		inTier = append(inTier, initiative)
+		inBand = append(inBand, initiative)
 		if drawn.shown[initiative.Number] {
 			showing++
 		}
 	}
-	label := tier.name() + " · " + strconv.Itoa(tier.InitiativeCount)
-	if showing != tier.InitiativeCount {
-		label = fmt.Sprintf("%s · %d of %d", tier.name(), showing, tier.InitiativeCount)
+	label := band.name() + " · " + strconv.Itoa(band.InitiativeCount)
+	if showing != band.InitiativeCount {
+		label = fmt.Sprintf("%s · %d of %d", band.name(), showing, band.InitiativeCount)
 	}
-	counts := tier.BoardCounts
+	counts := band.BoardCounts
 	return gotermboard.Group{
-		Key:        tier.key(),
-		Title:      gotermboard.Line{gotermboard.C(label, tierTone)},
-		Cells:      toned(boardCells(counts, drawn.now), tierTone),
+		Key:        band.key(),
+		Title:      gotermboard.Line{gotermboard.C(label, groupTone)},
+		Cells:      toned(boardCells(counts, drawn.now), groupTone),
 		WrapLast:   append(scaledBar(counts), gotermboard.C("  ", ""), gotermboard.C(sparkLine(counts.Closes.ByDay), gotermboard.Green)),
 		Heading:    true,
 		FilterOnly: showing == 0,
 		Gap:        true,
 		Overline:   gotermboard.RuleDouble,
-		Tone:       tierTone,
-		Groups:     b.initiativeGroups(inTier, "", nil, ordered, drawn),
+		Tone:       groupTone,
+		Groups:     b.initiativeGroups(inBand, "", nil, drawn),
 		Panel: func(int) []gotermboard.Line {
-			return rollupPanel(gotermboard.Line{gotermboard.C(label, tier.code()+gotermboard.Bold)}, counts, drawn.now)
+			return rollupPanel(gotermboard.Line{gotermboard.C(label, band.code()+gotermboard.Bold)}, counts, drawn.now)
 		},
 	}
 }
 
-// initiativeGroups draws initiatives in order and places each among the others for the
-// reorder keys, within queue, every initiative in the order the board read lists them.
-// placement ends every key under them, where the grouping draws an initiative more than
-// once. Under a repo, cut is that repo's share of each, and nil draws each whole.
-func (b *initiativesBoard) initiativeGroups(initiatives []api.BoardInitiative, placement string, cut *repoCut, queue []api.BoardInitiative, drawn boardDraw) []gotermboard.Group {
+// initiativeGroups draws initiatives in order. Under a repo, cut is that repo's share of each,
+// and nil draws each whole. placement ends every key under them, where the grouping draws an
+// initiative more than once. An initiative's placed score sets its place, so no key moves it.
+func (b *initiativesBoard) initiativeGroups(initiatives []api.BoardInitiative, placement string, cut *repoCut, drawn boardDraw) []gotermboard.Group {
 	groups := make([]gotermboard.Group, 0, len(initiatives))
-	keys := make([]string, 0, len(initiatives))
-	places := make([]queuePlace, 0, len(initiatives))
 	for _, initiative := range initiatives {
 		issues, counts := initiative.Issues, initiative.BoardCounts
 		if cut != nil {
 			issues, counts = cut.issuesOf(initiative), cut.counts[initiative.Number]
 		}
-		group := b.initiativeGroup(initiative, placement, issues, counts, !drawn.shown[initiative.Number], drawn)
-		groups = append(groups, group)
-		keys = append(keys, group.Key)
-		places = append(places, queuePlace{kind: "initiative", number: initiative.Number})
+		groups = append(groups, b.initiativeGroup(initiative, placement, issues, counts, !drawn.shown[initiative.Number], drawn))
 	}
-	b.placeInOrder(keys, places, initiativeNeighbors(initiatives, drawn), initiativeNeighbors(queue, drawn))
 	return groups
-}
-
-func initiativeNeighbors(initiatives []api.BoardInitiative, drawn boardDraw) []queueNeighbor {
-	neighbors := make([]queueNeighbor, len(initiatives))
-	for at, initiative := range initiatives {
-		neighbors[at] = queueNeighbor{number: initiative.Number, title: initiative.Name, hidden: !drawn.shown[initiative.Number]}
-	}
-	return neighbors
 }
 
 func (b *initiativesBoard) initiativeGroup(initiative api.BoardInitiative, placement string, issues []api.BoardIssue, counts api.BoardCounts, beyondScope bool, drawn boardDraw) gotermboard.Group {
@@ -316,15 +301,15 @@ func (b *initiativesBoard) repoGroups(ordered []api.BoardInitiative, drawn board
 		counts := rollup.BoardCounts
 		groups = append(groups, gotermboard.Group{
 			Key:        "repo:" + cut.name(),
-			Title:      gotermboard.Line{gotermboard.C(label, tierTone)},
-			Cells:      toned(boardCells(counts, drawn.now), tierTone),
+			Title:      gotermboard.Line{gotermboard.C(label, groupTone)},
+			Cells:      toned(boardCells(counts, drawn.now), groupTone),
 			WrapLast:   append(scaledBar(counts), gotermboard.C("  ", ""), gotermboard.C(sparkLine(counts.Closes.ByDay), gotermboard.Green)),
 			Heading:    true,
 			FilterOnly: showing == 0,
 			Gap:        true,
 			Overline:   gotermboard.RuleDouble,
-			Tone:       tierTone,
-			Groups:     b.initiativeGroups(initiatives, placedUnder(cut.name()), cut, ordered, drawn),
+			Tone:       groupTone,
+			Groups:     b.initiativeGroups(initiatives, placedUnder(cut.name()), cut, drawn),
 			Panel: func(int) []gotermboard.Line {
 				return rollupPanel(heading(label), counts, drawn.now)
 			},
@@ -410,7 +395,7 @@ func (b *initiativesBoard) memberGroups(members []membership, grouping string, o
 		if showing != rollup.InitiativeCount {
 			label = fmt.Sprintf("%s · %d of %d", member.name, showing, rollup.InitiativeCount)
 		}
-		title := gotermboard.Line{gotermboard.C(label, tierTone)}
+		title := gotermboard.Line{gotermboard.C(label, groupTone)}
 		var entities []gotermboard.EntityRef
 		if member.number != 0 {
 			title = append(gotermboard.Line{gotermboard.C(strconv.Itoa(member.number)+"  ", gotermboard.Cyan)}, title...)
@@ -422,14 +407,14 @@ func (b *initiativesBoard) memberGroups(members []membership, grouping string, o
 			Key:      grouping + ":" + strings.TrimPrefix(member.placement, "@"),
 			Entities: entities,
 			Title:    title,
-			Cells:    toned(boardCells(counts, drawn.now), tierTone),
+			Cells:    toned(boardCells(counts, drawn.now), groupTone),
 			WrapLast: append(scaledBar(counts), gotermboard.C("  ", ""), gotermboard.C(sparkLine(counts.Closes.ByDay), gotermboard.Green)),
 			Below:    untouched,
 			Heading:  true,
 			Gap:      true,
 			Overline: gotermboard.RuleDouble,
-			Tone:     tierTone,
-			Groups:   b.initiativeGroups(initiatives, member.placement, nil, ordered, drawn),
+			Tone:     groupTone,
+			Groups:   b.initiativeGroups(initiatives, member.placement, nil, drawn),
 			Panel: func(int) []gotermboard.Line {
 				lines := rollupPanel(slices.Concat(gotermboard.Line{}, title), counts, drawn.now)
 				lines = append(lines, dimLine("Its closes count its initiatives off the board too, such as one completed this month."))
@@ -844,7 +829,7 @@ func issueBar(counts api.BoardCounts) gotermboard.Line {
 	return gotermboard.TallyBar(counts.States.Completed, underWay, blocked, rest)
 }
 
-// scaledBar is issueBar's kinds shared over tierBarCells, for a row holding too many
+// scaledBar is issueBar's kinds shared over rollupBarCells, for a row holding too many
 // issues to draw one cell each. A kind holding any issue keeps a cell, so a blocked issue
 // never rounds away.
 func scaledBar(counts api.BoardCounts) gotermboard.Line {
@@ -855,12 +840,12 @@ func scaledBar(counts api.BoardCounts) gotermboard.Line {
 		total += n
 	}
 	if total == 0 {
-		return gotermboard.TallyBar(0, 0, 0, tierBarCells)
+		return gotermboard.TallyBar(0, 0, 0, rollupBarCells)
 	}
 	cells := make([]int, len(kinds))
-	left := tierBarCells
+	left := rollupBarCells
 	for i, n := range kinds {
-		cells[i] = n * tierBarCells / total
+		cells[i] = n * rollupBarCells / total
 		if n > 0 {
 			cells[i] = max(cells[i], 1)
 		}
@@ -889,10 +874,10 @@ func sparkLine(days []int) string {
 	return b.String()
 }
 
-// totalTone and tierTone are the codes a heading's whole line is drawn in.
+// totalTone and groupTone are the codes a heading's whole line is drawn in.
 const (
 	totalTone = "\033[1;97m"
-	tierTone  = gotermboard.BoldYellow
+	groupTone = gotermboard.BoldYellow
 )
 
 func toned(cells []gotermboard.Cell, code string) []gotermboard.Cell {

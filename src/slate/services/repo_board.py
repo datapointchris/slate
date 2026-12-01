@@ -32,6 +32,9 @@ from slate.services.initiative_board import close_moments
 from slate.services.initiative_board import counts_of
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
+from slate.services.record_scores import Scores
+from slate.services.record_scores import effective_band
+from slate.services.record_scores import score_all
 
 CLOSES_BY_WEEK = 12
 
@@ -60,6 +63,7 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
     calendar = CloseCalendar.as_of(zone)
     weeks = week_starts(calendar.today, CLOSES_BY_WEEK)
     readiness = measure_readiness(session, calendar.today, calendar.now)
+    scores = score_all(session, calendar.now, zone)
     claims = live_claims_on_every_record(session, calendar.now)
     columns = (
         models.Issue.number,
@@ -67,13 +71,14 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
         models.Issue.status,
         models.Issue.type,
         models.Issue.priority,
+        models.Issue.placed_score,
         models.Issue.repo,
         models.Issue.created_ts,
         models.Issue.closed_ts,
     )
     in_repo: dict[str | None, Issues] = defaultdict(list)
     for issue in session.scalars(select(models.Issue).options(load_only(*columns))):
-        in_repo[issue.repo].append((issue, board_issue(issue, claims.get(issue.number), readiness)))
+        in_repo[issue.repo].append((issue, board_issue(issue, claims.get(issue.number), readiness, scores)))
 
     def rollup(issues: Issues) -> dict[str, Any]:
         rows = [row for _, row in issues]
@@ -87,19 +92,20 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
         weeks=weeks,
         totals=schemas.RepoRollup(**rollup(every)),
         repos=[
-            schemas.BoardRepo(repo=repo, ready=ready_issues(in_repo[repo], readiness), **rollup(in_repo[repo]))
+            schemas.BoardRepo(repo=repo, ready=ready_issues(in_repo[repo], readiness, scores), **rollup(in_repo[repo]))
             for repo in sorted(in_repo, key=lambda repo: (repo is None, repo or ''))
         ],
     )
 
 
-def ready_issues(issues: Issues, readiness: IssueReadiness) -> list[schemas.ReadyIssue]:
+def ready_issues(issues: Issues, readiness: IssueReadiness, scores: Scores) -> list[schemas.ReadyIssue]:
     waiting = sorted((issue for issue, row in issues if row.state == 'ready'), key=lambda issue: (issue.created_ts, issue.number))
     return [
         schemas.ReadyIssue(
             number=issue.number,
             title=issue.title,
             effective_priority=readiness.effective_priority.get(issue.id, issue.priority),
+            effective_band=effective_band(scores, issue.number),
             created_ts=issue.created_ts,
         )
         for issue in waiting

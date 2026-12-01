@@ -25,9 +25,7 @@ from itertools import chain
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func
 from sqlalchemy import select
-from sqlalchemy import union_all
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 from sqlalchemy.orm import load_only
@@ -35,9 +33,11 @@ from sqlalchemy.orm import load_only
 from slate import models
 from slate import schemas
 from slate.models.record import PRIORITIES
+from slate.schemas.record_scores import BANDS
 from slate.services.claim_views import claim_view
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.initiative_progress import issue_state
+from slate.services.initiative_touches import last_touched
 from slate.services.initiatives import listed_initiatives
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
@@ -45,6 +45,9 @@ from slate.services.issue_readiness import urgency
 from slate.services.issue_views import calendar_now
 from slate.services.issue_views import list_order
 from slate.services.record_pursuits import pursuits_of
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
+from slate.services.record_scores import score_standing
 from slate.services.record_steps import initiative_step_views
 from slate.services.record_tags import own_tags
 
@@ -168,8 +171,9 @@ def repo_rollups(rows: Sequence[schemas.BoardInitiative], calendar: CloseCalenda
     return sorted(rollups, key=most_open_first)
 
 
-def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: IssueReadiness) -> schemas.BoardIssue:
+def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: IssueReadiness, scores: Scores) -> schemas.BoardIssue:
     return schemas.BoardIssue(
+        **dict(score_standing(scores, issue.number, issue.placed_score)),
         number=issue.number,
         title=issue.title,
         state=issue_state(issue, claim, readiness),
@@ -190,6 +194,7 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
     query = listed_initiatives(select(models.Initiative).options(defer(models.Initiative.description)), initiative_status, session)
     initiatives = session.scalars(query).all()
     readiness = measure_readiness(session, today, now)
+    scores = score_all(session, now, zone)
     claims = live_claims_on_every_record(session, now)
     issues = session.scalars(
         select(models.Issue)
@@ -204,6 +209,7 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
                 models.Issue.closed_ts,
                 models.Issue.initiative_id,
                 models.Issue.rank,
+                models.Issue.placed_score,
             )
         )
         .where(models.Issue.initiative_id.in_([initiative.id for initiative in initiatives]))
@@ -211,7 +217,7 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
 
     issues_in: dict[Any, list[schemas.BoardIssue]] = defaultdict(list)
     for issue in sorted(issues, key=list_order(readiness)):
-        issues_in[issue.initiative_id].append(board_issue(issue, claims.get(issue.number), readiness))
+        issues_in[issue.initiative_id].append(board_issue(issue, claims.get(issue.number), readiness, scores))
 
     steps = initiative_step_views(session, initiatives)
     numbers = [initiative.number for initiative in initiatives]
@@ -227,6 +233,7 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
             pursuits.get(initiative.number, []),
             touched[initiative.number],
             calendar,
+            score_standing(scores, initiative.number, initiative.placed_score),
         )
         for initiative in initiatives
     ]
@@ -238,6 +245,9 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
         days=days,
         totals=schemas.BoardRollup(**rollup_of(rows, calendar)),
         pinned=schemas.BoardRollup(**rollup_of([row for row in rows if row.pinned_ts is not None], calendar)),
+        bands=[
+            schemas.BoardBand(band=band, **rollup_of([row for row in unpinned if row.effective_band == band], calendar)) for band in BANDS
+        ],
         tiers=[
             schemas.BoardTier(priority=priority, **rollup_of([row for row in unpinned if row.priority == priority], calendar))
             for priority in sorted(PRIORITIES, key=urgency)
@@ -247,56 +257,6 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
         tags=tag_rollups(session, rows, elsewhere, calendar),
         initiatives=rows,
     )
-
-
-def last_claimed(session: Session, initiatives: Sequence[models.Initiative]) -> dict[int, dt.datetime]:
-    """When a claim last started on each initiative or on one of its issues, by the initiative's number. Ended claims count."""
-    ids = [initiative.id for initiative in initiatives]
-    on_issues = (
-        select(models.Initiative.number.label('initiative'), models.Claim.started_ts)
-        .join(models.Issue, models.Issue.initiative_id == models.Initiative.id)
-        .join(models.Claim, models.Claim.record_number == models.Issue.number)
-        .where(models.Initiative.id.in_(ids))
-    )
-    on_initiatives = (
-        select(models.Initiative.number.label('initiative'), models.Claim.started_ts)
-        .join(models.Claim, models.Claim.record_number == models.Initiative.number)
-        .where(models.Initiative.id.in_(ids))
-    )
-    claims = union_all(on_issues, on_initiatives).subquery()
-    rows = session.execute(select(claims.c.initiative, func.max(claims.c.started_ts)).group_by(claims.c.initiative))
-    return {number: started for number, started in rows}
-
-
-def last_touched(session: Session, initiatives: Sequence[models.Initiative]) -> dict[int, dt.datetime]:
-    """When each initiative was last touched, by its number.
-
-    A touch is its creation, its promotion from an idea, a claim starting on it or one of its
-    issues, or one of its issues closing. A promotion keeps the idea's `created_ts`, so the
-    promotion is the touch that says when it became an initiative. Every read of a touch asks
-    this, so the board and the focus agree on one.
-    """
-    claimed = last_claimed(session, initiatives)
-    promoted = dict(
-        session.execute(
-            select(models.Record.number, models.Record.promoted_ts).where(
-                models.Record.number.in_([initiative.number for initiative in initiatives]), models.Record.promoted_ts.is_not(None)
-            )
-        ).all()
-    )
-    closed = dict(
-        session.execute(
-            select(models.Initiative.number, func.max(models.Issue.closed_ts))
-            .join(models.Issue, models.Issue.initiative_id == models.Initiative.id)
-            .where(models.Initiative.id.in_([initiative.id for initiative in initiatives]))
-            .group_by(models.Initiative.number)
-        ).all()
-    )
-    touched = {}
-    for initiative in initiatives:
-        moments = (initiative.created_ts, promoted.get(initiative.number), closed.get(initiative.number), claimed.get(initiative.number))
-        touched[initiative.number] = max(moment for moment in moments if moment is not None)
-    return touched
 
 
 @dataclass(frozen=True)
@@ -424,9 +384,11 @@ def board_initiative(
     pursuits: list[schemas.PursuitSummary],
     touched: dt.datetime,
     calendar: CloseCalendar,
+    standing: schemas.ScoreStanding,
 ) -> schemas.BoardInitiative:
     claim = claims.get(initiative.number)
     return schemas.BoardInitiative(
+        **dict(standing),
         number=initiative.number,
         name=initiative.name,
         status=initiative.status,

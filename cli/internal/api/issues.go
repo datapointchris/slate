@@ -85,14 +85,15 @@ type Issue struct {
 	Status       string  `json:"status"`
 	StatusReason *string `json:"status_reason"`
 	Priority     int     `json:"priority"`
-	// EffectivePriority is what the ready queue sorts by: the issue's own, else
-	// its parent's or its active initiative's, raised to the most urgent of
-	// anything it blocks.
-	EffectivePriority int        `json:"effective_priority"`
-	Rank              float64    `json:"rank"`
-	PinnedTS          *time.Time `json:"pinned_ts"`
-	PinnedBy          *string    `json:"pinned_by"`
-	PinnedSession     *string    `json:"pinned_session"`
+	// EffectivePriority is the issue's own, else its parent's or its active
+	// initiative's, raised to the most urgent of anything it blocks. It orders
+	// nothing: the queue sorts by score.
+	EffectivePriority int `json:"effective_priority"`
+	ScoreStanding
+	Rank          float64    `json:"rank"`
+	PinnedTS      *time.Time `json:"pinned_ts"`
+	PinnedBy      *string    `json:"pinned_by"`
+	PinnedSession *string    `json:"pinned_session"`
 	// FlowID is the flow of the work that filed it.
 	FlowID *string `json:"flow_id"`
 	// DeferredUntilDate is a day, so it decodes as the string the API sends. A
@@ -221,7 +222,7 @@ type IssueFilter struct {
 	Pursuit     string
 	Initiative  string
 	Parent      string
-	Priority    *int
+	Band        string
 	Blocked     *bool
 	Autofixable *bool
 	ClosedBy    string
@@ -239,6 +240,7 @@ func (f IssueFilter) query() url.Values {
 		"pursuit":    f.Pursuit,
 		"initiative": f.Initiative,
 		"parent":     f.Parent,
+		"band":       f.Band,
 		"closed_by":  f.ClosedBy,
 		"search":     f.Search,
 		"ref":        f.Ref,
@@ -246,9 +248,6 @@ func (f IssueFilter) query() url.Values {
 		if value != "" {
 			query.Set(name, value)
 		}
-	}
-	if f.Priority != nil {
-		query.Set("priority", strconv.Itoa(*f.Priority))
 	}
 	if f.Blocked != nil {
 		query.Set("blocked", strconv.FormatBool(*f.Blocked))
@@ -269,6 +268,8 @@ type ReadyFilter struct {
 	Pursuit     string  `json:"pursuit,omitempty"`
 	Initiative  string  `json:"initiative,omitempty"`
 	Autofixable *bool   `json:"autofixable,omitempty"`
+	// Free keeps the issues in no initiative when true, and those in one when false.
+	Free *bool `json:"free,omitempty"`
 }
 
 func (f ReadyFilter) query() url.Values {
@@ -282,6 +283,9 @@ func (f ReadyFilter) query() url.Values {
 	}
 	if f.Autofixable != nil {
 		query.Set("autofixable", strconv.FormatBool(*f.Autofixable))
+	}
+	if f.Free != nil {
+		query.Set("free", strconv.FormatBool(*f.Free))
 	}
 	return query
 }

@@ -41,18 +41,30 @@ type ReadyOverlap struct {
 	Paths  []string `json:"paths"`
 }
 
-// QueueRow is one record in the queue, of any kind. Priority is the one it
-// sorts at. PlacedBy names what set its place, one hop back, as docs/issues.md
+// QueueScore is the placed score a queue row sorts at, nil for an unscored
+// slot, which sorts after every scored one, oldest first. Band is the band of
+// the record's effective score now, which moves before the row's place does.
+// ScoreInheritedFrom names the record whose score it took, where that is not
+// its own.
+type QueueScore struct {
+	Score              *float64 `json:"score"`
+	Band               string   `json:"band"`
+	ScoreInheritedFrom *int     `json:"score_inherited_from"`
+}
+
+// QueueRow is one record in the queue, of any kind. Priority is an issue's
+// effective priority, else the record's own, and orders nothing. PlacedBy names what set its place, one hop back, as docs/issues.md
 // spells the API's placed_by, and is nil where an API older than this CLI
 // answered none. RaisedBy is the record that raised it, where one did.
 // Holder is set on a claimed row, and HeldThrough is the initiative
 // whose claim holds it where the row's own claim does not. Record holds
 // whichever of Issue, Initiative and Idea Kind names, and the other two are nil.
 type QueueRow struct {
-	Kind          string         `json:"kind"`
-	Number        int            `json:"number"`
-	Title         string         `json:"title"`
-	Step          string         `json:"step"`
+	Kind   string `json:"kind"`
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+	Step   string `json:"step"`
+	QueueScore
 	Priority      int            `json:"priority"`
 	Pinned        bool           `json:"pinned"`
 	PlacedBy      *string        `json:"placed_by"`
@@ -135,17 +147,18 @@ type QueueRowMoves struct {
 
 // QueueBoardRow is one row of GET /queue/board: only what a board draws of a
 // record in the queue, and no record body. OwnPriority is the record's own,
-// beside the Priority it sorts at. Initiative is an issue's, and Pursuits that
+// beside its effective Priority. Initiative is an issue's, and Pursuits that
 // initiative's for an issue, else the record's own. OpenCount is set on an
 // initiative's row alone. ExpiresTS and Waiting are those of the claim holding
 // a claimed row. Slot is the record whose slot holds the row's place. Moves is
 // where a move ahead or behind takes a queued row, and nil on a claimed row or
 // where an API older than this CLI answered none.
 type QueueBoardRow struct {
-	Kind        string             `json:"kind"`
-	Number      int                `json:"number"`
-	Title       string             `json:"title"`
-	Step        string             `json:"step"`
+	Kind   string `json:"kind"`
+	Number int    `json:"number"`
+	Title  string `json:"title"`
+	Step   string `json:"step"`
+	QueueScore
 	Priority    int                `json:"priority"`
 	OwnPriority int                `json:"own_priority"`
 	Pinned      bool               `json:"pinned"`

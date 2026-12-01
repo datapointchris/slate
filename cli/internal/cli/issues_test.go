@@ -261,38 +261,24 @@ func TestIssueStateNotes_SayWhyAnIssueWaits(t *testing.T) {
 	}
 }
 
-func TestPriorityCell_StarsAnInheritedPriority(t *testing.T) {
-	if got := priorityCell(api.Issue{Priority: 0, EffectivePriority: 2}); got != "high*" {
-		t.Errorf("inherited = %q, want high*", got)
-	}
-	if got := priorityCell(api.Issue{Priority: 0, EffectivePriority: 0}); got != "none" {
-		t.Errorf("none = %q, want none", got)
-	}
-}
-
 // A star on screen with its meaning only in another command's --help is a
 // symbol the reader has to go and look up.
-func TestNoteInheritedPriority_ExplainsTheStarWhenARowCarriesOne(t *testing.T) {
-	var stderr bytes.Buffer
-	cmd := &cobra.Command{}
-	cmd.SetErr(&stderr)
-
-	noteInheritedPriority(cmd, []api.Issue{{Priority: 2, EffectivePriority: 2}, {Priority: 0, EffectivePriority: 2}})
-
-	if !strings.Contains(stderr.String(), "* priority inherited from what the issue blocks, its parent, or its initiative") {
-		t.Errorf("note = %q, want the star explained", stderr.String())
+func TestBandCell_StarsAnInheritedScoreAndTheNoteExplainsIt(t *testing.T) {
+	from := 1491
+	if got := bandCell("week", &from); got != "week*" {
+		t.Errorf("inherited = %q, want week*", got)
 	}
-}
-
-func TestNoteInheritedPriority_SilentWhenNoRowIsStarred(t *testing.T) {
+	if got := bandCell("", nil); got != "unscored" {
+		t.Errorf("none = %q, want unscored", got)
+	}
 	var stderr bytes.Buffer
-	cmd := &cobra.Command{}
-	cmd.SetErr(&stderr)
-
-	noteInheritedPriority(cmd, []api.Issue{{Priority: 2, EffectivePriority: 2}})
-
+	noteInheritedScore(&stderr, false)
 	if stderr.String() != "" {
 		t.Errorf("note = %q, want silence with no star on screen", stderr.String())
+	}
+	noteInheritedScore(&stderr, true)
+	if !strings.Contains(stderr.String(), "* the score of its initiative, its parent, or the work waiting on it") {
+		t.Errorf("note = %q, want the star explained", stderr.String())
 	}
 }
 

@@ -3,8 +3,8 @@
 slate decides what is due, so two readers, or one that restarted, read the same answer and keep no
 state of their own. Each record comes due at the first rung it meets:
 
-1. `incoming`: an issue nobody has accepted yet, with no check in `head_days`, most urgent first,
-   then oldest
+1. `incoming`: an issue nobody has accepted yet, with no check in `head_days`, oldest first. An
+   upkeep pass takes every one, so none waits behind another
 2. `requested`: a record someone marked to be checked next, the oldest mark first
 3. `never_checked`: a record with no check, in queue order
 4. `queue_head`: one of the queue's first `head_rows` rows whose last check is `head_days` old
@@ -40,7 +40,6 @@ from slate.services.held_plans import issue_step
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import QueueKey
 from slate.services.issue_readiness import measure_readiness
-from slate.services.issue_readiness import urgency
 from slate.services.issue_views import calendar_now
 from slate.services.likely_duplicates import likely_duplicates_of_open
 from slate.services.open_records import is_open
@@ -70,7 +69,7 @@ class Candidate:
 
 
 def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candidate]:
-    marks = (models.Record.rank, *CHECK_REQUEST_COLUMNS)
+    marks = (models.Record.placed_score, *CHECK_REQUEST_COLUMNS)
     issues = session.execute(
         select(
             models.Issue.id,
@@ -108,7 +107,7 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 priority=readiness.effective_priority.get(row.id, row.priority),
                 repo=row.repo,
                 created_ts=row.created_ts,
-                queue_key=readiness.issue_sort_key(row.id, row.priority, row.rank, row.number),
+                queue_key=readiness.issue_sort_key(row.id, row.placed_score, row.number),
                 check_request=check_request_of(row),
                 step=issue_step(row.type),
             )
@@ -123,7 +122,7 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 priority=row.priority,
                 repo=None,
                 created_ts=row.created_ts,
-                queue_key=readiness.record_sort_key(row.number, row.priority, row.rank),
+                queue_key=readiness.record_sort_key(row.number, row.placed_score),
                 check_request=check_request_of(row),
                 step=None,
             )
@@ -151,7 +150,7 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
     for candidate in candidates:
         last = checks.get(candidate.number)
         if candidate.kind == 'issue' and candidate.status == INCOMING and (last is None or last.checked_ts < head_cutoff):
-            rungs['incoming'].append(((urgency(candidate.priority), candidate.created_ts, candidate.number), candidate))
+            rungs['incoming'].append(((candidate.created_ts, candidate.number), candidate))
         elif candidate.check_request is not None:
             rungs['requested'].append(((candidate.check_request.requested_ts, candidate.number), candidate))
         elif last is None:

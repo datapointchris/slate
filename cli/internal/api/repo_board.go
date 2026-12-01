@@ -5,12 +5,13 @@ import (
 	"time"
 )
 
-// ReadyIssue is an issue ready to take, and when it was filed, which is how long
-// it has waited.
+// ReadyIssue is an issue ready to take, the band of its effective score, and
+// when it was filed, which is how long it has waited.
 type ReadyIssue struct {
 	Number            int       `json:"number"`
 	Title             string    `json:"title"`
 	EffectivePriority int       `json:"effective_priority"`
+	EffectiveBand     string    `json:"effective_band"`
 	CreatedTS         time.Time `json:"created_ts"`
 }
 

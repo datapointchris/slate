@@ -294,7 +294,7 @@ func (b *pursuitsBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 		if fault := b.standing.Status().Fault; fault != "" {
 			frame.Strip = append(frame.Strip, gotermboard.Line{})
 			frame.Groups = []gotermboard.Group{{
-				Key: "focus", Title: gotermboard.Line{gotermboard.C("pursuits", tierTone)}, Heading: true, Still: true,
+				Key: "focus", Title: gotermboard.Line{gotermboard.C("pursuits", groupTone)}, Heading: true, Still: true,
 				Below: []gotermboard.Line{{gotermboard.C("The focus is unread: "+fault, gotermboard.Red)}},
 			}}
 		}
@@ -452,7 +452,7 @@ func (b *pursuitsBoard) pursuitGroup(view pursuitsView, key, title string, lines
 	// The title is a Span, so it never widens the column of numbers under it.
 	return gotermboard.Group{
 		Key:     key,
-		Span:    gotermboard.Line{gotermboard.C(title+" · "+strconv.Itoa(len(lines)), tierTone)},
+		Span:    gotermboard.Line{gotermboard.C(title+" · "+strconv.Itoa(len(lines)), groupTone)},
 		Heading: true,
 		Rows:    rows,
 	}

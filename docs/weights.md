@@ -213,7 +213,8 @@ The edge cases:
   twice.
 - **An issue in an active initiative takes the initiative's score**, unless its
   own is higher. It is not a slot of its own, so it is never listed as
-  unscored.
+  unscored. It runs in the initiative's slot even where its own score is
+  higher, in rank order, as [issues.md](issues.md) gives.
 - **A blocker takes the highest score among what waits on it, at any depth.**
   What waits on an issue is each issue that depends on it, then its parent.
   That is priority inheritance. `issue_waiters` in
@@ -223,6 +224,16 @@ The edge cases:
 The effective score is the higher of these. Its `inherited_from` names the
 record that the score came from. A closed record, and an issue in a someday
 initiative, have no score.
+
+**Every read of an issue, an initiative and an idea says where the score places
+it.** Each carries `placed_score`, `effective_score`, `effective_band` and
+`score_inherited_from`, and so does each row of the initiative board. A queue
+row carries `score`, the placed score it sorts at, beside `band` and
+`score_inherited_from`. `GET /records/{number}` adds `effective_band` to the
+score it already answers. Each list scores every open record once per read, as
+readiness is derived. Its heaviest query sums each record's tokens per worklog
+span before it joins the reach of the work, which keeps one read near a sixth
+of a second over a production-sized table of messages.
 
 ## Upkeep places a slot again only when its score moves past `replace_threshold`
 
@@ -252,7 +263,7 @@ issue, an initiative and an idea:
 
 ```bash
 slate issues edit 412 --benefit-per-week 2 --benefit-reason "Every sync after it starts clean"
-slate initiatives edit 398 --priority high --benefit-per-week 40000 --benefit-reason "…"
+slate initiatives edit 398 --benefit-per-week 40000 --benefit-reason "…"
 slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule already covers it"
 ```
 

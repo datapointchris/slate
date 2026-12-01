@@ -24,6 +24,9 @@ from slate.services.record_checks import latest_checks
 from slate.services.record_parts import record_parts
 from slate.services.record_pursuits import pursuits_of
 from slate.services.record_refs import refs_of
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
+from slate.services.record_scores import score_standing
 from slate.services.record_steps import initiative_step_views
 from slate.services.record_tags import own_tags
 
@@ -69,8 +72,10 @@ def initiative_view(
     refs: list[schemas.RecordRef],
     last_check: schemas.LastCheck | None,
     check_request: schemas.CheckRequest | None,
+    standing: schemas.ScoreStanding,
 ) -> schemas.Initiative:
     return schemas.Initiative(
+        **dict(standing),
         id=initiative.id,
         number=initiative.number,
         name=initiative.name,
@@ -104,8 +109,15 @@ def initiative_view(
     )
 
 
-def initiative_views(session: Session, rows: Sequence[tuple[models.Initiative, IssueCounts]]) -> list[schemas.Initiative]:
-    """Each initiative beside its issues' counts, with its claim and its waits either way."""
+def initiative_views(
+    session: Session, rows: Sequence[tuple[models.Initiative, IssueCounts]], scores: Scores | None = None
+) -> list[schemas.Initiative]:
+    """Each initiative beside its issues' counts, with its claim, its waits either way, and its score.
+
+    A read with no zone of its own scores in UTC, which decides only the day a focus ends.
+    """
+    if scores is None:
+        scores = score_all(session, dt.datetime.now(dt.UTC), 'UTC')
     claims = unended_claim_views(session, [initiative.number for initiative, _ in rows], dt.datetime.now(dt.UTC))
     depends_on = waited_on(session, [initiative.id for initiative, _ in rows])
     waiting = waiting_initiatives(session, [initiative.number for initiative, _ in rows])
@@ -128,14 +140,15 @@ def initiative_views(session: Session, rows: Sequence[tuple[models.Initiative, I
             refs.get(initiative.number, []),
             checks.get(initiative.number),
             requests.get(initiative.number),
+            score_standing(scores, initiative.number, initiative.placed_score),
         )
         for initiative, counts in rows
     ]
 
 
-def counted(session: Session, initiative: models.Initiative) -> schemas.Initiative:
+def counted(session: Session, initiative: models.Initiative, scores: Scores | None = None) -> schemas.Initiative:
     counts = session.execute(select(*issue_count_columns()).where(models.Issue.initiative_id == initiative.id)).one()
-    return initiative_views(session, [(initiative, IssueCounts.of(counts))])[0]
+    return initiative_views(session, [(initiative, IssueCounts.of(counts))], scores)[0]
 
 
 def counted_initiatives(session: Session, initiatives: Sequence[models.Initiative]) -> list[schemas.Initiative]:
@@ -150,9 +163,9 @@ def counted_initiatives(session: Session, initiatives: Sequence[models.Initiativ
     return initiative_views(session, [(initiative, counts[initiative.id]) for initiative in initiatives])
 
 
-def initiative_detail(session: Session, initiative: models.Initiative) -> schemas.InitiativeDetail:
+def initiative_detail(session: Session, initiative: models.Initiative, scores: Scores | None = None) -> schemas.InitiativeDetail:
     """The initiative counted, with every claim, comment and document it has, as an idea's and an issue's reads carry theirs."""
     return schemas.InitiativeDetail(
-        **counted(session, initiative).model_dump(),
+        **counted(session, initiative, scores).model_dump(),
         **record_parts(session, initiative.number, dt.datetime.now(dt.UTC)).model_dump(),
     )

@@ -188,12 +188,8 @@ func (b *initiativesBoard) reorder(pursuit int) func(*gotermboard.Model) tea.Cmd
 		if pursuit > 0 {
 			step, edge = place.below, "last"
 		}
-		switch {
-		case step == nil:
+		if step == nil {
 			m.Say(fmt.Sprintf("%d is %s in its group already", place.number, edge))
-			return nil
-		case place.kind == "initiative" && b.sort != 0:
-			m.Say(fmt.Sprintf("sorted by %s, the rows beside %d are not in the queue's order, so s back to priority reorders it", boardSorts[b.sort].label, place.number))
 			return nil
 		}
 		var reasons []string

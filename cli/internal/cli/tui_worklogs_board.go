@@ -400,15 +400,15 @@ func (b *worklogsBoard) stripLine(now time.Time, groups []worklogGroup) gotermbo
 // so its count never widens the column of worklog names under it. Each line under a worklog
 // goes into lines with that worklog.
 func (b *worklogsBoard) stateGroup(group worklogGroup, now time.Time, lines map[string]cursorWorklog) gotermboard.Group {
-	span := gotermboard.Line{gotermboard.C(group.state, tierTone)}
+	span := gotermboard.Line{gotermboard.C(group.state, groupTone)}
 	switch {
 	case group.cut:
-		span = append(span, gotermboard.C(fmt.Sprintf(" · newest %d", group.limit), tierTone))
+		span = append(span, gotermboard.C(fmt.Sprintf(" · newest %d", group.limit), groupTone))
 		if group.state == api.WorklogStateEnded {
 			span = append(span, gotermboard.C("  "+endedBoundNote(group.limit), dimCode))
 		}
 	case group.read:
-		span = append(span, gotermboard.C(" · "+strconv.Itoa(len(group.worklogs)), tierTone))
+		span = append(span, gotermboard.C(" · "+strconv.Itoa(len(group.worklogs)), groupTone))
 	}
 	g := gotermboard.Group{
 		Key:     worklogStateKey(group.state),

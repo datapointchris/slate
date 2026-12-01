@@ -15,6 +15,7 @@ from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.issue import Issue
 from slate.schemas.pursuit import PursuitSummary
 from slate.schemas.ready_filter import ReadyFilter
+from slate.schemas.record_scores import Band
 
 # What a row asks of whoever takes it, in the order work moves through them. An idea is discussed and
 # a decision issue decided. An initiative and any other issue take the worklog's steps, so every
@@ -22,7 +23,7 @@ from slate.schemas.ready_filter import ReadyFilter
 Step = Literal['discuss', 'shape', 'design', 'preflight', 'decide', 'build', 'retro']
 QUEUE_STEPS: list[str] = list(get_args(Step))
 
-# What set a row's place, one hop back. `own` is its own priority and rank, `pin` its own pin, and
+# What set a row's place, one hop back. `own` is its own placed score, `pin` its own pin, and
 # `initiative` the slot of the initiative holding it. `parent` and `waiter` raised it just ahead of
 # its open parent or of an issue depending on it, which the row's `raised_by` names.
 PlacedBy = Literal['own', 'pin', 'initiative', 'parent', 'waiter']
@@ -64,7 +65,13 @@ class ReadyOverlap(BaseModel):
 
 
 class QueueRowBase(BaseModel):
-    """`priority` is the one the row sorts at: an issue's effective priority, else the record's own.
+    """`score` is the placed score the row sorts at: its slot's, or that of the slot of the issue that raised it.
+
+    It is null for an unscored slot, which sorts after every scored one, oldest first. `band` is the
+    band of the record's effective score now, as `GET /records/{number}` reads it, and
+    `score_inherited_from` names the record whose score it took, where that is not its own. A band
+    moves as scores move, and the row's place moves only when an upkeep pass places its slot again.
+    `priority` is an issue's effective priority, else the record's own, and orders nothing.
 
     `holder` is who holds a claimed row, and null in the queue. `held_through` is the initiative
     whose live claim holds it, and null where the row's own claim does or nothing does. A row with
@@ -75,7 +82,7 @@ class QueueRowBase(BaseModel):
     claimed plan and each claimed issue. `ready_overlaps` names, on a free issue's row, each other
     free ready row that changes the same paths. Nobody holds either one, so taking both at once
     collides.
-    `pinned` says a pin put the row ahead of every priority: its own, its initiative's, or that of
+    `pinned` says a pin put the row ahead of every score: its own, its initiative's, or that of
     what waits on it. The record's `pinned_ts` is set only where its own pin is. `placed_by` says
     what set the row's place, one hop back. `raised_by` is the issue whose wait put this one ahead
     of its own place, which refuses a rank move beside it.
@@ -84,6 +91,9 @@ class QueueRowBase(BaseModel):
     number: int
     title: str
     step: Step
+    score: float | None = None
+    band: Band = 'unscored'
+    score_inherited_from: int | None = None
     priority: int
     pinned: bool = False
     placed_by: PlacedBy
@@ -155,7 +165,7 @@ class QueueRowMoves(BaseModel):
 class QueueBoardRow(QueueRowBase):
     """One row of the queue with only what a board draws of it, and no record body.
 
-    `own_priority` is the record's own, beside the `priority` it sorts at. `initiative` is an
+    `own_priority` is the record's own, beside its effective `priority`. `initiative` is an
     issue's initiative, as an issue's read names it, and `pursuits` that initiative's for an issue, else the record's own.
     `repos` is an issue's repo, or each repo an initiative's issues name. `open_count` is an
     initiative's unclosed issues. `expires_ts` and `waiting` are those of the claim holding a

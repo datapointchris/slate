@@ -26,9 +26,9 @@ var promoteStatuses = []string{"active", "someday"}
 func newIdeasCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "ideas",
-		Short: "Keep the work nobody has taken on, with its priority and refs",
-		Long: "An idea is work nobody has taken on yet. It carries its own priority, like any\n" +
-			"record, and links what it rests on by key or URL. slate stores each ref as\n" +
+		Short: "Keep the work nobody has taken on, with its score and refs",
+		Long: "An idea is work nobody has taken on yet. Its judged benefit scores it, like any\n" +
+			"record, and it links what it rests on by key or URL. slate stores each ref as\n" +
 			"given and never follows it, so a key from any system works.\n" +
 			"\n" +
 			"An idea is never work, so it has no status. `promote` turns it into the\n" +
@@ -37,7 +37,7 @@ func newIdeasCommand() *cobra.Command {
 			"shares its number sequence with initiatives and issues.",
 		Example: "  slate ideas create --title \"Scheduled review rounds\" --priority high  keep it for later\n" +
 			"  slate ideas link 1860 https://example.com/thread/9                    link what it rests on\n" +
-			"  slate ideas list                                                      every idea, most urgent first\n" +
+			"  slate ideas list                                                      every idea, highest score first\n" +
 			"  slate ideas promote 1860 --summary \"Rounds run on a schedule\"         take it on as an initiative\n" +
 			"  slate ideas fold 1860 --into 1501                                     end it into work that covers it",
 	})
@@ -55,7 +55,6 @@ func newIdeasCommand() *cobra.Command {
 				"  slate ideas link 1860 https://example.com/thread/9 --note \"Where it came up\""), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasPromoteCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasFoldCommand(), ideaHints...),
-		goclikit.WithRecoveryHints(newIdeasReorderCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasPinCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasUnpinCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasDeleteCommand(), ideaHints...),
@@ -114,12 +113,6 @@ func newIdeasDeleteCommand() *cobra.Command {
 	return cmd
 }
 
-func newIdeasReorderCommand() *cobra.Command {
-	return newReorderCommand("idea",
-		"`slate next` lists an idea at step discuss until it is promoted.",
-		"  slate ideas reorder 1530 --before 1491")
-}
-
 func newIdeasListCommand() *cobra.Command {
 	var (
 		asJSON  bool
@@ -131,8 +124,10 @@ func newIdeasListCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List the open ideas, or those that ended, most urgent first",
-		Long: "Priority none sorts after every level. --state ended lists every number that\n" +
+		Short: "List the open ideas, or those that ended, highest score first",
+		Long: "Ideas sort by the score an upkeep pass placed, and the unscored come after,\n" +
+			"oldest first. BAND is how soon the idea pays back its cost at its score now.\n" +
+			"--state ended lists every number that\n" +
 			"was an idea and ended, and --state all lists both, each number once. BECAME\n" +
 			"names what an idea turned into: the initiative or issue it was promoted to, or\n" +
 			"the record it folded into, and — while it is open. --json carries it as\n" +
@@ -734,9 +729,9 @@ func printIdeasTable(out io.Writer, ideas []api.Idea) {
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "IDEA\tPRIORITY\tREFS\tBECAME\tTITLE")
+	_, _ = fmt.Fprintln(tw, "IDEA\tBAND\tREFS\tBECAME\tTITLE")
 	for _, idea := range ideas {
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, priorityName(idea.Priority), len(idea.Refs), becameCell(idea.Became), idea.Title)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, bandCell(idea.EffectiveBand, nil), len(idea.Refs), becameCell(idea.Became), idea.Title)
 	}
 	_ = tw.Flush()
 }
@@ -759,8 +754,8 @@ func becameCell(became *api.Became) string {
 func printIdeaDetail(out io.Writer, idea api.IdeaDetail, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(idea.Number)), p.Bold(idea.Title))
-	priority := tierColor(p, idea.Priority)(priorityName(idea.Priority))
-	_, _ = fmt.Fprintf(out, "  priority:    %s\n", withPin(priority, idea.PinnedTS, idea.PinnedBy))
+	band := bandColor(p, idea.EffectiveBand)(scoreLine(idea.ScoreStanding))
+	_, _ = fmt.Fprintf(out, "  band:        %s\n", withPin(band, idea.PinnedTS, idea.PinnedBy))
 	if len(idea.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:        %s\n", strings.Join(idea.Tags, ", "))
 	}

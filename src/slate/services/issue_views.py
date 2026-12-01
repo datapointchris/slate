@@ -35,6 +35,9 @@ from slate.services.record_checks import latest_checks
 from slate.services.record_parts import record_parts
 from slate.services.record_pursuits import issue_pursuits
 from slate.services.record_refs import refs_of
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
+from slate.services.record_scores import score_standing
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import IssueTags
 from slate.services.record_tags import issue_tags
@@ -123,9 +126,11 @@ def issue_view(
     refs: list[schemas.RecordRef],
     last_check: schemas.LastCheck | None,
     check_request: schemas.CheckRequest | None,
+    standing: schemas.ScoreStanding,
 ) -> schemas.Issue:
     initiative = issue.initiative
     return schemas.Issue(
+        **dict(standing),
         id=issue.id,
         number=issue.number,
         title=issue.title,
@@ -188,9 +193,9 @@ def issue_view(
 
 
 def list_order(readiness: IssueReadiness):
-    """Unclosed work in queue order; closed work after it, latest first.
+    """Unclosed work in queue order, so by score with unscored last; closed work after it, latest first.
 
-    A closed issue's priority says nothing about it any more, and the question a
+    A closed issue's score says nothing about it any more, and the question a
     list of finished work answers is what finished most recently.
     """
 
@@ -203,10 +208,14 @@ def list_order(readiness: IssueReadiness):
     return key
 
 
-def issue_views(session: Session, issues: list[models.Issue], zone: str, readiness: IssueReadiness | None = None) -> list[schemas.Issue]:
+def issue_views(
+    session: Session, issues: list[models.Issue], zone: str, readiness: IssueReadiness | None = None, scores: Scores | None = None
+) -> list[schemas.Issue]:
     today, now = calendar_now(zone)
     if readiness is None:
         readiness = measure_readiness(session, today, now)
+    if scores is None:
+        scores = score_all(session, now, zone)
     counts = comment_counts(session, [issue.number for issue in issues])
     claims = unended_claim_views(session, [issue.number for issue in issues], now)
     waits = issue_waits(session, issues, readiness)
@@ -227,6 +236,7 @@ def issue_views(session: Session, issues: list[models.Issue], zone: str, readine
             refs.get(issue.number, []),
             checks.get(issue.number),
             requests.get(issue.number),
+            score_standing(scores, issue.number, issue.placed_score),
         )
         for issue in issues
     ]
@@ -252,8 +262,8 @@ def label_views(session: Session, slug: str | None = None) -> list[schemas.Issue
     ]
 
 
-def issue_detail(session: Session, issue: models.Issue, zone: str) -> schemas.IssueDetail:
-    view = issue_views(session, [issue], zone)[0]
+def issue_detail(session: Session, issue: models.Issue, zone: str, scores: Scores | None = None) -> schemas.IssueDetail:
+    view = issue_views(session, [issue], zone, scores=scores)[0]
     children = session.scalars(select(models.Issue).where(models.Issue.parent_id == issue.id).order_by(models.Issue.rank)).all()
     return schemas.IssueDetail(
         **view.model_dump(),
@@ -266,7 +276,7 @@ def load_issue(session: Session, issue_id: UUID) -> models.Issue:
     return session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.id == issue_id)).one()
 
 
-def fresh_issue_detail(session: Session, issue: models.Issue, zone: str) -> schemas.IssueDetail:
+def fresh_issue_detail(session: Session, issue: models.Issue, zone: str, scores: Scores | None = None) -> schemas.IssueDetail:
     """The issue's detail read again from the database, so a write answers what it committed."""
     session.expire_all()
-    return issue_detail(session, load_issue(session, issue.id), zone)
+    return issue_detail(session, load_issue(session, issue.id), zone, scores)

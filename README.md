@@ -1,7 +1,7 @@
 # slate
 
 A work tracker built for coding agents. Ideas hold the work that nobody has
-taken on, with their priority and the refs that they rest on, until promotion
+taken on, with their score and the refs that they rest on, until promotion
 makes each an initiative or an issue under the same number. Issues carry their dependencies, labels and the
 initiative they ship toward. Ideas, initiatives and issues carry tags from a
 short closed list, and an issue reads its initiative's tags as its own. Each
@@ -155,8 +155,8 @@ verify:
 cd cli && go build -o slate . && ./slate --help
 ```
 
-`slate tui` opens a live board of the initiatives, with the total, each priority
-tier and each initiative's progress on one set of columns. Its queue tab lists every
+`slate tui` opens a live board of the initiatives, with the total, each band
+of score and each initiative's progress on one set of columns. Its queue tab lists every
 kind of open work in the order `slate next` takes it, the claimed work apart, and says
 what set each row's place. Its repos tab puts each
 repo on the same columns, with its closes per week and how long its ready issues
@@ -166,7 +166,7 @@ newest written first, and opens a document's latest version with its line commen
 Its pursuits tab is each pursuit's standing against the focus, and charts each
 pursuit's usage by day beside its share. Its worklogs tab lists the live, the expired
 and the newest ended worklogs, and unfolds each into its sessions and links beside its
-tokens and its record's estimate. From the board you move, pin and reorder work, open a Claude session
+tokens and its record's estimate. From the board you pin work, move an issue within its initiative, open a Claude session
 on a row, and open a pull request an issue's worklogs hold in `prs`.
 `docs/live-board.md` says why it has that shape.
 
@@ -188,7 +188,7 @@ reaches only the routes its scopes list:
 | `slate.checks.request` | marking an issue or initiative to be checked next, and withdrawing the mark |
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
-| `slate.records.plan` | filing an incoming issue, setting an issue's priority, initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue, initiative or idea in the queue, and creating and editing initiatives, reading a pursuit to place one in it |
+| `slate.records.plan` | filing an incoming issue, setting an issue's priority, initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
 | `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
 | `slate.ideas.write` | filing an idea with its refs |
 | `slate.refs.write` | linking refs to an existing issue, initiative or idea, under the service's own client id |

@@ -8,6 +8,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/datapointchris/slate/cli/internal/api"
 )
 
 // withFlagValues declares the closed set of values flag takes. The shell
@@ -21,14 +23,21 @@ func withFlagValues(cmd *cobra.Command, flag string, values ...string) {
 
 // jobsOfAnotherCommand names, by command path and then flag name, the command
 // that does what a flag the command does not take would have done. An
-// initiative's place in the queue is moved relative to another, so no flag on
+// initiative's place in the queue is its placed score, which its judged
+// benefit moves at the next upkeep pass, and a pin overrides, so no flag on
 // create or edit sets it. An issue's status moves only through its lifecycle
-// verbs, so edit takes no --status.
+// verbs, so edit takes no --status. The queue orders by score, so a list keeps
+// a band of it rather than a priority.
 var jobsOfAnotherCommand = map[string]map[string]string{
-	"slate initiatives create": {"position": "slate initiatives reorder <initiative> --before <initiative> (or --after)"},
-	"slate initiatives edit":   {"position": "slate initiatives reorder <initiative> --before <initiative> (or --after)"},
+	"slate initiatives create": {"position": initiativePlacedBy},
+	"slate initiatives edit":   {"position": initiativePlacedBy},
 	"slate issues edit":        {"status": "slate issues accept|complete|cancel|reopen <issue>"},
+	"slate issues list":        {"priority": "slate issues list --band <" + strings.Join(api.Bands, "|") + ">"},
+	"slate tui":                {"per-tier": "slate tui --per-band <n>"},
 }
+
+const initiativePlacedBy = "slate initiatives edit <initiative> --benefit-per-week <n> --benefit-reason <why>, " +
+	"which the next upkeep pass places, or slate initiatives pin <initiative>"
 
 // flagsSpelledOtherwise names, by command path and then flag name, the flag a
 // command takes for the field another noun's flag of that name sets. An issue

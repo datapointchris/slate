@@ -175,7 +175,7 @@ func newSearchCommand() *cobra.Command {
 			"a pursuit's summary, in any order. A word that is a number, as 2175 or #2175, also matches\n" +
 			"the record with that number, and it lists first. Every status is searched,\n" +
 			"because the record you remember may be the one that closed. Unclosed records\n" +
-			"come next, then the most urgent, then the newest.",
+			"come next, then the highest placed score, then the newest.",
 		Example: "  slate search rank renumber\n" +
 			"  slate search 2175\n" +
 			"  slate search \"device login\" --kind issue --json",
@@ -214,13 +214,13 @@ func printRecordsTable(out io.Writer, records []api.RecordListed) {
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tSTATUS\tPRIORITY\tTITLE")
+	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tSTATUS\tSCORE\tTITLE")
 	for _, record := range records {
-		priority := priorityName(record.Priority)
-		if record.Kind == api.RecordKindPursuit {
-			priority = "-"
+		score := "—"
+		if record.PlacedScore != nil {
+			score = strconv.FormatFloat(*record.PlacedScore, 'f', 2, 64)
 		}
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n", record.Number, record.Kind, orDash(strValue(record.Status)), priority, record.Title)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n", record.Number, record.Kind, orDash(strValue(record.Status)), score, record.Title)
 	}
 	_ = tw.Flush()
 }

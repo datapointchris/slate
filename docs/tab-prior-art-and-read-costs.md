@@ -12,7 +12,7 @@ tab that polls them. [live-board.md](live-board.md) says why each tab has the sh
   slate tab is a view over one read.
 - **Slurm's `squeue`** lists jobs in the order they will run, and **`sprio`** splits each job's
   priority into its factors: age, fair-share, QOS and partition. The queue tab's panel does the
-  same for a row: its tier, what it inherits from, its pin, its rank and its pursuit's focus factor.
+  same for a row: its placed score, what it inherits from, its pin, its rank and its pursuit's focus factor.
 - **Slurm's `sshare`** lists each account's assigned share, its usage and the fair-share factor
   that falls once usage passes the share. The focus computes Slurm's classic factor,
   `2^(-usage/share)`, so the pursuits tab is `sshare` over pursuits. [focus.md](focus.md) holds

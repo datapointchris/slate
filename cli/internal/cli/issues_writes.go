@@ -822,32 +822,25 @@ func newIssuesReopenCommand() *cobra.Command {
 
 // --- Order and dependencies ---
 
+// newIssuesReorderCommand moves an issue beside another of its initiative's
+// issues in the queue `slate next` reads.
 func newIssuesReorderCommand() *cobra.Command {
-	return newReorderCommand("issue",
-		"An issue inside an initiative moves only among that initiative's issues.",
-		"  slate issues reorder 412 --before 398\n  slate issues reorder 412 --after 420")
-}
-
-// newReorderCommand moves a record of one kind beside a record of any kind in
-// the queue `slate next` reads. Every kind's move is refused for the same
-// reasons, so each kind's command shares this one.
-func newReorderCommand(kind, rule, example string) *cobra.Command {
 	var (
 		before string
 		after  string
 		asJSON bool
 	)
 	cmd := &cobra.Command{
-		Use:   "reorder <" + kind + "> --before <record> | --after <record>",
-		Short: "Move an " + kind + " directly before or after another record in the queue",
-		Long: "The queue sorts by priority first, so the record named by --before or\n" +
-			"--after must sort at the same priority, and one of another is refused. `edit\n" +
-			"--priority` moves a record across priorities. A record moves among the\n" +
-			"records of its priority: ideas, initiatives with their issues, and issues in\n" +
-			"no initiative. Named beside an issue inside an initiative, it goes beside\n" +
-			"that whole initiative. A pinned record moves only among pinned ones, and\n" +
-			"`pin` and `unpin` cross that line.\n" + rule,
-		Example:     example,
+		Use:   "reorder <issue> --before <issue> | --after <issue>",
+		Short: "Move an issue directly before or after another of its initiative's issues",
+		Long: "An initiative's issues run together in its slot, in the order their ranks\n" +
+			"set, and this moves one among them. Every other slot is an idea, an\n" +
+			"initiative, or an issue in no initiative, and its placed score sets its place,\n" +
+			"so a move of one is refused: judging its benefit again moves it at the next\n" +
+			"upkeep pass, and `pin` holds it ahead of every score. An issue sorting just\n" +
+			"ahead of the work waiting on it moves with that work. A pinned issue moves only\n" +
+			"among pinned ones.",
+		Example:     "  slate issues reorder 412 --before 398\n  slate issues reorder 412 --after 420",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsPlan),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -858,7 +851,7 @@ func newReorderCommand(kind, rule, example string) *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, effects, moved, err := queuePlaceWrites[kind].rank(cmd.Context(), client, args[0], api.RankMove{Before: before, After: after})
+			written, effects, moved, err := queuePlaceWrites["issue"].rank(cmd.Context(), client, args[0], api.RankMove{Before: before, After: after})
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -869,8 +862,8 @@ func newReorderCommand(kind, rule, example string) *cobra.Command {
 			return reportWrite(cmd, asJSON, written, effects, fmt.Sprintf("Moved %s %s", moved, where))
 		},
 	}
-	cmd.Flags().StringVar(&before, "before", "", "Record to place it directly ahead of, of any kind")
-	cmd.Flags().StringVar(&after, "after", "", "Record to place it directly behind, of any kind")
+	cmd.Flags().StringVar(&before, "before", "", "Issue to place it directly ahead of, in the same initiative")
+	cmd.Flags().StringVar(&after, "after", "", "Issue to place it directly behind, in the same initiative")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }

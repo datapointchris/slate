@@ -1,6 +1,6 @@
 # Checks
 
-The queue orders by priority and rank alone, so an issue filed against code that has since moved
+The queue orders by placed score and rank alone, so an issue filed against code that has since moved
 keeps its place until someone reads it again. A check is that reading: one row saying what an issue
 or an initiative was found to be, when, by whom, and on what evidence.
 
@@ -63,8 +63,8 @@ reason, or `slate checks request`. The mark is three columns on `records` in the
 answer and keep no state of their own. Each record is due at the first rung it meets, and each row
 says which as `due_because`:
 
-1. **`incoming`**: an issue nobody has accepted yet, most urgent first, then oldest. It stays on
-   this rung until a check reads it, and returns once that check is older than
+1. **`incoming`**: an issue nobody has accepted yet, oldest first, so a pass takes every one in
+   the order filed. It stays on this rung until a check reads it, and returns once that check is older than
    `SLATE_CHECK_HEAD_DAYS`.
 2. **`requested`**: a record under a check request, the oldest request first
 3. **`never_checked`**: a record with no check, in queue order
@@ -77,7 +77,7 @@ README's settings table gives each default.
 
 The head is read more often because it is the work about to be taken. The head is the queue's
 first rows as `slate next` lists them, ideas included, so an idea takes a row and is never due.
-The priority on a row is an issue's effective priority, as the queue's is.
+The priority on a row is an issue's effective priority, which orders nothing.
 
 These are never due:
 

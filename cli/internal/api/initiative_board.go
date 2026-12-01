@@ -40,10 +40,16 @@ type BoardRollup struct {
 	InitiativeCount int `json:"initiative_count"`
 }
 
-// BoardTier is the rollup of the initiatives at one priority.
+// BoardTier is the rollup of the initiatives at one priority, which orders nothing.
 type BoardTier struct {
 	BoardRollup
 	Priority int `json:"priority"`
+}
+
+// BoardBand is the rollup of the initiatives whose effective score is in one band.
+type BoardBand struct {
+	BoardRollup
+	Band string `json:"band"`
 }
 
 // BoardRepoCounts is an initiative's issues in one repo, or on none where Repo is nil.
@@ -101,6 +107,7 @@ type BoardIssue struct {
 	Repo              *string    `json:"repo"`
 	Holder            *string    `json:"holder"`
 	ClosedTS          *time.Time `json:"closed_ts"`
+	ScoreStanding
 }
 
 // BoardInitiative is one initiative on the board. Issues holds every issue in
@@ -130,13 +137,15 @@ type BoardInitiative struct {
 	Issues    []BoardIssue      `json:"issues"`
 	ByRepo    []BoardRepoCounts `json:"by_repo"`
 	InitiativeSteps
+	ScoreStanding
 }
 
 // InitiativeBoard is the board as of ReadTS. Days are the calendar days each
 // ByDay counts, oldest first, in Zone. Pinned rolls up the initiatives a person
-// pinned, and is nil from an API older than it. Tiers holds every priority,
-// whether or not an initiative is at it, each without the pinned ones where
-// Pinned is set. Repos rolls up each repo the initiatives' cuts
+// pinned, and is nil from an API older than it. Bands holds every band of an
+// effective score, the fastest payback first, whether or not an initiative is
+// in it, each without the pinned ones where Pinned is set, and is nil from an
+// API older than it. Tiers rolls them up by priority the same way. Repos rolls up each repo the initiatives' cuts
 // name, most open first and no repo last, and is nil from an API older than
 // it. Pursuits holds every active pursuit and each other one a counted
 // initiative is in, and Tags every tag, each the fewest closes in 30 days first
@@ -148,6 +157,7 @@ type InitiativeBoard struct {
 	Days        []string             `json:"days"`
 	Totals      BoardRollup          `json:"totals"`
 	Pinned      *BoardRollup         `json:"pinned"`
+	Bands       []BoardBand          `json:"bands"`
 	Tiers       []BoardTier          `json:"tiers"`
 	Repos       []BoardRepoRollup    `json:"repos"`
 	Pursuits    []BoardPursuitRollup `json:"pursuits"`

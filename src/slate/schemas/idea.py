@@ -25,6 +25,7 @@ from slate.schemas.record import SummaryText
 from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
+from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.write_effects import Written
 
 # An idea answers to its UUID or its number.
@@ -142,7 +143,7 @@ class Became(RecordModel):
     status: str | None = None
 
 
-class Idea(InPursuits):
+class Idea(InPursuits, ScoreStanding):
     """A number that is or was an idea: an open idea, or what it became under `became`.
 
     An open idea reads from its own rows, and `became` is null. A promoted record reads as the idea
@@ -152,8 +153,8 @@ class Idea(InPursuits):
     idea, `updated_ts` from when it ended, no `rank`, and no tags, pursuits, refs or claim, because
     those moved to the record `became` names.
 
-    `claim` is the record's unended claim, live or expired. `rank` places it among the records of
-    its priority in the queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
+    `claim` is the record's unended claim, live or expired. Its placed score places it in the
+    queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
     the flow of the work that filed it.
     """
 

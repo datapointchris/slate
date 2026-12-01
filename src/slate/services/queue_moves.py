@@ -1,10 +1,9 @@
-"""Move a record in the queue `slate next` reads, refusing a move that would not land where it asks.
+"""Move an issue in the queue `slate next` reads, refusing a move that would not land where it asks.
 
-A slot moves among the slots of its priority: an idea, an initiative with its issues, or an issue
-outside any initiative. Placed beside an issue inside an initiative, it goes beside that whole
-initiative. An issue inside an initiative moves only among that initiative's issues. An issue sorting
-just ahead of what waits on it moves with that, so its only neighbors are the issues sorting there too.
-A slot never moves across the pin, which only pinning or unpinning crosses.
+A slot never moves by hand: an idea, an initiative with its issues, or an issue standing alone. Its
+placed score places it, so only an upkeep pass moves it, and a pin holds it ahead of every score.
+An issue inside an initiative moves only among that initiative's issues. An issue sorting just ahead
+of what waits on it moves with that, so its only neighbors are the issues sorting there too.
 
 `board_moves` answers, for each row of the queue board, where the rank write would take it, so a
 board offers the move this module would make rather than a copy of its rules.
@@ -24,30 +23,25 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
-from slate.models.record import PRIORITIES
 from slate.models.record import Kind
 from slate.services.fractional_rank import move_record
-from slate.services.issue_readiness import PINNED
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import QueueKey
 from slate.services.issue_readiness import measure_readiness
-from slate.services.issue_readiness import priority_of
 from slate.services.issue_views import calendar_now
 from slate.services.record_lookup import resolve_record
 
 
 @dataclass(frozen=True)
 class Standing:
-    """Where a record sits: the slot holding it, that slot's urgency, and for an unclosed issue its place.
+    """Where a record sits: the slot holding it, and for an unclosed issue its place.
 
     `inside` is the name of the initiative holding an issue. `raised_by` is the issue whose wait puts it
-    ahead of its own place. `pin` is the pin term of the slot holding it.
+    ahead of its own place.
     """
 
     number: int
     slot: int
-    urgency: int
-    pin: int
     key: QueueKey | None = None
     inside: str | None = None
     raised_by: int | None = None
@@ -79,14 +73,13 @@ def issue_standing(readiness: IssueReadiness, issue_id: UUID, number: int, initi
     if (key := readiness.queue_key.get(issue_id)) is None:
         return None
     slot = readiness.slot_of[issue_id]
-    home = readiness.home_key[issue_id]
     inside = initiative_name if slot != number else None
-    return Standing(number, slot, home.urgency, home.pin, key, inside, readiness.raised_by.get(issue_id))
+    return Standing(number, slot, key, inside, readiness.raised_by.get(issue_id))
 
 
 def slot_standing(number: int, key: QueueKey) -> Standing:
     """Where a record standing as its own slot sits, at `key`: an idea, an initiative, or an issue outside one."""
-    return Standing(number, number, key.urgency, key.pin, key)
+    return Standing(number, number, key)
 
 
 def conflict(detail: str) -> HTTPException:
@@ -95,11 +88,6 @@ def conflict(detail: str) -> HTTPException:
 
 def outside_the_queue(record: models.Record, what: str) -> HTTPException:
     return conflict(f'#{record.number} is {what}, so the queue holds no place for it to move to or beside.')
-
-
-def priority_phrase(urgency_value: int) -> str:
-    priority = priority_of(urgency_value)
-    return 'no priority' if priority == 0 else f'{PRIORITIES[priority]} priority'
 
 
 def placement(mover: Standing, beside: Standing) -> int:
@@ -122,28 +110,16 @@ def placement(mover: Standing, beside: Standing) -> int:
             return a
         raise conflict(
             f"#{m} sits inside initiative #{mover.slot} {mover.inside!r}, so it moves only among that initiative's issues. "
-            f"Take it out of the initiative, or give it a priority of its own above the initiative's, to place it elsewhere."
+            f'Take it out of the initiative, or pin it, to place it elsewhere.'
         )
-    if beside.slot == m:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f'#{a} sits inside #{m}, so #{m} cannot be placed beside it.'
-        )
-    if beside.pin != mover.pin:
-        pinned, unpinned = (m, a) if mover.pin == PINNED else (a, m)
-        raise conflict(
-            f'#{pinned} is pinned and #{unpinned} is not, so a move cannot place one beside the other. '
-            f'Pinning or unpinning #{m} is what moves it past #{a}.'
-        )
-    if beside.urgency != mover.urgency:
-        raise conflict(
-            f'#{m} sorts at {priority_phrase(mover.urgency)} and #{a} at {priority_phrase(beside.urgency)}. '
-            f'A move orders records only within one priority. Changing the priority of #{m} is what moves it past #{a}.'
-        )
-    return beside.slot
+    raise conflict(
+        f'#{m} is a slot of its own, and its placed score places it among the slots, so no move does. '
+        f'Judging its benefit again moves it at the next upkeep pass, and pinning it holds it ahead of every score.'
+    )
 
 
 def move_in_queue(session: Session, zone: str, record: models.Record, move: schemas.RecordRankMove) -> None:
-    """Rank `record` directly before or after the record `move` names, of any kind."""
+    """Rank `record` directly before or after the record `move` names. Only an issue inside an initiative, or one a wait raises, moves."""
     before = move.before is not None
     anchor_ref = move.before if move.before is not None else move.after
     assert anchor_ref is not None, 'RecordRankMove holds exactly one neighbor'

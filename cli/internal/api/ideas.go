@@ -11,12 +11,13 @@ import (
 // otherwise says how it ended and names the record that carries its work.
 // Rank is nil for a number a fold retired, which holds no place in the queue.
 type Idea struct {
-	ID            string     `json:"id"`
-	Number        int        `json:"number"`
-	Title         string     `json:"title"`
-	Description   *string    `json:"description"`
-	Priority      int        `json:"priority"`
-	Rank          *float64   `json:"rank"`
+	ID          string   `json:"id"`
+	Number      int      `json:"number"`
+	Title       string   `json:"title"`
+	Description *string  `json:"description"`
+	Priority    int      `json:"priority"`
+	Rank        *float64 `json:"rank"`
+	ScoreStanding
 	PinnedTS      *time.Time `json:"pinned_ts"`
 	PinnedBy      *string    `json:"pinned_by"`
 	PinnedSession *string    `json:"pinned_session"`
@@ -267,14 +268,4 @@ func (c *Client) DeleteIdea(ctx context.Context, ref string, zone DayZone) (Reco
 		return RecordDeleted{}, err
 	}
 	return deleted, nil
-}
-
-// RankIdea places an idea directly before or after another record of its
-// priority.
-func (c *Client) RankIdea(ctx context.Context, ref string, move RankMove, zone DayZone) (IdeaWritten, error) {
-	var written IdeaWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/rank", zoneQuery(zone)), move, &written); err != nil {
-		return IdeaWritten{}, err
-	}
-	return written, nil
 }

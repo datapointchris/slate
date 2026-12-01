@@ -62,19 +62,12 @@ func newInitiativesCommand() *cobra.Command {
 		newInitiativesDropCommand(),
 		newInitiativesShelveCommand(),
 		newInitiativesReopenCommand(),
-		newInitiativesReorderCommand(),
 		newInitiativesFoldCommand(),
 		newInitiativesPinCommand(),
 		newInitiativesUnpinCommand(),
 		newInitiativesDeleteCommand(),
 	)...)
 	return cmd
-}
-
-func newInitiativesReorderCommand() *cobra.Command {
-	return newReorderCommand("initiative",
-		"An initiative's issues move with it.",
-		"  slate initiatives reorder \"Ship the tracker\" --before 1491\n  slate initiatives reorder 1502 --after 1491")
 }
 
 func newInitiativesListCommand() *cobra.Command {
@@ -90,7 +83,9 @@ func newInitiativesListCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the active initiatives in the order to work them",
-		Long: "Active initiatives by priority, then rank, under a header for each tier.\n" +
+		Long: "Active initiatives in work order: the pinned first, then by the score an\n" +
+			"upkeep pass placed, highest first, and the unscored oldest first. Each row\n" +
+			"names the band of its effective score: " + strings.Join(api.Bands, ", ") + ".\n" +
 			"Someday, completed and dropped ones are hidden until --status asks for them,\n" +
 			"and come after the active ones, finished ones latest first.\n\n" +
 			"Each row leads with the initiative's number, which every initiative command\n" +
@@ -133,7 +128,7 @@ func newInitiativesListCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&initiativeStatus, "status", "", "One of: "+strings.Join(api.InitiativeStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", api.InitiativeStatuses...)
-	cmd.Flags().StringVar(&sort, "sort", "", "One of: "+strings.Join(api.InitiativeSorts, ", ")+" (default priority); open puts the most unclosed issues first")
+	cmd.Flags().StringVar(&sort, "sort", "", "One of: "+strings.Join(api.InitiativeSorts, ", ")+" (default score); open puts the most unclosed issues first")
 	withFlagValues(cmd, "sort", api.InitiativeSorts...)
 	cmd.Flags().StringVar(&tag, "tag", "", "Only initiatives carrying this tag (see: slate tags list)")
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", "Only initiatives in this pursuit, by number or exact name (see: slate pursuits list)")
@@ -213,7 +208,7 @@ func printInitiativeShown(cmd *cobra.Command, shown initiativeShown) {
 		_, _ = fmt.Fprintln(out, "  (none)")
 	} else {
 		printIssuesTable(out, shown.Issues, now)
-		noteInheritedPriority(cmd, shown.Issues)
+		noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(shown.Issues, isScoreInherited))
 	}
 	printScoring(out, shown.recordScoring)
 	printChanges(out, shown.Changes, now)
@@ -235,10 +230,9 @@ func newInitiativesCreateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create --name <name> --summary <summary> [flags]",
 		Short: "Start an initiative",
-		Long: "The initiative ranks last among the records of its priority, and\n" +
-			"`slate initiatives reorder` moves it. --not-planned names each step of its\n" +
-			"life it will not run, so `slate next` never offers that step; left out, it\n" +
-			"plans every step. --ref names a key or URL that it came from, and\n" +
+		Long: "The initiative is unscored until its benefit is judged and an upkeep pass\n" +
+			"places it. --not-planned names each step of its life it will not run, so\n" +
+			"`slate next` never offers that step; left out, it plans every step. --ref names a key or URL that it came from, and\n" +
 			"`initiatives list --ref` finds it by its prefix.",
 		Example: "  slate initiatives create --name \"Ship the tracker\" --summary \"Every project's work lives in it\" --priority high\n" +
 			"  slate initiatives create --name \"Build day\" --summary \"A day runs from one ordered stack\" --autofix=false\n" +
@@ -339,7 +333,7 @@ func newInitiativesEditCommand() *cobra.Command {
 			"--pursuit \"\" or --not-planned \"\" empties it; each of its issues reads the new\n" +
 			"tags and pursuits as its own too. A step checked before it was marked not\n" +
 			"planned stays checked. Status moves through complete, drop, shelve and reopen,\n" +
-			"and its place in the queue through reorder.\n" +
+			"and its place in the queue through its benefit, or a pin.\n" +
 			"\n" +
 			benefitHelpLong + " An initiative's benefit is judged for its outcome, and\n" +
 			"each issue inside it takes its score unless the issue's own is higher.\n" +
@@ -636,19 +630,26 @@ func openKinds(s api.IssueStateCounts, open int) (underWay, blocked, rest int) {
 	return underWay, s.Blocked, max(open-underWay-s.Blocked, 0)
 }
 
-// initiativeGroupLabel is the header a row sits under in work order, where a pin outranks every tier.
-func initiativeGroupLabel(initiative api.Initiative) string {
-	if initiative.Status == "active" && initiative.PinnedTS != nil {
+// initiativeStanding is what a row names an initiative by: pinned where a pin
+// holds it ahead of every score, its band where it is active, and its status
+// otherwise.
+func initiativeStanding(initiative api.Initiative) string {
+	switch {
+	case initiative.Status != "active":
+		return initiative.Status
+	case initiative.PinnedTS != nil:
 		return "pinned"
 	}
-	return initiativeStanding(initiative)
+	return bandCell(initiative.EffectiveBand, nil)
 }
 
-func initiativeStanding(initiative api.Initiative) string {
-	if initiative.Status == "active" {
-		return priorityName(initiative.Priority)
+// initiativeStandingColor is the color of an initiative's standing: its band's
+// while it is active and unpinned, and magenta otherwise.
+func initiativeStandingColor(p gotermstyle.Palette, initiative api.Initiative) func(string) string {
+	if initiative.Status != "active" || initiative.PinnedTS != nil {
+		return p.Magenta
 	}
-	return initiative.Status
+	return bandColor(p, initiative.EffectiveBand)
 }
 
 // initiativeRows renders initiative rows sharing one set of column widths.
@@ -659,7 +660,6 @@ type initiativeRows struct {
 	done      int
 	total     int
 	label     int
-	byTier    bool
 	showStart bool
 }
 
@@ -678,7 +678,6 @@ func newInitiativeRows(out io.Writer, initiatives []api.Initiative, sort string)
 		done:      widest(done),
 		total:     widest(totals),
 		label:     widest(labels),
-		byTier:    sort == "" || sort == "priority",
 		showStart: sort == "newest",
 	}
 }
@@ -693,15 +692,8 @@ func (r initiativeRows) row(initiative api.Initiative) string {
 
 	cells := []string{"", paint(p.Cyan, strconv.Itoa(initiative.Number), r.number)}
 	used := 2 + r.number
-	if !r.byTier {
-		label := initiativeStanding(initiative)
-		color := tierColor(p, initiative.Priority)
-		if initiative.Status != "active" {
-			color = p.Magenta
-		}
-		cells = append(cells, paint(color, label, r.label))
-		used += 2 + r.label
-	}
+	cells = append(cells, paint(initiativeStandingColor(p, initiative), initiativeStanding(initiative), r.label))
+	used += 2 + r.label
 	if r.showStart {
 		cells = append(cells, localDay(initiative.CreatedTS))
 		used += 2 + len(dayLayout)
@@ -760,9 +752,8 @@ func fitNameAndRepos(name, repos string, used int) (string, string) {
 	return name, gotermstyle.Clip(repos, used+utf8.RuneCountInString(name)+2)
 }
 
-// printInitiativesTable prints each initiative under a header for its tier in
-// work order, and as one flat list under any other sort, where each row names
-// its own tier. Each row leads with the number, which every initiative command
+// printInitiativesTable prints one row per initiative, each naming its band or
+// its status. Each row leads with the number, which every initiative command
 // accepts.
 func printInitiativesTable(out io.Writer, initiatives []api.Initiative, sort string) {
 	if len(initiatives) == 0 {
@@ -770,33 +761,8 @@ func printInitiativesTable(out io.Writer, initiatives []api.Initiative, sort str
 		return
 	}
 	rows := newInitiativeRows(out, initiatives, sort)
-	if !rows.byTier {
-		for _, initiative := range initiatives {
-			_, _ = fmt.Fprintln(out, rows.lines(initiative))
-		}
-		return
-	}
-	p := rows.palette
-	for i := 0; i < len(initiatives); {
-		label := initiativeGroupLabel(initiatives[i])
-		end := i + 1
-		for end < len(initiatives) && initiativeGroupLabel(initiatives[end]) == label {
-			end++
-		}
-		if i > 0 {
-			_, _ = fmt.Fprintln(out)
-		}
-		// The color code leads because each one opens with a reset, which would
-		// undo a bold set before it.
-		code := tierCode(initiatives[i].Priority)
-		if initiatives[i].Status != "active" || label == "pinned" {
-			code = gotermstyle.CodeMagenta
-		}
-		_, _ = fmt.Fprintf(out, "%s · %d\n", p.Paint(code+gotermstyle.CodeBold, label), end-i)
-		for _, initiative := range initiatives[i:end] {
-			_, _ = fmt.Fprintln(out, rows.lines(initiative))
-		}
-		i = end
+	for _, initiative := range initiatives {
+		_, _ = fmt.Fprintln(out, rows.lines(initiative))
 	}
 }
 
@@ -812,8 +778,8 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
 	if reason := strValue(initiative.StatusReason); reason != "" {
 		_, _ = fmt.Fprintf(out, "  reason:     %s\n", reason)
 	}
-	priority := tierColor(p, initiative.Priority)(priorityName(initiative.Priority))
-	_, _ = fmt.Fprintf(out, "  priority:   %s\n", withPin(priority, initiative.PinnedTS, initiative.PinnedBy))
+	band := bandColor(p, initiative.EffectiveBand)(scoreLine(initiative.ScoreStanding))
+	_, _ = fmt.Fprintf(out, "  band:       %s\n", withPin(band, initiative.PinnedTS, initiative.PinnedBy))
 	if !initiative.Autofix {
 		_, _ = fmt.Fprintf(out, "  autofix:    off\n")
 	}

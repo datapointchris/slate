@@ -34,6 +34,12 @@ them.
 `GET /queue` lists the ready issues among every other kind of open work, in
 the order to take it. `slate next` prints it.
 
+`GET /issues` lists open work first in that order, then closed work, latest
+first. `band` keeps the issues whose effective score is in one band, applied
+before `limit`, and `slate issues list --band` sends it. A closed issue reads
+`unscored`. `priority` still filters on an issue's own priority, which orders
+nothing.
+
 ## `next` lists every kind of open work, each row with the step it asks for
 
 A row is a record and what taking it means:
@@ -64,22 +70,34 @@ agent takes. A step never holds work back. An initiative offered `design` or
 `build` is not a row of its own, because its issues are. That holds for one
 past `preflight` with unclosed issues. It is listed only when held, in
 `claimed`, at step `build`, so whoever holds it is seen beside the issues it
-gathers. `repo`, `type`, `label` and `autofixable` read only issues, so
-each leaves the ideas and initiatives out. `tag` keeps the ideas and initiatives
+gathers. `repo`, `type`, `label`, `autofixable` and `free` read only issues, so
+each leaves the ideas and initiatives out. `free=true` keeps the issues in no
+initiative, and `free=false` those in one, so `slate next --free --autofixable`
+lists the free work an unattended fix may take, in score order. `tag` keeps the ideas and initiatives
 carrying the tag, and the issues carrying it or in an initiative that does.
 `pursuit` keeps the ideas and initiatives in the pursuit, and the issues of
 those initiatives. A pursuit is never a row, because it holds no work.
 `initiative` narrows to one initiative's rows.
 
-Each row says its `kind`, `number`, `step` and `priority`, and carries the
-kind's own read as `record`. `priority` is the one by which the row sorts: an
-issue's effective priority, else the record's own.
+Each row says its `kind`, `number` and `step`, and carries the kind's own read
+as `record`. Its score fields say where it sorts:
+
+- `score`, the placed score by which the row sorts: its slot's, or that of the
+  slot of the issue that raised it. It is null for an unscored slot.
+- `band`, the band of the record's effective score now, which views name and
+  color the row by. A band moves as scores move, and the row moves only when an
+  upkeep pass places its slot again.
+- `score_inherited_from`, the record whose score the band reads, where that is
+  not the record's own: its initiative, its parent, or the work waiting on it.
+
+`priority` is an issue's effective priority, else the record's own. It orders
+nothing, and stays on the row until every reader has moved to the score.
 
 **Each row names what set its place, one hop back, as `placed_by`:**
 
 | `placed_by` | The row sorts at |
 | --- | --- |
-| `own` | its own priority and rank, standing alone |
+| `own` | its own placed score, standing alone |
 | `pin` | its own pin, standing alone |
 | `initiative` | its initiative's slot, among that initiative's issues |
 | `parent` | just ahead of its open parent, which `raised_by` names |
@@ -102,9 +120,9 @@ are `queue`, first row next. `limit` caps `queue` and never `claimed`.
 row of `GET /queue`, in its order, with `claimed` apart by holder. Each row
 carries only what a board draws, and no `record`:
 
-- `kind`, `number`, `title`, `step`, `priority`, `pinned`, `placed_by` and
-  `raised_by`, as `GET /queue` spells them
-- `own_priority`, the record's own, beside the `priority` by which it sorts
+- `kind`, `number`, `title`, `step`, `score`, `band`, `score_inherited_from`,
+  `priority`, `pinned`, `placed_by` and `raised_by`, as `GET /queue` spells them
+- `own_priority`, the record's own, beside its effective `priority`
 - an issue's `initiative`, in the same shape as on the issue's own read, and
   `repos`: an issue's repo, or each repo that an initiative's issues name
 - `pursuits`: an issue's initiative's, else the record's own
@@ -113,8 +131,9 @@ carries only what a board draws, and no `record`:
   back
 - on a queued row, `moves`: for `ahead` and `behind`, the record that a rank
   write names to move the row past the place beside it, and the rows that it
-  passes, or the 409 that write would answer. The rank write's own rule works
-  each out, so a board makes the move it offers. A claimed row's is null.
+  passes, or the 409 that write would answer. Only an issue inside an
+  initiative moves, so every slot's answers the 409. The rank write's own rule
+  works each out, so a board makes the move it offers. A claimed row's is null.
 - an initiative's `open_count`, an issue's `overlaps`, and a free issue's
   `ready_overlaps`
 - on a claimed row, `holder`, `held_through`, and the claim's `expires_ts` and
@@ -170,8 +189,8 @@ same paths instead, and the hold warns.
   deploys depends on its review. The work building it does not, so the work
   starts while the review waits.
 - **A question only a person can answer is a `decision` issue the work depends
-  on.** The decision then inherits the priority of the work it gates, so
-  `next` lists it at step `decide` at that priority. A question written into
+  on.** The decision then takes the score of the work it gates, so `next`
+  lists it at step `decide` just ahead of that work. A question written into
   the description instead blocks nothing, and an agent reaching it can only
   stall.
 - **The description is the issue's current state.** A correction rewrites it,
@@ -197,7 +216,7 @@ has to follow the other issue. `slate dependencies add <issue> --depends-on
 - **The hold ends when the other issue closes, not when its release is live.**
   slate knows nothing of releases. Where the merge must wait for that release
   to run, whatever merges the pull request keeps that wait itself.
-- **It counts as a dependency everywhere else.** It lends priority, brings a
+- **It counts as a dependency everywhere else.** It lends its score, brings a
   someday issue into the queue, joins `next --for`'s closure, and closes a loop
   on write. The dependent finishes only once the other issue closes.
 - **Only an issue's edge takes it.** Every issue in an initiative is blocked by
@@ -214,7 +233,7 @@ A plan that starts after another plan says so with an edge from the initiative:
 initiative and the record it names are both open, every unclosed issue in the
 initiative reads `is_blocked`. An initiative is open until it is finished, so a
 someday initiative counts as open. An issue is open until it closes. A finished
-initiative's wait holds nothing, as a finished initiative lends no priority.
+initiative's wait holds nothing, as a finished initiative lends no score.
 
 - **`POST /records/{ref}/dependencies` writes either kind's edge.** The server
   reads which kind `ref` names, by number, UUID or an initiative's name, so no
@@ -234,9 +253,9 @@ initiative's wait holds nothing, as a finished initiative lends no priority.
   would close a loop through an initiative. The refusal prints the loop. Each
   check holds one advisory lock until its write commits, so two writers each
   adding half of a loop cannot both pass.
-- **The wait lends no priority.** An issue raises what it depends on, but an
-  initiative's wait leaves the order of the work it waits on alone. The two
-  plans are placed with `slate initiatives reorder`.
+- **The wait lends no score.** An issue raises what it depends on, but an
+  initiative's wait leaves the order of the work it waits on alone. Each plan's
+  judged benefit places it.
 - **It brings no someday work into the queue.** A wait on a someday initiative
   blocks the waiting one's issues and leaves the someday issues shelved.
 
@@ -258,24 +277,24 @@ so no agent takes work that nobody chose. Reopening the initiative makes them re
 into an active initiative takes that one alone.
 
 An issue outside someday that depends on a someday issue, directly or through a
-chain, has chosen it. That someday issue enters the queue at the dependent's
-priority and stays in its initiative, because it belongs with that idea while
-something urgent needs it first. Closing the dependent shelves it again.
+chain, has chosen it. That someday issue enters the queue just ahead of the
+dependent and stays in its initiative, because it belongs with that idea while
+something more valuable needs it first. Closing the dependent shelves it again.
 
-`someday` is neither active nor terminal. It lends no priority, and like a
+`someday` is neither active nor terminal. It lends no score, and like a
 closed initiative it gives up its name, so an active one may take it.
 
-## Work set aside keeps its repo and takes `low`, and a defer date is a day someone named
+## Work set aside keeps its repo and a lower benefit, and a defer date is a day someone named
 
-An issue set aside for now keeps its repo and takes `--priority low`. It leaves
-the head of the queue and comes back up when someone works in that repo. Where
-it is all that is left of its initiative, the initiative goes to `low` too,
-because an issue sorts at its initiative's priority when that is higher. A
-`--deferred-until` date that nobody chose is a false fact in the queue, so it is
-set only to a day a person named.
+An issue set aside for now keeps its repo, and its benefit is judged again
+lower. The next upkeep pass places it further down, and it comes back up when
+someone works in that repo. Inside an initiative it sorts in the initiative's
+slot, so where it is all that is left of its initiative, the initiative's
+benefit is judged again instead. A `--deferred-until` date that nobody chose is
+a false fact in the queue, so it is set only to a day a person named.
 
-An initiative placed behind another stays active. `slate initiatives reorder
-<initiative> --after <other>` puts it next, and `slate dependencies add
+An initiative placed behind another stays active. Judging its benefit lower
+places it later at the next upkeep pass, and `slate dependencies add
 <initiative> --depends-on <other>` blocks its issues until the other closes.
 Shelving it to `someday` instead takes it out of the queue entirely.
 
@@ -316,8 +335,8 @@ life, and someday means nobody has taken the work on.
 
 An issue filed as `incoming` sits outside the ready queue until someone
 accepts it as `open`. A hook, a script or a job files there, so a capture sent
-three times waits as three incoming issues rather than heading the queue three
-times at its filer's priority. Work noticed in passing is filed there, with
+three times waits as three incoming issues rather than entering the queue three
+times. Work noticed in passing is filed there, with
 `discovered_from` naming the issue it was found during. It is recorded without
 jumping ahead of work that someone chose. `slate issues create` fills `discovered_from`
 with the issue the session's worklog is on, so the link costs a session nothing.
@@ -330,114 +349,117 @@ never due. A scheduled job holding `slate.records.recheck` reads each incoming
 issue as it comes due, then accepts or cancels it. That scope accepts only an
 issue still incoming, so a second accept is refused.
 
-## Order is a person's pin, then priority, then each initiative's work together, then rank
+## Order is a person's pin, then the placed score, then each initiative's work together, then rank
 
-A pin puts a record ahead of every priority. [Its own section](#a-pin-holds-a-record-above-every-priority-until-it-is-lifted-or-the-record-closes)
-says what it reaches. Below the pins, priority decides.
-
-Priority uses Linear's scale:
-
-| Value | Name |
-| --- | --- |
-| 1 | urgent |
-| 2 | high |
-| 3 | medium |
-| 4 | low |
-| 0 | none |
-
-`0` is the absence of a priority and sorts after every level.
-
-The priority by which an issue sorts is its effective priority, the most urgent of:
-
-- its own priority
-- its open parent's effective priority
-- its active initiative's priority
-- the effective priority of any open issue it blocks, at any depth
-
-Nothing in that set lowers it. An own priority raises an issue above its
-initiative and never sinks it below, so an issue less urgent than its
-initiative belongs outside it.
-
-Raising a blocker is priority inheritance, from scheduling. Without it a blocker
-filed at low priority waits at the bottom while the urgent work it gates sits
-at the top of the list, hidden because it is blocked.
+A pin puts a record ahead of every score. [Its own section](#a-pin-holds-a-record-above-every-score-until-it-is-lifted-or-the-record-closes)
+says what it reaches. Below the pins, the placed score decides.
 
 The queue is a list of slots, and `services/issue_readiness.py` derives each
 issue's place in it on every read. A slot is one of:
 
-- an active initiative, with its issues
+- an active initiative, with every unpinned issue in it
 - an idea, or an active initiative with no unclosed issue
-- an issue in no active initiative
+- an issue in no active initiative, or a pinned issue
 
-Slots sort by priority, then by the slot's rank. Inside an initiative, its
-issues sort by their own rank. So an initiative's work runs together, and the
-initiative's place decides where all of it falls. An issue whose own priority
-is more urgent than its initiative's stands alone, at its own priority.
+Slots sort by the score an upkeep pass last placed on them, highest first.
+[weights.md](weights.md) says how a score is reached, and that a pass places a
+slot again only once its score moves past `replace_threshold`. So a band moves
+as scores move, and the order moves only when a pass places a slot. A slot that
+no pass has scored sorts after every scored one, oldest first, by number.
+
+Inside an initiative, its issues sort by their own rank. So an initiative's
+work runs together, and the initiative's placed score decides where all of it
+falls. An issue whose own score is higher than its initiative's still runs in
+the initiative's slot, because it belongs with that plan. Its band names its
+own score.
+
+```python
+# services/issue_readiness.py
+class QueueKey(NamedTuple):
+    pin: int            # a pin's term, ahead of every unpinned slot
+    unscored: int       # 0 for a scored slot, 1 for an unscored one
+    slot_score: float   # minus the slot's placed score, so the highest sorts first
+    slot_number: int    # the slot's number, oldest first on a tie
+    inner_rank: float   # an issue's rank inside its initiative's slot
+    inner_number: int
+    ahead: int          # how far ahead of what waits on it a blocker sorts
+    tie_rank: float
+    tie_number: int
+```
 
 An issue something waits on sorts just ahead of the earliest issue waiting on
 it, at any depth. A blocker is waited on by its dependents, and a child by its
 parent. So it comes up before the work it gates, wherever that work sits.
+`issue_waiters` gives those edges to the order and to the score alike, so a
+blocker's score is the most valuable among what waits on it. That is priority
+inheritance, from scheduling. Without it a blocker with no benefit judged waits
+at the bottom while the valuable work it gates sits at the top, hidden because
+it is blocked.
 
 ```text
-urgent  initiative 12 ── issue 40 (rank 3) ── issue 44 (rank 9)
-        issue 51, in no initiative
-        initiative 15 ── issue 41 (rank 4) ── issue 43 (rank 8)
-high    idea 60
+pinned     issue 51
+3.2 week   initiative 12 ── issue 40 (rank 3) ── issue 44 (rank 9)
+2.0 week   issue 52, in no initiative
+0.7 month  initiative 15 ── issue 41 (rank 4) ── issue 43 (rank 8)
+unscored   idea 60, then idea 61
 ```
 
-`rank` lives on `records`, so ideas, initiatives and issues share one space.
-It is a float, the way Linear's `sortOrder` is. A new record goes one past the
-last, placed by the `records_rank_at_end` trigger, so a new issue lands at its
-initiative's tail. A promotion keeps the idea's `records` row, so the
-initiative or issue keeps the place that a reorder gave the idea. A move takes the midpoint of its two new neighbors,
-so it writes one row. When a move would leave a gap smaller than `MIN_GAP` in
-`services/fractional_rank.py`, every rank is renumbered to whole numbers in its
-current order. `number` breaks a rank tie, because it is issued in creation
-order and never repeats.
+**Each issue still carries `priority` and `effective_priority`, and neither
+orders anything.** `effective_priority` is the most urgent of its own, its open
+parent's, its active initiative's, and that of any open issue it blocks. Both
+stay on every read until every reader has moved to the score.
 
-`POST /issues/{id}/rank`, `POST /initiatives/{id}/rank` and
-`POST /ideas/{id}/rank` place a record directly before or after a record of
-any kind, through one rule in `services/queue_moves.py`:
+`rank` lives on `records`, as a float, the way Linear's `sortOrder` is. A new
+record goes one past the last, placed by the `records_rank_at_end` trigger, so a
+new issue lands at its initiative's tail. A move takes the midpoint of its two
+new neighbors, so it writes one row. When a move would leave a gap smaller than
+`MIN_GAP` in `services/fractional_rank.py`, every rank is renumbered to whole
+numbers in its current order. `number` breaks a rank tie, because it is issued
+in creation order and never repeats.
 
-- A slot moves among the slots of its priority. Named beside an issue inside
-  an initiative, it goes beside that whole initiative.
+`POST /issues/{id}/rank` places an issue directly before or after another,
+through one rule in `services/queue_moves.py`:
+
 - An issue inside an initiative moves only among that initiative's issues.
+- A slot never moves by hand, because its placed score places it. Its move
+  answers 409, naming the two ways it does move: its benefit judged again,
+  which the next pass places, and a pin.
 - An issue sorting ahead of what waits on it moves with that, so it is placed
   only beside another issue sorting there.
 - A record that has no place in the queue neither moves nor is moved beside:
-  a closed issue, a someday or finished initiative. Every idea holds a place.
-  The readiness result is the one place that says which records hold a place.
+  a closed issue, a someday or finished initiative.
 
 A move that would land anywhere but beside the record named answers 409,
-saying why. One across priorities names both, because changing the priority is
-what moves a record past another priority's.
+saying why.
 
-- *Rejected:* an initiative `position` beside the issues' rank. Ranks in two
-  spaces hold no order between an initiative and an issue or an idea, so
-  neither could place an initiative's work among the rest of its priority.
+- *Rejected:* keeping the rank writes on initiatives and ideas. Every one of
+  them is a slot, and a rank between slots would order nothing once the score
+  does, so the routes were removed rather than left to refuse every call.
+- *Rejected:* giving an issue whose own score beats its initiative's a slot of
+  its own. The plan's issues ship together, so the slot keeps them together.
 
-## A pin holds a record above every priority until it is lifted or the record closes
+## A pin holds a record above every score until it is lifted or the record closes
 
 `slate issues pin`, `slate initiatives pin` and `slate ideas pin` are the one way
-work crosses a priority. A pin is a term ahead of the priority in the sort key, so
-pinned records still sort among themselves by priority, then rank. `slate next`
-says `pinned` on each row a pin put there, and `pinned` in its JSON says the same.
-`pinned_ts` is set only on the record a person pinned. `slate initiatives list`
-sorts by the same term, so a pinned initiative lists first, under a `pinned`
-heading rather than its priority's. `slate show` names the pin beside the priority.
+a person places work over its score. A pin is a term ahead of the score in the
+sort key, so pinned records still sort among themselves by score, then rank.
+`slate next` says `pinned` on each row a pin put there, and `pinned` in its JSON
+says the same. `pinned_ts` is set only on the record a person pinned. `slate
+initiatives list` sorts by the same term, so a pinned initiative lists first,
+named `pinned` rather than by its band. `slate show` names the pin beside the
+band.
 
 ```text
-pinned  issue 51
-        initiative 12 ── issue 40 ── issue 44
-urgent  initiative 15 ── issue 41
-high    idea 60
+pinned    issue 51
+          initiative 12 ── issue 40 ── issue 44
+3.2 week  initiative 15 ── issue 41
+unscored  idea 60
 ```
 
-- **An initiative's pin brings all its issues.** That includes one whose own
-  priority would otherwise stand it alone. A pinned issue inside an unpinned
-  initiative stands alone at its pin.
+- **An initiative's pin brings all its issues.** A pinned issue inside an
+  unpinned initiative stands alone at its pin.
 - **What a pinned issue waits on sorts just ahead of it**, taking the pin with it,
-  by the same rule that raises a blocker. Its effective priority follows.
+  by the same rule that raises a blocker.
 - **Only a person pins.** No scope lists the routes, so a scoped client answers
   403. An automated order can then never pin its own favorite. A token belongs to
   a person whichever session holds it, so `pinned_session` names the agent session
@@ -449,8 +471,8 @@ high    idea 60
 - **A record that the queue would not show is refused with 409:** a closed
   issue, an issue in a `someday` initiative, and an initiative that is not
   active.
-- **A move across the pin answers 409,** as one across priorities does. Pinning or
-  unpinning is what moves a record past that line.
+- **A move across the pin answers 409.** Pinning or unpinning is what moves a
+  record past that line.
 
 ## Who is working an issue is its claim, never its status
 
@@ -565,9 +587,9 @@ was filed. A category that any kind carries is a tag, which
 ## An initiative is a bounded outcome
 
 An initiative groups issues toward something with a definition of done, and
-lends them its priority. Work with no end is a tag instead. An initiative
+lends them its score. Work with no end is a tag instead. An initiative
 that can never finish would hold its issues together in the queue forever.
-Only an active initiative lends its priority and groups its issues, so
+Only an active initiative lends its score and groups its issues, so
 completing or dropping one leaves each issue still open inside it standing
 alone.
 
@@ -701,16 +723,20 @@ one entry per initiative, carrying every figure that the text shows.
 `status` asked for, active by default and in the order `GET /initiatives` lists
 them, it answers the counts by state above, the repos, the pin, the live claim,
 the tags and pursuits, the closes, the checked steps and stage, and a slim row per issue: the unclosed in queue order, then the
-closed, latest first. `totals` and `tiers` roll the same counts and closes up over
-every initiative and per priority. Every priority is in `tiers`, whether or not
-an initiative is at it.
+closed, latest first. Each initiative and each of its issues carries
+`placed_score`, `effective_score`, `effective_band` and `score_inherited_from`,
+as its own read does. `totals` rolls the same counts and closes up over every
+initiative, and `bands` per band of an effective score, fastest payback first.
+Every band is in `bands`, whether or not an initiative is in it, and a pinned
+initiative counts only in `pinned`. `tiers` rolls them up per priority the same
+way, orders nothing, and stays until every reader has moved to `bands`.
 
 **Each initiative's `by_repo` cuts its issues by the repo each names, and `repos`
 rolls those cuts up per repo.** Both come most open first, with no repo last.
 An initiative with no issues has one empty cut on no repo, so a board grouping by
 repo draws every initiative somewhere. A repo's `initiative_count` is the
 initiatives with a cut there. The cuts are counted by the same `counts_of` as the
-tiers, so a client grouping by repo draws numbers it is handed rather than
+bands, so a client grouping by repo draws numbers it is handed rather than
 counting issues itself.
 
 **`pursuits` and `tags` roll up the initiatives in each pursuit and carrying
@@ -774,7 +800,7 @@ slate's. Its text rows draw `progress`'s bar.
 - *Rejected:* polling `GET /initiatives/progress`. It answers whole issues with
   everything they join, and its `totals` walk each initiative's issue tree for
   worklogs and tokens, which a board draws for one row at most.
-- *Rejected:* a `limit`. `totals` and `tiers` need every initiative whatever the
+- *Rejected:* a `limit`. `totals` and `bands` need every initiative whatever the
   board shows, so a board cuts its scope in the client.
 
 ## The repo board read answers each repo's pace and how long its ready work has waited
@@ -786,7 +812,8 @@ on no repo make a row of their own, with a null `repo`. Rows come by name.
 Each row carries the initiative board's counts by state and its closes. Its
 `closes_by_week` holds one count per week of the answer's `weeks`. Those are the
 Mondays of the last `CLOSES_BY_WEEK` weeks in the request's `timezone`, the last the
-week of the read. `ready` lists the repo's ready issues, the longest waiting first.
+week of the read. `ready` lists the repo's ready issues, the longest waiting first,
+each with the `effective_band` of its score.
 `totals` rolls the counts and closes up over every issue.
 
 **A ready issue has waited since it was filed.** Readiness is derived on every read
@@ -803,10 +830,11 @@ columns serve every row.
 
 ## Not built
 
-- **Due dates.** An issue is ordered by priority and rank, never by a date it
-  missed. `deferred_until_date` is the one date, and it only holds an issue
-  back.
-- **Sprints and estimates.** Both measure a team's throughput against a
-  calendar. The queue here is taken one issue at a time in order.
+- **Due dates.** An issue is ordered by its placed score and rank, never by a
+  date it missed. `deferred_until_date` is the one date, and it only holds an
+  issue back.
+- **Sprints.** A sprint measures a team's throughput against a calendar. The
+  queue here is taken one issue at a time in order. An estimate orders work
+  through its score and is never a budget, as [weights.md](weights.md) says.
 - **Custom workflow states.** The statuses are `incoming`, `open`, `completed`
   and `canceled`. Anything finer is a label.

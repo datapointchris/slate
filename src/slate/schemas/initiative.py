@@ -22,6 +22,7 @@ from slate.schemas.record_check import LastCheck
 from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
+from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.worklog import CheckedStep
 from slate.schemas.worklog import RecordStage
 from slate.schemas.write_effects import Written
@@ -61,8 +62,8 @@ class InitiativeWrite(RecordModel):
     def refuse_position(cls, data: Any) -> Any:
         if isinstance(data, dict) and 'position' in data:
             raise ValueError(
-                'position is not a field: an initiative is placed in the queue by POST /initiatives/{id}/rank, '
-                'which `slate initiatives reorder` sends'
+                'position is not a field: an initiative is placed in the queue by its placed score, '
+                'which `slate initiatives edit --benefit-per-week` judges, or ahead of every score by a pin'
             )
         return data
 
@@ -114,13 +115,13 @@ class InitiativeSteps(RecordModel):
     not_planned_steps: list[StepName] = []
 
 
-class Initiative(InPursuits, InitiativeSteps):
+class Initiative(InPursuits, InitiativeSteps, ScoreStanding):
     """An initiative and the counts that say whether work is left in it.
 
     The three counts partition `issue_count`. `repos` is derived from every issue
     not canceled, never stored, so it cannot drift from what the work touches.
-    `claim` is the initiative's unended claim, live or expired. `rank` places it, with its issues, among the
-    records of its priority in the queue. `depends_on` is each initiative or
+    `claim` is the initiative's unended claim, live or expired. Its placed score places it, with its
+    issues, in the queue. `depends_on` is each initiative or
     issue it waits on, and `waiting_initiatives` each initiative waiting on it,
     open or closed, by number. `tags` is the
     initiative's own, and each of its issues reads them as its own too. `pursuits` is each

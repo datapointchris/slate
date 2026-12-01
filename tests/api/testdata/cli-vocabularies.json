@@ -57,6 +57,14 @@
     "medium",
     "low"
   ],
+  "bands": [
+    "week",
+    "month",
+    "quarter",
+    "longer",
+    "no_benefit",
+    "unscored"
+  ],
   "initiative_statuses": [
     "active",
     "someday",
@@ -65,7 +73,7 @@
     "all"
   ],
   "initiative_sorts": [
-    "priority",
+    "score",
     "open",
     "newest"
   ],

@@ -99,7 +99,7 @@ func (b *reposBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 	}
 	frame.Groups = append(frame.Groups, reposTotalGroup(read, now), gotermboard.Group{
 		Key:     "working",
-		Title:   gotermboard.Line{gotermboard.C("with work · "+strconv.Itoa(len(working)), tierTone)},
+		Title:   gotermboard.Line{gotermboard.C("with work · "+strconv.Itoa(len(working)), groupTone)},
 		Summary: gotermboard.Line{gotermboard.C(fmt.Sprintf("an open issue or a close in %d weeks", weeks), dimCode)},
 		Heading: true,
 		Still:   true,

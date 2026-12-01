@@ -17,7 +17,6 @@ from slate import schemas
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.services.idea_promotion import PromotedIdea
 from slate.services.idea_promotion import in_place_of
-from slate.services.issue_readiness import NO_PRIORITY_URGENCY
 from slate.services.issue_readiness import PINNED
 from slate.services.issue_readiness import UNPINNED
 from slate.services.record_lookup import record_number
@@ -59,10 +58,9 @@ def refuse_number_shaped_name(name: str) -> None:
 
 
 def work_order() -> tuple[ColumnElement[Any], ...]:
-    """The order to work initiatives in: pinned first, then the most urgent, no priority after every level, then by rank."""
+    """The order the queue takes initiatives in: pinned first, then the highest placed score, unscored last and oldest first."""
     pin = case((models.Initiative.pinned_ts.is_(None), UNPINNED), else_=PINNED)
-    urgency = case((models.Initiative.priority == 0, NO_PRIORITY_URGENCY), else_=models.Initiative.priority)
-    return pin.asc(), urgency.asc(), models.Initiative.rank.asc()
+    return pin.asc(), models.Initiative.placed_score.desc().nulls_last(), models.Initiative.number.asc()
 
 
 def listing_order(*within_status: ColumnElement[Any]) -> tuple[ColumnElement[Any], ...]:

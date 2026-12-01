@@ -44,7 +44,9 @@ from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_lists import listed_records
 from slate.services.record_lookup import resolve_issue_or_initiative
 from slate.services.record_lookup import resolve_record
-from slate.services.record_scores import record_score
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
+from slate.services.record_scores import score_view
 from slate.services.row_limit import RowLimit
 from slate.services.weights import weights_in_force
 from slate.services.write_effects import Effects
@@ -72,10 +74,9 @@ def read_many(
     return listed_records(session, search, list(Kind) if kind is None else [kind], limit)
 
 
-def scored(session: Session, record: models.Record, zone: str) -> dict[str, Any]:
+def scored(session: Session, record: models.Record, scores: Scores) -> dict[str, Any]:
     """The record's score and estimates, which every kind but a pursuit carries beside its read."""
-    _, now = calendar_now(zone)
-    return {'score': record_score(session, record.number, now, zone), 'estimate': record_estimates(session, record.number)}
+    return {'score': score_view(scores, record.number), 'estimate': record_estimates(session, record.number)}
 
 
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK)
@@ -88,14 +89,20 @@ def read_one(number: str, session: DbSession, zone: RequestZone) -> RecordRead:
     name_record(record.number)
     match record.kind:
         case Kind.ISSUE:
+            scores = score_all(session, calendar_now(zone)[1], zone)
             issue = session.scalars(select(models.Issue).where(models.Issue.number == record.number)).one()
-            return IssueRecord(number=record.number, record=fresh_issue_detail(session, issue, zone), **scored(session, record, zone))
+            detail = fresh_issue_detail(session, issue, zone, scores)
+            return IssueRecord(number=record.number, record=detail, **scored(session, record, scores))
         case Kind.INITIATIVE:
+            scores = score_all(session, calendar_now(zone)[1], zone)
             initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
-            return InitiativeRecord(number=record.number, record=initiative_detail(session, initiative), **scored(session, record, zone))
+            return InitiativeRecord(
+                number=record.number, record=initiative_detail(session, initiative, scores), **scored(session, record, scores)
+            )
         case Kind.IDEA:
+            scores = score_all(session, calendar_now(zone)[1], zone)
             idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
-            return IdeaRecord(number=record.number, record=idea_detail(session, idea), **scored(session, record, zone))
+            return IdeaRecord(number=record.number, record=idea_detail(session, idea, scores), **scored(session, record, scores))
         case Kind.PURSUIT:
             pursuit = session.scalars(select(models.Pursuit).where(models.Pursuit.number == record.number)).one()
             return PursuitRecord(number=record.number, record=pursuit_detail(session, pursuit))

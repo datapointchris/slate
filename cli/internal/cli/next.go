@@ -33,14 +33,14 @@ func newNextCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "next",
 		Short: "Every kind of open work, in the order to take it",
-		Long: "Ideas, initiatives and issues by priority, each row with its step: discuss an\n" +
+		Long: "Ideas, initiatives and issues by score, each row with its step: discuss an\n" +
 			"idea, decide a decision issue, build any other ready issue. An initiative\n" +
 			"lists at the first step past its furthest checked one that it has not\n" +
 			"marked not planned, beside its open issues, which list at build. One past\n" +
 			"preflight lists through its issues, and at retro once none is open.\n" +
-			"--step keeps one step's rows. Within a priority, each initiative's issues run\n" +
-			"together in the order their ranks set, and `slate initiatives reorder` moves\n" +
-			"an initiative with its issues.\n" +
+			"--step keeps one step's rows. Each initiative's issues run together where its\n" +
+			"score puts it, in the order their ranks set, and `slate issues reorder` moves\n" +
+			"one among them.\n" +
 			"\n" +
 			"An issue is ready when it is open, unblocked, not deferred past today, and has\n" +
 			"no open children. Work a live claim holds is listed apart under Claimed, by\n" +
@@ -49,8 +49,9 @@ func newNextCommand() *cobra.Command {
 			"claim's holder. A row naming paths that a held issue on its repo also changes\n" +
 			"says so, so the collision shows before anyone takes it.\n" +
 			"\n" +
-			"--repo, --type, --label and --autofixable read only issues, so each leaves the\n" +
-			"ideas and initiatives out. --tag keeps the ideas and initiatives carrying the\n" +
+			"--repo, --type, --label, --autofixable and --free read only issues, so each\n" +
+			"leaves the ideas and initiatives out. --free keeps the issues in no initiative,\n" +
+			"and --free=false those in one. --tag keeps the ideas and initiatives carrying the\n" +
 			"tag, and the issues carrying it or in an initiative that does. --pursuit\n" +
 			"keeps the ideas and initiatives in the pursuit, and the issues of those\n" +
 			"initiatives.\n" +
@@ -58,9 +59,13 @@ func newNextCommand() *cobra.Command {
 			"`slate next --step build` under the same flags. Reading the queue holds\n" +
 			"nothing, so hold what you take before working it.\n" +
 			"\n" +
-			"The priority column is the one the queue sorts by, and a * marks one inherited\n" +
-			"from what the issue blocks, its parent, or its initiative. A pin sorts ahead of\n" +
-			"every priority, and a row it put there says `pinned`: the pinned record, its\n" +
+			"Rows sort by the score an upkeep pass last placed, highest first, then the\n" +
+			"unscored, oldest first. The BAND column is how soon the work pays back its\n" +
+			"cost at its score now: " + strings.Join(api.Bands, ", ") + ". A * marks\n" +
+			"the score of its initiative, its parent, or the work waiting on it. A band\n" +
+			"moves as scores move, and a row moves only when a pass places it again.\n" +
+			"--json carries each row's placed score in score. A pin sorts ahead of\n" +
+			"every score, and a row it put there says `pinned`: the pinned record, its\n" +
 			"initiative's issues, and what they wait on. --json names what set each row's\n" +
 			"place, one hop back, in placed_by: " + strings.Join(api.PlacedByNames, ", ") + ".\n" +
 			"raised_by names the parent or waiter, and the queue tab of `slate tui` reads\n" +
@@ -80,7 +85,8 @@ func newNextCommand() *cobra.Command {
 			"  slate next --step build --repo webapp --json\n" +
 			"  slate next --step decide\n" +
 			"  slate next --step preflight\n" +
-			"  slate next --step build --autofixable --json",
+			"  slate next --step build --autofixable --json\n" +
+			"  slate next --free --autofixable --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -133,7 +139,9 @@ func newNextCommand() *cobra.Command {
 				_, _ = fmt.Fprintln(out, "\nClaimed:")
 				printQueueTable(out, read.Claimed, true, now)
 			}
-			noteInheritedPriority(cmd, queuedIssues(slices.Concat(shown, read.Claimed)))
+			noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(slices.Concat(shown, read.Claimed), func(row api.QueueRow) bool {
+				return row.ScoreInheritedFrom != nil
+			}))
 			noteCappedRows(cmd, len(shown), len(read.Queue))
 			return nil
 		},
@@ -158,7 +166,7 @@ const queueRepoRunes = 24
 // queueRepoRunes. Piped output keeps the whole list.
 func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Time) {
 	p, clip := gotermstyle.PaletteFor(out), clipsToTerminal(out)
-	header := []string{"#", "KIND", "STEP", "PRIORITY", "INITIATIVE", "REPO"}
+	header := []string{"#", "KIND", "STEP", "BAND", "INITIATIVE", "REPO"}
 	repoColumn := len(header) - 1
 	if held {
 		header = slices.Insert(header, 1, "HOLDER")
@@ -187,7 +195,7 @@ func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Tim
 		line = append(line, paint(p.Bold, title, widths[c]))
 	}
 	_, _ = fmt.Fprintln(out, strings.Join(append(line, p.Bold("TITLE")), "  "))
-	priorityColumn := slices.Index(header, "PRIORITY")
+	bandColumn := slices.Index(header, "BAND")
 	for i, row := range rows {
 		line = line[:0]
 		for c, cell := range cells[i] {
@@ -195,8 +203,8 @@ func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Tim
 			switch c {
 			case 0:
 				color = p.Cyan
-			case priorityColumn:
-				color = tierColor(p, row.Priority)
+			case bandColumn:
+				color = bandColor(p, row.Band)
 			}
 			line = append(line, paint(color, cell, widths[c]))
 		}
@@ -208,12 +216,11 @@ func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Tim
 	}
 }
 
-// queueRowCells are a row's #, KIND, STEP, PRIORITY, INITIATIVE and REPO.
+// queueRowCells are a row's #, KIND, STEP, BAND, INITIATIVE and REPO.
 func queueRowCells(row api.QueueRow) []string {
-	priority, initiative, repo := priorityName(row.Priority), "—", "—"
+	band, initiative, repo := bandCell(row.Band, row.ScoreInheritedFrom), "—", "—"
 	switch {
 	case row.Issue != nil:
-		priority = priorityCell(*row.Issue)
 		if row.Issue.Initiative != nil {
 			initiative = strconv.Itoa(row.Issue.Initiative.Number)
 		}
@@ -221,7 +228,7 @@ func queueRowCells(row api.QueueRow) []string {
 	case row.Initiative != nil:
 		repo = orDash(strings.Join(row.Initiative.Repos, ", "))
 	}
-	return []string{strconv.Itoa(row.Number), row.Kind, row.Step, priority, initiative, repo}
+	return []string{strconv.Itoa(row.Number), row.Kind, row.Step, band, initiative, repo}
 }
 
 // queueRowNotes says what the reader acts on before taking a row: its claim,
@@ -266,16 +273,6 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 	return notes
 }
 
-func queuedIssues(rows []api.QueueRow) []api.Issue {
-	var issues []api.Issue
-	for _, row := range rows {
-		if row.Issue != nil {
-			issues = append(issues, *row.Issue)
-		}
-	}
-	return issues
-}
-
 // readyQueueFlags narrow the ready issues, on `next` and `claims hold --next`.
 type readyQueueFlags struct {
 	repo        string
@@ -285,6 +282,7 @@ type readyQueueFlags struct {
 	pursuit     string
 	initiative  string
 	autofixable bool
+	free        bool
 }
 
 // readyQueueFlagNames are refused by a hold that names its record.
@@ -306,6 +304,7 @@ func (v *readyQueueFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.pursuit, "pursuit", "", pursuitFilterHelp)
 	f.StringVar(&v.initiative, "initiative", "", "Only work in this initiative, by number, name or id")
 	f.BoolVar(&v.autofixable, "autofixable", false, autofixableFilterHelp)
+	f.BoolVar(&v.free, "free", false, "Only issues in no initiative; --free=false keeps those in one")
 }
 
 func (v *readyQueueFlags) filter(cmd *cobra.Command) (api.ReadyFilter, error) {
@@ -326,6 +325,9 @@ func (v *readyQueueFlags) filter(cmd *cobra.Command) (api.ReadyFilter, error) {
 	}
 	if cmd.Flags().Changed("autofixable") {
 		filter.Autofixable = &v.autofixable
+	}
+	if cmd.Flags().Changed("free") {
+		filter.Free = &v.free
 	}
 	return filter, nil
 }

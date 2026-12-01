@@ -75,7 +75,7 @@ class Record(Base):
     # Left unset, the `records_rank_at_end` trigger places the record one past the last, so every
     # way a row is inserted lands at the end.
     rank: Mapped[float] = mapped_column(Double, nullable=False, server_default=FetchedValue())
-    # A person's pin, which sorts the record ahead of every priority until it is unpinned or closed.
+    # A person's pin, which sorts the record ahead of every score until it is unpinned or closed.
     # `pinned_session` is the agent session that pinned it, where one did.
     pinned_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pinned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -140,6 +140,11 @@ class NumberedRecord:
     def pinned_ts(cls: type[NumberedRecord]) -> Mapped[dt.datetime | None]:
         """When a person pinned the record, read with the row. `services/record_pins.py` writes it on `record`."""
         return column_property(select(Record.pinned_ts).where(Record.number == cls.number).scalar_subquery())
+
+    @declared_attr
+    def placed_score(cls: type[NumberedRecord]) -> Mapped[float | None]:
+        """The record's placed score, read with the row. An upkeep finish writes it, and the queue sorts slots by it."""
+        return column_property(select(Record.placed_score).where(Record.number == cls.number).scalar_subquery())
 
     @declared_attr
     def pinned_by(cls: type[NumberedRecord]) -> Mapped[str | None]:

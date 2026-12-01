@@ -5,10 +5,13 @@ import re
 
 import httpx2
 from fastapi import status
+from sqlalchemy import func
+from sqlalchemy import update
 from sqlalchemy.sql import select
 
 from slate.config import Settings
 from slate.database.session import create_session
+from slate.models.record import Record
 
 logger = logging.getLogger(__name__)
 logger.info('testing util loaded')
@@ -46,6 +49,13 @@ def check_step(client, record: int, step: str) -> None:
     assert opened.status_code == status.HTTP_201_CREATED, show_status_and_response(opened)
     finished = client.post(f'/worklogs/{opened.json()["worklog"]["name"]}/finish', json={'finished_by': 'chris'})
     assert finished.status_code == status.HTTP_200_OK, show_status_and_response(finished)
+
+
+def place_scores(session, placed: dict[int, float]) -> None:
+    """Write each record's placed score as an upkeep finish would, so a test orders the queue without running a pass."""
+    for number, score in placed.items():
+        session.execute(update(Record).where(Record.number == number).values(placed_score=score, placed_ts=func.now()))
+    session.flush()
 
 
 def verify_page_title(response, title):

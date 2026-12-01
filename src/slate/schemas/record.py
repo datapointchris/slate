@@ -56,14 +56,18 @@ class RecordSummary(RecordModel):
 
 
 class RecordListed(RecordSummary):
-    """A record of any kind in a list across kinds, with the priority every kind carries."""
+    """A record of any kind in a list across kinds, with the priority and the placed score every kind carries.
+
+    The list sorts by `placed_score`, which is null where no upkeep pass placed the record, and `priority` orders nothing.
+    """
 
     priority: int
+    placed_score: float | None = None
     created_ts: dt.datetime
 
 
 class RecordPin(RecordModel):
-    """Pin a record ahead of every priority. `session` is the agent session pinning it, where one is."""
+    """Pin a record ahead of every score. `session` is the agent session pinning it, where one is."""
 
     session: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None = None
     host: str | None = None
