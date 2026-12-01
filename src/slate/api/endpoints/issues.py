@@ -20,6 +20,7 @@ from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.client_scopes import ISSUES_CLOSE
+from slate.api.client_scopes import PINS_CARRY
 from slate.api.client_scopes import RECORDS_PLAN
 from slate.api.client_scopes import RECORDS_RECHECK
 from slate.api.exceptions import ForbiddenException
@@ -309,19 +310,11 @@ def read_many(
     return issue_views(session, issues, zone, readiness, scores)
 
 
-def refuse_all_but_an_incoming_filing(issue: schemas.IssueCreate) -> None:
-    """A scoped client's filing waits for someone to accept it, and names no parent, which would wait on it."""
-    if issue.parent is not None:
-        raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING}; this filing names a parent', logger)
-    if issue.status != 'incoming':
-        raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING}; this filing starts as {issue.status}', logger)
-
-
 @router.post('', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)
 def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects):
-    """File an issue. A service's filing may carry the pin of the person it files for, through `pin_for` and `pin_via`."""
+    """File an issue. Under slate.pins.carry, a service's filing carries the pin of the person it files for."""
     if isinstance(caller, ScopedClient):
-        refuse_all_but_an_incoming_filing(issue)
+        refuse_a_scoped_filing(issue, caller.scopes)
     elif issue.pin_for is not None:
         raise ForbiddenException(Refusal.PERSON_PINS_THROUGH_THE_PIN_ROUTE, logger)
     db_issue = new_issue(session, issue, caller_actor(caller), effects)
@@ -353,35 +346,46 @@ class Shortfall(NamedTuple):
 
 
 class ScopedBody(NamedTuple):
-    """A body a scope may send: only `fields`, and where each names any, a status in `statuses` on an issue in `from_statuses`."""
+    """A body a scope may send: only `fields` and each of `required`.
+
+    Where each names any, it sets a status in `statuses` on an issue in `from_statuses`.
+    """
 
     fields: frozenset[str]
     statuses: frozenset[str] = frozenset()
     from_statuses: frozenset[str] = frozenset()
+    required: frozenset[str] = frozenset()
 
-    def shortfall(self, issue: models.Issue, update_data: dict) -> Shortfall | None:
-        """The first thing this body refuses in the update, or None where it admits all of it."""
-        if extra := sorted(set(update_data) - self.fields):
-            return Shortfall((0, -len(extra)), f'this update also sets {", ".join(extra)}')
-        new_status = update_data.get('status')
+    def shortfall(self, issue: models.Issue | None, body: dict, writes: str) -> Shortfall | None:
+        """The first thing this body refuses in the update or filing `writes` names, or None where it admits all of it.
+
+        A filing has no issue yet, so `issue` is None and no body for it names `from_statuses`.
+        """
+        if extra := sorted(set(body) - self.fields):
+            return Shortfall((0, -len(extra)), f'this {writes} also sets {", ".join(extra)}')
+        if missing := sorted(self.required - set(body)):
+            return Shortfall((0, -len(missing)), f'this {writes} names no {", ".join(missing)}')
+        new_status = body.get('status')
         if self.statuses and new_status not in self.statuses:
-            return Shortfall((1, 0), 'this update sets no status' if new_status is None else f'this update sets the status {new_status}')
-        if self.from_statuses and issue.status not in self.from_statuses:
+            return Shortfall(
+                (1, 0), f'this {writes} sets no status' if new_status is None else f'this {writes} sets the status {new_status}'
+            )
+        if self.from_statuses and issue is not None and issue.status not in self.from_statuses:
             return Shortfall((2, 0), f'#{issue.number} is {issue.status}')
         return None
 
 
-class ScopedUpdate(NamedTuple):
-    """The bodies one scope may send to the issue update, and the refusal it answers any other with."""
+class ScopedBodies(NamedTuple):
+    """The bodies one scope may send to a route whose handler narrows it, and the refusal it answers any other with."""
 
     refusal: Refusal
     bodies: tuple[ScopedBody, ...]
 
-    def refuses(self, issue: models.Issue, update_data: dict) -> str | None:
-        """Why this scope refuses the update, from the body that came nearest, or None where a body admits it."""
+    def refuses(self, issue: models.Issue | None, body: dict, writes: str) -> str | None:
+        """Why this scope refuses the body, from the body it may send that came nearest, or None where one admits it."""
         shortfalls = []
-        for body in self.bodies:
-            if (shortfall := body.shortfall(issue, update_data)) is None:
+        for admitted in self.bodies:
+            if (shortfall := admitted.shortfall(issue, body, writes)) is None:
                 return None
             shortfalls.append(shortfall)
         return f'{self.refusal}; {max(shortfalls, key=lambda each: each.nearness).reason}'
@@ -396,13 +400,13 @@ UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
 SCOPED_PLAN_FIELDS = frozenset({'priority', 'initiative', 'acceptance', 'paths', 'tags'})
-SCOPED_UPDATES: dict[str, ScopedUpdate] = {
-    ISSUES_CLOSE: ScopedUpdate(
+SCOPED_UPDATES: dict[str, ScopedBodies] = {
+    ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,
         (ScopedBody(frozenset({'status', 'closed_by'}), CLOSING_STATUSES, UNCLOSED_STATUSES),),
     ),
-    RECORDS_PLAN: ScopedUpdate(Refusal.SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS, (ScopedBody(SCOPED_PLAN_FIELDS),)),
-    RECORDS_RECHECK: ScopedUpdate(
+    RECORDS_PLAN: ScopedBodies(Refusal.SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS, (ScopedBody(SCOPED_PLAN_FIELDS),)),
+    RECORDS_RECHECK: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_RECHECKS,
         (
             ScopedBody(frozenset({'status'}), frozenset({'open'}), frozenset({'incoming'})),
@@ -413,18 +417,48 @@ SCOPED_UPDATES: dict[str, ScopedUpdate] = {
 }
 
 
-def refuse_a_scoped_update(issue: models.Issue, update_data: dict, scopes: frozenset[str]) -> None:
+# What a scoped client's filing may carry, by each scope that reaches `ISSUE_CREATE`. Each files an
+# incoming issue under no parent, so it waits for someone to accept it and holds back no parent.
+# slate.records.plan files one with no pin. slate.pins.carry files one pinned for the person who
+# chose it first, naming that person and the ref that carried their choice.
+CARRIED_PIN_FIELDS = frozenset({'pin_for', 'pin_via'})
+SCOPED_FILING_FIELDS = frozenset(schemas.IssueCreate.model_fields) - {'parent'}
+FILED_INCOMING = frozenset({'incoming'})
+SCOPED_FILINGS: dict[str, ScopedBodies] = {
+    RECORDS_PLAN: ScopedBodies(
+        Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING, (ScopedBody(SCOPED_FILING_FIELDS - CARRIED_PIN_FIELDS, FILED_INCOMING),)
+    ),
+    PINS_CARRY: ScopedBodies(
+        Refusal.SCOPED_CLIENT_FILES_ONLY_A_CARRIED_PIN,
+        (ScopedBody(SCOPED_FILING_FIELDS, FILED_INCOMING, required=CARRIED_PIN_FIELDS),),
+    ),
+}
+
+
+def refuse_unless_one_held_scope_admits(
+    narrowings: dict[str, ScopedBodies], issue: models.Issue | None, body: dict, scopes: frozenset[str], writes: str, fits_none: Refusal
+) -> None:
     """Pass a body one held scope admits whole. Otherwise refuse it, naming why each held scope does."""
     reasons = []
-    for scope, narrowing in SCOPED_UPDATES.items():
+    for scope, narrowing in narrowings.items():
         if scope in scopes:
-            if (reason := narrowing.refuses(issue, update_data)) is None:
+            if (reason := narrowing.refuses(issue, body, writes)) is None:
                 return
             reasons.append((scope, reason))
     if len(reasons) == 1:
         raise ForbiddenException(reasons[0][1], logger)
     each = ' '.join(f'{scope}: {reason}.' for scope, reason in reasons)
-    raise ForbiddenException(f'{Refusal.SCOPED_UPDATE_FITS_NO_HELD_SCOPE}. {each}', logger)
+    raise ForbiddenException(f'{fits_none}. {each}', logger)
+
+
+def refuse_a_scoped_update(issue: models.Issue, update_data: dict, scopes: frozenset[str]) -> None:
+    refuse_unless_one_held_scope_admits(SCOPED_UPDATES, issue, update_data, scopes, 'update', Refusal.SCOPED_UPDATE_FITS_NO_HELD_SCOPE)
+
+
+def refuse_a_scoped_filing(issue: schemas.IssueCreate, scopes: frozenset[str]) -> None:
+    """Each field the filing sends, its status included, is what a held scope must admit, so a null field counts as unsent."""
+    filing = issue.model_dump(exclude_none=True)
+    refuse_unless_one_held_scope_admits(SCOPED_FILINGS, None, filing, scopes, 'filing', Refusal.SCOPED_FILING_FITS_NO_HELD_SCOPE)
 
 
 @router.patch('/{id}', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)

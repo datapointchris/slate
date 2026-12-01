@@ -18,8 +18,10 @@ from sqlalchemy import select
 
 from slate import models
 from slate.api import API_PREFIX
+from slate.api.client_scopes import ISSUE_CREATE
 from slate.api.client_scopes import ISSUE_UPDATE
 from slate.api.client_scopes import SCOPE_ROUTES
+from slate.api.endpoints.issues import SCOPED_FILINGS
 from slate.api.endpoints.issues import SCOPED_UPDATES
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
@@ -35,6 +37,7 @@ COMMENTS = 'slate.comments.write'
 DOCUMENTS = 'slate.documents.write'
 FOCUS = 'slate.focus.write'
 PLAN = 'slate.records.plan'
+PINS = 'slate.pins.carry'
 RECHECK = 'slate.records.recheck'
 WORKLOGS = 'slate.worklogs.write'
 SESSIONS = 'slate.sessions.write'
@@ -216,6 +219,11 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     (PLAN, 'POST', f'{API_PREFIX}/issues'): (
         '/issues',
         {'title': 'left of the initiative', 'initiative': '{initiative}', 'status': 'incoming'},
+        status.HTTP_201_CREATED,
+    ),
+    (PINS, 'POST', f'{API_PREFIX}/issues'): (
+        '/issues',
+        {'title': 'Undo drops the last edit', 'status': 'incoming', 'pin_for': 'chris', 'pin_via': CAPTURE_REF},
         status.HTTP_201_CREATED,
     ),
     (PLAN, 'POST', f'{API_PREFIX}/initiatives'): (
@@ -514,10 +522,22 @@ def test_a_scoped_filing_is_incoming_under_no_parent(as_caller, body):
     assert Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING in response.json()['message']
 
 
-def test_a_scoped_filing_carries_the_pin_a_person_chose_and_a_persons_filing_carries_none(as_caller):
-    """A capture marked now files pinned for its person, and heads the queue once accepted."""
+def test_only_the_pin_scope_files_a_carried_pin_and_a_planner_or_a_person_carries_none(as_caller):
+    """A capture marked now files pinned for its person under slate.pins.carry, and heads the queue once accepted.
+
+    A planner holding slate.records.plan, the automated order, sends the same pin and is refused.
+    """
     marked_now = {'title': 'Undo drops the last edit', 'status': 'incoming', 'pin_for': 'chris', 'pin_via': CAPTURE_REF}
-    filed = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json=marked_now)
+    by_the_planner = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json=marked_now)
+    assert by_the_planner.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(by_the_planner)
+    assert Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING in by_the_planner.json()['message']
+    unpinned = as_caller.caller(scoped(PINS)).post(
+        as_caller.url('/issues'), json={'title': 'Undo drops the last edit', 'status': 'incoming'}
+    )
+    assert unpinned.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(unpinned)
+    assert Refusal.SCOPED_CLIENT_FILES_ONLY_A_CARRIED_PIN in unpinned.json()['message']
+
+    filed = as_caller.caller(scoped(PINS)).post(as_caller.url('/issues'), json=marked_now)
     assert filed.status_code == status.HTTP_201_CREATED, show_status_and_response(filed)
     number = filed.json()['issue']['number']
     accepted = as_caller.caller(scoped(RECHECK)).patch(as_caller.url(f'/issues/{number}'), json={'status': 'open'})
@@ -530,7 +550,7 @@ def test_a_scoped_filing_carries_the_pin_a_person_chose_and_a_persons_filing_car
         CAPTURE_REF,
     )
 
-    half = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json={**marked_now, 'pin_via': None})
+    half = as_caller.caller(scoped(PINS)).post(as_caller.url('/issues'), json={**marked_now, 'pin_via': None})
     assert half.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(half)
     by_a_person = as_caller.caller(PERSON).post(as_caller.url('/issues'), json=marked_now)
     assert by_a_person.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(by_a_person)
@@ -699,27 +719,31 @@ def test_the_documents_the_cli_reads_hold_what_each_scope_reaches():
     """The CLI's suite holds the scopes each command declares, and every request it sends, against these files.
 
     The first is the routes each scope reaches. The second is the bodies each scope may send to a
-    route whose handler narrows it, which `refuse_a_scoped_update` reads. Its fake provider grants
-    the scope the CLI spells, so a scope renamed here would otherwise pass both suites and answer
-    403 to every scheduled run. A stale file is rewritten here and the test fails, so the change is
-    committed beside the table. A scope reaching the issue update with no bodies of its own would be
-    refused every one, so the two tables name the same scopes.
+    route whose handler narrows it, which `refuse_a_scoped_update` and `refuse_a_scoped_filing` read.
+    Its fake provider grants the scope the CLI spells, so a scope renamed here would otherwise pass
+    both suites and answer 403 to every scheduled run. A stale file is rewritten here and the test
+    fails, so the change is committed beside the table. A scope reaching a narrowed route with no
+    bodies of its own would be refused every one, so each route's tables name the same scopes.
     """
-    reaching = sorted(scope for scope, routes in SCOPE_ROUTES.items() if ISSUE_UPDATE in routes)
-    assert reaching == sorted(SCOPED_UPDATES), f'{reaching} reach {ISSUE_UPDATE}, and SCOPED_UPDATES narrows {sorted(SCOPED_UPDATES)}'
+    narrowed = {ISSUE_UPDATE: SCOPED_UPDATES, ISSUE_CREATE: SCOPED_FILINGS}
+    for route, narrowings in narrowed.items():
+        reaching = sorted(scope for scope, routes in SCOPE_ROUTES.items() if route in routes)
+        assert reaching == sorted(narrowings), f'{reaching} reach {route}, and its table narrows {sorted(narrowings)}'
     table = {scope: sorted(f'{method} {template}' for method, template in SCOPE_ROUTES[scope]) for scope in sorted(SCOPE_ROUTES)}
     bodies = {
-        ' '.join(ISSUE_UPDATE): {
+        ' '.join(route): {
             scope: [
                 {
                     'fields': sorted(body.fields),
+                    **({'required': sorted(body.required)} if body.required else {}),
                     **({'statuses': sorted(body.statuses)} if body.statuses else {}),
                     **({'from': sorted(body.from_statuses)} if body.from_statuses else {}),
                 }
                 for body in narrowing.bodies
             ]
-            for scope, narrowing in SCOPED_UPDATES.items()
-        },
+            for scope, narrowing in narrowings.items()
+        }
+        for route, narrowings in narrowed.items()
     }
     stale = []
     for path, content in ((SCOPES_DOCUMENT, table), (SCOPED_BODIES_DOCUMENT, bodies)):

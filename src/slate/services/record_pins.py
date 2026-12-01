@@ -1,12 +1,12 @@
 """A person's pin: a record held ahead of every score in the queue until someone unpins or closes it.
 
-The pin is the one way a person places work over its score, so no scope reaches its routes and an automated
-order can never pin its own favorite. A token is its person's whichever session holds it, so the
-pin records the agent session where one sent it.
+Only a person chooses a pin. A person sets one through the pin routes, which no scope reaches, so
+an automated order can never pin its own favorite. A token is its person's whichever session holds
+it, so the pin records the agent session where one sent it.
 
-When a person marks something to come first, such as a capture marked now, a service filing it
-may carry their pin. The choice is still the person's, so `pinned_by` names them and `pinned_via`
-the ref that carried it.
+When a person marks work to come first, such as a capture marked now, a service filing it under
+slate.pins.carry carries their pin. `pinned_by` names the person and `pinned_via` the ref that
+carried their choice. Nothing else pins.
 """
 
 from __future__ import annotations

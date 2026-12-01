@@ -13,8 +13,11 @@ from slate.api import API_PREFIX
 ISSUES_CLOSE = 'slate.issues.close'
 RECORDS_PLAN = 'slate.records.plan'
 RECORDS_RECHECK = 'slate.records.recheck'
+PINS_CARRY = 'slate.pins.carry'
 # The route whose body `SCOPED_UPDATES` in `endpoints/issues.py` narrows for each scope reaching it.
 ISSUE_UPDATE = ('PATCH', f'{API_PREFIX}/issues/{{id}}')
+# The route whose body `SCOPED_FILINGS` in `endpoints/issues.py` narrows for each scope reaching it.
+ISSUE_CREATE = ('POST', f'{API_PREFIX}/issues')
 # The worklog join reads this one to let a scoped client into a worklog it did not open.
 WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 
@@ -142,14 +145,14 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # initiative, and moving an issue among its initiative's issues, for a job ordering and
     # specifying the work. A filing reads the vocabulary first, and an initiative placed in a pursuit
     # by name reads the pursuit for its number. The handlers narrow any other issue update to those
-    # fields, and a filing to incoming under no parent. An issue's description stays out, because a
-    # person and a worker read it as the issue's meaning. An initiative's update is not narrowed, so
-    # this completes, drops and describes one. Nothing here deletes a record.
+    # fields, and a filing to incoming under no parent, carrying no pin. An issue's description stays
+    # out, because a person and a worker read it as the issue's meaning. An initiative's update is
+    # not narrowed, so this completes, drops and describes one. Nothing here deletes a record.
     RECORDS_PLAN: frozenset(
         {
             ('GET', f'{API_PREFIX}/vocabulary'),
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}'),
-            ('POST', f'{API_PREFIX}/issues'),
+            ISSUE_CREATE,
             ISSUE_UPDATE,
             ('POST', f'{API_PREFIX}/issues/{{id}}/rank'),
             ('POST', f'{API_PREFIX}/issues/{{id}}/dependencies'),
@@ -160,6 +163,11 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('DELETE', f'{API_PREFIX}/records/{{ref:path}}/dependencies/{{dep_id}}'),
         }
     ),
+    # Filing an issue pinned for the person who chose it first, for a job filing what that person
+    # marked to come first, such as a capture marked now. The filing handler narrows the body to an
+    # incoming filing under no parent that names the person and the ref that carried their choice.
+    # The pin routes stay in no scope, so this pins only an issue that its holder files.
+    PINS_CARRY: frozenset({ISSUE_CREATE}),
     # Filing an idea with its refs, for a job keeping a capture as an idea. It reaches no edit,
     # promote, fold or delete, so what becomes of the idea stays a person's call.
     'slate.ideas.write': frozenset({('POST', f'{API_PREFIX}/ideas')}),

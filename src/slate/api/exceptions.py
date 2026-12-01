@@ -25,7 +25,13 @@ class Refusal(enum.StrEnum):
         'A service client may only hold, extend, release, wait on, resume or advance a claim under its own client id'
     )
     SCOPED_CLIENT_WRITES_ITS_OWN_WORKLOGS = 'A service client may only join, edit or finish a worklog it opened'
-    SCOPED_CLIENT_FILES_ONLY_AS_INCOMING = 'A service client may only file an issue as incoming, under no parent'
+    SCOPED_CLIENT_FILES_ONLY_AS_INCOMING = (
+        'Under slate.records.plan, a service client may only file an issue as incoming, under no parent, carrying no pin'
+    )
+    SCOPED_CLIENT_FILES_ONLY_A_CARRIED_PIN = (
+        'Under slate.pins.carry, a service client may only file an issue as incoming, under no parent, '
+        'pinned for the person pin_for names through the ref pin_via names'
+    )
     SCOPED_CLIENT_ONLY_CLOSES = 'A service client may only close an issue not yet closed'
     SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS = "A service client's edit may only set an issue's priority, initiative, acceptance, paths and tags"
     SCOPED_CLIENT_ONLY_RECHECKS = (
@@ -33,6 +39,7 @@ class Refusal(enum.StrEnum):
         'or rewrite its description, each in an update of its own'
     )
     SCOPED_UPDATE_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole update, so send what each admits on its own'
+    SCOPED_FILING_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole filing'
     SCOPED_CLIENT_RELEASES_ITS_OWN = 'A service client may only release a claim it holds'
     SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF = 'A service client may only start, finish or link a worklog under its own client id'
     SCOPED_CLIENT_LINKS_REFS_AS_ITSELF = 'A service client may only link a ref under its own client id'
