@@ -91,18 +91,25 @@ def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts
     """Each record's amount of each declared token kind over everything its work reaches, by its number.
 
     A declared kind reads the `message_tokens` column of its name, and any other kind reads nothing.
-    A record that spent nothing is left out.
+    A record that spent nothing is left out. Messages are summed per span before the join. Postgres
+    guesses the reach tree's rows forty times too high, and joined row by row it spills to disk.
     """
     columns = {kind: TOKEN_COLUMNS[kind] for kind in kinds if kind in TOKEN_COLUMNS}
     if not columns:
         return {}
     reach = reach_pairs().subquery('reach')
+    per_span = (
+        select(models.MessageTokens.span_id, *(func.sum(column).label(kind) for kind, column in columns.items()))
+        .where(models.MessageTokens.span_id.is_not(None))
+        .group_by(models.MessageTokens.span_id)
+        .subquery('per_span')
+    )
     rows = session.execute(
-        select(reach.c.number, *(func.sum(column).label(kind) for kind, column in columns.items()))
+        select(reach.c.number, *(func.sum(per_span.c[kind]).label(kind) for kind in columns))
         .select_from(reach)
         .join(models.Worklog, models.Worklog.record_number == reach.c.reached)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
-        .join(models.MessageTokens, models.MessageTokens.span_id == models.WorklogSpan.id)
+        .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
         .group_by(reach.c.number)
     ).all()
     amounts = {row.number: {kind: float(getattr(row, kind) or 0) for kind in columns} for row in rows}
