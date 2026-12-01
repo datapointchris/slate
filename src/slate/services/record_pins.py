@@ -3,6 +3,10 @@
 The pin is the one way a person places work over its score, so no scope reaches its routes and an automated
 order can never pin its own favorite. A token is its person's whichever session holds it, so the
 pin records the agent session where one sent it.
+
+When a person marks something to come first, such as a capture marked now, a service filing it
+may carry their pin. The choice is still the person's, so `pinned_by` names them and `pinned_via`
+the ref that carried it.
 """
 
 from __future__ import annotations
@@ -30,6 +34,13 @@ def pin_record(session: Session, record: models.Record, request: schemas.RecordP
     record.pinned_session = request.session
 
 
+def carry_pin(record: models.Record, person: str, via: str) -> None:
+    """Stamp the pin `person` chose before the filing, which `via` carried to it."""
+    record.pinned_ts = dt.datetime.now(dt.UTC)
+    record.pinned_by = person
+    record.pinned_via = via
+
+
 def unpin_record(record: models.Record, effects: WriteEffects) -> None:
     if record.pinned_ts is None:
         effects.warn(WriteEffectCode.NOT_PINNED, f'#{record.number} is not pinned, so nothing changed.')
@@ -41,6 +52,7 @@ def clear_pin(record: models.Record) -> None:
     record.pinned_ts = None
     record.pinned_by = None
     record.pinned_session = None
+    record.pinned_via = None
 
 
 def clear_pin_on_close(closing: models.Issue | models.Initiative, became: str, effects: WriteEffects) -> None:

@@ -465,6 +465,17 @@ unscored  idea 60
   403. An automated order can then never pin its own favorite. A token belongs to
   a person whichever session holds it, so `pinned_session` names the agent session
   that sent it, where one did, beside `pinned_by`.
+- **A service's filing may carry a pin that a person chose first.** A person
+  marks a capture `#now`, and the service that files it as an issue sends
+  `pin_for` with that person and `pin_via` with the capture's ref, as
+  `slate issues create --pin-for --pin-via` does. The choice is still the
+  person's, so it fits the reason above. `pinned_by` names the person,
+  `pinned_via` names the ref, and the audit trail names the service as the
+  actor. Without it, an issue filed from a `#now` capture would wait unscored
+  for the next upkeep pass. Only a scoped client's filing carries the pair.
+  A person's filing that sends it answers 403, because the pin route signs a
+  person's pin as them. A filing sends both or neither. `slate show` adds
+  `via <ref>` to the pin, and `slate next` notes `pinned via <ref>` on its row.
 - **A pin ends with the record.** Closing an issue, or finishing or shelving an
   initiative, clears it and answers `pin_cleared`. A promotion keeps the pin on
   the number, and promoting into `someday` clears it as shelving does.

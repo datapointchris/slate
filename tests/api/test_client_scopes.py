@@ -514,6 +514,29 @@ def test_a_scoped_filing_is_incoming_under_no_parent(as_caller, body):
     assert Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING in response.json()['message']
 
 
+def test_a_scoped_filing_carries_the_pin_a_person_chose_and_a_persons_filing_carries_none(as_caller):
+    """A capture marked now files pinned for its person, and heads the queue once accepted."""
+    marked_now = {'title': 'Undo drops the last edit', 'status': 'incoming', 'pin_for': 'chris', 'pin_via': CAPTURE_REF}
+    filed = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json=marked_now)
+    assert filed.status_code == status.HTTP_201_CREATED, show_status_and_response(filed)
+    number = filed.json()['issue']['number']
+    accepted = as_caller.caller(scoped(RECHECK)).patch(as_caller.url(f'/issues/{number}'), json={'status': 'open'})
+    assert accepted.status_code == status.HTTP_200_OK, show_status_and_response(accepted)
+    head = as_caller.caller(scoped(READ)).get(as_caller.url('/queue?step=build')).json()['queue'][0]
+    assert (head['number'], head['pinned'], head['record']['pinned_by'], head['record']['pinned_via']) == (
+        number,
+        True,
+        'chris',
+        CAPTURE_REF,
+    )
+
+    half = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json={**marked_now, 'pin_via': None})
+    assert half.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(half)
+    by_a_person = as_caller.caller(PERSON).post(as_caller.url('/issues'), json=marked_now)
+    assert by_a_person.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(by_a_person)
+    assert Refusal.PERSON_PINS_THROUGH_THE_PIN_ROUTE in by_a_person.json()['message']
+
+
 def test_the_close_scope_signs_with_its_client_id_and_closes_an_issue_once(as_caller):
     client = as_caller.caller(scoped(CLOSE))
     url = as_caller.url('/issues/{issue}')

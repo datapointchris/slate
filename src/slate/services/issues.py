@@ -13,6 +13,7 @@ from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_lookup import resolve_issue
 from slate.services.record_lookup import resolve_labels
+from slate.services.record_pins import carry_pin
 from slate.services.record_refs import link_refs
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
@@ -102,6 +103,8 @@ def new_issue(
     session.add(db_issue)
     set_labels(session, db_issue, issue.labels)
     session.flush()
+    if issue.pin_for is not None and issue.pin_via is not None:
+        carry_pin(db_issue.record, issue.pin_for, issue.pin_via)
     if 'tags' in issue.model_fields_set:
         set_record_tags(session, db_issue.number, tags)
     link_refs(session, db_issue.number, issue.refs, None, linked_by, effects)

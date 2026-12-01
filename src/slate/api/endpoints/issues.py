@@ -319,8 +319,11 @@ def refuse_all_but_an_incoming_filing(issue: schemas.IssueCreate) -> None:
 
 @router.post('', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)
 def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects):
+    """File an issue. A service's filing may carry the pin of the person it files for, through `pin_for` and `pin_via`."""
     if isinstance(caller, ScopedClient):
         refuse_all_but_an_incoming_filing(issue)
+    elif issue.pin_for is not None:
+        raise ForbiddenException(Refusal.PERSON_PINS_THROUGH_THE_PIN_ROUTE, logger)
     db_issue = new_issue(session, issue, caller_actor(caller), effects)
     name_record(db_issue.number)
     session.commit()

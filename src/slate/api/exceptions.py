@@ -36,6 +36,10 @@ class Refusal(enum.StrEnum):
     SCOPED_CLIENT_RELEASES_ITS_OWN = 'A service client may only release a claim it holds'
     SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF = 'A service client may only start, finish or link a worklog under its own client id'
     SCOPED_CLIENT_LINKS_REFS_AS_ITSELF = 'A service client may only link a ref under its own client id'
+    PERSON_PINS_THROUGH_THE_PIN_ROUTE = (
+        'A person pins an issue with POST /issues/{id}/pin, which signs the pin as them, '
+        "so only a service's filing carries pin_for and pin_via"
+    )
 
 
 def with_article(noun: str) -> str:
