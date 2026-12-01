@@ -244,12 +244,13 @@ func newIssuesCreateCommand() *cobra.Command {
 			"--pin-for and --pin-via file the issue pinned ahead of every score, for a\n" +
 			"person who already chose it first. --pin-for names that person, and --pin-via\n" +
 			"the ref that carried their choice, such as a capture/<id> they marked now.\n" +
-			"Only a service's filing carries them. A person pins with `issues pin`, which\n" +
-			"signs the pin as them.\n" +
+			"Only a service holding slate.pins.carry sends them. A person pins with\n" +
+			"`issues pin`, which signs the pin as them.\n" +
 			"\n" +
-			"--parent, --discovered-from, --depends-on, --path, --ref, --deferred-until,\n" +
-			"--autofix, --pin-for and --pin-via are never asked for. A new issue that\n" +
-			"depends on its own parent is refused, since neither could ever start.",
+			"The prompt asks only for the title, type, priority, repo, initiative, labels,\n" +
+			"tags, description and acceptance. Every other flag is given on the command\n" +
+			"line. A new issue that depends on its own parent is refused, since neither\n" +
+			"could ever start.",
 		Example: "  slate issues create\n" +
 			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp\n" +
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
@@ -257,9 +258,14 @@ func newIssuesCreateCommand() *cobra.Command {
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
 			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
 		Args:        cobra.NoArgs,
-		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan),
+		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
+			if strings.TrimSpace(pinFor) != "" {
+				narrowGrant(cmd, scopeRecordsRead, scopePinsCarry)
+			} else {
+				narrowGrant(cmd, scopeRecordsRead, scopeRecordsPlan)
+			}
 			if f.Changed("status") && !slices.Contains(createStatuses, issueStatus) {
 				return goclikit.UsageError(fmt.Errorf("--status %q: a new issue starts %s", issueStatus, strings.Join(createStatuses, " or ")))
 			}
@@ -380,7 +386,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringArrayVar(&refs, "ref", nil, refSetHelp)
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
-	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, a service's filing alone (needs --pin-via)")
+	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, under slate.pins.carry alone (needs --pin-via)")
 	f.StringVar(&pinVia, "pin-via", "", "Ref that carried the person's pin, such as capture/<id> (needs --pin-for)")
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd

@@ -23,7 +23,9 @@ func newPinCommand(kind, closes, example string) *cobra.Command {
 			"or until the " + kind + " " + closes + ".\n" +
 			"Whatever the pinned work waits on sorts just ahead of it. Pinned records sort\n" +
 			"among themselves by score, then rank. Only a person reaches this, so an\n" +
-			"automated order never pins its own favorite.",
+			"automated order never pins its own favorite. A service holding\n" +
+			"slate.pins.carry files an issue pinned for the person who chose it first, as\n" +
+			"`issues create --pin-for` says, and pins nothing else.",
 		Example:     example,
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
