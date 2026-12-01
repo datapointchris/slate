@@ -43,19 +43,19 @@ type roundsBoard struct {
 	cut    *gotermboard.Source[api.SharedPaths]
 	rounds *gotermboard.Source[roundsRead]
 	// plan is the initiative whose rounds the tab reads, nil until --for, a jump, a key or the
-	// default cut's first plan names one.
+	// first plan of the plans tab's cut names one.
 	plan          atomic.Pointer[int]
 	markdown      *markdown.Renderer
 	roundsFailure error
 }
 
-func newRoundsBoard(client *api.Client, plan int) *roundsBoard {
+func newRoundsBoard(client *api.Client, plan int, pursuit string) *roundsBoard {
 	b := &roundsBoard{markdown: markdown.New(nil)}
 	if plan > 0 {
 		b.plan.Store(&plan)
 	}
 	sharedPaths := func(ctx context.Context) (api.SharedPaths, error) {
-		read, err := client.GetSharedPaths(ctx, "")
+		read, err := client.GetSharedPaths(ctx, pursuit)
 		var apiErr *api.APIError
 		if errors.As(err, &apiErr) && apiErr.NotFound() {
 			err = errSharedPathsUnanswered
@@ -126,7 +126,7 @@ func (b *roundsBoard) Actions() []gotermboard.Action {
 		return func(m *gotermboard.Model) tea.Cmd {
 			plans := b.cut.Value().Plans
 			if len(plans) == 0 {
-				m.Say("The plans of the default cut are still being read")
+				m.Say("The plans of the cut are still being read")
 				return nil
 			}
 			at := slices.IndexFunc(plans, func(plan api.SharedPathsPlan) bool { return plan.Number == b.showing() })
@@ -141,14 +141,14 @@ func (b *roundsBoard) Actions() []gotermboard.Action {
 		}
 	}
 	return []gotermboard.Action{
-		{Keys: []string{"h", "left"}, Label: "read the plan before in the default cut of the plans tab", Footer: "h/l plan", Run: stepped(-1)},
-		{Keys: []string{"l", "right"}, Label: "read the plan after in the default cut of the plans tab", Run: stepped(1)},
+		{Keys: []string{"h", "left"}, Label: "read the plan before in the cut of the plans tab", Footer: "h/l plan", Run: stepped(-1)},
+		{Keys: []string{"l", "right"}, Label: "read the plan after in the cut of the plans tab", Run: stepped(1)},
 	}
 }
 
 // planTitle is the plan's name, from its own row in the read or the cut, else empty.
 func (b *roundsBoard) planTitle(read roundsRead) string {
-	for _, row := range slices.Concat(read.queue.Queue, read.queue.Claimed) {
+	for _, row := range read.queue.Rows() {
 		if row.Kind == api.RecordKindInitiative && row.Number == read.plan {
 			return row.Title
 		}
@@ -174,7 +174,7 @@ func (b *roundsBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 		}
 		return frame
 	}
-	rounds := planRounds(slices.Concat(read.queue.Queue, read.queue.Claimed))
+	rounds := planRounds(read.queue)
 	frame.Strip = []gotermboard.Line{b.stripLine(now, read, rounds), {}}
 	if read.plan == 0 {
 		frame.Groups = []gotermboard.Group{tabNotice(tabRounds, gotermboard.C("No active initiative is claimed or in the order, so no plan is named.", dimCode))}
@@ -321,7 +321,7 @@ func (b *roundsBoard) Snapshot(now time.Time) roundsSnapshot {
 	read := b.rounds.Value()
 	snapshot := roundsSnapshot{
 		SchemaVersion: roundsSchemaVersion, TakenAt: now, Tab: tabRounds,
-		Rounds: listed(planRounds(slices.Concat(read.queue.Queue, read.queue.Claimed))),
+		Rounds: listed(planRounds(read.queue)),
 		Reads:  []gotermboard.Status{b.rounds.Status(), b.cut.Status()},
 	}
 	if read.plan != 0 {

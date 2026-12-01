@@ -562,7 +562,7 @@ func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, widt
 
 // recordName is a record's number with its title, where a row on the board names it.
 func recordName(read api.QueueBoard, number int) string {
-	for _, row := range slices.Concat(read.Queue, read.Claimed) {
+	for _, row := range read.Rows() {
 		switch {
 		case row.Number == number:
 			return fmt.Sprintf("%d %s", number, row.Title)

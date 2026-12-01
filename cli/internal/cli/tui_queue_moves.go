@@ -76,7 +76,7 @@ func askFirst(read api.QueueBoard, shown int, to queueNeighbor, passes []int) []
 
 // recordTitle is a record's title, where a row on the board names it, and empty otherwise.
 func recordTitle(read api.QueueBoard, number int) string {
-	for _, row := range slices.Concat(read.Queue, read.Claimed) {
+	for _, row := range read.Rows() {
 		switch {
 		case row.Number == number:
 			return row.Title

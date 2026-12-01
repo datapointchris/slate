@@ -223,12 +223,12 @@ queued row.
 slate · plans   3 plans · 2 pairs share paths · the claimed and the next 10 in the order   pursuit all
 column 1963 Sort the shed into labeled bins
 
-           PLAN                                1482  1963  2210
+           1482  1963  2210  PLAN
      claimed · 1
-▌  ▸ 1482  Lock every gate in the garden          ·     3     2
+▌  ▸ 1482     ·     3     2  Lock every gate in the garden
      next in the order · 2
-   ▸ 1963  Sort the shed into labeled bins        3     ·
-   ▸ 2210  Mend the fence along the lane          2     ┊     ·
+   ▸ 1963     3     ·        Sort the shed into labeled bins
+   ▸ 2210     2     ┊     ·  Mend the fence along the lane
 ```
 
 **Each cell counts the distinct paths that two plans' open issues share.** The tab reads
@@ -237,16 +237,25 @@ does. An issue counts whether it is ready or blocked. Two paths meet where one e
 sits under it, either way round. The read leaves out a pair that shares nothing, so its cell is
 blank.
 
-**The default cut is the claimed plans, then the next ten in the order.** The claimed ones are
-running now, and the next ten would start next. `--pursuit`, or `u` on the tab, cuts every active
-initiative in one pursuit instead. `u` cycles through the pursuits by name, then back to the
-default cut.
+**The default cut is the claimed plans, then the unclaimed ones next in the order.** The claimed
+ones are running now, and the rest would start next. `NEXT_IN_ORDER` in
+`services/plan_overlaps.py` sets how many unclaimed plans the cut takes, and the read answers it
+as `next_in_order`. `--pursuit`, or `u` on the tab, cuts every active initiative in one pursuit
+instead. `u` cycles through the pursuits by name, then back to the default cut.
 
 **gotermboard's cursor moves over rows only, so the tab keeps a column of its own.** `h` and `l`
 move it across the plans, the strip names it, and its cells draw bold. `enter` on a row opens the
 paths where the row meets the column, then every plan in the cut that shares paths with the row,
 the most shared first. `r` opens the rounds tab on the row's plan. `--json` prints what
 `cli/internal/cli/tui-plans.schema.json` describes: the read whole, and the column's plan.
+
+**A row reads its number, its cells, then its name, and the matrix draws only the columns that
+fit.** gotermboard keeps a table's last column at least 24 wide and narrows the widest columns
+before it to make room. With a plan column last, it narrowed each row's number to `…`. So the
+name sits last and takes what the cells leave. `matrixWindow` draws the plan columns that fit
+beside a whole number and a name of at least `planNameFloor`, with the column near their middle.
+The line under the strip names the range drawn, and `h` and `l` move it. The tab draws no side
+panel, so the matrix keeps the whole width, and `enter` opens a row's paths in place.
 
 - *Rejected:* a row per pair. It answers which pairs collide, but hides the plan that collides
   with many.
@@ -272,7 +281,8 @@ under `claimed` with its round, so both read `claimed` beside `queue`. A held is
 round and names its holder. The panel names each merge-after edge beside the issue's start edges.
 That edge holds back no start, so it moves no round.
 
-Without `--for`, the tab opens on the first plan of the plans tab's default cut. `h` and `l` step
+`--for` names the plan and opens on this tab where `--view` names none. Without it, the tab opens
+on the first plan of the plans tab's cut, which `--pursuit` cuts here too. `h` and `l` step
 through that cut. The tab declares one kind, `plan`, so `t` on a plans row offers it. `--json`
 prints what `cli/internal/cli/tui-rounds.schema.json` describes.
 
@@ -292,7 +302,8 @@ slate · forecast   costs in sessions · up to 8 weeks of closes · 1000 runs ·
    ▸ 1  2301  Replace the rain gauge              2      0  no finish   no finish   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 ```
 
-The tab draws `GET /forecasts` as `slate forecast` prints it, read every five minutes. Each lane
+The tab draws `GET /forecasts` as `slate forecast` prints it, read again each
+`forecastReadEvery`, because its dates move only as work closes. Each lane
 is a group under its rates, its weeks oldest first and its note. A slot with no date shows the
 reason's short label in each date's cell. `enter` on the slot gives the reason as a sentence, with
 what prices its cost and what sits ahead of it. `docs/forecasts.md` says how the dates are drawn.
@@ -300,8 +311,9 @@ what prices its cost and what sits ahead of it. `docs/forecasts.md` says how the
 
 ## A slot's spark replays its placed score by day from the audit trail
 
-The queue and forecast tabs draw `SCORE 14D` beside each row. It is the slot's placed score at
-the end of each of the last 14 days, scaled from the slot's own low to its own high. The spark
+The queue and forecast tabs draw a `SCORE` spark beside each row. It is the slot's placed score
+at the end of each day of the window that `scoreDaysShown` sets, scaled from the slot's own low
+to its own high. The spark
 draws a flat score as the middle glyph. It leaves a day with no score blank.
 
 **The history comes from `audit_trail` rather than a table of its own.** `GET
@@ -312,9 +324,11 @@ the window takes its score now. When a write is stamped exactly at midnight, the
 in the day that midnight starts.
 
 **The read answers only the open ideas, initiatives and issues.** A closed record keeps its placed
-score, so a read over every record would grow with every close. `since` is required, and the
-window holds at most 92 days. Both tabs read it every five minutes and draw their rows without it
-until it lands.
+score, so a read over every record would grow with every close. `since` is required, and
+`MOST_DAYS` in `services/placed_score_days.py` caps the window. Both tabs read it each
+`placedScoresReadEvery` and draw their rows without it until it lands. An API older than the
+route reads `placed-scores` as a record's number and refuses it with a 422. Both tabs then name
+the missing read in the strip.
 
 - *Rejected:* a daily snapshot table. Only a job would fill it. Each missed run would leave a gap,
   and the trail has none.

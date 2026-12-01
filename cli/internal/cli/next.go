@@ -116,7 +116,7 @@ func newNextCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if err := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, slices.Concat(read.Queue, read.Claimed), queueRowGrouped); err != nil {
+			if err := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, read.Rows(), queueRowGrouped); err != nil {
 				return err
 			}
 			if err := honoredFree(filter.Free, read.Queue); err != nil {
@@ -126,12 +126,13 @@ func newNextCommand() *cobra.Command {
 				limit = len(read.Queue)
 			}
 			shown := read.Queue[:min(limit, len(read.Queue))]
+			printed := api.Queue{Queue: shown, Claimed: read.Claimed}
 			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), api.Queue{Queue: shown, Claimed: read.Claimed})
+				return encodeJSON(cmd.OutOrStdout(), printed)
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			if rounds {
-				printPlanRounds(out, slices.Concat(shown, read.Claimed))
+				printPlanRounds(out, printed)
 				return nil
 			}
 			if len(read.Queue) == 0 {
@@ -143,7 +144,7 @@ func newNextCommand() *cobra.Command {
 				_, _ = fmt.Fprintln(out, "\nClaimed:")
 				printQueueTable(out, read.Claimed, true, now)
 			}
-			noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(slices.Concat(shown, read.Claimed), func(row api.QueueRow) bool {
+			noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(printed.Rows(), func(row api.QueueRow) bool {
 				return row.ScoreInheritedFrom != nil
 			}))
 			noteCappedRows(cmd, len(shown), len(read.Queue))
@@ -362,9 +363,11 @@ type planRoundItem struct {
 	MergesAfter []int   `json:"merges_after"`
 }
 
-// planRounds groups the rows of `GET /queue?for_record=` by round, in round order and each
-// round in queue order. A row with no round, such as the initiative's own, is left out.
-func planRounds(rows []api.QueueRow) []planRound {
+// planRounds groups a `GET /queue?for_record=` read by round, in round order and each round in
+// queue order, the held after the rest. A row with no round, such as the initiative's own, is
+// left out.
+func planRounds(read api.Queue) []planRound {
+	rows := read.Rows()
 	mergesAfter := map[int][]int{}
 	for _, row := range rows {
 		if row.Issue != nil {
@@ -414,8 +417,8 @@ func numbered(numbers []int) string {
 
 // printPlanRounds prints a plan's issues by round, each with its repo, its
 // title, the issues it waits on to start and to merge, and its holder.
-func printPlanRounds(out io.Writer, rows []api.QueueRow) {
-	rounds := planRounds(rows)
+func printPlanRounds(out io.Writer, read api.Queue) {
+	rounds := planRounds(read)
 	if len(rounds) == 0 {
 		_, _ = fmt.Fprintln(out, "No open issue in this plan.")
 		return

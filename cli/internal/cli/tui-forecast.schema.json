@@ -38,7 +38,7 @@
   },
   "definitions": {
     "placed_scores": {
-      "description": "Every open record's placed score at the end of each of the last 14 days, as `GET /records/placed-scores` answers it; null until that read lands. A record shows where its placed score is set or was written inside the window.",
+      "description": "Every open record's placed score at the end of each day in `days`, the window the tab reads, as `GET /records/placed-scores` answers it; null until that read lands. A record shows where its placed score is set or was written inside the window.",
       "oneOf": [
         {"type": "null"},
         {

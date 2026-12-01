@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:tui:rounds:v1",
   "title": "One plan's open issues by the round each can start in, as the rounds tab of slate tui draws it",
-  "description": "What `slate tui --view rounds --json` prints: the plan --for names, else the first of the default cut of the plans tab, read through `GET /queue?for_record=` and grouped as `slate next --for --rounds` groups it. Round 1 waits on nothing open, and each later round only on rounds before it. A claimed issue stays in its round. This read writes nothing.",
+  "description": "What `slate tui --view rounds --json` prints: the plan --for names, else the first plan of the plans tab's cut, which --pursuit narrows, read through `GET /queue?for_record=` and grouped as `slate next --for --rounds` groups it. Round 1 waits on nothing open, and each later round only on rounds before it. A claimed issue stays in its round. This read writes nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "taken_at", "tab", "plan", "rounds", "reads"],
@@ -11,7 +11,7 @@
     "taken_at": {"type": "string", "format": "date-time"},
     "tab": {"const": "rounds"},
     "plan": {
-      "description": "The initiative whose rounds are drawn; null where no plan is named and the default cut holds none.",
+      "description": "The initiative whose rounds are drawn; null where no plan is named and the cut holds none.",
       "oneOf": [
         {"type": "null"},
         {

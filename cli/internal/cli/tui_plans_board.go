@@ -22,8 +22,17 @@ const tabPlans = "plans"
 // plansSchemaVersion versions what --json prints, whose shape tui-plans.schema.json describes.
 const plansSchemaVersion = 1
 
-// planTitleShown caps the PLAN column, so the matrix keeps the screen's width beside it.
-const planTitleShown = 44
+// planNameFloor is the narrowest that the PLAN column draws beside a matrix too wide for the
+// screen. It is also the least that gotermboard keeps for a table's last column before it narrows
+// the others, so the plan's number is never the column that gives way.
+const planNameFloor = 24
+
+// rowLead is what gotermboard draws ahead of a plans row's number: the cursor bar, the chevron
+// and one level of nesting.
+const rowLead = 6
+
+// matrixGap is the blank columns that gotermboard draws ahead of each column past the first.
+const matrixGap = 2
 
 // planKeyPrefix leads a plans row's key, which ends in its initiative's number.
 const planKeyPrefix = "plan:"
@@ -42,7 +51,9 @@ type plansBoard struct {
 	pursuit atomic.Pointer[string]
 	// column is the plan whose cell on each row enter opens, by its number. It belongs to the
 	// program's goroutine, with the keys and Frame.
-	column        int
+	column int
+	// width is the screen's, as Look last heard it. It belongs to the program's goroutine.
+	width         int
 	sharedFailure error
 }
 
@@ -72,6 +83,27 @@ func (b *plansBoard) Sources() []gotermboard.Refresher {
 
 // Groupings is gotermboard.Board's.
 func (b *plansBoard) Groupings() []string { return nil }
+
+// Look is gotermboard.LookBoard's. The tab keeps the screen's width for the matrix, so it draws
+// no side panel, and enter opens a row's paths in place.
+func (b *plansBoard) Look(width int) gotermboard.Look {
+	b.width = width
+	return gotermboard.Look{NoSidePanel: true}
+}
+
+// matrixWindow is the plan columns that fit in width beside a whole number and a name of at
+// least planNameFloor: the place in the cut of the first one, and how many. The window holds the
+// column at, as near its middle as the cut allows.
+func matrixWindow(plans []api.SharedPathsPlan, at, width int) (first, shown int) {
+	digits := 1
+	for _, plan := range plans {
+		digits = max(digits, len(strconv.Itoa(plan.Number)))
+	}
+	room := width - rowLead - digits - matrixGap - planNameFloor
+	shown = min(max(room/(digits+matrixGap), 1), len(plans))
+	first = min(max(at-shown/2, 0), len(plans)-shown)
+	return first, shown
+}
 
 func (b *plansBoard) readOnce(ctx context.Context) error {
 	gotermboard.RefreshAll(ctx, b.shared)
@@ -155,19 +187,22 @@ func (b *plansBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 		return frame
 	}
 	read := b.shared.Value()
-	columns := []gotermboard.Column{{Title: ""}, {Title: "PLAN", Max: planTitleShown}}
-	for _, plan := range read.Plans {
+	first, shown := matrixWindow(read.Plans, b.columnAt(read), b.width)
+	window := read.Plans[first : first+shown]
+	columns := []gotermboard.Column{{Title: ""}}
+	for _, plan := range window {
 		columns = append(columns, gotermboard.Column{Title: strconv.Itoa(plan.Number), Right: true})
 	}
-	frame := gotermboard.Frame{Columns: columns, Strip: []gotermboard.Line{b.stripLine(now, &read), b.columnLine(read), {}}}
+	columns = append(columns, gotermboard.Column{Title: "PLAN"})
+	frame := gotermboard.Frame{Columns: columns, Strip: []gotermboard.Line{b.stripLine(now, &read), b.columnLine(read, first, shown), {}}}
 	shared := sharedBetween(read)
 	claimed := gotermboard.Group{Key: "plans:claimed", Heading: true, Still: true}
 	rest := gotermboard.Group{Key: "plans:rest", Heading: true, Still: true}
 	for _, plan := range read.Plans {
 		if plan.Holder != nil {
-			claimed.Rows = append(claimed.Rows, b.planRow(read, shared, plan))
+			claimed.Rows = append(claimed.Rows, b.planRow(read, window, shared, plan))
 		} else {
-			rest.Rows = append(rest.Rows, b.planRow(read, shared, plan))
+			rest.Rows = append(rest.Rows, b.planRow(read, window, shared, plan))
 		}
 	}
 	claimed.Title = gotermboard.Line{gotermboard.C(fmt.Sprintf("claimed · %d", len(claimed.Rows)), groupTone)}
@@ -229,31 +264,37 @@ func (b *plansBoard) stripLine(now time.Time, read *api.SharedPaths) gotermboard
 	return append(line, gotermboard.ReadStatus([]gotermboard.Status{b.shared.Status(), b.pursuits.Status()}, now)...)
 }
 
-// columnLine names the column's plan, whose cell enter opens on any row.
-func (b *plansBoard) columnLine(read api.SharedPaths) gotermboard.Line {
+// columnLine names the column's plan, whose cell enter opens on any row. Where the screen holds
+// fewer plan columns than the cut, it names the range drawn.
+func (b *plansBoard) columnLine(read api.SharedPaths, first, shown int) gotermboard.Line {
 	if len(read.Plans) == 0 {
 		return gotermboard.Line{}
 	}
 	plan := read.Plans[b.columnAt(read)]
-	return gotermboard.Line{
+	line := gotermboard.Line{
 		gotermboard.C("column ", dimCode),
 		gotermboard.C(strconv.Itoa(plan.Number), gotermboard.BoldYellow),
 		gotermboard.C(" "+plan.Name, ""),
 	}
+	if shown < len(read.Plans) {
+		line = append(line, gotermboard.C(fmt.Sprintf("   plans %d to %d of %d in the matrix, h and l move it", first+1, first+shown, len(read.Plans)), dimCode))
+	}
+	return line
 }
 
-// planRow is a plan's number and name, then its count of shared paths against each plan in the
-// cut. The column's cells draw bold, so the cell enter opens shows on every row.
-func (b *plansBoard) planRow(read api.SharedPaths, shared map[[2]int][]string, plan api.SharedPathsPlan) gotermboard.Row {
+// planRow is a plan's number, then its count of shared paths against each plan in the window,
+// then its name. The column's cells draw bold, so the cell enter opens shows on every row.
+func (b *plansBoard) planRow(read api.SharedPaths, window []api.SharedPathsPlan, shared map[[2]int][]string, plan api.SharedPathsPlan) gotermboard.Row {
 	column := read.Plans[b.columnAt(read)].Number
 	number := gotermboard.C(strconv.Itoa(plan.Number), gotermboard.Cyan)
 	if plan.Holder != nil {
 		number = gotermboard.C(strconv.Itoa(plan.Number), gotermboard.Yellow)
 	}
-	cells := []gotermboard.Cell{number, gotermboard.C(plan.Name, gotermboard.Bold)}
-	for _, other := range read.Plans {
+	cells := []gotermboard.Cell{number}
+	for _, other := range window {
 		cells = append(cells, matrixCell(plan.Number, other.Number, len(shared[[2]int{plan.Number, other.Number}]), other.Number == column))
 	}
+	cells = append(cells, gotermboard.C(plan.Name, gotermboard.Bold))
 	text := []string{filterNumber(plan.Number), plan.Name}
 	if plan.Holder != nil {
 		text = append(text, *plan.Holder)

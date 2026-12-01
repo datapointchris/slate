@@ -37,14 +37,6 @@ var forecastColumns = []gotermboard.Column{
 	{Title: scoreSparkTitle},
 }
 
-// undatedSentences says in full why a slot has no date, keyed by the API's undated reason.
-var undatedSentences = map[string]string{
-	"too_little_history": "its lane has too few whole weeks of closes to draw from",
-	"no_finish":          "its lane's arrivals outrun its closes, so the work ahead never runs out",
-	"unpriced_ahead":     "a slot at or ahead of it has no cost to price",
-	"beyond_horizon":     "the runs that finish it take longer than the horizon",
-}
-
 // forecastBoard is the forecast tab: when each lane's open slots finish, in the order, with the
 // reason beside each undated one and each slot's score by day. Its reads run off the program's
 // goroutine and touch only their sources and failure.
@@ -206,8 +198,8 @@ func (b *forecastBoard) slotRead(read api.Forecast, lane api.LaneForecast, slot 
 		{gotermboard.C("p85       ", dimCode), gotermboard.C(dayOrWhy(slot.P85Date, slot.Undated)+weeks(slot.P85Weeks), "")},
 	}
 	if slot.Undated != nil {
-		why := undatedSentences[*slot.Undated]
-		if *slot.Undated == "beyond_horizon" {
+		why := undatedReasons[*slot.Undated].sentence
+		if *slot.Undated == undatedBeyondHorizon {
 			why = fmt.Sprintf("%s of %d weeks", why, read.HorizonWeeks)
 		}
 		lines = append(lines, gotermboard.Line{gotermboard.C("undated   ", dimCode), gotermboard.C(cmp.Or(why, *slot.Undated), gotermboard.Yellow)})

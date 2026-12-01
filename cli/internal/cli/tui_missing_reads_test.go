@@ -23,6 +23,9 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 		name, view string
 		serve      http.HandlerFunc
 		lacks      error
+		// draws says the tab draws its rows without the read, so --once exits 0 and the strip
+		// names the lack.
+		draws bool
 	}{
 		{
 			name: "documents listed with no record", view: tabDocuments,
@@ -69,6 +72,22 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 			},
 			lacks: errQueueBoardUnanswered,
 		},
+		{
+			name: "the score history, whose path the record route refuses as no number", view: tabQueue, draws: true,
+			serve: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/api/v1/focus":
+					_ = json.NewEncoder(w).Encode(api.FocusStanding{})
+				case "/api/v1/records/placed-scores":
+					w.WriteHeader(http.StatusUnprocessableEntity)
+					_, _ = w.Write([]byte(`{"error":"Unprocessable Content","message":"'placed-scores' is not a record number"}`))
+				default:
+					_, _ = w.Write([]byte(`{}`))
+				}
+			},
+			lacks: errPlacedScoresUnanswered,
+		},
 		{name: "the shared paths", view: tabPlans, serve: answerAsNoInitiative, lacks: errSharedPathsUnanswered},
 		{name: "the default cut's first plan", view: tabRounds, serve: answerAsNoInitiative, lacks: errSharedPathsUnanswered},
 		{
@@ -86,7 +105,11 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 			t.Cleanup(server.Close)
 
 			asService(t, serviceIDP(t).URL, server.URL, serviceSecret)
-			if _, err := runService(t, "tui", "--view", test.view, "--once"); !errors.Is(err, test.lacks) {
+			_, err := runService(t, "tui", "--view", test.view, "--once")
+			if test.draws && err != nil {
+				t.Errorf("--once should draw the tab without the read, exited on %v", err)
+			}
+			if !test.draws && !errors.Is(err, test.lacks) {
 				t.Errorf("--once should exit on %q, exited on %v", test.lacks, err)
 			}
 

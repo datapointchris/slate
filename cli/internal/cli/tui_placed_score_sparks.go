@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -21,9 +22,19 @@ const placedScoresReadEvery = 5 * time.Minute
 // scoreSparkTitle heads the column of score sparks.
 var scoreSparkTitle = fmt.Sprintf("SCORE %dD", scoreDaysShown)
 
-// errPlacedScoresUnanswered is an API older than the score history, which answers its path as
-// a record it cannot find.
+// errPlacedScoresUnanswered is an API older than the score history. Its record route takes the
+// path's last segment for a record's number, and refuses it as none.
 var errPlacedScoresUnanswered = errors.New("this API answers no score history, so it is older than this CLI")
+
+// olderThanPlacedScores says err is how an API older than the score history answers its path:
+// a 422 refusing `placed-scores` as a record number, or a 404.
+func olderThanPlacedScores(err error) bool {
+	var apiErr *api.APIError
+	if !errors.As(err, &apiErr) {
+		return false
+	}
+	return apiErr.NotFound() || apiErr.StatusCode == http.StatusUnprocessableEntity && strings.HasSuffix(apiErr.Message, "is not a record number")
+}
 
 // placedScoreHistory is a read of the placed scores by day, each record's series by its number.
 type placedScoreHistory struct {
@@ -45,8 +56,7 @@ func newPlacedScoreSparks(client *api.Client) *placedScoreSparks {
 		now := time.Now()
 		since := time.Date(now.Year(), now.Month(), now.Day()-(scoreDaysShown-1), 0, 0, 0, 0, time.Local)
 		read, err := client.GetPlacedScoreDays(ctx, since, issueZone())
-		var apiErr *api.APIError
-		if errors.As(err, &apiErr) && apiErr.NotFound() {
+		if olderThanPlacedScores(err) {
 			err = errPlacedScoresUnanswered
 		}
 		s.failure = err

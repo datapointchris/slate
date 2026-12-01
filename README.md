@@ -160,7 +160,7 @@ cd cli && go build -o slate . && ./slate --help
 `slate tui` opens a live board of the initiatives, with the total, each band
 of score and each initiative's progress on one set of columns. Its queue tab lists every
 kind of open work in the order `slate next` takes it, the claimed work apart, and says
-what set each row's place, with each slot's score over the last 14 days. Its plans
+what set each row's place, with a spark of each slot's placed score by day. Its plans
 tab counts the paths each pair of plans shares, its rounds tab groups one plan's
 issues by the round each can start in, and its forecast tab dates each lane's slots,
 naming why an undated one has no date. Its repos tab puts each

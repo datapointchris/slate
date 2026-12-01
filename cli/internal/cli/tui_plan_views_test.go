@@ -2,10 +2,13 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -95,27 +98,71 @@ func servePlanViews(t *testing.T) http.HandlerFunc {
 }
 
 // Each tab prints the snapshot its schema describes, and --once draws the sketch it is built on.
+// --pursuit opens the plans tab and --for the rounds tab where no --view names one, and a --view
+// naming a tab that reads neither flag is refused.
 func TestThePlanViewsPrintTheirSnapshotsAndFrames(t *testing.T) {
 	server := httptest.NewServer(servePlanViews(t))
 	t.Cleanup(server.Close)
 	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)
-	for _, view := range []struct{ name, schema, drawn string }{
-		{tabPlans, "tui-plans.schema.json", "One turn-end vocabulary defines every closing word"},
-		{tabRounds, "tui-rounds.schema.json", "round 3 · 1 issue"},
-		{tabForecast, "tui-forecast.schema.json", "no finish while arrivals outrun closes"},
+	for _, view := range []struct {
+		opening            []string
+		schema, tab, drawn string
+	}{
+		{[]string{"--pursuit", "Interaction"}, "tui-plans.schema.json", tabPlans, "One turn-end vocabulary defines every closing word"},
+		{[]string{"--for", "101"}, "tui-rounds.schema.json", tabRounds, "round 3 · 1 issue"},
+		{[]string{"--view", tabForecast}, "tui-forecast.schema.json", tabForecast, "no finish while arrivals outrun closes"},
 	} {
-		out, err := runService(t, "tui", "--view", view.name, "--json")
+		out, err := runService(t, slices.Concat([]string{"tui", "--json"}, view.opening)...)
 		if err != nil {
-			t.Fatalf("%s --json: %v", view.name, err)
+			t.Fatalf("%v --json: %v", view.opening, err)
 		}
 		validateAgainst(t, view.schema, out)
-		frame, err := runService(t, "tui", "--view", view.name, "--once")
+		if !strings.Contains(out, `"tab": "`+view.tab+`"`) {
+			t.Errorf("%v should open the %s tab:\n%s", view.opening, view.tab, out)
+		}
+		frame, err := runService(t, slices.Concat([]string{"tui", "--once"}, view.opening)...)
 		if err != nil {
-			t.Fatalf("%s --once: %v", view.name, err)
+			t.Fatalf("%v --once: %v", view.opening, err)
 		}
 		if !strings.Contains(frame, view.drawn) {
-			t.Errorf("%s --once should draw %q:\n%s", view.name, view.drawn, frame)
+			t.Errorf("%v --once should draw %q:\n%s", view.opening, view.drawn, frame)
 		}
+	}
+	if _, err := runService(t, "tui", "--view", tabQueue, "--for", "101", "--once"); exitCodeFor(err) != 2 {
+		t.Errorf("--for on the queue tab should be refused as a usage error, exited %d on %v", exitCodeFor(err), err)
+	}
+}
+
+// On a 120-column terminal, a cut of 20 plans holds more plan columns than fit. Each row still
+// starts on its whole number, and the line under the strip names the plans drawn.
+func TestThePlansMatrixKeepsEveryNumberWholeOnANarrowTerminal(t *testing.T) {
+	plans := make([]api.SharedPathsPlan, 20)
+	for at := range plans {
+		plans[at] = api.SharedPathsPlan{Number: 1201 + at, Name: fmt.Sprintf("Plan %d with a name long enough to be cut", 1201+at)}
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/v1/initiatives/shared-paths" {
+			_, _ = w.Write([]byte(`[]`))
+			return
+		}
+		_ = json.NewEncoder(w).Encode(api.SharedPaths{Plans: plans, Pairs: []api.SharedPathsPair{{Initiatives: [2]int{1201, 1202}, Paths: []string{"tracker:cmd"}}}})
+	}))
+	t.Cleanup(server.Close)
+	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)
+	t.Setenv("COLUMNS", "120")
+	t.Setenv("LINES", "40")
+	frame, err := runService(t, "tui", "--view", tabPlans, "--once")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, plan := range plans {
+		if !regexp.MustCompile(fmt.Sprintf(`▸ %d  .*Plan %d with`, plan.Number, plan.Number)).MatchString(frame) {
+			t.Errorf("the row of plan %d should start on its whole number and name it:\n%s", plan.Number, frame)
+		}
+	}
+	if !strings.Contains(frame, "plans 1 to 14 of 20 in the matrix") {
+		t.Errorf("the line under the strip should name the plans drawn:\n%s", frame)
 	}
 }
 
@@ -158,14 +205,10 @@ func TestThePlanViewsDrawOnARealTerminal(t *testing.T) {
 
 	t.Run("plans", func(t *testing.T) {
 		term := open(t, tabPlans)
-		term.WaitForPattern(`PLAN\s+101\s+102\s+103`)
+		term.WaitForPattern(`101\s+102\s+103\s+PLAN`)
 		term.WaitFor("claimed · 1")
-		term.WaitForPattern(`101\s+One turn-end vocabulary defines every \S+\s+·\s+3\s+2\s`)
-		term.Press("?")
-		term.WaitFor("move the column to the plan after, whose cell enter opens")
-		term.Press("esc")
-		term.WaitGone("move the column to the plan after, whose cell enter opens")
-		term.WaitForPattern(`102\s+Every rule states why it holds\s+3\s+·\s`)
+		term.WaitForPattern(`101\s+·\s+3\s+2\s+One turn-end vocabulary defines every closing word`)
+		term.WaitForPattern(`102\s+3\s+·\s+Every rule states why it holds`)
 		term.Press("l")
 		term.WaitFor("column 102 Every rule states why it holds")
 		term.Press("enter")
@@ -182,10 +225,6 @@ func TestThePlanViewsDrawOnARealTerminal(t *testing.T) {
 	t.Run("rounds", func(t *testing.T) {
 		term := open(t, tabRounds)
 		term.WaitFor("plan 101 One turn-end vocabulary defines every closing word")
-		term.Press("?")
-		term.WaitFor("read the plan after in the default cut of the plans tab")
-		term.Press("esc")
-		term.WaitGone("read the plan after in the default cut of the plans tab")
 		term.WaitForPattern(`112\s+warehouse\s+#111\s+Three silver views read each turn's end`)
 		term.WaitForPattern(`113\s+tracker\s+#112\s+tracker reads decision_name from the warehouse\s+held by agent-b`)
 		term.Press("enter")
