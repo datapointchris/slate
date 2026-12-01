@@ -50,7 +50,7 @@ func newUnpinCommand(kind, example string) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:         "unpin <" + kind + ">",
-		Short:       "Return an " + kind + " to the place its score gives it",
+		Short:       "Drop an " + kind + "'s pin, so its score places it again",
 		Example:     example,
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),

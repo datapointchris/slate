@@ -21,7 +21,7 @@ func (c *Client) PinIssue(ctx context.Context, ref string, pin PinInput, zone Da
 	return written, nil
 }
 
-// UnpinIssue returns an issue to the place its score gives it.
+// UnpinIssue drops an issue's pin, so its score places it again.
 func (c *Client) UnpinIssue(ctx context.Context, ref string, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
 	if err := c.send(ctx, http.MethodDelete, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), nil, &written); err != nil {
@@ -40,7 +40,7 @@ func (c *Client) PinInitiative(ctx context.Context, ref string, pin PinInput) (I
 	return written, nil
 }
 
-// UnpinInitiative returns an initiative to the place its score gives it.
+// UnpinInitiative drops an initiative's pin, so its score places it again.
 func (c *Client) UnpinInitiative(ctx context.Context, ref string) (InitiativeWritten, error) {
 	var written InitiativeWritten
 	if err := c.send(ctx, http.MethodDelete, initiativePath(ref)+"/pin", nil, &written); err != nil {
@@ -59,7 +59,7 @@ func (c *Client) PinIdea(ctx context.Context, ref string, pin PinInput) (IdeaWri
 	return written, nil
 }
 
-// UnpinIdea returns an idea to the place its score gives it.
+// UnpinIdea drops an idea's pin, so its score places it again.
 func (c *Client) UnpinIdea(ctx context.Context, ref string) (IdeaWritten, error) {
 	var written IdeaWritten
 	if err := c.send(ctx, http.MethodDelete, ideaPath(ref)+"/pin", nil, &written); err != nil {
