@@ -14,7 +14,7 @@ the estimate keeps their numbers and no percentiles.
 
 A record's first estimate is written as the transaction creating it commits, by a listener, so
 every path creating a record writes one. A promotion's new kind writes a later one beside it.
-`docs/weights.md` says why the estimate never reaches budget admission or a worker's brief.
+Budget admission and a worker's brief never read the estimate, as `docs/weights.md` says.
 """
 
 from __future__ import annotations

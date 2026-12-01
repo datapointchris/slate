@@ -12,10 +12,11 @@ runner drives one pass like this:
 
 ```bash
 slate upkeep pending --json          # waiting: true when a pass has work and none is open
-slate upkeep run --json              # opens the pass and prints its brief
+slate upkeep run --unscored 5 --json # opens the pass and prints its brief, with 5 more unscored slots
 SLATE_UPKEEP_PASS=12 slate issues edit 57 --paths src/a.py   # the agent's writes, each stamped
+SLATE_UPKEEP_PASS=12 slate issues edit 58 --benefit-per-week 2 --benefit-reason "Every sync starts clean"
 slate upkeep leave 12 31 32 --note "the two plans change one file on purpose"
-slate upkeep finish 12               # settles what was written, moves the cursor, prints the summary
+slate upkeep finish 12               # settles, places each moved slot, moves the cursor, prints the summary
 slate upkeep undo 12                 # a person, later, where the pass got it wrong
 ```
 
@@ -52,18 +53,22 @@ brief acts on:
 - any insert or delete of an issue, initiative or idea. Each insert also
   counts as a filing, in `filings`.
 - any write to a dependency edge, an initiative's edge, or a ref
+- each judged benefit, and each weights file applied. Neither changes what a
+  brief reads. Each moves scores, so the next `finish` places the slots again.
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
 one. A claim, a worklog or a comment is never counted either. Records due for
 a check count once each `DUE_EVERY`, as `due`.
 
 `waiting` is true when something counted and no pass is open under a live
-lease. The CLI commits a JSON Schema of each `--json` answer:
-`upkeep-pending.schema.json`, `upkeep-brief.schema.json` and
+lease. `unscored` counts the open slots with no benefit judged, and leaves
+`waiting` alone. To judge them, a runner opens a pass when `unscored` is above
+0, with `run --unscored <n>`. The CLI commits a JSON Schema of each `--json`
+answer: `upkeep-pending.schema.json`, `upkeep-brief.schema.json` and
 `upkeep-passes.schema.json`.
 
 ```json
-{"waiting": true, "changes": 14, "filings": 3, "due": 2,
+{"waiting": true, "changes": 14, "filings": 3, "due": 2, "unscored": 40,
  "due_read_ts": "2026-11-30T18:00:00Z", "due_every_hours": 6,
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
@@ -120,7 +125,16 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `owed` | each finding from an earlier pass still unsettled, first |
 | `findings` | each finding this pass computed, grouped by `kind` in the order below |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
+| `unscored`, `cost_unit` | the slots that need a judged benefit, and the unit of that benefit per week |
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
+
+`unscored` lists every unscored slot that a change touched, a filing included,
+as `listed_because: changed`. `run --unscored <n>` adds up to n more, 1000 at
+most, as `listed_because: asked`. They come head of today's order first. Each
+slot's `judged` turns true once a benefit is written, so a brief read again
+shows what is left. The agent judges each with `--benefit-per-week` and
+`--benefit-reason` on the record's edit. [weights.md](weights.md) says what
+the judgment scores.
 
 Each finding carries an `id`, its `kind`, the `numbers` it is about, a
 `summary`, and `detail`. `FINDING_KINDS` in `models/upkeep_pass.py` lists the
@@ -147,6 +161,9 @@ finding settles in one of two ways:
 - **`written`**: at `finish`, when a write stamped with the pass reached one of
   its records
 - **`left`**: when the agent runs `leave`, with an optional `--note`
+
+A stamped write to a benefit or a placement alone settles nothing. It says
+nothing about what the finding names.
 
 Once a key settles, no later pass raises it again. When a pass fails or stops
 short, its owed findings head the next brief. `upkeep_findings` stays out of
@@ -177,9 +194,12 @@ Both answer 409 and name the field and the person's write, or the claim.
 ## `finish` settles and moves the cursor, and `undo` writes back what still holds
 
 `finish` settles each finding that a stamped write reached, ends the pass
-`finished`, and moves the cursor to the pass's end. Its summary lists each
-write as a line, such as `edited  57 acceptance`, and ends on
-`undo: slate upkeep undo 12`.
+`finished`, and moves the cursor to the pass's end. It then places each slot
+whose score moved past the weights' `replace_threshold`, under the pass's
+stamp. Its summary lists each write as a line, such as `edited  57 acceptance`
+or `judged  58 2 per week: Every sync starts clean`. The summary's `placed`
+array lists each slot placed. A `placed` line gives their count. The summary
+ends on `undo: slate upkeep undo 12`.
 
 `undo` is a person's verb, so no service scope reaches it. It walks the
 pass's stamped rows newest first:
@@ -191,6 +211,8 @@ pass's stamped rows newest first:
   removed returns.
 - **A fold**: the initiative returns with its issues and documents.
 - **A comment or a check's verdict**: no undo, marked `no_undo`.
+- **A placement**: left alone, because the next `finish` places the slot
+  again. A benefit is a field, so undo writes it back.
 
 Each write that the undo makes is stamped `upkeep-undo/<id>`, so the person
 hold then covers it. Undo refuses an open pass, and one already undone. It
@@ -209,10 +231,11 @@ that holds a pitch or a design document, the API answers 409
 `upkeep_fold_of_a_shaped_initiative`. Shaped initiatives merge rarely, so a
 person decides those.
 
-## Two scopes write upkeep, and `slate.records.read` reads it
+## Three scopes write upkeep, and `slate.records.read` reads it
 
 - **`slate.upkeep.run`**: `run`, `renew`, `leave` and `finish`
 - **`slate.initiatives.fold`**: `slate initiatives fold`
+- **`slate.records.judge`**: each benefit judged
 - **`slate.records.read`**: `pending`, `list`, `show` and the brief, as it
   reaches every read
 

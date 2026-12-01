@@ -13,7 +13,7 @@ Nothing here is stored except by `place`, which an upkeep finish calls. Five edg
 row in the bands' decision table, and `docs/weights.md` gives it:
 
 - no benefit judged: unscored, after every scored slot
-- benefit 0: the rate sits at its floor, after every payback
+- benefit 0: the rate sits at its floor, below every payback faster than 1024 weeks
 - no estimate, others exist: the median of the open records of its kind stands in
 - no estimate anywhere: cost 1, so benefit alone orders it
 - spent past its median: cost is a tenth of its p90
@@ -62,7 +62,7 @@ from slate.services.weights import weights_in_force
 
 logger = structlog.get_logger()
 
-# A benefit of 0 sorts below every payback, and log2 of it stays finite.
+# A benefit of 0 sorts below every payback faster than 1024 weeks, and log2 of it stays finite.
 RATE_FLOOR = 2**-10
 # A share of 0 reads a focus factor of 0, which log2 would make -inf.
 FOCUS_FLOOR = 2**-10
