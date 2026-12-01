@@ -283,13 +283,15 @@ def fold_rows_into(
 
 def carry_benefit(session: Session, idea: int, target: int) -> bool:
     """Give the target the folded record's judged benefit where the target holds none, so the judgment outlives the fold."""
-    judged = session.execute(select(models.Record.benefit_per_week, models.Record.benefit_reason).where(models.Record.number == idea)).one()
+    judged = session.execute(
+        select(models.Record.benefit_per_week, models.Record.benefit_reason, models.Record.benefit_unit).where(models.Record.number == idea)
+    ).one()
     if judged.benefit_per_week is None:
         return False
     carried = (
         update(models.Record)
         .where(models.Record.number == target, models.Record.benefit_per_week.is_(None))
-        .values(benefit_per_week=judged.benefit_per_week, benefit_reason=judged.benefit_reason)
+        .values(benefit_per_week=judged.benefit_per_week, benefit_reason=judged.benefit_reason, benefit_unit=judged.benefit_unit)
     )
     return bool(returned(session, carried.returning(models.Record.number)))
 

@@ -148,8 +148,12 @@ class UpkeepPending(BaseModel):
     `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
     the new records among them. `due` counts records due for a check once `due_every_hours` has
     passed since a pass last read them, and 0 before. `waiting` is true where any of the three is
-    above zero and no pass is live. `unscored` counts the open slots with no benefit judged, which
-    leave `waiting` alone. `open_pass` is the pass still open, live or lapsed.
+    above zero and no pass is live. Two counts leave `waiting` alone, because neither needs an agent
+    to read a brief. `unscored` counts the open slots with no benefit judged in the cost unit in
+    force, which a runner opens a pass with `--unscored` to judge. `rescorings` counts the judged
+    benefits and applied weights files since the last pass, by anyone but a pass. A runner places
+    those by opening a pass and finishing it with no agent. `open_pass` is the pass still open,
+    live or lapsed.
     """
 
     waiting: bool
@@ -157,6 +161,7 @@ class UpkeepPending(BaseModel):
     filings: int
     due: int
     unscored: int
+    rescorings: int
     due_read_ts: dt.datetime | None
     due_every_hours: float
     open_pass: UpkeepPassRead | None

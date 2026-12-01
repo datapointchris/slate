@@ -9,18 +9,20 @@ weighted sum of three log2 factors, each weight from the weights in force:
 - `focus`: log2 of the mean focus factor, `2^(-usage/share)`, of the pursuits the record reaches
 - `age`: log2 of one plus the weeks since the record was created
 
-Nothing here is stored except by `place`, which an upkeep finish calls. Five edge cases each have a
-row in the bands' decision table, and `docs/weights.md` gives it:
+Nothing here is stored except by `place`, which an upkeep finish calls. Each edge case has a row in
+the decision table that `docs/weights.md` gives:
 
-- no benefit judged: unscored, after every scored slot
+- no benefit judged, or one judged in a unit other than the one in force: unscored, after every scored slot
 - benefit 0: the rate sits at its floor, below every payback faster than 1024 weeks
-- no estimate, others exist: the median of the open records of its kind stands in
-- no estimate anywhere: cost 1, so benefit alone orders it
-- spent past its median: cost is a tenth of its p90
+- no estimate, while open records of its kind have one: their median stands in
+- no estimate, while only open records of other kinds have one: the median of every open record stands in
+- no estimate anywhere: cost 1 for every slot, so benefit alone orders them
+- every cost: never below a tenth of its p90, which is all a record has left once it spends past its median
 
-An initiative is one slot. Its cost is its open issues' remaining estimates. An issue inside it takes
-its score unless the issue's own is higher. A blocker takes the most valuable score among what waits
-on it at any depth, as `services/issue_readiness.py` inherits priority.
+An initiative is one slot. Its cost is what its root issues have left, each open issue in it whose
+parent is not. An issue inside it takes its score unless the issue's own is higher. A blocker takes
+the most valuable score among what waits on it at any depth, along the edges that `issue_waiters`
+in `services/issue_readiness.py` gives.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from typing import get_args
 from uuid import UUID
 
 import structlog
@@ -48,7 +51,6 @@ from slate.schemas.record_scores import CostBasis
 from slate.schemas.record_scores import FactorName
 from slate.services.estimates import latest_estimates
 from slate.services.estimates import reach_amounts
-from slate.services.estimates import read_work_tree
 from slate.services.estimates import weighted
 from slate.services.focus_standing import drawn_output
 from slate.services.focus_standing import filled_shares
@@ -57,6 +59,7 @@ from slate.services.focus_standing import pursuits_listed
 from slate.services.focus_standing import pursuits_reached
 from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
+from slate.services.issue_readiness import issue_waiters
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -78,7 +81,9 @@ NO_PURSUIT_FACTOR = 0.5
 WEEK = 1.0
 MONTH = 52 / 12
 QUARTER = 13.0
-FACTOR_NAMES: tuple[FactorName, ...] = ('delay_cost_over_cost', 'focus', 'age')
+FACTOR_NAMES: tuple[FactorName, ...] = get_args(FactorName)
+if set(FACTOR_NAMES) != set(schemas.ScoreWeights.model_fields) - {'replace_threshold'}:
+    raise RuntimeError(f'FactorName names {FACTOR_NAMES}, and ScoreWeights weighs {sorted(schemas.ScoreWeights.model_fields)}')
 
 
 # --- the decision table: pure functions of one slot's numbers
@@ -133,11 +138,12 @@ class Scored:
 
 def score_of(benefit: float, cost: Cost, focus_factor: float, age_weeks: float, weights: schemas.ScoreWeights) -> Scored:
     rate = max(benefit / cost.amount, RATE_FLOOR)
-    factors: dict[FactorName, float] = {
+    values: dict[FactorName, float] = {
         'delay_cost_over_cost': math.log2(rate),
         'focus': math.log2(max(focus_factor, FOCUS_FLOOR)),
         'age': math.log2(1 + max(age_weeks, 0.0)),
     }
+    factors = {name: values[name] for name in FACTOR_NAMES}
     value = sum(getattr(weights, name) * factor for name, factor in factors.items())
     return Scored(value, rate, payback_band(benefit, rate), cost, factors)
 
@@ -153,6 +159,8 @@ def cost_note(cost: Cost, kind: Kind) -> str:
     match cost.basis:
         case 'median_of_open':
             return f'cost: the median of open {kind}s stands in'
+        case 'median_of_all_open':
+            return f'cost: no open {kind} has an estimate, so the median of every open record stands in'
         case 'no_estimate':
             return 'cost: no estimate, benefit alone orders it'
         case 'past_median':
@@ -173,6 +181,7 @@ class OpenRecord:
     created_ts: dt.datetime
     benefit: float | None
     reason: str | None
+    benefit_unit: str | None
     placed_score: float | None
     placed_ts: dt.datetime | None
     initiative: int | None = None
@@ -190,8 +199,9 @@ class ScoreInputs:
     estimates: dict[int, models.RecordEstimate]
     spent: dict[int, float]
     medians: dict[Kind, StandIn]
-    # Each open issue in an active initiative, by the initiative's number.
-    initiative_issues: dict[int, list[int]] = field(default_factory=dict)
+    median_of_all: StandIn | None
+    # Each root issue of an active initiative, by the initiative's number: an open issue in it whose parent is not.
+    initiative_roots: dict[int, list[int]] = field(default_factory=dict)
     # The open issues and parents waiting on each open issue, by number.
     waiters: dict[int, list[int]] = field(default_factory=dict)
 
@@ -211,6 +221,7 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
                 models.Record.number,
                 models.Record.benefit_per_week,
                 models.Record.benefit_reason,
+                models.Record.benefit_unit,
                 models.Record.placed_score,
                 models.Record.placed_ts,
             ).where(models.Record.kind.in_([Kind.ISSUE, Kind.INITIATIVE, Kind.IDEA]))
@@ -219,7 +230,9 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
 
     def record(number: int, kind: Kind, created_ts: dt.datetime, **more) -> OpenRecord:
         row = judged[number]
-        return OpenRecord(number, kind, created_ts, row.benefit_per_week, row.benefit_reason, row.placed_score, row.placed_ts, **more)
+        return OpenRecord(
+            number, kind, created_ts, row.benefit_per_week, row.benefit_reason, row.benefit_unit, row.placed_score, row.placed_ts, **more
+        )
 
     found = {row.number: record(row.number, Kind.INITIATIVE, row.created_ts) for row in initiatives.values() if row.status == 'active'}
     for number, created_ts in session.execute(select(models.Idea.number, models.Idea.created_ts)):
@@ -238,10 +251,16 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
     return found
 
 
-def unscored_slots(records: Mapping[int, OpenRecord]) -> list[int]:
-    """Each slot with no benefit judged: an active initiative, an idea, or an issue in no active initiative."""
+def judged_in(record: OpenRecord, unit: str) -> bool:
+    return record.benefit is not None and record.benefit_unit == unit
+
+
+def unscored_slots(records: Mapping[int, OpenRecord], unit: str) -> list[int]:
+    """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue in no active initiative."""
     return sorted(
-        number for number, record in records.items() if record.benefit is None and (record.kind != Kind.ISSUE or record.initiative is None)
+        number
+        for number, record in records.items()
+        if not judged_in(record, unit) and (record.kind != Kind.ISSUE or record.initiative is None)
     )
 
 
@@ -262,30 +281,38 @@ def estimate_stand_in(estimate: models.RecordEstimate | None, weights: WeightsIn
         return None
     if estimate.weights_id == weights.id:
         return StandIn(estimate.cost_p50, estimate.cost_p90, 'estimate')
+    if not any(kind.kind in weights.kinds for kind in estimate.kinds):
+        return None
     p50 = sum(weights.kinds.get(kind.kind, 0.0) * kind.p50 for kind in estimate.kinds)
     p90 = sum(weights.kinds.get(kind.kind, 0.0) * kind.p90 for kind in estimate.kinds)
     return StandIn(p50, p90, 'estimate')
 
 
+def median_of(found: list[StandIn], basis: CostBasis) -> StandIn:
+    return StandIn(statistics.median(s.p50 for s in found), statistics.median(s.p90 for s in found), basis)
+
+
 def open_medians(
     records: Mapping[int, OpenRecord], estimates: Mapping[int, models.RecordEstimate], weights: WeightsInForce
-) -> dict[Kind, StandIn]:
+) -> tuple[dict[Kind, StandIn], StandIn | None]:
+    """The median estimate of the open records of each kind, and of every open record, or None where none has one."""
     by_kind: dict[Kind, list[StandIn]] = defaultdict(list)
     for number, record in records.items():
         if (stand_in := estimate_stand_in(estimates.get(number), weights)) is not None:
             by_kind[record.kind].append(stand_in)
-    return {
-        kind: StandIn(statistics.median(s.p50 for s in found), statistics.median(s.p90 for s in found), 'median_of_open')
-        for kind, found in by_kind.items()
-    }
+    every = [stand_in for found in by_kind.values() for stand_in in found]
+    return (
+        {kind: median_of(found, 'median_of_open') for kind, found in by_kind.items()},
+        median_of(every, 'median_of_all_open') if every else None,
+    )
 
 
 def read_score_inputs(session: Session, now: dt.datetime, zone: str) -> ScoreInputs:
     weights = weights_in_force(session)
     records = scorable_records(session)
     estimates = latest_estimates(session, list(records))
-    tree = read_work_tree(session)
-    spent = {number: weighted(amounts, weights.kinds) for number, amounts in reach_amounts(session, weights.kinds, tree).items()}
+    spent = {number: weighted(amounts, weights.kinds) for number, amounts in reach_amounts(session, weights.kinds).items()}
+    medians, median_of_all = open_medians(records, estimates, weights)
     inputs = ScoreInputs(
         weights=weights,
         records=records,
@@ -293,17 +320,20 @@ def read_score_inputs(session: Session, now: dt.datetime, zone: str) -> ScoreInp
         pursuits=pursuits_reached(session, list(records)),
         estimates=estimates,
         spent=spent,
-        medians=open_medians(records, estimates, weights),
+        medians=medians,
+        median_of_all=median_of_all,
     )
-    by_id = {record.issue_id: record.number for record in records.values() if record.issue_id is not None}
-    for record in records.values():
-        if record.kind == Kind.ISSUE and record.initiative is not None:
-            inputs.initiative_issues.setdefault(record.initiative, []).append(record.number)
-        if record.parent_id in by_id:
-            inputs.waiters.setdefault(by_id[record.parent_id], []).append(record.number)
-    for issue_id, depends_on_id in session.execute(select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id)):
-        if issue_id in by_id and depends_on_id in by_id:
-            inputs.waiters.setdefault(by_id[depends_on_id], []).append(by_id[issue_id])
+    issues = {record.issue_id: record for record in records.values() if record.issue_id is not None}
+    for record in issues.values():
+        parent = issues.get(record.parent_id) if record.parent_id is not None else None
+        if record.initiative is not None and (parent is None or parent.initiative != record.initiative):
+            inputs.initiative_roots.setdefault(record.initiative, []).append(record.number)
+    edges = [
+        (row.issue_id, row.depends_on_id)
+        for row in session.execute(select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id))
+    ]
+    waiting_on = issue_waiters({issue_id: record.parent_id for issue_id, record in issues.items()}, edges, issues.keys())
+    inputs.waiters = {issues[issue_id].number: [issues[waiter].number for waiter in waiters] for issue_id, waiters in waiting_on.items()}
     return inputs
 
 
@@ -330,22 +360,30 @@ def record_focus_factor(inputs: ScoreInputs, number: int) -> float:
     return statistics.fmean(factors) if factors else NO_PURSUIT_FACTOR
 
 
+def stand_in_for(inputs: ScoreInputs, number: int, kind: Kind) -> StandIn | None:
+    """A record's own estimate, else the median of the open records of its kind, else the median of every open record."""
+    return estimate_stand_in(inputs.estimates.get(number), inputs.weights) or inputs.medians.get(kind) or inputs.median_of_all
+
+
 def record_cost(inputs: ScoreInputs, record: OpenRecord) -> Cost:
-    """An initiative with open issues costs what its issues have left. Any other record costs what it has left."""
-    issues = inputs.initiative_issues.get(record.number, []) if record.kind == Kind.INITIATIVE else []
-    own_or_median = {number: estimate_stand_in(inputs.estimates.get(number), inputs.weights) for number in issues}
-    if any(stand_in is not None for stand_in in own_or_median.values()) or (issues and Kind.ISSUE in inputs.medians):
-        costs = [cost_of(own_or_median[number] or inputs.medians.get(Kind.ISSUE), inputs.spent.get(number, 0.0)) for number in issues]
-        basis: CostBasis = 'median_of_open' if any(own_or_median[number] is None for number in issues) else 'estimate'
+    """An active initiative with open issues costs what its roots have left. Any other record costs what it has left.
+
+    Each root's spend and estimate cover its tree, so summing the roots counts each issue once.
+    """
+    roots = inputs.initiative_roots.get(record.number, []) if record.kind == Kind.INITIATIVE else []
+    stand_ins = [stand_in_for(inputs, number, Kind.ISSUE) for number in roots]
+    if roots and all(stand_in is not None for stand_in in stand_ins):
+        costs = [cost_of(stand_in, inputs.spent.get(number, 0.0)) for number, stand_in in zip(roots, stand_ins, strict=True)]
+        bases = {stand_in.basis for stand_in in stand_ins if stand_in is not None}
+        basis: CostBasis = next((weaker for weaker in ('median_of_all_open', 'median_of_open') if weaker in bases), 'estimate')
         return Cost(sum(cost.amount for cost in costs), basis)
-    stand_in = estimate_stand_in(inputs.estimates.get(record.number), inputs.weights) or inputs.medians.get(record.kind)
-    return cost_of(stand_in, inputs.spent.get(record.number, 0.0))
+    return cost_of(stand_in_for(inputs, record.number, record.kind), inputs.spent.get(record.number, 0.0))
 
 
 def own_score(inputs: ScoreInputs, record: OpenRecord, now: dt.datetime) -> tuple[Scored | None, float, float]:
     factor = record_focus_factor(inputs, record.number)
     age = (now - record.created_ts).total_seconds() / dt.timedelta(weeks=1).total_seconds()
-    if record.benefit is None:
+    if record.benefit is None or record.benefit_unit != inputs.weights.unit:
         return None, factor, age
     return score_of(record.benefit, record_cost(inputs, record), factor, age, inputs.weights.score), factor, age
 
@@ -356,7 +394,7 @@ class Scores:
     by_number: dict[int, RecordScoring]
 
     def unscored_slots(self) -> list[int]:
-        return unscored_slots(self.inputs.records)
+        return unscored_slots(self.inputs.records, self.inputs.weights.unit)
 
 
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
@@ -404,7 +442,9 @@ def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
 # --- reading one record's score, and placing every slot
 
 
-def record_note(record: OpenRecord, scored: Scored | None) -> str:
+def record_note(record: OpenRecord, scored: Scored | None, unit: str) -> str:
+    if scored is None and record.benefit is not None and record.benefit_unit != unit:
+        return f'unscored: its benefit counts in {record.benefit_unit}, and the weights in force count in {unit}'
     if scored is None:
         return 'unscored: no benefit judged yet'
     if scored.band == 'no_benefit':
@@ -432,6 +472,7 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
     return schemas.RecordScore(
         benefit_per_week=record.benefit,
         benefit_reason=record.reason,
+        benefit_unit=record.benefit_unit,
         unit=weights.unit,
         score=None if scored is None else scored.value,
         effective_score=scoring.effective,
@@ -444,7 +485,7 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
         factors=factors,
         placed_score=record.placed_score,
         placed_ts=record.placed_ts,
-        note=record_note(record, scored),
+        note=record_note(record, scored, weights.unit),
     )
 
 

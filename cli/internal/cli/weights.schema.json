@@ -1,66 +1,95 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:slate:weights:file:v1",
-  "title": "A slate weights file",
-  "description": "What `slate weights set --file` applies, written as YAML or JSON. `cost` declares the unit every cost and benefit counts in and each reported kind's weight into one cost. `score` weighs each factor of a slot's score. slate stores the sha256 of the file's bytes as its digest.",
-  "type": "object",
-  "additionalProperties": false,
-  "required": ["cost"],
-  "properties": {
-    "cost": {
-      "type": "object",
+  "$defs": {
+    "CostDeclaration": {
       "additionalProperties": false,
-      "required": ["unit", "basis", "kinds"],
+      "description": "The unit cost is counted in, where the weights came from, and each kind's weight into one cost.",
       "properties": {
         "unit": {
-          "description": "The name every view prints beside a cost or a benefit, such as hours or input-token-equivalents.",
-          "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Unit",
+          "type": "string"
         },
         "basis": {
-          "description": "Where the weights came from and as of when, so a reader can judge them.",
-          "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Basis",
+          "type": "string"
         },
         "kinds": {
-          "description": "Each kind a reporter sends, and its weight into one cost. A kind named for a token kind (uncached_input, cache_write, cache_read, output) reads that count from each session's usage.",
-          "type": "object",
+          "additionalProperties": false,
           "minProperties": 1,
-          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
-          "additionalProperties": { "type": "number", "minimum": 0 }
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "title": "Kinds",
+          "type": "object"
         }
-      }
+      },
+      "required": [
+        "unit",
+        "basis",
+        "kinds"
+      ],
+      "title": "CostDeclaration",
+      "type": "object"
     },
-    "score": {
-      "description": "Each factor's weight in a slot's score. Left out, each takes its default.",
-      "type": "object",
+    "ScoreWeights": {
       "additionalProperties": false,
+      "description": "Each factor's weight in a slot's score, and how far a score moves before its slot is placed again.\n\n`replace_threshold` is in log2 units, so 1.0 places a slot again once its payback rate doubles or halves.\n`FactorName` in `schemas/record_scores.py` names the same factors, and an import of the scores refuses a mismatch.",
       "properties": {
         "delay_cost_over_cost": {
-          "description": "The weight of log2 of the payback rate, benefit per week over the cost left.",
-          "type": "number",
+          "default": 1.0,
           "minimum": 0,
-          "default": 1.0
+          "title": "Delay Cost Over Cost",
+          "type": "number"
         },
         "focus": {
-          "description": "The weight of log2 of the focus factor of the pursuits the record reaches.",
-          "type": "number",
+          "default": 0.5,
           "minimum": 0,
-          "default": 0.5
+          "title": "Focus",
+          "type": "number"
         },
         "age": {
-          "description": "The weight of log2 of one plus the weeks since the record was created.",
-          "type": "number",
+          "default": 0.1,
           "minimum": 0,
-          "default": 0.1
+          "title": "Age",
+          "type": "number"
         },
         "replace_threshold": {
-          "description": "How far, in log2 units, a slot's score moves before an upkeep finish places it again. 1.0 places it once its payback rate doubles or halves.",
-          "type": "number",
+          "default": 1.0,
           "exclusiveMinimum": 0,
-          "default": 1.0
+          "title": "Replace Threshold",
+          "type": "number"
         }
+      },
+      "title": "ScoreWeights",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "cost": {
+      "$ref": "#/$defs/CostDeclaration"
+    },
+    "score": {
+      "$ref": "#/$defs/ScoreWeights",
+      "default": {
+        "delay_cost_over_cost": 1.0,
+        "focus": 0.5,
+        "age": 0.1,
+        "replace_threshold": 1.0
       }
     }
-  }
+  },
+  "required": [
+    "cost"
+  ],
+  "title": "WeightsFile",
+  "type": "object"
 }

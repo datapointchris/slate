@@ -175,7 +175,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     ),
     (JUDGE, 'PUT', f'{API_PREFIX}/records/{{number}}/benefit'): (
         '/records/{issue}/benefit',
-        {'benefit_per_week': 2.0, 'reason': 'every scheduled run stops retrying by hand'},
+        {'benefit_per_week': 2.0, 'benefit_reason': 'every scheduled run stops retrying by hand'},
         status.HTTP_200_OK,
     ),
     (CLOSE, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): ('/issues/{issue}', {'status': 'completed', 'closed_by': CLOSER}, status.HTTP_200_OK),

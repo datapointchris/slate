@@ -25,24 +25,28 @@ def factor_weights(client, number: int) -> dict[str, float]:
 
 
 def test_weights_set_from_a_file_rescore_the_queue_and_keep_every_earlier_row(committed_api):
+    """A benefit judged in one unit leaves its slot unscored once a weights file moves the unit, until it is judged again."""
     person = committed_api.call_as(PERSON)
     defaults = ok(person.get('/weights'))
     assert (defaults['defaults'], defaults['unit'], defaults['kinds'], defaults['digest']) == (True, 'units', {'units': 1.0}, None)
     retry = file(person, 'Retry the upload when the network drops', repo='sync')
-    ok(person.put(f'/records/{retry}/benefit', json={'benefit_per_week': 4.0, 'reason': 'Uploads stop failing on hotel wifi'}))
+    ok(person.put(f'/records/{retry}/benefit', json={'benefit_per_week': 4.0, 'benefit_reason': 'Uploads stop failing on hotel wifi'}))
     placed = finished(committed_api, opened(committed_api)['upkeep_pass']['id'])['placed']
     assert [(slot['number'], slot['placed_from'], slot['placed_at']) for slot in placed] == [(retry, None, pytest.approx(2.0, abs=0.01))]
 
     person = committed_api.call_as(PERSON)
     tokens = ok(person.put('/weights', json={'file': TOKENS.read_text()}))
-    assert codes(tokens) == ([], [])
+    assert codes(tokens) == ([], ['cost_unit_changed'])
     assert (tokens['weights']['unit'], tokens['weights']['digest']) == (
         'input-token-equivalents',
         hashlib.sha256(TOKENS.read_bytes()).hexdigest(),
     )
     assert tokens['weights']['basis'].startswith("Anthropic's published API prices")
     assert codes(ok(person.put('/weights', json={'file': TOKENS.read_text()}))) == ([], ['weights_unchanged'])
-    assert ok(person.get('/upkeep/pending'))['changes'] == 1
+    pending = ok(person.get('/upkeep/pending'))
+    assert (pending['waiting'], pending['changes'], pending['rescorings'], pending['unscored']) == (False, 0, 1, 1)
+    score = ok(person.get(f'/records/{retry}'))['score']
+    assert (score['band'], score['benefit_unit'], score['unit']) == ('unscored', 'units', 'input-token-equivalents')
 
     hours = ok(person.put('/weights', json={'file': HOURS.read_text()}))
     assert codes(hours) == (['weights_replaced'], ['cost_unit_changed'])
@@ -51,6 +55,7 @@ def test_weights_set_from_a_file_rescore_the_queue_and_keep_every_earlier_row(co
         (hours['weights']['id'], 'hours', False),
         (tokens['weights']['id'], 'input-token-equivalents', False),
     ]
+    ok(person.put(f'/records/{retry}/benefit', json={'benefit_per_week': 4.0, 'benefit_reason': 'Uploads stop failing on hotel wifi'}))
     assert factor_weights(person, retry) == {'delay_cost_over_cost': 2.0, 'focus': 0.25, 'age': 0.1}
     assert ok(person.get(f'/records/{retry}'))['score']['placed_score'] == pytest.approx(2.0, abs=0.01)
 
@@ -102,12 +107,37 @@ def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_i
     assert (promoted['latest']['record_kind'], promoted['latest']['cost_p50']) == ('issue', 275.0)
 
     spend(client, fresh, 'fresh', uncached_input=300, output=0)
-    ok(client.put(f'/records/{fresh}/benefit', json={'benefit_per_week': 10.0, 'reason': 'Every sync after it starts clean'}))
+    ok(client.put(f'/records/{fresh}/benefit', json={'benefit_per_week': 10.0, 'benefit_reason': 'Every sync after it starts clean'}))
     score = ok(client.get(f'/records/{fresh}'))['score']
-    assert (score['cost_basis'], score['cost'], score['band'], score['note']) == (
-        'past_median',
-        37.5,
-        'month',
-        'cost: past its median estimate',
-    )
+    assert (score['cost_basis'], score['cost'], score['band']) == ('past_median', 37.5, 'month')
     assert fresh in [row['number'] for row in ok(client.get('/queue'))['queue']]
+
+
+def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_unestimated_idea_takes_every_records_median(
+    txn_api_logged_in,
+):
+    """An initiative holds a parent and its child, a parent outside it waits on its child, and an idea has no promoted history."""
+    client, _ = txn_api_logged_in
+    ok(client.put('/weights', json={'file': TOKENS.read_text()}))
+    for step in range(1, 7):
+        done = file(client, f'Sync step {step}', repo='sync')
+        spend(client, done, f'done-{step}', uncached_input=100, output=10 * step)
+        ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
+    plan = ok(client.post('/initiatives', json={'name': 'Resumable sync', 'summary': 'A sync resumes.'}))['initiative']['number']
+    parent = file(client, 'Resume a sync', repo='sync', initiative=plan)
+    child = file(client, 'Resume a sync after a crash', repo='sync', initiative=plan, parent=parent)
+    outside = file(client, 'Show sync progress', repo='sync')
+    under_it = file(client, 'Show sync progress per file', repo='sync', parent=outside)
+    idea = ok(client.post('/ideas', json={'title': 'Sync over a metered link'}))['idea']['number']
+    for number in (plan, outside, idea):
+        ok(client.put(f'/records/{number}/benefit', json={'benefit_per_week': 1000.0, 'benefit_reason': 'Every sync gets faster'}))
+    spend(client, child, 'child', uncached_input=80, output=0)
+
+    initiative = ok(client.get(f'/records/{plan}'))['score']
+    assert (initiative['cost'], initiative['cost_basis']) == (195.0, 'estimate')
+    outside_score = ok(client.get(f'/records/{outside}'))['score']
+    waiting_child = ok(client.get(f'/records/{under_it}'))['score']
+    assert (waiting_child['effective_score'], waiting_child['inherited_from']) == (pytest.approx(outside_score['score'], abs=1e-6), outside)
+    assert ok(client.get(f'/records/{outside}'))['score']['inherited_from'] is None
+    unestimated = ok(client.get(f'/records/{idea}'))['score']
+    assert (unestimated['cost'], unestimated['cost_basis']) == (275.0, 'median_of_all_open')

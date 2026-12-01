@@ -2,7 +2,9 @@
 
 A set parses the file's text as YAML, checks it against `WeightsFile`, and stores the sha256 of its
 UTF-8 bytes. A file whose digest matches the row in force changes nothing and warns, so a caller
-retrying its PUT writes no second row. Every earlier row stays. `models/weights.py` says what a row
+retrying its PUT writes no second row. Each set takes one transaction-scoped advisory lock before
+it reads the row in force, so two PUTs of one file at once still write one row. Every earlier row
+stays. `models/weights.py` says what a row
 holds.
 """
 
@@ -17,6 +19,7 @@ import yaml
 from fastapi import HTTPException
 from fastapi import status
 from pydantic import ValidationError
+from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -28,6 +31,7 @@ from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
 
+WEIGHTS_LOCK = 'slate.weights'
 DEFAULT_UNIT = 'units'
 DEFAULT_BASIS = 'slate defaults: no weights file applied, so each unit counts once'
 
@@ -109,6 +113,7 @@ def set_weights(session: Session, body: schemas.WeightsSet, applied_by: str, eff
     """Apply the file as the row in force, keeping every earlier one. A file already in force writes nothing."""
     file = parsed_file(body.file)
     digest = file_digest(body.file)
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(WEIGHTS_LOCK))))
     current = newest_row(session)
     if current is not None and current.digest == digest:
         effects.warn(
@@ -128,10 +133,11 @@ def set_weights(session: Session, body: schemas.WeightsSet, applied_by: str, eff
     session.flush()
     if current is not None:
         effects.did(WriteEffectCode.WEIGHTS_REPLACED, f'Weights {current.id} stay as history; {row.id} is in force.')
-    if current is not None and current.unit != row.unit:
+    if (previous := in_force(current).unit) != row.unit:
         effects.warn(
             WriteEffectCode.COST_UNIT_CHANGED,
-            f'The cost unit moved from {current.unit!r} to {row.unit!r}, so each judged benefit still counts in {current.unit!r}.',
+            f'The cost unit moved from {previous!r} to {row.unit!r}. Each benefit judged in {previous!r} leaves its '
+            f'record unscored until it is judged again in {row.unit!r}.',
         )
     logger.info('weights_set', weights=row.id, digest=digest, unit=row.unit, kinds=sorted(row.kinds))
     return in_force(row)

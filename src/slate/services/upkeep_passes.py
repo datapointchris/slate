@@ -118,12 +118,13 @@ BRIEF_FIELDS = {
 }
 BRIEF_EDGES = (models.IssueDependency.__tablename__, models.InitiativeDependency.__tablename__, models.RecordRef.__tablename__)
 # Writes that move scores without changing what a brief reads: a benefit judged by anyone but a
-# pass, and a weights file applied. `pending` counts them, so the next finish places the slots again.
-RESCORING_FIELDS = {models.Record.__tablename__: ('benefit_per_week', 'benefit_reason')}
+# pass, and a weights file applied. `pending` counts them as `rescorings`, apart from `changes`, so a
+# runner places the slots again with a pass that starts no agent.
+RESCORING_FIELDS = {models.Record.__tablename__: ('benefit_per_week', 'benefit_reason', 'benefit_unit')}
 RESCORING_TABLES = (models.AppliedWeights.__tablename__,)
 # The record fields a judgment and a placement write. A stamped write to them alone settles no finding,
 # because it says nothing about what the finding names.
-JUDGMENT_FIELDS = frozenset({'benefit_per_week', 'benefit_reason'})
+JUDGMENT_FIELDS = frozenset({'benefit_per_week', 'benefit_reason', 'benefit_unit'})
 PLACEMENT_FIELDS = frozenset({'placed_score', 'placed_ts'})
 
 # A number a text names as an issue: `#123`, or the numbers after `issue` or `issues`.
@@ -141,11 +142,16 @@ def counted_change() -> ColumnElement[bool]:
         and_(Change.table_name == table, or_(Change.operation != 'update', Change.changes.has_any(array(columns))))
         for table, columns in BRIEF_FIELDS.items()
     ]
-    rescoring = [
+    return and_(or_(*fields, Change.table_name.in_(BRIEF_EDGES)), not_stamped())
+
+
+def rescoring_change() -> ColumnElement[bool]:
+    """A write that moves scores and nothing a brief reads, by anyone but a pass: a benefit judged, or a weights file applied."""
+    fields = [
         and_(Change.table_name == table, Change.operation == 'update', Change.changes.has_any(array(columns)))
         for table, columns in RESCORING_FIELDS.items()
     ]
-    return and_(or_(*fields, *rescoring, Change.table_name.in_(BRIEF_EDGES + RESCORING_TABLES)), not_stamped())
+    return and_(or_(*fields, Change.table_name.in_(RESCORING_TABLES)), not_stamped())
 
 
 def a_write() -> ColumnElement[bool]:
@@ -328,6 +334,7 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
     waiting_rows = select(func.count()).select_from(Change).where(in_epoch(epoch), after(start), Change.xact_id < watermark())
     changes = session.scalar(waiting_rows.where(counted_change())) or 0
     filings = session.scalar(waiting_rows.where(filed_change())) or 0
+    rescorings = session.scalar(waiting_rows.where(rescoring_change())) or 0
     due = len(due_checks(session, zone, settings.checks, None)) if reads_due(session, now) else 0
     held = open_pass_row(session)
     live = held is not None and held.lease_until_ts > now
@@ -336,7 +343,8 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
         changes=changes,
         filings=filings,
         due=due,
-        unscored=len(unscored_slots(scorable_records(session))),
+        unscored=len(unscored_slots(scorable_records(session), weights_in_force(session).unit)),
+        rescorings=rescorings,
         due_read_ts=due_read_ts(session),
         due_every_hours=DUE_EVERY.total_seconds() / 3600,
         open_pass=pass_read(session, held) if held is not None else None,
@@ -716,7 +724,7 @@ def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.d
     A change to an issue inside an active initiative touches the initiative's slot.
     """
     records = scorable_records(session)
-    unscored = unscored_slots(records)
+    unscored = unscored_slots(records, weights_in_force(session).unit)
     slots = {records[number].initiative or number for number in touched if number in records}
     changed = [number for number in unscored if number in slots]
     listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
@@ -736,8 +744,13 @@ def today_order_key(readiness: IssueReadiness, record: OpenRecord) -> tuple:
 def unscored_reads(session: Session, listed: Sequence[dict[str, Any]]) -> list[schemas.UnscoredSlot]:
     numbers = [entry['number'] for entry in listed]
     summaries = record_summaries(session, numbers)
+    unit = weights_in_force(session).unit
     judged = set(
-        session.scalars(select(models.Record.number).where(models.Record.number.in_(numbers), models.Record.benefit_per_week.is_not(None)))
+        session.scalars(
+            select(models.Record.number).where(
+                models.Record.number.in_(numbers), models.Record.benefit_per_week.is_not(None), models.Record.benefit_unit == unit
+            )
+        )
     )
     return [
         schemas.UnscoredSlot(

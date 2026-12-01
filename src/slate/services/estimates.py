@@ -13,20 +13,18 @@ their ratio. The `NEAREST` closest stand behind the estimate. Under `TOO_LITTLE_
 the estimate keeps their numbers and no percentiles.
 
 A record's first estimate is written as the transaction creating it commits, by a listener, so
-every path creating a record writes one. A promotion's new kind writes a later one beside it.
-Budget admission and a worker's brief never read the estimate, as `docs/weights.md` says.
+every path creating a record writes one. The listener writes it in a savepoint and logs a failure,
+so a failed estimate leaves the record without one rather than failing its create. A promotion's
+new kind writes a later one beside it.
 """
 
 from __future__ import annotations
 
 import math
 import statistics
-from collections import defaultdict
 from collections.abc import Collection
-from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
-from uuid import UUID
 
 import structlog
 from sqlalchemy import event
@@ -40,18 +38,13 @@ from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.record import Kind
+from slate.services.record_reach import reach_pairs
+from slate.services.session_usage import TOKEN_COLUMNS
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
 logger = structlog.get_logger()
 
-# Each token kind `message_tokens` counts, as a declared kind names it, and the column holding it.
-TOKEN_COLUMNS = {
-    'uncached_input': models.MessageTokens.uncached_input_tokens,
-    'cache_write': models.MessageTokens.cache_write_tokens,
-    'cache_read': models.MessageTokens.cache_read_tokens,
-    'output': models.MessageTokens.output_tokens,
-}
 # The count of nearest completed records that stand behind one estimate.
 NEAREST = 20
 # What each difference adds to the distance between two records.
@@ -94,83 +87,25 @@ def distance(target: Likeness, other: Likeness) -> float:
     return far
 
 
-def own_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
-    """Each record's amount of each declared token kind, spent in its own worklogs, by its number."""
+def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
+    """Each record's amount of each declared token kind over everything its work reaches, by its number.
+
+    A declared kind reads the `message_tokens` column of its name, and any other kind reads nothing.
+    A record that spent nothing is left out.
+    """
     columns = {kind: TOKEN_COLUMNS[kind] for kind in kinds if kind in TOKEN_COLUMNS}
     if not columns:
         return {}
+    reach = reach_pairs().subquery('reach')
     rows = session.execute(
-        select(models.Worklog.record_number, *(func.sum(column).label(kind) for kind, column in columns.items()))
-        .select_from(models.MessageTokens)
-        .join(models.WorklogSpan, models.MessageTokens.span_id == models.WorklogSpan.id)
-        .join(models.Worklog, models.Worklog.id == models.WorklogSpan.worklog_id)
-        .group_by(models.Worklog.record_number)
+        select(reach.c.number, *(func.sum(column).label(kind) for kind, column in columns.items()))
+        .select_from(reach)
+        .join(models.Worklog, models.Worklog.record_number == reach.c.reached)
+        .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
+        .join(models.MessageTokens, models.MessageTokens.span_id == models.WorklogSpan.id)
+        .group_by(reach.c.number)
     ).all()
-    return {row.record_number: {kind: float(getattr(row, kind) or 0) for kind in columns} for row in rows}
-
-
-@dataclass
-class WorkTree:
-    """Which records each record's work reaches: an issue its tree, an initiative its issues' trees, an idea itself."""
-
-    children: dict[UUID, list[UUID]]
-    issue_numbers: dict[UUID, int]
-    initiative_issues: dict[int, list[UUID]]
-
-    def issue_tree(self, roots: Iterable[UUID]) -> set[int]:
-        reached: set[int] = set()
-        seen: set[UUID] = set()
-        stack = list(roots)
-        while stack:
-            issue_id = stack.pop()
-            if issue_id in seen:
-                continue
-            seen.add(issue_id)
-            reached.add(self.issue_numbers[issue_id])
-            stack.extend(self.children.get(issue_id, []))
-        return reached
-
-
-def read_work_tree(session: Session) -> WorkTree:
-    children: dict[UUID, list[UUID]] = defaultdict(list)
-    issue_numbers: dict[UUID, int] = {}
-    initiative_issues: dict[int, list[UUID]] = defaultdict(list)
-    initiative_numbers: dict[UUID, int] = {
-        row.id: row.number for row in session.execute(select(models.Initiative.id, models.Initiative.number))
-    }
-    for issue_id, number, parent_id, initiative_id in session.execute(
-        select(models.Issue.id, models.Issue.number, models.Issue.parent_id, models.Issue.initiative_id)
-    ):
-        issue_numbers[issue_id] = number
-        if parent_id is not None:
-            children[parent_id].append(issue_id)
-        if initiative_id is not None:
-            initiative_issues[initiative_numbers[initiative_id]].append(issue_id)
-    return WorkTree(children, issue_numbers, initiative_issues)
-
-
-def reach_amounts(session: Session, kinds: Collection[str], tree: WorkTree | None = None) -> dict[int, Amounts]:
-    """Each record's amounts over everything its work reaches, by its number. A record that spent nothing is left out."""
-    own = own_amounts(session, kinds)
-    if not own:
-        return {}
-    tree = tree or read_work_tree(session)
-    by_number = {number: issue_id for issue_id, number in tree.issue_numbers.items()}
-
-    def summed(numbers: Iterable[int]) -> Amounts:
-        total: Amounts = defaultdict(float)
-        for number in numbers:
-            for kind, amount in own.get(number, {}).items():
-                total[kind] += amount
-        return dict(total)
-
-    amounts = {number: dict(spent) for number, spent in own.items()}
-    for number, issue_id in by_number.items():
-        reached = tree.issue_tree([issue_id])
-        if len(reached) > 1:
-            amounts[number] = summed(reached)
-    for number, issue_ids in tree.initiative_issues.items():
-        amounts[number] = summed({number} | tree.issue_tree(issue_ids))
+    amounts = {row.number: {kind: float(getattr(row, kind) or 0) for kind in columns} for row in rows}
     return {number: spent for number, spent in amounts.items() if any(spent.values())}
 
 
@@ -227,9 +162,9 @@ class History:
     amounts: dict[int, Amounts]
 
 
-def read_history(session: Session, weights: WeightsInForce | None = None, tree: WorkTree | None = None) -> History:
+def read_history(session: Session, weights: WeightsInForce | None = None) -> History:
     weights = weights or weights_in_force(session)
-    amounts = reach_amounts(session, weights.kinds, tree)
+    amounts = reach_amounts(session, weights.kinds)
     completed = [like for like in likenesses(session).values() if like.completed and like.number in amounts]
     return History(weights, completed, amounts)
 
@@ -343,8 +278,13 @@ def note_new_records(session: Session, _flush_context: UOWTransaction) -> None:
 def estimate_new_records(session: Session) -> None:
     session.flush()
     numbers = session.info.pop(NEW_RECORDS, None)
-    if numbers:
-        write_estimates(session, numbers)
+    if not numbers:
+        return
+    try:
+        with session.begin_nested():
+            write_estimates(session, numbers)
+    except Exception:  # an estimate only orders work, so its failure costs the estimate and never the create
+        logger.exception('records_estimate_failed', records=sorted(numbers))
 
 
 @event.listens_for(Session, 'after_rollback')

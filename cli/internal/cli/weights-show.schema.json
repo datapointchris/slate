@@ -1,55 +1,129 @@
 {
-  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:slate:weights:show:v1",
-  "title": "The weights in force",
-  "description": "What `slate weights show --json` prints: the newest applied weights file, or slate's defaults where none was applied. A job keeping a deployment's file compares `digest` with the sha256 of its file, and applies the file where they differ. Each row of `slate weights list --json` has the same shape.",
-  "type": "object",
+  "$defs": {
+    "ScoreWeights": {
+      "additionalProperties": false,
+      "description": "Each factor's weight in a slot's score, and how far a score moves before its slot is placed again.\n\n`replace_threshold` is in log2 units, so 1.0 places a slot again once its payback rate doubles or halves.\n`FactorName` in `schemas/record_scores.py` names the same factors, and an import of the scores refuses a mismatch.",
+      "properties": {
+        "delay_cost_over_cost": {
+          "default": 1.0,
+          "minimum": 0,
+          "title": "Delay Cost Over Cost",
+          "type": "number"
+        },
+        "focus": {
+          "default": 0.5,
+          "minimum": 0,
+          "title": "Focus",
+          "type": "number"
+        },
+        "age": {
+          "default": 0.1,
+          "minimum": 0,
+          "title": "Age",
+          "type": "number"
+        },
+        "replace_threshold": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Replace Threshold",
+          "type": "number"
+        }
+      },
+      "required": [
+        "delay_cost_over_cost",
+        "focus",
+        "age",
+        "replace_threshold"
+      ],
+      "title": "ScoreWeights",
+      "type": "object"
+    }
+  },
   "additionalProperties": false,
-  "required": ["id", "defaults", "applied_ts", "applied_by", "digest", "unit", "basis", "kinds", "score"],
+  "description": "The weights in force: the newest applied row, or slate's defaults where none was applied.\n\n`id`, `applied_ts`, `applied_by` and `digest` are null on the defaults. `digest` is the sha256\nof the applied file's bytes, as `sha256sum` prints it.",
   "properties": {
     "id": {
-      "description": "The applied row's id, null on the defaults.",
-      "type": ["integer", "null"]
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Id"
     },
     "defaults": {
-      "description": "True where no weights file was applied: unit `units`, one kind `units` at weight 1.",
+      "title": "Defaults",
       "type": "boolean"
     },
     "applied_ts": {
-      "type": ["string", "null"],
-      "format": "date-time"
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Applied Ts"
     },
     "applied_by": {
-      "description": "The person's username or the service client's id that applied the file.",
-      "type": ["string", "null"]
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Applied By"
     },
     "digest": {
-      "description": "The sha256 of the applied file's bytes, as `sha256sum` prints it. Null on the defaults.",
-      "type": ["string", "null"],
-      "pattern": "^[0-9a-f]{64}$"
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Digest"
     },
     "unit": {
-      "type": "string",
-      "minLength": 1
+      "title": "Unit",
+      "type": "string"
     },
     "basis": {
-      "type": "string",
-      "minLength": 1
+      "title": "Basis",
+      "type": "string"
     },
     "kinds": {
-      "type": "object",
-      "additionalProperties": { "type": "number", "minimum": 0 }
+      "additionalProperties": {
+        "type": "number"
+      },
+      "title": "Kinds",
+      "type": "object"
     },
     "score": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["delay_cost_over_cost", "focus", "age", "replace_threshold"],
-      "properties": {
-        "delay_cost_over_cost": { "type": "number", "minimum": 0 },
-        "focus": { "type": "number", "minimum": 0 },
-        "age": { "type": "number", "minimum": 0 },
-        "replace_threshold": { "type": "number", "exclusiveMinimum": 0 }
-      }
+      "$ref": "#/$defs/ScoreWeights"
     }
-  }
+  },
+  "required": [
+    "id",
+    "defaults",
+    "applied_ts",
+    "applied_by",
+    "digest",
+    "unit",
+    "basis",
+    "kinds",
+    "score"
+  ],
+  "title": "Weights",
+  "type": "object"
 }

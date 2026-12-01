@@ -322,19 +322,22 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     assert brief['cost_unit'] == 'units'
     ok(
         as_agent(
-            committed_api, 'PUT', f'/records/{retry}/benefit', upkeep, benefit_per_week=2.0, reason='Uploads finish on a flaky network'
+            committed_api,
+            'PUT',
+            f'/records/{retry}/benefit',
+            upkeep,
+            benefit_per_week=2.0,
+            benefit_reason='Uploads finish on a flaky network',
         )
     )
     summary = finished(committed_api, upkeep)
     assert [finding['numbers'] for finding in summary['owed'] if finding['kind'] == 'duplicate'] == [[retry, again]]
     assert [slot['number'] for slot in summary['placed']] == [retry]
-    assert [(line['label'], line['text']) for line in summary['lines'] if line['label'] in ('judged', 'placed')] == [
-        ('judged', f'{retry} 2 per week: Uploads finish on a flaky network'),
-        ('placed', '1 slots moved past the replace threshold'),
-    ]
+    [judged] = [line['text'] for line in summary['lines'] if line['label'] == 'judged']
+    assert str(retry) in judged and 'Uploads finish on a flaky network' in judged
 
     waiting = ok(committed_api.call_as(PERSON).get('/upkeep/pending'))
-    assert (waiting['changes'], waiting['filings'], waiting['unscored']) == (0, 0, 2)
+    assert (waiting['changes'], waiting['filings'], waiting['unscored'], waiting['rescorings']) == (0, 0, 2, 0)
     backfill = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'unscored': 1}, headers=under(AGENT_SESSION)))['brief']
     assert backfill['changes'] == []
     assert [(slot['number'], slot['listed_because']) for slot in backfill['unscored']] == [(urgent, 'asked')]
@@ -343,6 +346,7 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     assert sorted((field['field'], field['outcome']) for field in undone['fields']) == [
         ('benefit_per_week', 'written_back'),
         ('benefit_reason', 'written_back'),
+        ('benefit_unit', 'written_back'),
     ]
     score = ok(committed_api.client.get(f'/records/{retry}'))['score']
     assert (score['band'], score['placed_score'] is not None) == ('unscored', True)

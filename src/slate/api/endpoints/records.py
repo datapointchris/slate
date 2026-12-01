@@ -46,6 +46,7 @@ from slate.services.record_lookup import resolve_issue_or_initiative
 from slate.services.record_lookup import resolve_record
 from slate.services.record_scores import record_score
 from slate.services.row_limit import RowLimit
+from slate.services.weights import weights_in_force
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
@@ -201,11 +202,15 @@ def judge_benefit(number: str, body: schemas.BenefitJudgment, session: DbSession
     """
     record = resolve_record(session, number)
     name_record(record.number)
-    judge(record, body, effects)
+    judge(record, body, weights_in_force(session).unit, effects)
     session.commit()
     session.refresh(record)
     return effects.answer(
-        schemas.BenefitWritten, number=record.number, benefit_per_week=record.benefit_per_week, benefit_reason=record.benefit_reason
+        schemas.BenefitWritten,
+        number=record.number,
+        benefit_per_week=record.benefit_per_week,
+        benefit_reason=record.benefit_reason,
+        benefit_unit=record.benefit_unit,
     )
 
 
