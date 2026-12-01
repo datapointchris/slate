@@ -387,7 +387,7 @@ func (b *ideasBoard) Snapshot(now time.Time) ideasSnapshot {
 	rows := make([]ideaSnapshotRow, 0, len(narrowed))
 	for _, idea := range narrowed {
 		rows = append(rows, ideaSnapshotRow{
-			Number: idea.Number, Title: idea.Title, Description: idea.Description, Priority: idea.Priority, Band: bandCell(idea.EffectiveBand, nil),
+			Number: idea.Number, Title: idea.Title, Description: idea.Description, Priority: idea.Priority, Band: idea.EffectiveBand,
 			CreatedTS: idea.CreatedTS, UpdatedTS: idea.UpdatedTS,
 			Pursuits: listed(idea.Pursuits), Tags: listed(idea.Tags), Refs: listed(idea.Refs), RefCount: len(idea.Refs),
 			Became: idea.Became,

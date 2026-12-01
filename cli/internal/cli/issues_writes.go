@@ -209,7 +209,9 @@ func newIssuesCreateCommand() *cobra.Command {
 		Short: "File an issue",
 		Long: "--title is required. --type is one of\n" +
 			strings.Join(api.IssueTypes, ", ") + " (default task).\n" +
-			"--priority is one of " + priorityChoices() + " (default none).\n" +
+			"--priority is one of " + priorityChoices() + " (default none). It is kept on\n" +
+			"the issue and orders nothing: the placed score orders the work, and a pin\n" +
+			"puts it first.\n" +
 			"--status is " + strings.Join(createStatuses, " or ") + " (default open). --repo takes a registry name, and\n" +
 			"--initiative a number, name or id.\n" +
 			"\n" +
@@ -241,7 +243,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			"--autofix are never asked for. A new issue that depends on its own parent is\n" +
 			"refused, since neither could ever start.",
 		Example: "  slate issues create\n" +
-			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp --priority high\n" +
+			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp\n" +
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
@@ -345,7 +347,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.String("title", "", "Issue title (asked for when omitted)")
 	f.String("type", "", "One of: "+strings.Join(api.IssueTypes, ", ")+" (default task)")
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.String("priority", "", "One of: "+priorityChoices()+" (default none)")
+	f.String("priority", "", priorityHelp()+" (default none)")
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.String("repo", "", "Repo this is work on, by registry name (omit for work on no repo)")
 	f.String("initiative", "", "Initiative this ships toward, by number, name or id")
@@ -439,8 +441,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"A service's grant asks for slate.records.recheck where the description is\n" +
 			"the only change, for slate.records.plan for any other field, and for\n" +
 			"slate.records.judge for a benefit.",
-		Example: "  slate issues edit 412 --priority urgent\n" +
-			"  slate issues edit 412 --autofix=false\n" +
+		Example: "  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
@@ -488,7 +489,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.repo, "repo", "", "Repo by registry name (empty takes it off every repo)")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.StringVar(&v.priority, "priority", "", "One of: "+priorityChoices())
+	f.StringVar(&v.priority, "priority", "", priorityHelp())
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.StringVar(&v.initiative, "initiative", "", "Initiative by number, name or id (empty removes it)")
 	f.StringVar(&v.parent, "parent", "", "Parent issue (empty removes it)")

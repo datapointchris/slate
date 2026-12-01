@@ -118,6 +118,9 @@ func newNextCommand() *cobra.Command {
 			if err := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, slices.Concat(read.Queue, read.Claimed), queueRowGrouped); err != nil {
 				return err
 			}
+			if err := honoredFree(filter.Free, read.Queue); err != nil {
+				return err
+			}
 			if cmd.Flags().Changed("for") && !cmd.Flags().Changed("limit") {
 				limit = len(read.Queue)
 			}
@@ -384,4 +387,18 @@ func printPlanRounds(out io.Writer, rows []api.QueueRow) {
 			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", row.Number, orDash(strValue(row.Issue.Repo)), row.Title, waits)
 		}
 	}
+}
+
+// honoredFree refuses a reply an API that predates the filter answered
+// unfiltered, which would hand an initiative's issue, or an idea, to --free.
+func honoredFree(want *bool, rows []api.QueueRow) error {
+	if want == nil {
+		return nil
+	}
+	for _, row := range rows {
+		if row.Issue == nil || (row.Issue.Initiative == nil) != *want {
+			return fmt.Errorf("the API ignored --free: #%d came back as a %s that does not match it, so it predates the filter", row.Number, row.Kind)
+		}
+	}
+	return nil
 }

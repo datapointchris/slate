@@ -234,7 +234,7 @@ func newInitiativesCreateCommand() *cobra.Command {
 			"places it. --not-planned names each step of its life it will not run, so\n" +
 			"`slate next` never offers that step; left out, it plans every step. --ref names a key or URL that it came from, and\n" +
 			"`initiatives list --ref` finds it by its prefix.",
-		Example: "  slate initiatives create --name \"Ship the tracker\" --summary \"Every project's work lives in it\" --priority high\n" +
+		Example: "  slate initiatives create --name \"Ship the tracker\" --summary \"Every project's work lives in it\"\n" +
 			"  slate initiatives create --name \"Build day\" --summary \"A day runs from one ordered stack\" --autofix=false\n" +
 			"  slate initiatives create --name \"Rename the flag\" --summary \"Every caller reads the new name\" --not-planned design --not-planned retro",
 		Args:        cobra.NoArgs,
@@ -300,7 +300,7 @@ func newInitiativesCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Initiative name, unique among active ones (required)")
 	cmd.Flags().StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The outcome, and how you will know it is done")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices()+" (default none)")
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp()+" (default none)")
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	cmd.Flags().BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp+"; its issues read it too")
@@ -336,12 +336,11 @@ func newInitiativesEditCommand() *cobra.Command {
 			"and its place in the queue through its benefit, or a pin.\n" +
 			"\n" +
 			benefitHelpLong + " An initiative's benefit is judged for its outcome, and\n" +
-			"each issue inside it takes its score unless the issue's own is higher.\n" +
+			"each unpinned issue inside it takes its score.\n" +
 			"\n" +
 			"A service's grant asks for slate.records.plan for any field, and for\n" +
 			"slate.records.judge for a benefit.",
-		Example: "  slate initiatives edit \"Ship the tracker\" --priority urgent\n" +
-			"  slate initiatives edit 1491 --autofix=false\n" +
+		Example: "  slate initiatives edit 1491 --autofix=false\n" +
 			"  slate initiatives edit 1491 --tag security --pursuit \"Data Warehouse\"\n" +
 			"  slate initiatives edit 1491 --not-planned design --not-planned retro\n" +
 			"  slate initiatives edit 1491 --benefit-per-week 40 --benefit-reason \"Every agent reads the order it ranks\"",
@@ -416,7 +415,7 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "New name")
 	cmd.Flags().StringVar(&summary, "summary", "", initiativeSummaryHelp)
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices())
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp())
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	cmd.Flags().BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)

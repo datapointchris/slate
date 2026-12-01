@@ -35,7 +35,7 @@ func newIdeasCommand() *cobra.Command {
 			"initiative or issue that is the work, under the same number. `fold` ends it\n" +
 			"into work that already covers it, and its number then leads there. An idea\n" +
 			"shares its number sequence with initiatives and issues.",
-		Example: "  slate ideas create --title \"Scheduled review rounds\" --priority high  keep it for later\n" +
+		Example: "  slate ideas create --title \"Scheduled review rounds\"                  keep it for later\n" +
 			"  slate ideas link 1860 https://example.com/thread/9                    link what it rests on\n" +
 			"  slate ideas list                                                      every idea, highest score first\n" +
 			"  slate ideas promote 1860 --summary \"Rounds run on a schedule\"         take it on as an initiative\n" +
@@ -233,7 +233,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create --title <title> [flags]",
 		Short: "Record an idea",
-		Example: "  slate ideas create --title \"Run review rounds on a schedule\" --priority high --tag agents\n" +
+		Example: "  slate ideas create --title \"Run review rounds on a schedule\" --tag agents\n" +
 			"  slate ideas create --title \"Run review rounds on a schedule\" --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead, scopeIdeasWrite),
@@ -281,7 +281,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "What the idea is, in a line (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The idea in full")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices()+" (default none)")
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp()+" (default none)")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
@@ -310,7 +310,7 @@ func newIdeasEditCommand() *cobra.Command {
 			"\n" +
 			"A service reaches only the benefit, under slate.records.judge. Every other\n" +
 			"field of an idea is a person's to write.",
-		Example: "  slate ideas edit 1860 --priority urgent\n  slate ideas edit 1860 --tag agents --tag security\n" +
+		Example: "  slate ideas edit 1860 --tag agents --tag security\n" +
 			"  slate ideas edit 1860 --benefit-per-week 0 --benefit-reason \"The schedule already covers it\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
@@ -380,7 +380,7 @@ func newIdeasEditCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "New title")
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices())
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp())
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
@@ -570,7 +570,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&to, "to", api.PromotedToInitiative, "What the idea becomes: "+strings.Join(api.PromoteKinds, " or "))
 	withFlagValues(cmd, "to", api.PromoteKinds...)
 	f.StringVar(&description, "description", "", "The description it carries (default the idea's)")
-	f.StringVar(&priority, "priority", "", "One of: "+priorityChoices()+" (default the idea's)")
+	f.StringVar(&priority, "priority", "", priorityHelp()+" (default the idea's)")
 	f.StringArrayVar(&tags, "tag", nil, "Tag it carries (repeatable; default the idea's, empty for none)")
 	f.StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required for an initiative)")
 	f.StringVar(&name, "name", "", "The initiative's name (default the idea's title)")

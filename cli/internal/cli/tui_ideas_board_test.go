@@ -43,6 +43,9 @@ func TestTheIdeasTabListsOpenIdeasNewestFirst(t *testing.T) {
 			Became: &api.Became{How: api.IdeaFolded, Kind: "issue", Number: 3410, At: day(24), Title: "The issue covering it"},
 		},
 	}
+	for i := range ideas {
+		ideas[i].EffectiveBand = "unscored"
+	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/ideas" {
 			http.NotFound(w, r)

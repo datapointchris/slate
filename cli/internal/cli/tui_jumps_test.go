@@ -45,7 +45,9 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 		read.Initiatives[0].Pursuits = []api.PursuitSummary{garden}
 		read.Initiatives[0].Issues = []api.BoardIssue{{Number: 50, Title: "Rotate the keys", State: "ready"}}
 		if status == everyInitiativeStatus {
-			read.Initiatives = append(read.Initiatives, api.BoardInitiative{Number: 20, Name: "initiative 20", Status: "completed"})
+			completed := api.BoardInitiative{Number: 20, Name: "initiative 20", Status: "completed"}
+			completed.EffectiveBand = "unscored"
+			read.Initiatives = append(read.Initiatives, completed)
 			read.Bands[len(read.Bands)-1].InitiativeCount++
 			read.Totals.InitiativeCount++
 		}

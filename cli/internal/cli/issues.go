@@ -212,6 +212,20 @@ func honoredAutofixable(want *bool, issues []api.Issue) error {
 	return nil
 }
 
+// honoredBand refuses a reply an API that predates the filter answered
+// unfiltered, which would list every band under the one asked for.
+func honoredBand(want string, issues []api.Issue) error {
+	if want == "" {
+		return nil
+	}
+	for _, issue := range issues {
+		if issue.EffectiveBand != want {
+			return fmt.Errorf("the API ignored --band: #%d came back in band %q, so it predates the filter", issue.Number, issue.EffectiveBand)
+		}
+	}
+	return nil
+}
+
 func validateIssueType(f *pflag.FlagSet, name, value string) error {
 	if !f.Changed(name) || slices.Contains(api.IssueTypes, value) {
 		return nil
@@ -235,6 +249,12 @@ func parsePriority(raw string) (int, error) {
 
 func priorityChoices() string {
 	return strings.Join(api.IssuePriorityNames, ", ") + " (or 0-4)"
+}
+
+// priorityHelp is --priority's help on a write. The placed score orders the
+// work, so a priority moves nothing in slate next.
+func priorityHelp() string {
+	return "One of: " + priorityChoices() + "; kept on the record, and orders nothing: the placed score orders the work, and a pin puts it first"
 }
 
 func priorityName(value int) string {
@@ -307,6 +327,9 @@ func newIssuesListCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			if err := honoredAutofixable(filter.Autofixable, issues); err != nil {
+				return err
+			}
+			if err := honoredBand(filter.Band, issues); err != nil {
 				return err
 			}
 			if err := honoredGroupings(groupingFilter{filter.Tag, filter.Pursuit, filter.Ref}, issues, issueGrouped); err != nil {

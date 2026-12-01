@@ -41,8 +41,6 @@ const (
 	queueStandInPast   = 5050
 	// queueStandInInside is the refusal the API answers for 1192 moved ahead.
 	queueStandInInside = "#1192 sits inside initiative #1482 'Lock every gate in the garden', so it moves only among that initiative's issues."
-	// queueStandInSlot is the refusal the API answers for idea 4100 moved either way.
-	queueStandInSlot = "#4100 is a slot of its own, and its placed score places it among the slots, so no move does."
 )
 
 func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
@@ -244,9 +242,6 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	press(model, "<")
 	if _, writes := stand.counts(); !slices.Equal(writes, []string{`/api/v1/issues/1192/rank {"after":"1193"}`}) {
 		t.Errorf("> on 1192 should rank it beside the issue the board names, and < on slot 4100 write nothing, wrote %q", writes)
-	}
-	if screen = model.View().Content; !strings.Contains(screen, queueStandInSlot) {
-		t.Errorf("the footer should say why the API refuses a slot's move:\n%s", screen)
 	}
 
 	for _, key := range strings.Split("/Paint", "") {

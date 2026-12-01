@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -261,24 +260,15 @@ func TestIssueStateNotes_SayWhyAnIssueWaits(t *testing.T) {
 	}
 }
 
-// A star on screen with its meaning only in another command's --help is a
-// symbol the reader has to go and look up.
-func TestBandCell_StarsAnInheritedScoreAndTheNoteExplainsIt(t *testing.T) {
+// An older API answers no band, and printing that as unscored would read as a
+// judgment the API never made.
+func TestBandCell_StarsAnInheritedScoreAndDashesAMissingBand(t *testing.T) {
 	from := 1491
 	if got := bandCell("week", &from); got != "week*" {
 		t.Errorf("inherited = %q, want week*", got)
 	}
-	if got := bandCell("", nil); got != "unscored" {
-		t.Errorf("none = %q, want unscored", got)
-	}
-	var stderr bytes.Buffer
-	noteInheritedScore(&stderr, false)
-	if stderr.String() != "" {
-		t.Errorf("note = %q, want silence with no star on screen", stderr.String())
-	}
-	noteInheritedScore(&stderr, true)
-	if !strings.Contains(stderr.String(), "* the score of its initiative, its parent, or the work waiting on it") {
-		t.Errorf("note = %q, want the star explained", stderr.String())
+	if got := bandCell("", nil); got != "—" {
+		t.Errorf("none = %q, want a dash", got)
 	}
 }
 

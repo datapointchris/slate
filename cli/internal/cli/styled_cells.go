@@ -67,11 +67,11 @@ func bandColor(p gotermstyle.Palette, band string) func(string) string {
 }
 
 // bandCell is a band as a row prints it, starred where the score it reads is
-// another record's. An API older than bands answers none, which prints as
-// unscored.
+// another record's. An API older than bands answers none, which prints as a
+// dash rather than as a band it never read.
 func bandCell(band string, inheritedFrom *int) string {
 	if band == "" {
-		band = "unscored"
+		band = "—"
 	}
 	if inheritedFrom != nil {
 		return band + "*"
