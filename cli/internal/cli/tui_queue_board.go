@@ -41,6 +41,7 @@ var queueColumns = []gotermboard.Column{
 	{Title: "KIND"},
 	{Title: "STEP"},
 	{Title: "BAND"},
+	{Title: scoreSparkTitle},
 	{Title: "INITIATIVE"},
 	{Title: "REPO", Max: 16},
 	{Title: "TITLE", Max: queueTitleShown},
@@ -119,6 +120,7 @@ type queueBoard struct {
 	board           *gotermboard.Source[api.QueueBoard]
 	focus           *gotermboard.Source[api.FocusStanding]
 	records         *gotermboard.Source[map[int]queueRecord]
+	sparks          *placedScoreSparks
 	cursor          atomic.Pointer[int]
 	lastRecordFault atomic.Pointer[queueRecordFault]
 	// scope, markdown, lines and writeEndedAt belong to the program's goroutine, with the keys and
@@ -142,7 +144,7 @@ type queueLine struct {
 
 func newQueueBoard(client *api.Client, writer *rankAndPinWriter) *queueBoard {
 	zone := issueZone()
-	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil)}
+	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil), sparks: newPlacedScoreSparks(client)}
 	b.board = gotermboard.NewSource("queue", boardReadEvery, func(ctx context.Context) (api.QueueBoard, string, error) {
 		read, err := client.GetQueueBoard(ctx, zone)
 		if noRouteFor(err) {
@@ -201,7 +203,7 @@ func (b *queueBoard) heldRecord(row api.QueueBoardRow) (queueRecord, bool) {
 
 // Sources is gotermboard.Board's.
 func (b *queueBoard) Sources() []gotermboard.Refresher {
-	return []gotermboard.Refresher{b.board, b.focus, b.records}
+	return []gotermboard.Refresher{b.board, b.focus, b.records, b.sparks.source}
 }
 
 // Groupings is gotermboard.Board's.
@@ -223,9 +225,10 @@ func (b *queueBoard) CursorOn(key string) {
 }
 
 // readOnce is every read a printed frame draws from, the first row's record last, because the
-// board says which row that is.
+// board says which row that is. A failed score history exits nothing, because the rows still
+// draw without their sparks.
 func (b *queueBoard) readOnce(ctx context.Context) error {
-	gotermboard.RefreshAll(ctx, b.board, b.focus)
+	gotermboard.RefreshAll(ctx, b.board, b.focus, b.sparks.source)
 	if err := errors.Join(b.boardFailure, b.focusFailure); err != nil {
 		return err
 	}
@@ -417,7 +420,7 @@ func (b *queueBoard) stripLine(now time.Time, read api.QueueBoard, counted bool)
 	// its fault reaches the strip, and the age is the board's.
 	records := b.records.Status()
 	records.ReadAt = time.Time{}
-	return append(line, gotermboard.ReadStatus([]gotermboard.Status{b.board.Status(), b.focus.Status(), records}, now)...)
+	return append(line, gotermboard.ReadStatus([]gotermboard.Status{b.board.Status(), b.focus.Status(), records, b.sparks.source.Status()}, now)...)
 }
 
 // queueRowEntities is what a row names: its record, an issue's initiative, and its pursuits, so t
@@ -450,6 +453,7 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 			gotermboard.C(row.Kind, ""),
 			gotermboard.C(row.Step, ""),
 			gotermboard.C(bandCell(row.Band, row.ScoreInheritedFrom), bandCode(row.Band)),
+			b.sparks.spark(queueSlot(row)),
 			initiative,
 			gotermboard.C(queueRepos(row.Repos), dimCode),
 			gotermboard.C(row.Title, ""),
@@ -459,6 +463,15 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 		ReaderTitle: fmt.Sprintf("%s %d", row.Kind, row.Number),
 		Document:    func(width int) []gotermboard.Line { return b.queuePanel(read, row, width, now) },
 	}
+}
+
+// queueSlot is the record whose score places the row, its own where an API older than the
+// board's slot names none.
+func queueSlot(row api.QueueBoardRow) int {
+	if row.Slot != nil {
+		return *row.Slot
+	}
+	return row.Number
 }
 
 // queueRepos is the first repo, then how many more, so a cut never halves a repo's name.
@@ -665,6 +678,7 @@ type queueSnapshot struct {
 	Tab            string               `json:"tab"`
 	Board          api.QueueBoard       `json:"board"`
 	PursuitFactors []pursuitFactor      `json:"pursuit_factors"`
+	PlacedScores   *api.PlacedScoreDays `json:"placed_scores"`
 	CursorRecord   *queueRecord         `json:"cursor_record"`
 	Reads          []gotermboard.Status `json:"reads"`
 }
@@ -687,7 +701,8 @@ func (b *queueBoard) Snapshot(now time.Time) queueSnapshot {
 	}
 	snapshot := queueSnapshot{
 		SchemaVersion: queueSchemaVersion, TakenAt: now, Tab: tabQueue, Board: read, PursuitFactors: factors,
-		Reads: []gotermboard.Status{b.board.Status(), b.focus.Status(), b.records.Status()},
+		PlacedScores: b.sparks.printed(),
+		Reads:        []gotermboard.Status{b.board.Status(), b.focus.Status(), b.records.Status(), b.sparks.source.Status()},
 	}
 	if number := b.cursor.Load(); number != nil {
 		if record, held := b.records.Value()[*number]; held {

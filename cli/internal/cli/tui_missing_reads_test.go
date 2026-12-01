@@ -69,6 +69,17 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 			},
 			lacks: errQueueBoardUnanswered,
 		},
+		{name: "the shared paths", view: tabPlans, serve: answerAsNoInitiative, lacks: errSharedPathsUnanswered},
+		{name: "the default cut's first plan", view: tabRounds, serve: answerAsNoInitiative, lacks: errSharedPathsUnanswered},
+		{
+			name: "the forecast", view: tabForecast,
+			serve: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"error":"Not Found","message":"no route answers ` + r.URL.Path + `"}`))
+			},
+			lacks: errForecastsUnanswered,
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server := httptest.NewServer(test.serve)
@@ -96,4 +107,16 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 			}
 		})
 	}
+}
+
+// answerAsNoInitiative is an API older than the shared paths. Its initiative route takes
+// shared-paths for a record's number and finds none.
+func answerAsNoInitiative(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.URL.Path == "/api/v1/pursuits" {
+		_, _ = w.Write([]byte(`[]`))
+		return
+	}
+	w.WriteHeader(http.StatusNotFound)
+	_, _ = w.Write([]byte(`{"error":"Not Found","message":"no initiative ` + strings.TrimPrefix(r.URL.Path, "/api/v1/initiatives/") + `"}`))
 }

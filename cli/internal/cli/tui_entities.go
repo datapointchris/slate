@@ -28,6 +28,9 @@ const (
 	// entityKindPursuit is a pursuit, which a line names beside each record serving it. It lands
 	// on the pursuits tab, at the focus in force.
 	entityKindPursuit = api.RecordKindPursuit
+	// entityKindPlan is an initiative read as a plan, by its number. It lands on the rounds tab,
+	// which reads that plan's rounds. A plans row names it beside the initiative.
+	entityKindPlan = "plan"
 	// entityKindWorklog is a worklog, by its name: its record's number and its sequence, such as 12.1.
 	entityKindWorklog = "worklog"
 	// entityKindPullRequest is a pull request, by its link as a worklog recorded it, which

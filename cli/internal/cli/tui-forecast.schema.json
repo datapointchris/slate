@@ -1,0 +1,72 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:tui:forecast:v1",
+  "title": "When each lane's open slots finish, with each slot's score by day, as the forecast tab of slate tui draws it",
+  "description": "What `slate tui --view forecast --json` prints: both lanes as `GET /forecasts` answers them, and every open record's placed score by day as `GET /records/placed-scores` answers it, from which each slot's spark is drawn. This read writes nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "taken_at", "tab", "forecast", "placed_scores", "reads"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "taken_at": {"type": "string", "format": "date-time"},
+    "tab": {"const": "forecast"},
+    "forecast": {
+      "description": "Both lanes' forecast, in the shape forecast.schema.json in slate's cli/internal/cli describes, which `slate forecast --json` prints.",
+      "type": "object",
+      "required": ["unit", "lanes"]
+    },
+    "placed_scores": {"$ref": "#/definitions/placed_scores"},
+    "reads": {
+      "description": "Each source the tab reads, as its last read left it: the forecast, then the score history.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "every"],
+        "properties": {
+          "name": {"type": "string"},
+          "every": {"type": "string"},
+          "read_at": {"type": "string", "format": "date-time"},
+          "took": {"type": "string"},
+          "tried_at": {"type": "string", "format": "date-time"},
+          "fault": {"type": "string"},
+          "note": {"type": "string"},
+          "reading": {"type": "boolean"}
+        }
+      }
+    }
+  },
+  "definitions": {
+    "placed_scores": {
+      "description": "Every open record's placed score at the end of each of the last 14 days, as `GET /records/placed-scores` answers it; null until that read lands. A record shows where its placed score is set or was written inside the window.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["zone", "days", "records"],
+          "properties": {
+            "zone": {"description": "The IANA zone the days are calendar days in.", "type": "string"},
+            "days": {"description": "Each day, oldest first.", "type": "array", "items": {"type": "string", "format": "date"}},
+            "records": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["number", "scores"],
+                "properties": {
+                  "number": {"type": "integer"},
+                  "scores": {
+                    "description": "The placed score at the end of each day in days, in the same order; null on a day it had none.",
+                    "type": "array",
+                    "items": {"type": ["number", "null"]}
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
