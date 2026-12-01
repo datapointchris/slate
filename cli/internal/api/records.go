@@ -77,16 +77,26 @@ type ScoreFactor struct {
 // them and the views name and color rows by them.
 var Bands = []string{"week", "month", "quarter", "longer", "no_benefit", "unscored"}
 
+// OwnBenefitAndCost is the record's own judged benefit, and the cost that its
+// own score divides that benefit by. BenefitUnit names the unit of the judged
+// benefit. Cost is what is left to spend in the unit in force, and CostBasis
+// names the edge case that set it. Where BenefitUnit differs from the unit in
+// force, the record is unscored, so Cost and CostBasis are nil.
+type OwnBenefitAndCost struct {
+	BenefitPerWeek *float64 `json:"benefit_per_week"`
+	BenefitUnit    *string  `json:"benefit_unit"`
+	Cost           *float64 `json:"cost"`
+	CostBasis      *string  `json:"cost_basis"`
+}
+
 // RecordScore is a record's score and how it was reached. Score is its own,
 // nil while no benefit is judged. EffectiveScore is where the order would place
 // it, and InheritedFrom names the record whose score it took where that is not
 // its own. Band is the band of its own score, and EffectiveBand that of its
-// effective one. Cost and Spent are in Unit, and CostBasis names the edge case
-// that set the cost.
+// effective one. Cost and Spent are in Unit, the unit in force.
 type RecordScore struct {
-	BenefitPerWeek *float64      `json:"benefit_per_week"`
+	OwnBenefitAndCost
 	BenefitReason  *string       `json:"benefit_reason"`
-	BenefitUnit    *string       `json:"benefit_unit"`
 	Unit           string        `json:"unit"`
 	Score          *float64      `json:"score"`
 	EffectiveScore *float64      `json:"effective_score"`
@@ -94,8 +104,6 @@ type RecordScore struct {
 	InheritedFrom  *int          `json:"inherited_from"`
 	Band           string        `json:"band"`
 	Rate           *float64      `json:"rate"`
-	Cost           *float64      `json:"cost"`
-	CostBasis      *string       `json:"cost_basis"`
 	Spent          float64       `json:"spent"`
 	Factors        []ScoreFactor `json:"factors"`
 	PlacedScore    *float64      `json:"placed_score"`
@@ -231,12 +239,16 @@ type RecordListed struct {
 // one an upkeep finish placed it at, which the queue sorts its slot by.
 // EffectiveScore and EffectiveBand are its effective score now and that
 // score's band. ScoreInheritedFrom names the record whose score it took, where
-// that is not its own. A closed record reads nil, unscored and nil.
+// that is not its own, and then its own benefit and cost can be nil. Cost
+// counts in CostUnit, the unit in force. A closed record reads unscored and nil
+// for all but PlacedScore.
 type ScoreStanding struct {
+	OwnBenefitAndCost
 	PlacedScore        *float64 `json:"placed_score"`
 	EffectiveScore     *float64 `json:"effective_score"`
 	EffectiveBand      string   `json:"effective_band"`
 	ScoreInheritedFrom *int     `json:"score_inherited_from"`
+	CostUnit           *string  `json:"cost_unit"`
 }
 
 // RecordFilter narrows a list across kinds. A zero field narrows nothing.
