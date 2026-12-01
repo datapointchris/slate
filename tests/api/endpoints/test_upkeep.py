@@ -110,7 +110,11 @@ def test_a_persons_reversal_holds_against_upkeep_and_a_sessions_filing_does_not(
     brief = opened(committed_api)
     upkeep = brief['upkeep_pass']['id']
     assert [(hold['number'], hold['field'], hold['written_by']) for hold in brief['held_by_person']] == [(filed, 'paths', 'river')]
-    refused(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person')
+    held = refused(
+        as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person'
+    )
+    assert (held['record'], held['field']) == (filed, 'paths')
+    assert held['message'].startswith(f'#{filed} issues paths is held: river changed it')
     ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
 
 

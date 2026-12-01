@@ -168,18 +168,21 @@ def refuse_held(session: Session, targets: list[tuple[Any, set[str], bool]], pas
                     'record': number,
                 },
             )
-    keyed = [(target.__table__.name, record_key(target), fields) for target, fields, created in targets if not created or fields]
-    holds = held_fields(session, ((table, key) for table, key, _ in keyed))
-    for table, key, fields in keyed:
+    keyed = [(target, target.__table__.name, record_key(target), fields) for target, fields, created in targets if not created or fields]
+    holds = held_fields(session, ((table, key) for _, table, key, _ in keyed))
+    for target, table, key, fields in keyed:
         for field in sorted(fields & holds.get((table, key), {}).keys()):
             hold = holds[(table, key)][field]
             how = 'wrote it back in an undo' if hold.by_undo else 'changed it'
+            number = record_number_of(session, target)
+            named = f'#{number} {table}' if number is not None else f'{table} {key}'
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail={
-                    'message': f'{table} {key} {field} is held: {hold.written_by} {how} at {hold.written_ts:%Y-%m-%d %H:%M %Z}, '
+                    'message': f'{named} {field} is held: {hold.written_by} {how} at {hold.written_ts:%Y-%m-%d %H:%M %Z}, '
                     'after an upkeep pass wrote it, so upkeep leaves it',
                     'code': 'upkeep_held_by_person',
+                    'record': number,
                     'table': table,
                     'field': field,
                 },
