@@ -474,7 +474,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringArrayVar(&v.labels, "label", nil, "Label (repeatable; replaces the set, empty removes every label)")
 	f.StringArrayVar(&v.tags, "tag", nil, tagReplaceHelp)
 	f.StringArrayVar(&v.paths, "path", nil, issuePathHelp+"; replaces the set, empty removes every path")
-	f.BoolVar(&v.autofix, "autofix", true, autofixSetHelp)
+	f.BoolVar(&v.autofix, "autofix", false, autofixSetHelp)
 }
 
 // update settles every refusal that needs no server state, then builds the body
