@@ -53,22 +53,28 @@ brief acts on:
 - any insert or delete of an issue, initiative or idea. Each insert also
   counts as a filing, in `filings`.
 - any write to a dependency edge, an initiative's edge, or a ref
-- each judged benefit, and each weights file applied. Neither changes what a
-  brief reads. Each moves scores, so the next `finish` places the slots again.
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
 one. A claim, a worklog or a comment is never counted either. Records due for
 a check count once each `DUE_EVERY`, as `due`.
 
 `waiting` is true when something counted and no pass is open under a live
-lease. `unscored` counts the open slots with no benefit judged, and leaves
-`waiting` alone. To judge them, a runner opens a pass when `unscored` is above
-0, with `run --unscored <n>`. The CLI commits a JSON Schema of each `--json`
-answer: `upkeep-pending.schema.json`, `upkeep-brief.schema.json` and
+lease. Two more counts leave `waiting` alone, because neither needs an agent:
+
+- **`unscored`** counts the open slots with no benefit judged in the unit in
+  force. To judge them, a runner opens a pass when `unscored` is above 0, with
+  `run --unscored <n>`.
+- **`rescorings`** counts the benefits that someone judged outside a pass. It
+  adds each weights file that was applied. Each moves scores and changes
+  nothing that a brief reads. A runner places those slots with `run`, then
+  `finish`, and no agent between.
+
+The CLI commits a JSON Schema of each `--json` answer:
+`upkeep-pending.schema.json`, `upkeep-brief.schema.json` and
 `upkeep-passes.schema.json`.
 
 ```json
-{"waiting": true, "changes": 14, "filings": 3, "due": 2, "unscored": 40,
+{"waiting": true, "changes": 14, "filings": 3, "due": 2, "unscored": 40, "rescorings": 1,
  "due_read_ts": "2026-11-30T18:00:00Z", "due_every_hours": 6,
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
@@ -125,12 +131,12 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `owed` | each finding from an earlier pass still unsettled, first |
 | `findings` | each finding this pass computed, grouped by `kind` in the order below |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
-| `unscored`, `cost_unit` | the slots that need a judged benefit, and the unit of that benefit per week |
+| `unscored`, `cost_unit` | the slots that need a benefit judged in the unit in force, and that unit |
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
 
 `unscored` lists every unscored slot that a change touched, a filing included,
-as `listed_because: changed`. `run --unscored <n>` adds up to n more, 1000 at
-most, as `listed_because: asked`. They come head of today's order first. Each
+as `listed_because: changed`. `run --unscored <n>` adds up to n more, to the
+cap that `UpkeepRunRequest.unscored` declares, as `listed_because: asked`. They come head of today's order first. Each
 slot's `judged` turns true once a benefit is written, so a brief read again
 shows what is left. The agent judges each with `--benefit-per-week` and
 `--benefit-reason` on the record's edit. [weights.md](weights.md) says what
@@ -212,7 +218,8 @@ pass's stamped rows newest first:
 - **A fold**: the initiative returns with its issues and documents.
 - **A comment or a check's verdict**: no undo, marked `no_undo`.
 - **A placement**: left alone, because the next `finish` places the slot
-  again. A benefit is a field, so undo writes it back.
+  again. A benefit is a field, so undo writes it back, with its reason and its
+  unit.
 
 Each write that the undo makes is stamped `upkeep-undo/<id>`, so the person
 hold then covers it. Undo refuses an open pass, and one already undone. It
@@ -231,7 +238,7 @@ that holds a pitch or a design document, the API answers 409
 `upkeep_fold_of_a_shaped_initiative`. Shaped initiatives merge rarely, so a
 person decides those.
 
-## Three scopes write upkeep, and `slate.records.read` reads it
+## Each upkeep write has its own scope, and `slate.records.read` reads them
 
 - **`slate.upkeep.run`**: `run`, `renew`, `leave` and `finish`
 - **`slate.initiatives.fold`**: `slate initiatives fold`
