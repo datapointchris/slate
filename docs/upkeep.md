@@ -23,12 +23,12 @@ slate upkeep undo 12                 # a person, later, where the pass got it wr
 | --- | --- | --- |
 | `pending` | `--json` | the runner, on a timer |
 | `run` | `--json` | the runner |
-| `leave <pass> <finding>...` | `--note`, `--json` | the agent, for each finding it judged needs nothing |
-| `renew <pass>` | `--json` | the agent, during a long read with no write |
+| `leave <pass> <finding>...` | `--note` | the agent, for each finding it judged needs nothing |
+| `renew <pass>` | none | the agent, during a long read with no write |
 | `finish <pass>` | `--json` | the runner, once the agent exits |
 | `undo <pass>` | `--json` | a person |
 | `show <pass>` | `--json`, `--brief` | anyone |
-| `list` | `-n`, `--json` | anyone |
+| `list` | `-n`/`--limit`, `--json` | anyone |
 
 `run --json` prints the brief alone, so its warnings go to stderr.
 
