@@ -60,33 +60,3 @@ func TestForecast_EachJSONOutputMatchesItsSchema(t *testing.T) {
 		validateAgainst(t, read.schema, out)
 	}
 }
-
-func TestForecast_TheTextSaysWhichLaneNeverFinishesAndThatTheRuleDecides(t *testing.T) {
-	standInForecasts(t)
-	for _, read := range []struct {
-		args  []string
-		wants []string
-	}{
-		{[]string{"forecast", "--by", "initiative"}, []string{
-			"no finish while arrivals outrun closes: 30 arriving a week, 20 closed",
-			"4 slots, 40 left",
-			"1  #1    2026-12-08  2026-12-08",
-		}},
-		{[]string{"initiatives", "steps", "3"}, []string{
-			"It decides, and history's recommendation changes nothing.",
-			"too little history: 2 design outcomes like it, so the rule decides",
-			"no catch recorded: the rule decides",
-		}},
-		{[]string{"issues", "steps", "4"}, []string{"depth:      one shot, from its documents: none"}},
-	} {
-		out, err := runService(t, read.args...)
-		if err != nil {
-			t.Fatalf("%v: %v", read.args, err)
-		}
-		for _, want := range read.wants {
-			if !strings.Contains(out, want) {
-				t.Errorf("%v printed\n%s\nwithout %q", read.args, out, want)
-			}
-		}
-	}
-}

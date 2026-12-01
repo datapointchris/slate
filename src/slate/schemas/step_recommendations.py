@@ -9,7 +9,7 @@ from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import NonNegativeInt
 
-from slate.models.worklog import StepName
+from slate.models.worklog import ReviewedStep
 from slate.schemas.record import RecordModel
 from slate.schemas.write_effects import Written
 
@@ -29,7 +29,7 @@ class StepOutcomeWrite(BaseModel):
 
 class StepOutcome(RecordModel):
     initiative_number: int
-    step: StepName
+    step: ReviewedStep
     accepted: int
     changed: int
     rejected: int
@@ -45,7 +45,7 @@ class StepOutcomeWritten(Written):
 class RuleInForce(BaseModel):
     """The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing."""
 
-    statement: str
+    statement: Annotated[str | None, Field(description='Null where the deployment names no rule')]
 
 
 class StepHistory(BaseModel):
@@ -58,7 +58,7 @@ class StepHistory(BaseModel):
 
 
 class StepRecommendation(BaseModel):
-    step: StepName
+    step: ReviewedStep
     recommendation: Annotated[StepArm | None, Field(description='What history would do; null where it is too thin to say')]
     note: str
     expected_catch: float | None
@@ -80,7 +80,10 @@ class InitiativeStepRecommendations(BaseModel):
     unit: str
     issues: Annotated[int, Field(description='Its issues, less those canceled, which size it')]
     repos: Annotated[int, Field(description='The repos its issues name')]
-    bandit: Literal['thompson_sampling_over_nearest_outcomes']
+    bandit: Annotated[
+        Literal['majority_thompson_arm_over_nearest_outcomes'],
+        Field(description='The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw'),
+    ]
     rule: RuleInForce
     rule_decides: Annotated[bool, Field(description='Always true: the rule decides, and the recommendation is printed beside it')]
     steps: list[StepRecommendation]

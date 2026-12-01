@@ -4,14 +4,15 @@ A step's catch is its review's points accepted plus changed, from `step_outcomes
 the initiative's worklogs at that step spent, weighed into the unit in force. An initiative's size
 is its issues, less those canceled, and the repos they name. Those two are the context.
 
-The recommendation is Thompson sampling over the nearest outcomes, a nearest-neighbor contextual
-bandit with two arms, run and skip. Skipping catches nothing and costs nothing, so its value is the
-catch that the same cost buys elsewhere: every step's points caught over every step's cost, pooled.
-That rate is the baseline. A step's catch per unit of cost is Poisson, with a Gamma prior whose mean
-is the baseline and whose weight is one point. The `NEAREST` outcomes of the same step, on the
-initiatives nearest in size, update it. Thompson sampling plays an arm with the probability that it
-is the better one. That is the posterior probability that the step's rate beats the baseline,
-which a Poisson tail gives exactly for a whole-number catch. Above one half, history would run it.
+The model is a nearest-neighbor contextual bandit with two arms, run and skip. Skipping catches
+nothing and costs nothing, so its value is the catch that the same cost buys elsewhere: every step's
+points caught over every step's cost, pooled. That rate is the baseline. A step's catch per unit of
+cost is Poisson, with a Gamma prior whose mean is the baseline and whose weight is one point. The
+`NEAREST` outcomes of the same step, on the initiatives nearest in size, update it. Thompson
+sampling would play run with the posterior probability that the step's rate beats the baseline,
+which a Poisson tail gives exactly for a whole-number catch. The read draws nothing. It names the
+arm Thompson sampling plays more often: run above one half. The rule runs the steps either way, so
+the history gathers outcomes without the read exploring.
 
 Under `TOO_LITTLE_HISTORY` outcomes like it, the read says so and recommends nothing. When no
 review recorded a step while others have outcomes, the step reads that no catch is recorded. Either
@@ -21,7 +22,6 @@ nothing on its own.
 
 from __future__ import annotations
 
-import datetime as dt
 import math
 import statistics
 from collections import defaultdict
@@ -39,14 +39,14 @@ from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
-from slate.models.worklog import BUILD
-from slate.models.worklog import WORKLOG_STEPS
-from slate.models.worklog import StepName
+from slate.models.worklog import REVIEWED_STEPS
+from slate.models.worklog import ReviewedStep
 from slate.schemas.step_recommendations import PlanningDepth
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
@@ -57,11 +57,9 @@ from slate.services.estimates import reference_class
 from slate.services.steps_not_planned import steps_not_planned
 from slate.services.weights import weights_in_force
 
-# The steps a recommendation weighs. `build` always runs, because an initiative's issues are its build.
-RECOMMENDED_STEPS: tuple[StepName, ...] = tuple(cast(StepName, step) for step in WORKLOG_STEPS if step != BUILD)
 # The outcomes of one step, nearest in size, that stand behind its recommendation.
 NEAREST = 20
-BANDIT: Literal['thompson_sampling_over_nearest_outcomes'] = 'thompson_sampling_over_nearest_outcomes'
+BANDIT: Literal['majority_thompson_arm_over_nearest_outcomes'] = 'majority_thompson_arm_over_nearest_outcomes'
 # Each document kind that marks an issue's depth, deepest first.
 DEPTH_BY_DOCUMENT: tuple[tuple[str, PlanningDepth], ...] = (('design', 'design'), ('plan', 'plan'))
 
@@ -126,7 +124,7 @@ def poisson_cdf(count: int, mean: float) -> float:
 def outcome_view(outcome: models.StepOutcome) -> schemas.StepOutcome:
     return schemas.StepOutcome(
         initiative_number=outcome.initiative_number,
-        step=cast(StepName, outcome.step),
+        step=cast(ReviewedStep, outcome.step),
         accepted=outcome.accepted,
         changed=outcome.changed,
         rejected=outcome.rejected,
@@ -144,7 +142,7 @@ class Observed:
     size: Size
 
 
-def recommend_step(step: StepName, like: list[Observed], recorded: Collection[str], baseline: float | None) -> dict:
+def recommend_step(step: ReviewedStep, like: list[Observed], recorded: Collection[str], baseline: float | None) -> dict:
     """The recommendation's fields for one step, from the outcomes like it, nearest first.
 
     A step that no outcome names, while others have some, records no catch, as a step with no
@@ -168,7 +166,8 @@ def recommend_step(step: StepName, like: list[Observed], recorded: Collection[st
     if (recorded and step not in recorded) or baseline == 0:
         return empty | {'note': 'no catch recorded: the rule decides'}
     if len(like) < TOO_LITTLE_HISTORY or baseline is None:
-        return empty | {'note': f'too little history: {len(like)} {step} outcomes like it, so the rule decides'}
+        outcomes = 'outcome' if len(like) == 1 else 'outcomes'
+        return empty | {'note': f'too little history: {len(like)} {step} {outcomes} like it, so the rule decides'}
     rate = (1 + history.caught) / (1 / baseline + history.cost)
     beats = poisson_cdf(history.caught, 1 + baseline * history.cost)
     expected_cost = statistics.fmean(seen.cost for seen in like)
@@ -189,7 +188,9 @@ def recorded_outcomes(session: Session) -> Sequence[models.StepOutcome]:
     return session.scalars(select(models.StepOutcome)).all()
 
 
-def initiative_step_recommendations(session: Session, initiative: models.Initiative, rule: str) -> schemas.InitiativeStepRecommendations:
+def initiative_step_recommendations(
+    session: Session, initiative: models.Initiative, rule: str | None
+) -> schemas.InitiativeStepRecommendations:
     weights = weights_in_force(session)
     outcomes = recorded_outcomes(session)
     numbers = {outcome.initiative_number for outcome in outcomes} | {initiative.number}
@@ -211,7 +212,7 @@ def initiative_step_recommendations(session: Session, initiative: models.Initiat
     recorded = {outcome.step for outcome in outcomes}
     not_planned = set(steps_not_planned(session, [initiative.id]).get(initiative.id, []))
     steps = []
-    for step in RECOMMENDED_STEPS:
+    for step in REVIEWED_STEPS:
         like = sorted(observed.get(step, []), key=lambda seen: (size_distance(size, seen.size), -seen.initiative))[:NEAREST]
         mine = own.get(step)
         steps.append(
@@ -253,7 +254,7 @@ def issue_depths(session: Session, numbers: Collection[int]) -> dict[int, tuple[
     return depths
 
 
-def issue_steps(session: Session, issue: models.Issue, rule: str) -> schemas.IssueSteps:
+def issue_steps(session: Session, issue: models.Issue, rule: str | None) -> schemas.IssueSteps:
     """One issue's depth, and what the completed issues nearest it cost at each depth."""
     history = read_history(session)
     target = likenesses(session, [issue.number])[issue.number]
@@ -288,15 +289,15 @@ def issue_steps(session: Session, issue: models.Issue, rule: str) -> schemas.Iss
 
 
 def record_step_outcome(
-    session: Session, initiative: models.Initiative, step: StepName, written: schemas.StepOutcomeWrite, actor: str
+    session: Session, initiative: models.Initiative, step: ReviewedStep, written: schemas.StepOutcomeWrite, actor: str
 ) -> models.StepOutcome:
-    """Write the step's outcome on the initiative, replacing the counts a write before it left."""
-    outcome = session.get(models.StepOutcome, (initiative.number, step))
-    if outcome is None:
-        outcome = models.StepOutcome(initiative_number=initiative.number, step=step)
-        session.add(outcome)
-    else:
-        outcome.recorded_ts = dt.datetime.now(dt.UTC)
-    outcome.accepted, outcome.changed, outcome.rejected, outcome.recorded_by = written.accepted, written.changed, written.rejected, actor
-    session.flush()
-    return outcome
+    """Write the step's outcome on the initiative, replacing the counts a write before it left, in one statement two writers cannot race."""
+    outcome = models.StepOutcome
+    counts = {'accepted': written.accepted, 'changed': written.changed, 'rejected': written.rejected, 'recorded_by': actor}
+    upsert = (
+        insert(outcome)
+        .values(initiative_number=initiative.number, step=step, **counts)
+        .on_conflict_do_update(index_elements=[outcome.initiative_number, outcome.step], set_={**counts, 'recorded_ts': func.now()})
+        .returning(outcome)
+    )
+    return session.scalars(upsert, execution_options={'populate_existing': True}).one()

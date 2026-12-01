@@ -21,6 +21,9 @@ from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 
 from slate.database.base import Base
+from slate.models.worklog import REVIEWED_STEPS
+
+REVIEWED = ', '.join(f"'{step}'" for step in REVIEWED_STEPS)
 
 
 class StepOutcome(Base):
@@ -34,7 +37,7 @@ class StepOutcome(Base):
     recorded_by: Mapped[str] = mapped_column(Text, nullable=False)
 
     __table_args__ = (
-        CheckConstraint("step <> 'build'", name='never_build'),
+        CheckConstraint(f'step IN ({REVIEWED})', name='reviewed_step'),
         CheckConstraint('accepted >= 0 AND changed >= 0 AND rejected >= 0', name='counts_not_negative'),
     )
 

@@ -13,11 +13,6 @@ import (
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
-var (
-	forecastLanes     = []string{"initiative", "free"}
-	forecastGroupings = []string{"initiative", "pursuit"}
-)
-
 // forecastSlotsShown is how many slots of a lane the text prints; --json carries every one.
 const forecastSlotsShown = 25
 
@@ -34,22 +29,25 @@ func newForecastCommand() *cobra.Command {
 			"issue in no initiative.\n" +
 			"\n" +
 			"A Monte Carlo draws whole past weeks at random, and burns each week's cost\n" +
-			"closed less the cost filed into the lane off what every slot ahead has left.\n" +
+			"closed less the cost new to the lane off what every slot ahead has left.\n" +
 			"A lane whose arrivals outrun its closes gets no dates, and neither does one\n" +
-			"with under four weeks of closes. --by groups the same slots, finishing when\n" +
-			"the last does. --by initiative adds each initiative's cost closed each week,\n" +
-			"and a completed one's days from its first worklog to its completion.",
+			"with too few weeks of closes. A slot with no cost to price leaves it and each\n" +
+			"slot behind it undated. A missing date names why in its cell.\n" +
+			"\n" +
+			"--by groups the same slots, finishing when the last does. --by initiative\n" +
+			"adds each initiative's cost closed each week, and a completed one's days from\n" +
+			"its first worklog started by its completion.",
 		Example: "  slate forecast\n" +
 			"  slate forecast --lane free\n" +
 			"  slate forecast --by initiative --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if lane != "" && !slices.Contains(forecastLanes, lane) {
-				return goclikit.UsageError(fmt.Errorf("unknown --lane %q — one of: %s", lane, strings.Join(forecastLanes, ", ")))
+			if lane != "" && !slices.Contains(api.ForecastLanes, lane) {
+				return goclikit.UsageError(fmt.Errorf("unknown --lane %q — one of: %s", lane, strings.Join(api.ForecastLanes, ", ")))
 			}
-			if by != "" && !slices.Contains(forecastGroupings, by) {
-				return goclikit.UsageError(fmt.Errorf("unknown --by %q — one of: %s", by, strings.Join(forecastGroupings, ", ")))
+			if by != "" && !slices.Contains(api.ForecastGroupings, by) {
+				return goclikit.UsageError(fmt.Errorf("unknown --by %q — one of: %s", by, strings.Join(api.ForecastGroupings, ", ")))
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -92,11 +90,14 @@ func printLaneForecast(out io.Writer, lane api.LaneForecast) {
 	}
 	_, _ = fmt.Fprintln(out, heading)
 	if lane.Note != nil {
+		_, _ = fmt.Fprintf(out, "  %s\n", *lane.Note)
+	}
+	if lane.NoFinish || lane.TooLittleHistory {
 		left := 0.0
 		for _, slot := range lane.Slots {
 			left += slot.CostLeft
 		}
-		_, _ = fmt.Fprintf(out, "  %s\n  %d %s, %s left\n", *lane.Note, len(lane.Slots), plural(len(lane.Slots), "slot", "slots"), amount(left))
+		_, _ = fmt.Fprintf(out, "  %d %s, %s left\n", len(lane.Slots), plural(len(lane.Slots), "slot", "slots"), amount(left))
 		return
 	}
 	if len(lane.Slots) == 0 {
@@ -107,13 +108,13 @@ func printLaneForecast(out io.Writer, lane api.LaneForecast) {
 	_, _ = fmt.Fprintln(tw, "  #\tSLOT\tP50\tP85\tLEFT\tAHEAD\tTITLE")
 	for _, slot := range lane.Slots[:min(len(lane.Slots), forecastSlotsShown)] {
 		_, _ = fmt.Fprintf(tw, "  %d\t#%d\t%s\t%s\t%s\t%s\t%s\n", slot.Position, slot.Number,
-			dayOrBeyond(slot.P50Date), dayOrBeyond(slot.P85Date), amount(slot.CostLeft), amount(slot.CostAhead), slot.Title)
+			dayOrWhy(slot.P50Date, slot.Undated), dayOrWhy(slot.P85Date, slot.Undated), amount(slot.CostLeft), amount(slot.CostAhead), slot.Title)
 	}
 	_ = tw.Flush()
 	if hidden := len(lane.Slots) - forecastSlotsShown; hidden > 0 {
 		last := lane.Slots[len(lane.Slots)-1]
 		_, _ = fmt.Fprintf(out, "  %d more; the last finishes by %s at p50 and %s at p85\n",
-			hidden, dayOrBeyond(last.P50Date), dayOrBeyond(last.P85Date))
+			hidden, dayOrWhy(last.P50Date, last.Undated), dayOrWhy(last.P85Date, last.Undated))
 	}
 }
 
@@ -140,17 +141,32 @@ func printForecastGroups(out io.Writer, groups []api.ForecastGroup) {
 		}
 		p50, p85 := "", ""
 		if len(group.Slots) > 0 {
-			p50, p85 = dayOrBeyond(group.P50Date), dayOrBeyond(group.P85Date)
+			p50, p85 = dayOrWhy(group.P50Date, group.Undated), dayOrWhy(group.P85Date, group.Undated)
 		}
 		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", name, status, len(group.Slots), p50, p85, closed, days, title)
 	}
 	_ = tw.Flush()
 }
 
-// dayOrBeyond writes a forecast day, or that no run finished it inside the horizon.
-func dayOrBeyond(day *string) string {
-	if day == nil {
-		return "beyond"
+// undatedLabels says in a cell why a date is missing, keyed by the API's
+// undated reason.
+var undatedLabels = map[string]string{
+	"too_little_history": "too little history",
+	"no_finish":          "no finish",
+	"unpriced_ahead":     "unpriced ahead",
+	"beyond_horizon":     "beyond",
+}
+
+// dayOrWhy writes a forecast day, or why it has none.
+func dayOrWhy(day, undated *string) string {
+	if day != nil {
+		return *day
 	}
-	return *day
+	if undated != nil {
+		if label, ok := undatedLabels[*undated]; ok {
+			return label
+		}
+		return *undated
+	}
+	return "—"
 }

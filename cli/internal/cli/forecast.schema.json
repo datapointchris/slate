@@ -73,6 +73,24 @@
           ],
           "title": "P85 Date"
         },
+        "undated": {
+          "anyOf": [
+            {
+              "enum": [
+                "too_little_history",
+                "no_finish",
+                "unpriced_ahead",
+                "beyond_horizon"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why its last date is missing, from its undated slots; null where both dates are set",
+          "title": "Undated"
+        },
         "closed_by_week": {
           "anyOf": [
             {
@@ -108,7 +126,7 @@
               "type": "null"
             }
           ],
-          "description": "A completed initiative's days from its first worklog to its completion; null while open",
+          "description": "A completed initiative's days from its first worklog started by its completion; else null",
           "title": "Days To Complete"
         }
       },
@@ -119,6 +137,7 @@
         "slots",
         "p50_date",
         "p85_date",
+        "undated",
         "closed_by_week",
         "closed_per_week",
         "days_to_complete"
@@ -183,7 +202,7 @@
               "type": "null"
             }
           ],
-          "description": "Why no slot has a date, as the CLI prints it; null where they have one",
+          "description": "Why some or every slot has no date, as the CLI prints it; null where none lacks one but past the horizon",
           "title": "Note"
         },
         "weeks": {
@@ -309,6 +328,24 @@
           ],
           "title": "P85 Date"
         },
+        "undated": {
+          "anyOf": [
+            {
+              "enum": [
+                "too_little_history",
+                "no_finish",
+                "unpriced_ahead",
+                "beyond_horizon"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why its p50 or p85 has no date; null where both have one",
+          "title": "Undated"
+        },
         "initiative": {
           "anyOf": [
             {
@@ -341,6 +378,7 @@
         "p85_weeks",
         "p50_date",
         "p85_date",
+        "undated",
         "initiative",
         "pursuits"
       ],

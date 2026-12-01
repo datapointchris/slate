@@ -1,5 +1,5 @@
 {
-  "generated_ts": "2026-12-01T20:01:31.013442Z",
+  "generated_ts": "2026-12-01T20:51:01.889051Z",
   "zone": "UTC",
   "unit": "units",
   "weeks_of_history": 8,
@@ -10,7 +10,7 @@
       "lane": "initiative",
       "weeks_of_closes": 4,
       "too_little_history": false,
-      "closed_per_week": 20.0,
+      "closed_per_week": 22.0,
       "arriving_per_week": 0.0,
       "no_finish": false,
       "note": null,
@@ -22,7 +22,7 @@
         },
         {
           "week_start": "2026-11-09",
-          "closed": 20.0,
+          "closed": 28.0,
           "arrived": 0.0
         },
         {
@@ -49,6 +49,7 @@
           "p85_weeks": 1,
           "p50_date": "2026-12-08",
           "p85_date": "2026-12-08",
+          "undated": null,
           "initiative": 1,
           "pursuits": []
         }
@@ -97,6 +98,7 @@
           "p85_weeks": null,
           "p50_date": null,
           "p85_date": null,
+          "undated": "no_finish",
           "initiative": null,
           "pursuits": []
         },
@@ -112,6 +114,7 @@
           "p85_weeks": null,
           "p50_date": null,
           "p85_date": null,
+          "undated": "no_finish",
           "initiative": null,
           "pursuits": []
         },
@@ -127,6 +130,7 @@
           "p85_weeks": null,
           "p50_date": null,
           "p85_date": null,
+          "undated": "no_finish",
           "initiative": null,
           "pursuits": []
         },
@@ -142,6 +146,7 @@
           "p85_weeks": null,
           "p50_date": null,
           "p85_date": null,
+          "undated": "no_finish",
           "initiative": null,
           "pursuits": []
         }
@@ -159,6 +164,7 @@
       ],
       "p50_date": "2026-12-08",
       "p85_date": "2026-12-08",
+      "undated": null,
       "closed_by_week": [
         {
           "week_start": "2026-10-05",
@@ -182,7 +188,7 @@
         },
         {
           "week_start": "2026-11-09",
-          "closed": 10.0
+          "closed": 18.0
         },
         {
           "week_start": "2026-11-16",
@@ -193,7 +199,7 @@
           "closed": 10.0
         }
       ],
-      "closed_per_week": 5.0,
+      "closed_per_week": 6.0,
       "days_to_complete": null
     },
     {
@@ -203,6 +209,7 @@
       "slots": [],
       "p50_date": null,
       "p85_date": null,
+      "undated": null,
       "closed_by_week": [
         {
           "week_start": "2026-10-05",
@@ -252,6 +259,7 @@
       ],
       "p50_date": null,
       "p85_date": null,
+      "undated": "no_finish",
       "closed_by_week": null,
       "closed_per_week": null,
       "days_to_complete": null

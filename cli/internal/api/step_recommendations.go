@@ -8,9 +8,9 @@ import (
 )
 
 // RuleInForce is the rule that decides which steps run, as the deployment
-// states it.
+// states it. Statement is nil where the deployment names none.
 type RuleInForce struct {
-	Statement string `json:"statement"`
+	Statement *string `json:"statement"`
 }
 
 // StepOutcome is how many of a step's review points were accepted, changed

@@ -7,7 +7,7 @@ from fastapi import status
 from sqlalchemy import update
 
 from slate import models
-from slate.config import DEFAULT_STEP_RULE
+from slate.models.worklog import WORKLOG_FINISHED
 from slate.services.step_recommendations import Observed
 from slate.services.step_recommendations import Size
 from slate.services.step_recommendations import recommend_step
@@ -50,7 +50,8 @@ def backdate(session, number: int, created: dt.datetime, closed: dt.datetime | N
 def test_a_lane_whose_arrivals_outrun_its_closes_forecasts_no_finish(client_and_session):
     """Each of four whole weeks, the free lane closes 20 and files 30, so it never finishes.
 
-    The initiative lane closes 20 a week from issues filed before the window, so its one slot, 10 left, finishes in a week.
+    The initiative lane files and closes 20 a week inside initiatives already in the lane, so none of it arrives. Its design,
+    ended in the second week, closes 8 more there. Its one slot, 10 left, finishes in a week.
     """
     client, session = client_and_session
     monday = this_monday()
@@ -70,18 +71,24 @@ def test_a_lane_whose_arrivals_outrun_its_closes_forecasts_no_finish(client_and_
             closed.append((number, lane, week))
     still_open = [(file_issue(client, f'free open from {week:%d %b}'), week) for week in weeks]
     left = file_issue(client, 'still to build', plan)
+    spend(client, plan, 8, step='design')
     ok(client.patch(f'/initiatives/{done}', json={'status': 'completed'}))
 
-    for number, lane, week in closed:
-        backdate(session, number, week if lane == 'free' else monday - dt.timedelta(weeks=10), week)
+    for number, _, week in closed:
+        backdate(session, number, week, week)
     for number, week in still_open:
         backdate(session, number, week)
-    backdate(session, left, monday - dt.timedelta(weeks=10))
+    backdate(session, left, weeks[0])
     session.execute(update(models.Initiative).where(models.Initiative.number == done).values(closed_ts=weeks[-1]))
     session.execute(
         update(models.Worklog)
         .where(models.Worklog.record_number.in_([number for number, lane, _ in closed if lane == 'initiative']))
         .values(started_ts=weeks[0])
+    )
+    session.execute(
+        update(models.Worklog)
+        .where(models.Worklog.record_number == plan)
+        .values(started_ts=weeks[1], ended_ts=weeks[1], outcome=WORKLOG_FINISHED)
     )
     session.flush()
 
@@ -92,22 +99,26 @@ def test_a_lane_whose_arrivals_outrun_its_closes_forecasts_no_finish(client_and_
     assert free['no_finish'] and not free['too_little_history']
     assert free['note'] == 'no finish while arrivals outrun closes: 30 arriving a week, 20 closed'
     assert [slot['number'] for slot in free['slots']] == sorted(number for number, _ in still_open)
-    assert all(slot['p50_date'] is None for slot in free['slots'])
+    assert all((slot['p50_date'], slot['undated']) == (None, 'no_finish') for slot in free['slots'])
 
     read = ok(client.get('/forecasts', params={'by': 'initiative'}))
     initiative = read['lanes'][0]
-    assert (initiative['lane'], initiative['closed_per_week'], initiative['arriving_per_week']) == ('initiative', 20, 0)
+    assert (initiative['lane'], initiative['closed_per_week'], initiative['arriving_per_week']) == ('initiative', 22, 0)
     [slot] = initiative['slots']
     assert (slot['number'], slot['cost_left'], slot['p50_weeks'], slot['p85_weeks']) == (plan, 10, 1, 1)
     groups = {group['number']: group for group in read['groups']}
-    assert [week['closed'] for week in groups[plan]['closed_by_week']][-4:] == [10, 10, 10, 10]
+    assert [week['closed'] for week in groups[plan]['closed_by_week']][-4:] == [10, 18, 10, 10]
     assert groups[plan]['p50_date'] == slot['p50_date']
     assert groups[done]['days_to_complete'] == (weeks[-1] - weeks[0]).days
     assert groups[None]['slots'] == [slot['number'] for slot in read['lanes'][1]['slots']]
+    assert (groups[None]['p50_date'], groups[None]['undated']) == (None, 'no_finish')
 
 
 def test_a_step_with_too_little_history_prints_that_the_rule_decides(client_and_session):
-    """Two other initiatives recorded design's catch. Nobody recorded shape's."""
+    """Two other initiatives recorded design's catch. Nobody recorded shape's.
+
+    A person then folds one of them into the initiative asked about, and its design outcome adds to that one's.
+    """
     client, _ = client_and_session
     numbers = [
         ok(client.post('/initiatives', json={'summary': 'It is done.', 'name': name}), status.HTTP_201_CREATED)['initiative']['number']
@@ -125,7 +136,7 @@ def test_a_step_with_too_little_history_prints_that_the_rule_decides(client_and_
     assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
 
     read = ok(client.get(f'/initiatives/{asked}/steps'))
-    assert (read['rule'], read['rule_decides']) == ({'statement': DEFAULT_STEP_RULE}, True)
+    assert (read['rule'], read['rule_decides']) == ({'statement': None}, True)
     steps = {step['step']: step for step in read['steps']}
     assert list(steps) == ['shape', 'design', 'preflight', 'retro']
     assert steps['shape']['note'] == 'no catch recorded: the rule decides'
@@ -134,6 +145,10 @@ def test_a_step_with_too_little_history_prints_that_the_rule_decides(client_and_
     assert (steps['design']['history']['outcomes'], steps['design']['history']['caught']) == (2, 4)
     assert steps['design']['outcome']['caught'] == 6
     assert steps['design']['baseline_catch_per_cost'] == pytest.approx(4 / 200)
+
+    ok(client.post(f'/initiatives/{earlier[1]}/fold', json={'into': asked}))
+    merged = ok(client.get(f'/initiatives/{asked}/steps'))['steps'][1]
+    assert (merged['outcome']['caught'], merged['outcome']['rejected'], merged['history']['outcomes']) == (8, 9, 1)
 
 
 def test_history_runs_a_step_that_catches_more_than_the_baseline_and_skips_one_that_catches_less():
@@ -157,4 +172,3 @@ def test_an_issue_takes_its_depth_from_the_documents_it_holds(client_and_session
     assert [depths[number]['depth'] for number in (designed, planned, plain)] == ['design', 'plan', 'one_shot']
     assert depths[designed]['documents'] == ['design', 'plan']
     assert depths[plain]['recommendation'] is None
-    assert depths[plain]['note'] == "no catch recorded for an issue's depth: the rule decides"

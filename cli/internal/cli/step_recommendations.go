@@ -13,10 +13,6 @@ import (
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
-// outcomeSteps are the steps whose review can record an outcome. build records
-// none, because an initiative's issues are its build.
-var outcomeSteps = []string{"shape", "design", "preflight", "retro"}
-
 func newInitiativesStepsCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
@@ -28,7 +24,7 @@ func newInitiativesStepsCommand() *cobra.Command {
 			"would keep its cost for steps that catch more, so a step runs where it\n" +
 			"likely catches more per cost than every step's pooled rate.\n" +
 			"\n" +
-			"Under five outcomes like it, the step prints too little history. The rule\n" +
+			"With too few outcomes like it, the step prints too little history. The rule\n" +
 			"that the deployment names decides either way, so the recommendation\n" +
 			"changes nothing on its own.",
 		Example:     "  slate initiatives steps 24\n  slate initiatives steps \"Ship the tracker\" --json",
@@ -81,7 +77,11 @@ func printInitiativeSteps(out io.Writer, steps api.InitiativeStepRecommendations
 }
 
 func printRule(out io.Writer, rule api.RuleInForce) {
-	_, _ = fmt.Fprintf(out, "Rule: %s. It decides, and history's recommendation changes nothing.\n", strings.TrimSuffix(rule.Statement, "."))
+	if rule.Statement == nil {
+		_, _ = fmt.Fprintln(out, "Rule: none named, because SLATE_STEP_RULE is unset. History's recommendation changes nothing.")
+		return
+	}
+	_, _ = fmt.Fprintf(out, "Rule: %s. It decides, and history's recommendation changes nothing.\n", strings.TrimSuffix(*rule.Statement, "."))
 }
 
 func newInitiativesStepOutcomeCommand() *cobra.Command {
@@ -100,8 +100,8 @@ func newInitiativesStepOutcomeCommand() *cobra.Command {
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			if !slices.Contains(outcomeSteps, step) {
-				return goclikit.UsageError(fmt.Errorf("unknown --step %q — one of: %s", step, strings.Join(outcomeSteps, ", ")))
+			if !slices.Contains(api.InitiativeReviewedSteps, step) {
+				return goclikit.UsageError(fmt.Errorf("unknown --step %q — one of: %s", step, strings.Join(api.InitiativeReviewedSteps, ", ")))
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -118,7 +118,7 @@ func newInitiativesStepOutcomeCommand() *cobra.Command {
 			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
 		},
 	}
-	cmd.Flags().StringVar(&step, "step", "", "The step whose review it was: "+strings.Join(outcomeSteps, ", "))
+	cmd.Flags().StringVar(&step, "step", "", "The step whose review it was: "+strings.Join(api.InitiativeReviewedSteps, ", "))
 	cmd.Flags().IntVar(&accepted, "accepted", 0, "The review's points taken as written")
 	cmd.Flags().IntVar(&changed, "changed", 0, "The review's points taken after a change")
 	cmd.Flags().IntVar(&rejected, "rejected", 0, "The review's points turned down")

@@ -81,17 +81,15 @@ class CheckSettings:
 
 
 # What decides which steps run where a deployment names no rule of its own.
-DEFAULT_STEP_RULE = 'Each initiative runs every step it plans'
-
-
 class StepSettings:
     """The rule a deployment runs its initiatives' steps by, which every step recommendation prints beside itself.
 
-    A recommendation drawn from history changes nothing, so the reader sees which of the two decides.
+    A recommendation drawn from history changes nothing, so the reader sees which of the two decides. Unset,
+    the reads name no rule rather than a default that no deployment chose.
     """
 
     def __init__(self) -> None:
-        self.rule: str = (os.environ.get('SLATE_STEP_RULE') or '').strip() or DEFAULT_STEP_RULE
+        self.rule: str | None = (os.environ.get('SLATE_STEP_RULE') or '').strip() or None
 
 
 class HardToReadSentencesSettings:

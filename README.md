@@ -66,7 +66,7 @@ directory is read first where one exists, and the environment outranks it.
 | `SLATE_CHECK_HEAD_ROWS` | `30` | How many rows at the head of the queue come due for a check at `SLATE_CHECK_HEAD_DAYS` |
 | `SLATE_CHECK_HEAD_DAYS` | `7` | How old a head row's last check is when it comes due again |
 | `SLATE_CHECK_DAYS` | `30` | How old any other open record's last check is when it comes due again |
-| `SLATE_STEP_RULE` | `Each initiative runs every step it plans` | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside each recommendation |
+| `SLATE_STEP_RULE` | unset | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside each recommendation. Unset, they say that no rule is named |
 | `LOG_FORMAT` | `json` | `json` for one object per line, `console` for a terminal |
 | `LOG_LEVEL` | `INFO` | A Python logging level name |
 | `OTEL_TRACES_EXPORTER` | unset | The exporters to run, from those `docs/tracing.md` lists. Unset, `otlp` where an OTLP endpoint is set, else nothing exports |

@@ -28,7 +28,7 @@
     }
   ],
   "rule": {
-    "statement": "Each initiative runs every step it plans"
+    "statement": null
   },
   "rule_decides": true
 }

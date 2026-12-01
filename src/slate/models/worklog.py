@@ -73,6 +73,11 @@ ALWAYS_PLANNED_STEPS: dict[StepName, str] = {
 }
 # The steps an initiative may mark as ones it will not run.
 OPTIONAL_STEPS: list[str] = [step for step in WORKLOG_STEPS if step not in ALWAYS_PLANNED_STEPS]
+# The steps whose review records an outcome: every step but build, whose issues pull requests judge.
+ReviewedStep = Literal['shape', 'design', 'preflight', 'retro']
+REVIEWED_STEPS: tuple[ReviewedStep, ...] = get_args(ReviewedStep)
+if list(REVIEWED_STEPS) != [step for step in WORKLOG_STEPS if step != BUILD]:
+    raise RuntimeError(f'ReviewedStep names {REVIEWED_STEPS}; it holds every step of StepName but {BUILD}, in order')
 
 
 def estimate_column(kind: str) -> str:

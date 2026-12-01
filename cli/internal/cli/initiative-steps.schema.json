@@ -6,8 +6,16 @@
       "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.",
       "properties": {
         "statement": {
-          "title": "Statement",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null where the deployment names no rule",
+          "title": "Statement"
         }
       },
       "required": [
@@ -61,7 +69,6 @@
             "shape",
             "design",
             "preflight",
-            "build",
             "retro"
           ],
           "title": "Step",
@@ -114,7 +121,6 @@
             "shape",
             "design",
             "preflight",
-            "build",
             "retro"
           ],
           "title": "Step",
@@ -272,7 +278,8 @@
       "type": "integer"
     },
     "bandit": {
-      "const": "thompson_sampling_over_nearest_outcomes",
+      "const": "majority_thompson_arm_over_nearest_outcomes",
+      "description": "The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw",
       "title": "Bandit",
       "type": "string"
     },

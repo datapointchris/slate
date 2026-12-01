@@ -30,8 +30,7 @@ from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.record import Kind
 from slate.models.record_change import STAMP
 from slate.models.upkeep_pass import PASS_STAMP
-from slate.models.worklog import BUILD
-from slate.models.worklog import StepName
+from slate.models.worklog import ReviewedStep
 from slate.services.claims import end_with_record
 from slate.services.idea_folds import name_folded_rows
 from slate.services.initiative_board import initiative_board
@@ -254,18 +253,16 @@ def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: Sla
 @router.put('/{id:path}/steps/{step}/outcome', response_model=schemas.StepOutcomeWritten, status_code=status.HTTP_200_OK)
 def write_step_outcome(
     initiative: InitiativeFromPath,
-    step: StepName,
+    step: ReviewedStep,
     request: schemas.StepOutcomeWrite,
     session: DbSession,
     caller: CurrentCaller,
     effects: Effects,
 ):
-    """Record how many of the step's review points were accepted, changed and rejected. A later write replaces them."""
-    if step == BUILD:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail="build records no outcome: an initiative's issues are its build, and a pull request's review judges each.",
-        )
+    """Record how many of the step's review points were accepted, changed and rejected. A later write replaces them.
+
+    `build` records none, because a pull request's review judges each of the build's issues.
+    """
     outcome = record_step_outcome(session, initiative, step, request, caller_actor(caller))
     session.commit()
     session.refresh(outcome)

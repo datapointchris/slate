@@ -28,7 +28,7 @@ def upgrade() -> None:
         sa.Column('rejected', sa.Integer(), nullable=False),
         sa.Column('recorded_ts', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('recorded_by', sa.Text(), nullable=False),
-        sa.CheckConstraint("step <> 'build'", name=op.f('ck_step_outcomes_never_build')),
+        sa.CheckConstraint("step IN ('shape', 'design', 'preflight', 'retro')", name=op.f('ck_step_outcomes_reviewed_step')),
         sa.CheckConstraint('accepted >= 0 AND changed >= 0 AND rejected >= 0', name=op.f('ck_step_outcomes_counts_not_negative')),
         sa.ForeignKeyConstraint(
             ['initiative_number'], ['records.number'], name=op.f('fk_step_outcomes_initiative_number_records'), ondelete='CASCADE'

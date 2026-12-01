@@ -4,9 +4,9 @@
   "unit": "units",
   "issues": 0,
   "repos": 0,
-  "bandit": "thompson_sampling_over_nearest_outcomes",
+  "bandit": "majority_thompson_arm_over_nearest_outcomes",
   "rule": {
-    "statement": "Each initiative runs every step it plans"
+    "statement": null
   },
   "rule_decides": true,
   "steps": [
@@ -32,33 +32,32 @@
     {
       "step": "design",
       "recommendation": null,
-      "note": "too little history: 2 design outcomes like it, so the rule decides",
+      "note": "too little history: 1 design outcome like it, so the rule decides",
       "expected_catch": null,
       "expected_cost": null,
       "catch_per_cost": null,
       "baseline_catch_per_cost": 0.02,
       "probability_run_beats_baseline": null,
       "history": {
-        "outcomes": 2,
+        "outcomes": 1,
         "like_numbers": [
-          26,
           25
         ],
-        "caught": 4,
-        "cost": 200.0
+        "caught": 2,
+        "cost": 100.0
       },
       "planned": true,
       "outcome": {
         "initiative_number": 24,
         "step": "design",
-        "accepted": 4,
-        "changed": 2,
-        "rejected": 0,
-        "caught": 6,
-        "recorded_ts": "2026-12-01T20:01:31.465356Z",
+        "accepted": 5,
+        "changed": 3,
+        "rejected": 9,
+        "caught": 8,
+        "recorded_ts": "2026-12-01T20:51:02.053940Z",
         "recorded_by": "test-person"
       },
-      "cost": null
+      "cost": 100.0
     },
     {
       "step": "preflight",

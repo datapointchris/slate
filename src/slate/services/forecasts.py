@@ -7,15 +7,17 @@ slot, its children inside its cost.
 Throughput counts cost, not items, because slate's items differ in size by orders of magnitude.
 
 - **A week's closes** are the recorded cost of each issue in the lane completed that week, from its
-  own worklogs. An initiative's own worklogs, its shape, design, preflight and retro, count in
-  neither rate. Its estimate covers them.
-- **A week's arrivals** are the cost of each issue filed into the lane that week: what it spent
-  where it completed, its spend and its cost left where it is open, and nothing where it was
-  canceled.
-- **A slot's cost left** is its score's cost, as `services/record_scores.py` derives it. An
-  initiative's is the larger of its issues' cost left and its estimate left, because an
-  initiative holds few issues until its design files them. One filed before slate estimated
-  draws its estimate at read time from the completed initiatives nearest it.
+  own worklogs. An initiative's own worklogs, its shape, design, preflight and retro, close in the
+  week each ends. Its estimate covers them, so its cost left shrinks as they are spent.
+- **A week's arrivals** are the cost of the work new to the lane that week. In the free lane that is
+  each root issue filed, whose spend and estimate cover its tree. In the initiative lane it is each
+  initiative created, at the cost it closed and its cost left. An issue filed into an
+  initiative already in the lane is inside that slot's cost, so it arrives as nothing. A canceled
+  root arrives as nothing too.
+- **A slot's cost left** is its score's cost, as `services/record_scores.py` derives it, for an
+  issue. An initiative's is the larger of its issues' cost left and its estimate left. The score
+  prices it by its roots alone, which orders it well but prices it low until its design files its
+  issues. One with no estimate draws one at read time, as `services/estimates.py` would write it.
 
 The forecast reads only whole weeks before this one, and only those since the lane first closed
 work with a recorded cost. Each run draws one of those weeks at random for each week ahead, and
@@ -25,6 +27,8 @@ placed when it arrived. A slot finishes in the first week whose burn reaches wha
 slot ahead of it have left. Its p50 and p85 are the weeks by which half and 85 in 100 runs finish
 it. Each run's best burn so far rises week by week, so the share of runs finishing a slot by week
 `t` is the share whose best burn by `t` reaches it. One pass over the runs then answers every slot.
+Where a slot has no cost to price, it and every slot behind it get no date, and those ahead keep
+theirs.
 """
 
 from __future__ import annotations
@@ -52,19 +56,18 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
-from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.schemas.forecasts import ForecastGrouping
 from slate.schemas.forecasts import Lane
 from slate.schemas.forecasts import SlotCostBasis
+from slate.schemas.forecasts import Undated
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import weighted_cost
-from slate.services.estimates import History
-from slate.services.estimates import deciles
+from slate.services.estimates import draft_estimate
 from slate.services.estimates import likenesses
-from slate.services.estimates import reference_class
+from slate.services.estimates import read_history
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.record_reach import reach_pairs
@@ -126,7 +129,7 @@ def own_amounts(session: Session, numbers: Collection[int], kinds: Collection[st
 
 @dataclass(frozen=True)
 class IssueMoment:
-    """An issue filed or closed inside the window, with its lane and the initiative it is in."""
+    """An issue filed or closed inside the window, with its lane, the initiative it is in, and whether it heads its tree."""
 
     number: int
     lane: Lane
@@ -134,6 +137,7 @@ class IssueMoment:
     status: str
     created_ts: dt.datetime
     closed_ts: dt.datetime | None
+    root: bool
 
 
 def issues_moving(session: Session, since: dt.datetime) -> list[IssueMoment]:
@@ -144,6 +148,7 @@ def issues_moving(session: Session, since: dt.datetime) -> list[IssueMoment]:
             models.Issue.status,
             models.Issue.created_ts,
             models.Issue.closed_ts,
+            models.Issue.parent_id,
             models.Initiative.number.label('initiative'),
             models.Initiative.status.label('initiative_status'),
         )
@@ -152,11 +157,77 @@ def issues_moving(session: Session, since: dt.datetime) -> list[IssueMoment]:
     )
     return [
         IssueMoment(
-            row.number, 'free' if row.initiative is None else 'initiative', row.initiative, row.status, row.created_ts, row.closed_ts
+            row.number,
+            'free' if row.initiative is None else 'initiative',
+            row.initiative,
+            row.status,
+            row.created_ts,
+            row.closed_ts,
+            row.parent_id is None,
         )
         for row in rows
         if row.initiative_status != 'someday'
     ]
+
+
+@dataclass(frozen=True)
+class InitiativeMoment:
+    number: int
+    status: str
+    created_ts: dt.datetime
+
+
+def initiatives_created(session: Session, since: dt.datetime) -> list[InitiativeMoment]:
+    """Every initiative created since `since`, outside someday, each the initiative lane's arrival."""
+    rows = session.execute(
+        select(models.Initiative.number, models.Initiative.status, models.Initiative.created_ts).where(
+            models.Initiative.created_ts >= since, models.Initiative.status != 'someday'
+        )
+    )
+    return [InitiativeMoment(row.number, row.status, row.created_ts) for row in rows]
+
+
+@dataclass(frozen=True)
+class Closing:
+    """Work a lane closed: a completed issue at its own cost, or an initiative's own worklog once it ended."""
+
+    lane: Lane
+    initiative: int | None
+    closed_ts: dt.datetime
+    cost: float
+
+
+def closings(moving: Sequence[IssueMoment], steps: Sequence[Closing], cost: Mapping[int, float]) -> list[Closing]:
+    """Every completed issue in the window, then every initiative's own worklog that ended in it."""
+    completed = [
+        Closing(issue.lane, issue.initiative, issue.closed_ts, cost.get(issue.number, 0.0))
+        for issue in moving
+        if issue.status == 'completed' and issue.closed_ts is not None
+    ]
+    return completed + list(steps)
+
+
+def initiative_steps_ended(session: Session, since: dt.datetime, kinds: Mapping[str, float]) -> list[Closing]:
+    """Each worklog on an initiative's own record that ended since `since`, outside someday, at its weighted cost.
+
+    Those are its shape, design, preflight and retro. Its estimate covers them, so the lane closes each one as it closes an issue.
+    """
+    if not kinds:
+        return []
+    declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
+    rows = session.execute(
+        select(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.Initiative, models.Initiative.number == models.Worklog.record_number)
+        .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
+        .join(models.CostMoment, models.CostMoment.span_id == models.WorklogSpan.id)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.Worklog.ended_ts >= since, models.Initiative.status != 'someday', models.CostAmount.kind == any_(declared))
+        .group_by(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.CostAmount.kind)
+    )
+    worklogs: dict[int, tuple[int, dt.datetime, dict[str, float]]] = {}
+    for row in rows:
+        worklogs.setdefault(row.id, (row.record_number, row.ended_ts, {}))[2][row.kind] = float(row.amount)
+    return [Closing('initiative', initiative, ended, weighted_cost(amounts, kinds)) for initiative, ended, amounts in worklogs.values()]
 
 
 # --- the slots, in the order
@@ -174,11 +245,11 @@ class Slot:
 
 
 def drawn_stand_ins(session: Session, scores: Scores) -> dict[int, StandIn]:
-    """An estimate for each active initiative with none of its own, drawn at read time from the completed initiatives nearest it.
+    """An estimate for each active initiative with none of its own, drafted at read time as `write_estimates` would write it.
 
     An initiative filed before slate estimated has no estimate, and the score's stand-in for it is
-    a median of open records, mostly issues. The draw is the estimate's own reference class, and
-    it is never stored.
+    a median of open records, mostly issues. The draft is never added to the session. One with too
+    few completed initiatives like it draws none.
     """
     inputs = scores.inputs
     unestimated = [
@@ -188,16 +259,10 @@ def drawn_stand_ins(session: Session, scores: Scores) -> dict[int, StandIn]:
     ]
     if not unestimated:
         return {}
-    completed = list(session.scalars(select(models.Initiative.number).where(models.Initiative.status == 'completed')))
-    likes = likenesses(session, [*unestimated, *completed])
-    history = History(inputs.weights, [likes[number] for number in completed if inputs.spent.get(number, 0.0) > 0], {})
-    drawn = {}
-    for number in unestimated:
-        like = reference_class(history, likes[number])
-        if len(like) >= TOO_LITTLE_HISTORY:
-            _, p50, p90 = deciles([inputs.spent[record.number] for record in like])
-            drawn[number] = StandIn(p50, p90, 'estimate')
-    return drawn
+    history = read_history(session, inputs.weights)
+    targets = likenesses(session, unestimated)
+    drafted = {number: estimate_stand_in(draft_estimate(history, targets[number], first=False), inputs.weights) for number in unestimated}
+    return {number: stand_in for number, stand_in in drafted.items() if stand_in is not None}
 
 
 def initiative_cost_left(scores: Scores, record: OpenRecord, drawn: Mapping[int, StandIn]) -> tuple[float, SlotCostBasis]:
@@ -297,22 +362,44 @@ class LaneFlow:
     weeks_of_closes: int
 
 
+def root_arrival(scores: Scores, issue: IssueMoment, cost: Mapping[int, float]) -> float:
+    """What a root issue filed into the free lane brings: its tree's spend where it completed, that and its cost left where open."""
+    if issue.status == 'completed':
+        return scores.inputs.spent.get(issue.number, cost.get(issue.number, 0.0))
+    if issue.status in CLOSED_ISSUE_STATUSES:
+        return 0.0
+    return expected_total(scores, issue.number)
+
+
 def lane_flow(
-    moving: Sequence[IssueMoment], lane: Lane, starts: Sequence[dt.datetime], cost: Mapping[int, float], scores: Scores
+    lane: Lane,
+    moving: Sequence[IssueMoment],
+    closed_work: Sequence[Closing],
+    created: Sequence[InitiativeMoment],
+    starts: Sequence[dt.datetime],
+    cost: Mapping[int, float],
+    left: Mapping[int, float],
+    scores: Scores,
 ) -> LaneFlow:
+    """Each whole week's cost closed in the lane and cost new to it, from the first week it closed any."""
     count = len(starts) - 1
     closed = [0.0] * count
     arrived = [0.0] * count
-    for issue in moving:
-        if issue.lane != lane:
+    done: dict[int, float] = defaultdict(float)
+    for work in closed_work:
+        if work.lane != lane:
             continue
-        if issue.status == 'completed' and issue.closed_ts is not None and (week := week_of(issue.closed_ts, starts)) is not None:
-            closed[week] += cost.get(issue.number, 0.0)
-        if (week := week_of(issue.created_ts, starts)) is not None:
-            if issue.status == 'completed':
-                arrived[week] += cost.get(issue.number, 0.0)
-            elif issue.status not in CLOSED_ISSUE_STATUSES:
-                arrived[week] += expected_total(scores, issue.number)
+        if work.initiative is not None:
+            done[work.initiative] += work.cost
+        if (week := week_of(work.closed_ts, starts)) is not None:
+            closed[week] += work.cost
+    for issue in moving:
+        if issue.lane == lane == 'free' and issue.root and (week := week_of(issue.created_ts, starts)) is not None:
+            arrived[week] += root_arrival(scores, issue, cost)
+    if lane == 'initiative':
+        for initiative in created:
+            if (week := week_of(initiative.created_ts, starts)) is not None:
+                arrived[week] += done.get(initiative.number, 0.0) + left.get(initiative.number, 0.0)
     first = next((week for week, amount in enumerate(closed) if amount > 0), count)
     weeks = [
         schemas.WeekOfFlow(week_start=start.date(), closed=closed[week], arrived=arrived[week])
@@ -327,23 +414,28 @@ def lane_forecast(lane: Lane, flow: LaneFlow, slots: Sequence[Slot], today: dt.d
     arrivals = [week.arrived for week in flow.weeks]
     closed_per_week = statistics.fmean(closes) if closes else None
     arriving_per_week = statistics.fmean(arrivals) if arrivals else None
-    no_finish = False
+    lane_undated: Undated | None = None
     note: str | None = None
     if flow.weeks_of_closes < TOO_FEW_WEEKS:
-        note = f'too little history: {flow.weeks_of_closes} weeks of closes'
-    elif any(slot.basis == 'no_estimate' for slot in slots):
-        note = 'too little history: no open record has an estimate to price its cost left'
+        lane_undated, note = 'too_little_history', f'too little history: {flow.weeks_of_closes} weeks of closes'
     elif closed_per_week is not None and arriving_per_week is not None and arriving_per_week >= closed_per_week:
-        no_finish = True
+        lane_undated = 'no_finish'
         note = f'no finish while arrivals outrun closes: {compact(arriving_per_week)} arriving a week, {compact(closed_per_week)} closed'
-    by_week = best_burns(closes, arrivals, runs, horizon, SEED) if note is None and slots else None
+    by_week = best_burns(closes, arrivals, runs, horizon, SEED) if lane_undated is None and slots else None
     forecasts = []
     ahead = 0.0
+    unpriced: int | None = None
     for position, slot in enumerate(slots, start=1):
+        if unpriced is None and slot.basis == 'no_estimate':
+            unpriced = slot.number
         p50 = p85 = None
-        if by_week is not None:
+        undated: Undated | None = lane_undated
+        if by_week is not None and unpriced is not None:
+            undated = 'unpriced_ahead'
+        elif by_week is not None:
             p50 = weeks_to_finish(by_week, ahead + slot.cost_left, P50)
             p85 = weeks_to_finish(by_week, ahead + slot.cost_left, P85)
+            undated = 'beyond_horizon' if p85 is None else None
         forecasts.append(
             schemas.SlotForecast(
                 position=position,
@@ -357,18 +449,21 @@ def lane_forecast(lane: Lane, flow: LaneFlow, slots: Sequence[Slot], today: dt.d
                 p85_weeks=p85,
                 p50_date=None if p50 is None else today + dt.timedelta(weeks=p50),
                 p85_date=None if p85 is None else today + dt.timedelta(weeks=p85),
+                undated=undated,
                 initiative=slot.initiative,
                 pursuits=slot.pursuits,
             )
         )
         ahead += slot.cost_left
+    if unpriced is not None and note is None:
+        note = f'no cost to price #{unpriced}, so it and each slot behind it have no date'
     return schemas.LaneForecast(
         lane=lane,
         weeks_of_closes=flow.weeks_of_closes,
-        too_little_history=note is not None and not no_finish,
+        too_little_history=lane_undated == 'too_little_history',
         closed_per_week=None if flow.weeks_of_closes < TOO_FEW_WEEKS else closed_per_week,
         arriving_per_week=None if flow.weeks_of_closes < TOO_FEW_WEEKS else arriving_per_week,
-        no_finish=no_finish,
+        no_finish=lane_undated == 'no_finish',
         note=note,
         weeks=flow.weeks,
         slots=forecasts,
@@ -381,6 +476,12 @@ def lane_forecast(lane: Lane, flow: LaneFlow, slots: Sequence[Slot], today: dt.d
 def last_date(slots: Sequence[schemas.SlotForecast], field: str) -> dt.date | None:
     dates = [getattr(slot, field) for slot in slots]
     return None if not dates or any(date is None for date in dates) else max(dates)
+
+
+def group_undated(held: Sequence[schemas.SlotForecast]) -> Undated | None:
+    """Why a group's last date is missing: an undated slot's reason, the horizon only where no other reason holds."""
+    reasons = [slot.undated for slot in held if slot.undated is not None]
+    return next((reason for reason in reasons if reason != 'beyond_horizon'), reasons[0] if reasons else None)
 
 
 def days_to_complete(session: Session, initiatives: Collection[int]) -> dict[int, float]:
@@ -408,9 +509,8 @@ def days_to_complete(session: Session, initiatives: Collection[int]) -> dict[int
 def initiative_groups(
     session: Session,
     lanes: Sequence[schemas.LaneForecast],
-    moving: Sequence[IssueMoment],
+    closed_work: Sequence[Closing],
     starts: Sequence[dt.datetime],
-    cost: Mapping[int, float],
 ) -> list[schemas.ForecastGroup]:
     """Each initiative with a slot or closing work in the window, then the slots in no initiative."""
     slots_of: dict[int | None, list[schemas.SlotForecast]] = defaultdict(list)
@@ -418,10 +518,9 @@ def initiative_groups(
         for slot in lane.slots:
             slots_of[slot.initiative].append(slot)
     closed_in: dict[int, list[float]] = defaultdict(lambda: [0.0] * (len(starts) - 1))
-    for issue in moving:
-        week = week_of(issue.closed_ts, starts) if issue.closed_ts is not None else None
-        if issue.initiative is not None and issue.status == 'completed' and week is not None:
-            closed_in[issue.initiative][week] += cost.get(issue.number, 0.0)
+    for work in closed_work:
+        if work.initiative is not None and (week := week_of(work.closed_ts, starts)) is not None:
+            closed_in[work.initiative][week] += work.cost
     numbers = sorted(set(closed_in) | {number for number in slots_of if number is not None})
     initiatives = {
         row.number: row
@@ -444,6 +543,7 @@ def initiative_groups(
                 slots=[slot.number for slot in held],
                 p50_date=last_date(held, 'p50_date'),
                 p85_date=last_date(held, 'p85_date'),
+                undated=group_undated(held),
                 closed_by_week=[schemas.WeekClosed(week_start=start.date(), closed=weekly[week]) for week, start in enumerate(starts[:-1])],
                 closed_per_week=statistics.fmean(weekly),
                 days_to_complete=days.get(number),
@@ -462,6 +562,7 @@ def none_group(held: Sequence[schemas.SlotForecast]) -> schemas.ForecastGroup:
         slots=[slot.number for slot in held],
         p50_date=last_date(held, 'p50_date'),
         p85_date=last_date(held, 'p85_date'),
+        undated=group_undated(held),
         closed_by_week=None,
         closed_per_week=None,
         days_to_complete=None,
@@ -492,6 +593,7 @@ def pursuit_groups(session: Session, lanes: Sequence[schemas.LaneForecast]) -> l
             slots=[slot.number for slot in held],
             p50_date=last_date(held, 'p50_date'),
             p85_date=last_date(held, 'p85_date'),
+            undated=group_undated(held),
             closed_by_week=None,
             closed_per_week=None,
             days_to_complete=None,
@@ -527,15 +629,19 @@ def forecast(
         number: weighted_cost(amounts, kinds)
         for number, amounts in own_amounts(session, [issue.number for issue in moving if issue.status == 'completed'], kinds).items()
     }
+    initiative_lane = 'initiative' in lanes or by == 'initiative'
+    steps = initiative_steps_ended(session, starts[0], kinds) if initiative_lane else []
+    closed_work = closings(moving, steps, cost)
+    created = initiatives_created(session, starts[0]) if 'initiative' in lanes else []
+    slots = {lane: lane_slots(session, scores, readiness, lane) for lane in lanes}
+    left = {slot.number: slot.cost_left for slot in slots.get('initiative', [])}
     read = [
-        lane_forecast(
-            lane, lane_flow(moving, lane, starts, cost, scores), lane_slots(session, scores, readiness, lane), today, runs, horizon
-        )
+        lane_forecast(lane, lane_flow(lane, moving, closed_work, created, starts, cost, left, scores), slots[lane], today, runs, horizon)
         for lane in lanes
     ]
     groups: list[schemas.ForecastGroup] = []
     if by == 'initiative':
-        groups = initiative_groups(session, read, moving, starts, cost)
+        groups = initiative_groups(session, read, closed_work, starts)
     elif by == 'pursuit':
         groups = pursuit_groups(session, read)
     return schemas.Forecast(

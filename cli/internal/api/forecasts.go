@@ -53,6 +53,7 @@ type SlotForecast struct {
 	P85Weeks   *int    `json:"p85_weeks"`
 	P50Date    *string `json:"p50_date"`
 	P85Date    *string `json:"p85_date"`
+	Undated    *string `json:"undated"`
 	Initiative *int    `json:"initiative"`
 	Pursuits   []int   `json:"pursuits"`
 }
@@ -66,6 +67,7 @@ type ForecastGroup struct {
 	Slots          []int        `json:"slots"`
 	P50Date        *string      `json:"p50_date"`
 	P85Date        *string      `json:"p85_date"`
+	Undated        *string      `json:"undated"`
 	ClosedByWeek   []WeekClosed `json:"closed_by_week"`
 	ClosedPerWeek  *float64     `json:"closed_per_week"`
 	DaysToComplete *float64     `json:"days_to_complete"`
@@ -76,6 +78,12 @@ type WeekClosed struct {
 	WeekStart string  `json:"week_start"`
 	Closed    float64 `json:"closed"`
 }
+
+// ForecastLanes is what --lane accepts, and ForecastGroupings what --by accepts.
+var (
+	ForecastLanes     = []string{"initiative", "free"}
+	ForecastGroupings = []string{"initiative", "pursuit"}
+)
 
 // ForecastFilter narrows the forecast to one lane and groups its slots. An
 // empty field is left off the query.

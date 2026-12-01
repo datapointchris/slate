@@ -51,8 +51,16 @@
       "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.",
       "properties": {
         "statement": {
-          "title": "Statement",
-          "type": "string"
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null where the deployment names no rule",
+          "title": "Statement"
         }
       },
       "required": [
