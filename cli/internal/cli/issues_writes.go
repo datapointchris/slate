@@ -203,6 +203,8 @@ func newIssuesCreateCommand() *cobra.Command {
 		refs           []string
 		deferredUntil  string
 		autofix        bool
+		pinFor         string
+		pinVia         string
 	)
 	cmd := &cobra.Command{
 		Use:   "create --title <title> [flags]",
@@ -239,18 +241,31 @@ func newIssuesCreateCommand() *cobra.Command {
 			"--ref names a key or URL that the issue came from, such as an inbox row's\n" +
 			"capture/<id>, and `issues list --ref` finds it by its prefix.\n" +
 			"\n" +
-			"--parent, --discovered-from, --depends-on, --path, --ref, --deferred-until and\n" +
-			"--autofix are never asked for. A new issue that depends on its own parent is\n" +
-			"refused, since neither could ever start.",
+			"--pin-for and --pin-via file the issue pinned ahead of every score, for a\n" +
+			"person who already chose it first. --pin-for names that person, and --pin-via\n" +
+			"the ref that carried their choice, such as a capture/<id> they marked now.\n" +
+			"Only a service holding slate.pins.carry sends them. A person pins with\n" +
+			"`issues pin`, which signs the pin as them.\n" +
+			"\n" +
+			"The prompt asks only for the title, type, priority, repo, initiative, labels,\n" +
+			"tags, description and acceptance. Every other flag is given on the command\n" +
+			"line. A new issue that depends on its own parent is refused, since neither\n" +
+			"could ever start.",
 		Example: "  slate issues create\n" +
 			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp\n" +
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
-			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
+			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
+			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
 		Args:        cobra.NoArgs,
-		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan),
+		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
+			if strings.TrimSpace(pinFor) != "" {
+				narrowGrant(cmd, scopeRecordsRead, scopePinsCarry)
+			} else {
+				narrowGrant(cmd, scopeRecordsRead, scopeRecordsPlan)
+			}
 			if f.Changed("status") && !slices.Contains(createStatuses, issueStatus) {
 				return goclikit.UsageError(fmt.Errorf("--status %q: a new issue starts %s", issueStatus, strings.Join(createStatuses, " or ")))
 			}
@@ -260,6 +275,9 @@ func newIssuesCreateCommand() *cobra.Command {
 				}
 			}
 			if err := refuseBlankRef(refs); err != nil {
+				return err
+			}
+			if err := refuseHalfAPin(pinFor, pinVia); err != nil {
 				return err
 			}
 			answers := flagAnswers(cmd, "title", "type", "priority", "repo", "initiative", "label", "tag", "description", "acceptance")
@@ -324,6 +342,9 @@ func newIssuesCreateCommand() *cobra.Command {
 			if f.Changed("autofix") {
 				in.Autofix = &autofix
 			}
+			if strings.TrimSpace(pinFor) != "" {
+				in.PinFor, in.PinVia = &pinFor, &pinVia
+			}
 
 			written, err := client.CreateIssue(cmd.Context(), in, issueZone())
 			if err != nil {
@@ -365,8 +386,18 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringArrayVar(&refs, "ref", nil, refSetHelp)
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
+	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, under slate.pins.carry alone (needs --pin-via)")
+	f.StringVar(&pinVia, "pin-via", "", "Ref that carried the person's pin, such as capture/<id> (needs --pin-for)")
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
+}
+
+// refuseHalfAPin refuses a pin missing its person or the ref that carried it.
+func refuseHalfAPin(pinFor, pinVia string) error {
+	if (strings.TrimSpace(pinFor) == "") != (strings.TrimSpace(pinVia) == "") {
+		return goclikit.UsageError(errors.New("--pin-for and --pin-via go together: the person whose pin it is, and the ref that carried it"))
+	}
+	return nil
 }
 
 // sessionIssue is the issue the session's live worklog is on, as a reference

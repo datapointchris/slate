@@ -76,10 +76,12 @@ class Record(Base):
     # way a row is inserted lands at the end.
     rank: Mapped[float] = mapped_column(Double, nullable=False, server_default=FetchedValue())
     # A person's pin, which sorts the record ahead of every score until it is unpinned or closed.
-    # `pinned_session` is the agent session that pinned it, where one did.
+    # `pinned_session` is the agent session that pinned it, where one did. `pinned_via` is the ref of
+    # what carried the person's pin into a service's filing, such as a capture they marked now.
     pinned_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pinned_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     pinned_session: Mapped[str | None] = mapped_column(Text, ForeignKey('agent_sessions.id'), nullable=True)
+    pinned_via: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Someone asking that the record be checked next, ahead of its interval. The next check clears it.
     check_requested_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     check_requested_by: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -153,6 +155,10 @@ class NumberedRecord:
     @declared_attr
     def pinned_session(cls: type[NumberedRecord]) -> Mapped[str | None]:
         return column_property(select(Record.pinned_session).where(Record.number == cls.number).scalar_subquery())
+
+    @declared_attr
+    def pinned_via(cls: type[NumberedRecord]) -> Mapped[str | None]:
+        return column_property(select(Record.pinned_via).where(Record.number == cls.number).scalar_subquery())
 
     @declared_attr
     def flow_id(cls: type[NumberedRecord]) -> Mapped[str | None]:

@@ -38,6 +38,9 @@ const (
 	scopeWeightsWrite = "slate.weights.write"
 	// scopeRecordsJudge judges what a record is worth per week, as an upkeep pass may.
 	scopeRecordsJudge = "slate.records.judge"
+	// scopePinsCarry files an issue pinned for the person who chose it first,
+	// as a job filing a capture that its person marked now may.
+	scopePinsCarry = "slate.pins.carry"
 	// scopeWorklogsObserve joins a session to a worklog another client opened.
 	// No command declares it. A job holding it reaches `worklogs join` on a
 	// token its token_command hands, which asks no grant.
@@ -49,7 +52,7 @@ var serviceScopes = []string{
 	scopeRecordsRead, scopeRecordsPlan, scopeClaimsHold, scopeIssuesClose,
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
 	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
-	scopeWeightsWrite, scopeRecordsJudge,
+	scopeWeightsWrite, scopeRecordsJudge, scopePinsCarry,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value

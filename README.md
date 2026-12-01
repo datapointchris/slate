@@ -190,8 +190,9 @@ reaches only the routes its scopes list:
 | `slate.checks.request` | marking an issue or initiative to be checked next, and withdrawing the mark |
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
-| `slate.records.plan` | filing an incoming issue, setting an issue's priority, initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
+| `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's priority, initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
 | `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
+| `slate.pins.carry` | filing an incoming issue pinned for the person who chose it first, naming that person and the ref that carried their choice, such as a capture marked now. It pins nothing else |
 | `slate.ideas.write` | filing an idea with its refs |
 | `slate.refs.write` | linking refs to an existing issue, initiative or idea, under the service's own client id |
 | `slate.worklogs.write` | starting and linking a worklog under the service's own client id, and joining, editing and finishing one it opened |
@@ -221,7 +222,8 @@ decide which of those its request needs, a run asks only for that one:
 its only change, and `slate.records.plan` otherwise. `slate ideas create` adds
 `slate.records.read` only when a `--pursuit` names a pursuit by name, which it
 reads for the number. An edit of an issue, initiative or idea
-adds `slate.records.judge` when it carries `--benefit-per-week`. A command no scope reaches, such
+adds `slate.records.judge` when it carries `--benefit-per-week`. `slate issues create` asks for
+`slate.pins.carry` in place of `slate.records.plan` when it carries `--pin-for`. A command no scope reaches, such
 as `slate labels list`, says so there, and refuses a service before asking.
 `slate auth status` asks a grant for each scope in the table alone. Its text
 lists the scopes that the client holds. `--json` gives each scope's `grant`:
