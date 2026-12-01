@@ -8,6 +8,8 @@ from slate.models.document import Document
 from slate.models.document import DocumentKind
 from slate.models.document import DocumentVersion
 from slate.models.document_redirect import DocumentRedirect
+from slate.models.estimate import RecordEstimate
+from slate.models.estimate import RecordEstimateKind
 from slate.models.feed_epoch import FeedEpoch
 from slate.models.focus import Focus
 from slate.models.focus import FocusShare
@@ -39,6 +41,7 @@ from slate.models.tag import RecordTag
 from slate.models.tag import Tag
 from slate.models.upkeep_pass import UpkeepFinding
 from slate.models.upkeep_pass import UpkeepPass
+from slate.models.weights import AppliedWeights
 from slate.models.worklog import Worklog
 from slate.models.worklog import WorklogLink
 from slate.models.worklog import WorklogLinkKind
@@ -55,6 +58,7 @@ KIND_MODELS: dict[Kind, type[Idea] | type[Initiative] | type[Issue] | type[Pursu
 __all__ = [
     'KIND_MODELS',
     'AgentSession',
+    'AppliedWeights',
     'AuditTrailTable',
     'CheckVerdict',
     'Claim',
@@ -86,6 +90,8 @@ __all__ = [
     'Record',
     'RecordChange',
     'RecordCheck',
+    'RecordEstimate',
+    'RecordEstimateKind',
     'RecordKind',
     'RecordPursuit',
     'RecordRedirect',

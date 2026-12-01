@@ -49,6 +49,9 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Collection
+from collections.abc import Iterable
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
@@ -185,6 +188,25 @@ class IssueReadiness:
         return self.slot_key_by_number.get(number) or slot_key(urgency(priority), rank, number)
 
 
+def issue_waiters(
+    parent_of: Mapping[UUID, UUID | None], edges: Iterable[tuple[UUID, UUID]], unclosed: Collection[UUID]
+) -> dict[UUID, list[UUID]]:
+    """Each unclosed issue's unclosed waiters: each issue that depends on it, then its parent.
+
+    A parent waits on its children, because it is done only once they are. A waiter raises what it
+    waits on: `measure_readiness` raises a queue place along these edges, and `record_scores` a score.
+    """
+    waiters: dict[UUID, list[UUID]] = defaultdict(list)
+    for issue_id, depends_on_id in edges:
+        if issue_id in unclosed and depends_on_id in unclosed:
+            waiters[depends_on_id].append(issue_id)
+    for issue_id in unclosed:
+        parent_id = parent_of.get(issue_id)
+        if parent_id is not None and parent_id in unclosed:
+            waiters[issue_id].append(parent_id)
+    return dict(waiters)
+
+
 def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> IssueReadiness:
     """Read every issue's light columns once and derive the readiness of all of them.
 
@@ -279,6 +301,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     raised_by: dict[UUID, int] = {}
     raised_as: dict[UUID, PlacedBy] = {}
     walking: set[UUID] = set()
+    waiting_on = issue_waiters({issue_id: row.parent_id for issue_id, row in rows.items()}, [edge[:2] for edge in edges], unclosed)
 
     def place(issue_id: UUID) -> QueueKey | None:
         if issue_id in queue_key:
@@ -291,10 +314,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         walking.add(issue_id)
         row = rows[issue_id]
         best = home_key[issue_id]
-        waiters = [dependent_id for dependent_id in dependents.get(issue_id, []) if dependent_id in unclosed]
-        if row.parent_id in unclosed:
-            waiters.append(row.parent_id)
-        for waiter_id in waiters:
+        for waiter_id in waiting_on.get(issue_id, []):
             waiter = place(waiter_id)
             if waiter is not None and (ahead := just_ahead_of(waiter, row.rank, row.number)) < best:
                 best = ahead

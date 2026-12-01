@@ -127,6 +127,13 @@ from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_parts import RedirectedFrom
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RecordRefsLink
+from slate.schemas.record_scores import BenefitJudgment
+from slate.schemas.record_scores import BenefitWritten
+from slate.schemas.record_scores import Estimate
+from slate.schemas.record_scores import KindEstimate
+from slate.schemas.record_scores import RecordEstimates
+from slate.schemas.record_scores import RecordScore
+from slate.schemas.record_scores import ScoreFactor
 from slate.schemas.repo_board import BoardRepo
 from slate.schemas.repo_board import ReadyIssue
 from slate.schemas.repo_board import RepoBoard
@@ -141,7 +148,9 @@ from slate.schemas.tokens import TokensByKind
 from slate.schemas.upkeep import ChangedRecord
 from slate.schemas.upkeep import HeldField
 from slate.schemas.upkeep import HeldRecord
+from slate.schemas.upkeep import PlacedSlot
 from slate.schemas.upkeep import UndoneField
+from slate.schemas.upkeep import UnscoredSlot
 from slate.schemas.upkeep import UpkeepBrief
 from slate.schemas.upkeep import UpkeepFinding
 from slate.schemas.upkeep import UpkeepFindingsLeft
@@ -154,10 +163,17 @@ from slate.schemas.upkeep import UpkeepPassRenewed
 from slate.schemas.upkeep import UpkeepPassShown
 from slate.schemas.upkeep import UpkeepPassUndone
 from slate.schemas.upkeep import UpkeepPending
+from slate.schemas.upkeep import UpkeepRun
 from slate.schemas.upkeep import UpkeepSummary
 from slate.schemas.upkeep import UpkeepWrite
 from slate.schemas.vocabulary import PriorityName
 from slate.schemas.vocabulary import Vocabulary
+from slate.schemas.weights import CostDeclaration
+from slate.schemas.weights import ScoreWeights
+from slate.schemas.weights import Weights
+from slate.schemas.weights import WeightsFile
+from slate.schemas.weights import WeightsSet
+from slate.schemas.weights import WeightsWritten
 from slate.schemas.work_totals import ModelTokens
 from slate.schemas.work_totals import PreflightEstimate
 from slate.schemas.work_totals import StepTotals
@@ -360,4 +376,20 @@ __all__ = [
     'UpkeepWrite',
     'ChangesRead',
     'InitiativeFold',
+    'BenefitJudgment',
+    'BenefitWritten',
+    'Estimate',
+    'KindEstimate',
+    'RecordEstimates',
+    'RecordScore',
+    'ScoreFactor',
+    'CostDeclaration',
+    'ScoreWeights',
+    'Weights',
+    'WeightsFile',
+    'WeightsSet',
+    'WeightsWritten',
+    'PlacedSlot',
+    'UnscoredSlot',
+    'UpkeepRun',
 ]

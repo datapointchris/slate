@@ -82,9 +82,22 @@ type HeldRecord struct {
 	Through   *int      `json:"through"`
 }
 
+// UnscoredSlot is a slot with no benefit judged, for the agent to judge.
+// ListedBecause is changed where a change since the last pass touched it, and
+// asked where the runner asked for more with --unscored. Judged turns true
+// once a benefit is written.
+type UnscoredSlot struct {
+	Number        int     `json:"number"`
+	Kind          string  `json:"kind"`
+	Title         *string `json:"title"`
+	ListedBecause string  `json:"listed_because"`
+	Judged        bool    `json:"judged"`
+}
+
 // UpkeepBrief is what an agent reads to run a pass: the changes since the last
 // finished pass, the findings owed from before it, the ones found now in the
-// order of their kinds, and what a person or a claim holds.
+// order of their kinds, what a person or a claim holds, and each unscored slot
+// to judge a benefit for, per week in CostUnit.
 type UpkeepBrief struct {
 	UpkeepPass          UpkeepPass      `json:"upkeep_pass"`
 	ChangesRead         int             `json:"changes_read"`
@@ -93,17 +106,25 @@ type UpkeepBrief struct {
 	Findings            []UpkeepFinding `json:"findings"`
 	HeldByPerson        []HeldField     `json:"held_by_person"`
 	HeldByClaim         []HeldRecord    `json:"held_by_claim"`
+	Unscored            []UnscoredSlot  `json:"unscored"`
+	CostUnit            string          `json:"cost_unit"`
 	WatermarkAgeSeconds float64         `json:"watermark_age_seconds"`
 	MoreWaiting         int             `json:"more_waiting"`
 }
 
-// UpkeepPending is what a pass would act on now. Waiting is true when it has
-// something to do and no pass is open under a live lease.
+// UpkeepPending is what a pass would act on now. Waiting is true when an agent
+// has a brief to read and no pass is open under a live lease. Unscored and
+// Rescorings leave Waiting alone. Unscored counts the open slots with no
+// benefit judged in the cost unit in force. Rescorings counts the benefits
+// judged and weights files applied since the last pass, which a pass finished
+// with no agent places.
 type UpkeepPending struct {
 	Waiting             bool        `json:"waiting"`
 	Changes             int         `json:"changes"`
 	Filings             int         `json:"filings"`
 	Due                 int         `json:"due"`
+	Unscored            int         `json:"unscored"`
+	Rescorings          int         `json:"rescorings"`
 	DueReadTS           *time.Time  `json:"due_read_ts"`
 	DueEveryHours       float64     `json:"due_every_hours"`
 	OpenPass            *UpkeepPass `json:"open_pass"`
@@ -132,11 +153,21 @@ type UpkeepLine struct {
 	Text  string `json:"text"`
 }
 
-// UpkeepSummary is what a pass wrote and settled, and the command undoing it.
+// PlacedSlot is a record a finish placed at a new effective score. PlacedFrom
+// is nil where it had none, and PlacedAt where it lost its score.
+type PlacedSlot struct {
+	Number     int      `json:"number"`
+	PlacedFrom *float64 `json:"placed_from"`
+	PlacedAt   *float64 `json:"placed_at"`
+}
+
+// UpkeepSummary is what a pass wrote, placed and settled, and the command
+// undoing it. The undo leaves placements to the next finish.
 type UpkeepSummary struct {
 	UpkeepPass  UpkeepPass      `json:"upkeep_pass"`
 	ChangesRead int             `json:"changes_read"`
 	Writes      []UpkeepWrite   `json:"writes"`
+	Placed      []PlacedSlot    `json:"placed"`
 	Written     []UpkeepFinding `json:"written"`
 	Left        []UpkeepFinding `json:"left"`
 	Owed        []UpkeepFinding `json:"owed"`
@@ -207,10 +238,20 @@ func (c *Client) GetUpkeepPending(ctx context.Context, zone DayZone) (UpkeepPend
 	return pending, err
 }
 
-// OpenUpkeepPass opens the one pass and answers its brief.
-func (c *Client) OpenUpkeepPass(ctx context.Context, zone DayZone) (UpkeepPassOpened, error) {
+type upkeepRunInput struct {
+	Unscored int `json:"unscored"`
+}
+
+// OpenUpkeepPass opens the one pass and answers its brief. unscored asks the
+// brief for up to that many unscored slots past those a change touched, head
+// of today's order first. At 0 the request sends no body.
+func (c *Client) OpenUpkeepPass(ctx context.Context, zone DayZone, unscored int) (UpkeepPassOpened, error) {
+	var body any
+	if unscored > 0 {
+		body = upkeepRunInput{Unscored: unscored}
+	}
 	var opened UpkeepPassOpened
-	err := c.send(ctx, http.MethodPost, withQuery("/upkeep/passes", zoneQuery(zone)), nil, &opened)
+	err := c.send(ctx, http.MethodPost, withQuery("/upkeep/passes", zoneQuery(zone)), body, &opened)
 	return opened, err
 }
 

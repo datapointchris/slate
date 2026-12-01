@@ -90,11 +90,21 @@ class Record(Base):
     # initiative created under a number of its own, the idea whose `promoted` redirect leads here.
     promoted_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     promoted_by: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Worth per week in `benefit_unit`, the cost unit in force when it was judged. Null leaves the record
+    # unscored, and so does a unit other than the one in force. The route writes all three together.
+    # No check pairs them, because an undo writes each field back alone.
+    benefit_per_week: Mapped[float | None] = mapped_column(Double, nullable=True)
+    benefit_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    benefit_unit: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Only an upkeep finish writes these, once the effective score moves past the replace threshold.
+    placed_score: Mapped[float | None] = mapped_column(Double, nullable=True)
+    placed_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     # The pair each kind's table references, so the kind it declares is the kind recorded here.
     __table_args__ = (
         UniqueConstraint('number', 'kind', name='uq_records_number_kind'),
         Index('idx_records_rank', 'rank'),
+        CheckConstraint('benefit_per_week >= 0', name='record_benefit_is_not_negative'),
     )
     __mapper_args__ = {'eager_defaults': True}
 

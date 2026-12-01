@@ -144,6 +144,23 @@
   ],
   "held_by_person": [],
   "held_by_claim": [],
+  "unscored": [
+    {
+      "number": 1,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops",
+      "listed_because": "changed",
+      "judged": false
+    },
+    {
+      "number": 2,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops out",
+      "listed_because": "changed",
+      "judged": false
+    }
+  ],
+  "cost_unit": "units",
   "watermark_age_seconds": 0.0,
   "more_waiting": 0
 }

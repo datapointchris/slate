@@ -1,0 +1,14 @@
+# A deployment counting cost in input-token equivalents, as one whose coding agents report four token kinds does.
+cost:
+  unit: input-token-equivalents
+  basis: Anthropic's published API prices relative to uncached input, standing in for the plan's unpublished weights, as of 2026-11
+  kinds:
+    uncached_input: 1.0
+    cache_write: 1.25
+    cache_read: 0.1
+    output: 5.0
+score:
+  delay_cost_over_cost: 1.0
+  focus: 0.5
+  age: 0.1
+  replace_threshold: 1.0

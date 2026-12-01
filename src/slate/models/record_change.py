@@ -24,6 +24,8 @@ table's trigger to match. So a migration creating a table writes no trigger of i
 """
 
 import datetime as dt
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import structlog
@@ -142,6 +144,24 @@ def bind_writer_stamp(session: Session, stamp: str) -> None:
     session.info[STAMP] = stamp
     if session.in_transaction():
         set_writer_settings(session, session.connection())
+
+
+@contextmanager
+def writes_stamped(session: Session, stamp: str) -> Iterator[None]:
+    """Stamp only the writes flushed inside the block with `stamp`, then restore whatever stamped the session before."""
+    before = session.info.get(STAMP)
+    session.flush()
+    bind_writer_stamp(session, stamp)
+    try:
+        yield
+        session.flush()
+    finally:
+        if before is None:
+            session.info.pop(STAMP, None)
+        else:
+            session.info[STAMP] = before
+        if session.in_transaction():
+            set_writer_settings(session, session.connection())
 
 
 def set_writer_settings(session: Session, connection: Connection) -> None:

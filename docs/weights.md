@@ -1,0 +1,276 @@
+# Weights, estimates and scores
+
+slate scores each open slot by what having it done is worth per week, over
+what it has left to cost. That is Reinertsen's cost of delay divided by
+duration (CD3), as SAFe's WSJF uses it. Three parts feed a score:
+
+- **The weights in force**: the unit that every cost and benefit counts in,
+  each reported kind's weight into one cost, and each score factor's weight
+- **A cost estimate on each record**: p10, p50 and p90, drawn from completed
+  records like it
+- **A judged benefit**: an amount per week in the cost unit, with its reason
+
+The score sums weighted log2 factors, as Slurm's multifactor priority sums its
+factors. `slate show <n>` prints each factor with its weight, as `sprio` prints
+a job's. Each upkeep pass's `finish` writes the placed score of every slot
+that moved. [upkeep.md](upkeep.md) describes the pass.
+
+```text
+weights file ──PUT /weights──▶ applied_weights (one row per file, newest in force)
+                                   │ unit, kinds                │ score weights
+record created ──commit──▶ record_estimates ──p50, p90──▶ record_scores.score_of ◀── benefit_per_week
+                                                              │
+                                    upkeep finish ──place──▶ records.placed_score
+```
+
+## The newest weights row is in force over every earlier row
+
+A weights file is YAML or JSON. The API checks it against `WeightsFile` in
+`schemas/weights.py`, and a 422 names each field that it refused. `slate
+weights schema` prints `cli/internal/cli/weights.schema.json`, the JSON Schema
+generated from that model. `tests/api/test_cli_schemas.py` writes it, and
+writes `weights-show.schema.json` from `Weights`. The test fails while either
+committed file differs from its model. So the CLI publishes the schema that the
+API checks.
+
+```yaml
+cost:
+  unit: input-token-equivalents
+  basis: Published API prices relative to uncached input, as of 2026-11
+  kinds:
+    uncached_input: 1.0
+    cache_write: 1.25
+    cache_read: 0.1
+    output: 5.0
+score:
+  delay_cost_over_cost: 1.0
+  focus: 0.5
+  age: 0.1
+  replace_threshold: 1.0
+```
+
+- **`cost.unit`** names what every cost and benefit counts in.
+- **`cost.basis`** says why the weights are what they are, for whoever reads
+  them later. It is required.
+- **`cost.kinds`** weighs each reported kind into one cost, and holds at least
+  one. Each key is lowercase with underscores. Each weight is a finite number,
+  0 or more.
+- **`score`** holds each factor's weight and `replace_threshold`. Each may be
+  omitted, and the defaults are the values above.
+
+`slate weights set --file <path>` sends the file's bytes as they are, as
+`PUT /weights`. The row stores the sha256 of those UTF-8 bytes as `digest`, so
+it equals `sha256sum` of the file. To keep a deployment on its file, a job
+compares that digest with `slate weights show --json`. It applies the file
+only where the two differ.
+
+- **Each set writes a new row.** Every earlier row stays, and `slate weights
+  list` reads them, newest first.
+- **When the digest matches the row in force, the set writes nothing.** It
+  warns `weights_unchanged`, so a retried PUT writes no second row.
+- **Two sets at once take turns.** Each takes a transaction-scoped advisory
+  lock before it reads the row in force. So the second compares its digest
+  with the first one's row.
+- **When the file moves the unit, the set warns `cost_unit_changed`.** A move
+  away from the defaults' `units` warns too. Each judged benefit records the
+  unit in force when it was judged, and nothing converts it. A benefit in
+  another unit leaves its slot unscored until it is judged again.
+- **With no row applied, slate's defaults are in force**: unit `units`, one kind
+  `units` at weight 1, and the score weights above. `weights show` prints them
+  with `defaults: true`, `id: null` and `digest: null`.
+
+`slate weights show --json` prints the shape that `weights-show.schema.json`
+describes:
+
+```json
+{"id": 1, "defaults": false, "applied_ts": "2026-11-30T21:04:11Z", "applied_by": "maintainer",
+ "digest": "1062d398…75e6", "unit": "input-token-equivalents", "basis": "…",
+ "kinds": {"uncached_input": 1.0, "cache_write": 1.25, "cache_read": 0.1, "output": 5.0},
+ "score": {"delay_cost_over_cost": 1.0, "focus": 0.5, "age": 0.1, "replace_threshold": 1.0}}
+```
+
+The weights are rows rather than an environment variable. Each deployment
+applies them as data, as it sets a focus. Changing them needs no release.
+Each row's insert writes an audit row like any other write. Applying a file
+places no slot. `slate upkeep pending` counts the new row under `rescorings`.
+A runner then opens a pass and finishes it with no agent between. That
+`finish` places each slot that the file moved past the threshold.
+
+## Each estimate is the p10, p50 and p90 of the nearest completed records
+
+`services/estimates.py` writes the estimate. For each completed record, slate
+sums the amount of each declared kind spent in its worklogs. It adds the
+worklogs of every record that its work reaches. The amounts come from each
+message's tokens:
+
+| Declared kind | Reads |
+| --- | --- |
+| `uncached_input` | `message_tokens.uncached_input_tokens` |
+| `cache_write` | `message_tokens.cache_write_tokens` |
+| `cache_read` | `message_tokens.cache_read_tokens` |
+| `output` | `message_tokens.output_tokens` |
+| any other | nothing yet |
+
+The defaults declare one kind, `units`, and no column feeds it. So under the
+defaults, no completed record has a recorded cost. Every estimate then reads
+`too little history` until a file declaring token kinds is applied.
+
+The reference class is the completed records of the same kind. For an idea, it
+is the completed records promoted from one. Each candidate's distance from the
+record adds:
+
+- 1 for another type, and 1 for another repo
+- 0.5 where one is in an initiative and the other is not
+- 0.5 times the log2 of the ratio of their description lengths
+- 0.5 times the log2 of the ratio of the paths each names
+
+The closest stand behind the estimate, as many as `NEAREST` in
+`services/estimates.py` allows. The cost and each kind get deciles from
+`statistics.quantiles(n=10, method='inclusive')`, and the estimate keeps the
+first, fifth and ninth. With fewer records than `TOO_LITTLE_HISTORY` in
+`models/estimate.py`, it keeps their count and no percentiles. `slate show`
+then prints `too little history: <count> records like it`.
+
+- **The first estimate is written as the transaction creating the record
+  commits.** The writer is a `before_commit` listener. So every path that
+  creates a record gets one.
+- **A failed estimate costs only the estimate.** The listener writes it in a
+  savepoint and logs `records_estimate_failed`. The record's create still
+  commits, with no estimate, as a record from before estimates has none.
+- **The first estimate stays.** A promotion writes a later one beside it, for
+  the record's new kind. `slate show` prints the first, then the latest where
+  there are several.
+- **An estimate orders work, and is never a budget.** The score reads it, and
+  `GET /records/{number}` serves it for `slate show`.
+
+## Each score is three weighted log2 factors
+
+`services/record_scores.py` derives every score on read. Only `placed_score`
+is stored.
+
+| Factor | Value | Log2 of it reads |
+| --- | --- | --- |
+| `delay_cost_over_cost` | benefit per week ÷ cost left, floored at 2^-10 | 0 where it pays back in a week, −1 in two |
+| `focus` | the mean of `2^(-usage/share)` over the pursuits it reaches | 0 under no focus, −1 where it reaches no pursuit with a share |
+| `age` | 1 + weeks since it was created | 0 when new, 2 at three weeks |
+
+The score is `Σ weight × log2(value)`, with each weight from the weights in
+force. [focus.md](focus.md) says how usage and share are read.
+
+The cost left is the p50 less what the record spent, in the weights in force.
+It never falls below a tenth of the p90, at any spend. Where the estimate
+counted in other kinds, slate weighs it again from its kinds.
+
+### The decision table
+
+Each row is a case in `tests/services/test_record_scores.py`. Each score is
+finite.
+
+| Benefit | Estimate p50, p90 | Spent | Cost | Band | Cost basis |
+| --- | --- | --- | --- | --- | --- |
+| 2 | 2, 4 | 0 | 2 | week | `estimate` |
+| 1 | 4, 8 | 0 | 4 | month | `estimate` |
+| 1 | 13, 20 | 0 | 13 | quarter | `estimate` |
+| 1 | 14, 20 | 0 | 14 | longer | `estimate` |
+| 0 | 2, 4 | 0 | 2 | no_benefit | `estimate` |
+| 1 | none; open issues' median 3, 6 | 1 | 2 | month | `median_of_open` |
+| 1 | none; every open record's median 3, 6 | 1 | 2 | month | `median_of_all_open` |
+| 3 | none anywhere | 50 | 1 | week | `no_estimate` |
+| 1 | 10, 40 | 8 | 4 | month | `estimate` |
+| 1 | 10, 40 | 12 | 4 | month | `past_median` |
+| 1 | 0, 0 | 5 | 1e-9 | week | `past_median` |
+| none, or one in another unit | any | any | none | unscored | none |
+
+The bands are weeks to pay back, `cost ÷ benefit`:
+
+- **`week`**: 1 or fewer
+- **`month`**: 52/12 or fewer
+- **`quarter`**: 13 or fewer
+- **`longer`**: more than 13
+
+The edge cases:
+
+- **No benefit judged, or one judged in a unit other than the one in force**:
+  unscored. It has no score and sorts after every scored slot.
+- **Benefit 0**: the rate sits at its floor, 2^-10. It sorts below every
+  payback faster than 1024 weeks, and ties with a slower one.
+- **No estimate, while open records of its kind have one**: the median of their
+  p50s and the median of their p90s stand in.
+- **No estimate, while only open records of other kinds have one**: the
+  medians over every open record's estimate stand in. An idea draws only on
+  completed promoted ideas, so it often lands here.
+- **No estimate anywhere**: every slot costs 1. So benefit alone orders them,
+  on one scale.
+- **Spent past its p50**: the cost left is the tenth of its p90 that floors
+  every cost, and never below 1e-9. Its basis reads `past_median`. That keeps
+  the score of a record past its median finite.
+
+### Each active initiative is one slot, and each blocker takes what waits on it
+
+- **An active initiative is one slot.** Its cost is what its root issues have
+  left. A root is an open issue in it whose parent is not an open issue in the
+  same initiative. A root's spend covers its whole tree, so no child is counted
+  twice.
+- **An issue in an active initiative takes the initiative's score**, unless its
+  own is higher. It is not a slot of its own, so it is never listed as
+  unscored.
+- **A blocker takes the highest score among what waits on it, at any depth.**
+  What waits on an issue is each issue that depends on it, then its parent.
+  That is priority inheritance. `issue_waiters` in
+  `services/issue_readiness.py` gives those edges to the queue and the score
+  alike.
+
+The effective score is the higher of these. Its `inherited_from` names the
+record that the score came from. A closed record, and an issue in a someday
+initiative, have no score.
+
+## Upkeep places a slot again only when its score moves past `replace_threshold`
+
+An upkeep pass's `finish` writes `placed_score` and `placed_ts` on each slot
+whose effective score moved more than `replace_threshold` from where it was
+placed. It also places each slot that gains or loses a score. The threshold is
+in log2 units, so 1.0 places a slot again once its payback rate doubles or
+halves. That hysteresis keeps a small change in usage or age from moving the
+order on every pass.
+
+- The placement is stamped with the pass. In the summary, `placed` lists
+  each slot with `placed_from` and `placed_at`. One `placed` line counts them.
+- `undo` leaves placements alone, because the next finish would place the
+  slot again.
+- A placement or a judgment alone settles no finding, because it says nothing
+  about what the finding names.
+- `pending` counts each benefit judged outside a pass under `rescorings`, and
+  each applied weights row too. Neither sets `waiting`, because no agent has
+  anything to read in them.
+
+## Each benefit is judged on its own route, under `slate.records.judge`
+
+`PUT /records/{number}/benefit` takes `benefit_per_week` and `benefit_reason`.
+It records the cost unit in force beside them as `benefit_unit`, and `slate
+show` prints the benefit in that unit. The CLI sends it from the edits of an
+issue, an initiative and an idea:
+
+```bash
+slate issues edit 412 --benefit-per-week 2 --benefit-reason "Every sync after it starts clean"
+slate initiatives edit 398 --priority high --benefit-per-week 40000 --benefit-reason "…"
+slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule already covers it"
+```
+
+- **The two flags go together.** The benefit is 0 or more per week. The reason
+  cannot be empty. Each new judgment replaces the last.
+- **When an edit also changes other fields, the CLI writes them first**, then
+  the judgment.
+- **Every edit's `--json` prints the record under its kind's key.** With the
+  benefit flags, it adds the judgment's answer under `benefit`.
+- **A judgment alone asks a service grant for `slate.records.read` and
+  `slate.records.judge`.** It reads the record first, for the number the route
+  takes and the record that `--json` prints.
+- **`ideas edit` stays a person's verb for every other field.** No scope
+  reaches an idea's title or description.
+- **A fold carries the benefit and its unit only where the target has none**,
+  and warns `benefit_carried`.
+
+The scope's grant is its own, per the rule that a service scope covers one
+noun's writes. `slate.weights.write` reaches `PUT /weights` alone.
+`slate.records.read` reaches `GET /weights` and `GET /weights/history`. It also
+reaches each record's score and estimate on `GET /records/{number}`.

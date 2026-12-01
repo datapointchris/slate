@@ -515,6 +515,12 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 	if err := os.WriteFile(plan, []byte("# Plan\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	weightsFile := filepath.Join("testdata", "weights", "slate-weights.yaml")
+	judged := func(number int) string {
+		return fmt.Sprintf(`{"number":%d,"benefit_per_week":2,"benefit_reason":"r","side_effects":[],"warnings":[]}`, number)
+	}
+	const benefit = "--benefit-per-week=2"
+	const reason = "--benefit-reason=Every sync after it starts clean"
 	calls := []struct {
 		args []string
 		body string
@@ -602,6 +608,19 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "edit", "412", "--priority", "none", "--initiative", "Practical help guides"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
+		{
+			[]string{"issues", "edit", "412", benefit, reason},
+			openIssue,
+			map[string]string{"/api/v1/records/412/benefit": judged(412)},
+		},
+		{
+			[]string{"issues", "edit", "412", "--priority", "high", benefit, reason},
+			`{"issue":` + openIssue + `}`,
+			map[string]string{"/api/v1/records/412/benefit": judged(412)},
+		},
+		{[]string{"weights", "show", "--json"}, `{}`, nil},
+		{[]string{"weights", "list", "--json"}, `[]`, nil},
+		{[]string{"weights", "set", "--file", weightsFile}, `{"weights":{"id":1,"unit":"input-token-equivalents"}}`, nil},
 		{[]string{"tags", "list", "--json"}, `[]`, nil},
 		{[]string{"pursuits", "list", "--json"}, `[]`, nil},
 		{
@@ -660,6 +679,22 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{"initiative":{"number":398,"pursuits":[{"number":2950,"name":"Data Warehouse"}]}}`,
 			map[string]string{"/api/v1/pursuits/Data Warehouse": pursuit},
 		},
+		{
+			[]string{"initiatives", "edit", "Practical help guides", benefit, reason},
+			`{"number":398}`,
+			map[string]string{"/api/v1/records/398/benefit": judged(398)},
+		},
+		{
+			[]string{"initiatives", "edit", "398", "--priority", "high", benefit, reason},
+			`{"initiative":{"number":398}}`,
+			map[string]string{"/api/v1/records/398/benefit": judged(398)},
+		},
+		{
+			[]string{"ideas", "edit", "1860", benefit, reason},
+			`{"number":1860}`,
+			map[string]string{"/api/v1/records/1860/benefit": judged(1860)},
+		},
+		{[]string{"upkeep", "run", "--unscored", "5", "--json"}, `{"brief":{}}`, nil},
 		{[]string{"initiatives", "complete", "Practical help guides"}, `{}`, nil},
 		{[]string{"initiatives", "drop", "Practical help guides", "--reason", "Merged into the help initiative"}, `{}`, nil},
 		{[]string{"initiatives", "shelve", "Practical help guides"}, `{}`, nil},

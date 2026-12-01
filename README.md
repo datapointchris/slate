@@ -181,7 +181,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, the focus with each pursuit's standing against it, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
@@ -197,8 +197,11 @@ reaches only the routes its scopes list:
 | `slate.sessions.write` | reporting the tokens an agent session spent, which replaces that session's last report |
 | `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it |
 | `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
+| `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
+| `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |
 
-No scope deletes anything, and none edits, promotes or folds an idea. A service
+No scope deletes anything. None promotes or folds an idea, and none edits an
+idea's fields other than its benefit. A service
 files one with `slate.ideas.write`, and a planning job moves one in the queue.
 A `--ref` given while filing rides the scope that files the record.
 `src/slate/api/client_scopes.py` holds the exact routes.
@@ -215,7 +218,8 @@ decide which of those its request needs, a run asks only for that one:
 `slate issues edit` asks for `slate.records.recheck` when the description is
 its only change, and `slate.records.plan` otherwise. `slate ideas create` adds
 `slate.records.read` only when a `--pursuit` names a pursuit by name, which it
-reads for the number. A command no scope reaches, such
+reads for the number. An edit of an issue, initiative or idea
+adds `slate.records.judge` when it carries `--benefit-per-week`. A command no scope reaches, such
 as `slate labels list`, says so there, and refuses a service before asking.
 `slate auth status` asks a grant for each scope in the table alone. Its text
 lists the scopes that the client holds. `--json` gives each scope's `grant`:

@@ -64,8 +64,80 @@ func RedirectOf(from []RedirectedFrom, asked int) *RedirectedFrom {
 	return nil
 }
 
+// ScoreFactor is one factor of a score: its log2 value, the weight the weights
+// in force give it, and their product.
+type ScoreFactor struct {
+	Name     string  `json:"name"`
+	Value    float64 `json:"value"`
+	Weight   float64 `json:"weight"`
+	Weighted float64 `json:"weighted"`
+}
+
+// RecordScore is a record's score and how it was reached. Score is its own,
+// nil while no benefit is judged. EffectiveScore is where the order would place
+// it, and InheritedFrom names the record whose score it took where that is not
+// its own. Band is week, month, quarter, longer, no_benefit or unscored. Cost
+// and Spent are in Unit, and CostBasis names the edge case that set the cost.
+type RecordScore struct {
+	BenefitPerWeek *float64      `json:"benefit_per_week"`
+	BenefitReason  *string       `json:"benefit_reason"`
+	BenefitUnit    *string       `json:"benefit_unit"`
+	Unit           string        `json:"unit"`
+	Score          *float64      `json:"score"`
+	EffectiveScore *float64      `json:"effective_score"`
+	InheritedFrom  *int          `json:"inherited_from"`
+	Band           string        `json:"band"`
+	Rate           *float64      `json:"rate"`
+	Cost           *float64      `json:"cost"`
+	CostBasis      *string       `json:"cost_basis"`
+	Spent          float64       `json:"spent"`
+	Factors        []ScoreFactor `json:"factors"`
+	PlacedScore    *float64      `json:"placed_score"`
+	PlacedTS       *time.Time    `json:"placed_ts"`
+	Note           string        `json:"note"`
+}
+
+// KindEstimate is one declared kind's p10, p50 and p90, and how many of the
+// records like it spent any of it.
+type KindEstimate struct {
+	Kind          string  `json:"kind"`
+	P10           float64 `json:"p10"`
+	P50           float64 `json:"p50"`
+	P90           float64 `json:"p90"`
+	RecordsWithIt int     `json:"records_with_it"`
+}
+
+// Estimate is one estimate of a record's cost, drawn from the completed records
+// like it. Where the API found too few of them, TooLittleHistory is true,
+// every percentile is nil, and Kinds is empty.
+type Estimate struct {
+	ID               int            `json:"id"`
+	First            bool           `json:"first"`
+	EstimatedTS      time.Time      `json:"estimated_ts"`
+	RecordKind       string         `json:"record_kind"`
+	Unit             string         `json:"unit"`
+	WeightsID        *int           `json:"weights_id"`
+	RecordsLikeIt    int            `json:"records_like_it"`
+	LikeNumbers      []int          `json:"like_numbers"`
+	TooLittleHistory bool           `json:"too_little_history"`
+	CostP10          *float64       `json:"cost_p10"`
+	CostP50          *float64       `json:"cost_p50"`
+	CostP90          *float64       `json:"cost_p90"`
+	Kinds            []KindEstimate `json:"kinds"`
+}
+
+// RecordEstimates is a record's first estimate, which stays, its latest, which
+// a score reads, and how many it has.
+type RecordEstimates struct {
+	First  Estimate `json:"first"`
+	Latest Estimate `json:"latest"`
+	Count  int      `json:"count"`
+}
+
 // Record is the read of any record by its number. Kind says which of Idea,
-// Initiative, Issue and Pursuit holds it, and the others are nil.
+// Initiative, Issue and Pursuit holds it, and the others are nil. Score is nil
+// on a pursuit and on a closed or shelved record. Estimate is nil on a pursuit,
+// on a record no estimate was written for, and from an API that predates both.
 type Record struct {
 	Kind       string
 	Number     int
@@ -73,6 +145,8 @@ type Record struct {
 	Initiative *InitiativeDetail
 	Issue      *IssueDetail
 	Pursuit    *PursuitDetail
+	Score      *RecordScore
+	Estimate   *RecordEstimates
 }
 
 // Parts is what every kind's read carries beside its own fields, from
@@ -95,14 +169,16 @@ func (r Record) Parts() RecordParts {
 // never decodes one kind's fields as another's.
 func (r *Record) UnmarshalJSON(data []byte) error {
 	var envelope struct {
-		Kind   string          `json:"kind"`
-		Number int             `json:"number"`
-		Record json.RawMessage `json:"record"`
+		Kind     string           `json:"kind"`
+		Number   int              `json:"number"`
+		Record   json.RawMessage  `json:"record"`
+		Score    *RecordScore     `json:"score"`
+		Estimate *RecordEstimates `json:"estimate"`
 	}
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return err
 	}
-	*r = Record{Kind: envelope.Kind, Number: envelope.Number}
+	*r = Record{Kind: envelope.Kind, Number: envelope.Number, Score: envelope.Score, Estimate: envelope.Estimate}
 	var target any
 	switch envelope.Kind {
 	case RecordKindIdea:

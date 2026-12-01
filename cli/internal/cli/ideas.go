@@ -201,11 +201,13 @@ func newIdeasShowCommand() *cobra.Command {
 				return err
 			}
 			defer noteChanges(cmd, changes)
+			scoring := readScoring(cmd, client, idea.Number)
 			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), ideaShown{IdeaDetail: idea, Changes: changes})
+				return encodeJSON(cmd.OutOrStdout(), ideaShown{IdeaDetail: idea, recordScoring: scoring, Changes: changes})
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			printIdeaDetail(out, idea, now)
+			printScoring(out, scoring)
 			printChanges(out, changes, now)
 			return nil
 		},
@@ -219,6 +221,7 @@ func newIdeasShowCommand() *cobra.Command {
 // changes the show read beside its own fields.
 type ideaShown struct {
 	api.IdeaDetail
+	recordScoring
 	Changes *recordChanges `json:"changes,omitempty"`
 }
 
@@ -298,19 +301,30 @@ func newIdeasEditCommand() *cobra.Command {
 		priority    string
 		tags        []string
 		pursuits    []string
+		benefit     benefitFlags
 		asJSON      bool
 	)
 	cmd := &cobra.Command{
 		Use:   "edit <idea> [flags]",
-		Short: "Change an idea's title, description, priority, tags or pursuits",
+		Short: "Change an idea's title, description, priority, tags, pursuits or benefit",
 		Long: "Update only the fields whose flags you pass. --description \"\" clears it.\n" +
 			"--tag and --pursuit each replace the whole set, and --tag \"\" or\n" +
-			"--pursuit \"\" removes every one.",
-		Example:     "  slate ideas edit 1860 --priority urgent\n  slate ideas edit 1860 --tag agents --tag security",
+			"--pursuit \"\" removes every one.\n" +
+			"\n" +
+			benefitHelpLong + "\n" +
+			"\n" +
+			"A service reaches only the benefit, under slate.records.judge. Every other\n" +
+			"field of an idea is a person's to write.",
+		Example: "  slate ideas edit 1860 --priority urgent\n  slate ideas edit 1860 --tag agents --tag security\n" +
+			"  slate ideas edit 1860 --benefit-per-week 0 --benefit-reason \"The schedule already covers it\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
-		Annotations: personOnly(),
+		Annotations: scopesForService(scopeRecordsJudge, scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			judgment, err := benefit.judgment(cmd)
+			if err != nil {
+				return err
+			}
 			f := cmd.Flags()
 			if readFlagIntent(f, "title") == flagClears {
 				return goclikit.UsageError(errors.New("--title cannot be emptied — every idea carries one"))
@@ -332,8 +346,18 @@ func newIdeasEditCommand() *cobra.Command {
 			if readFlagIntent(f, "description") == flagClears {
 				clear = append(clear, "description")
 			}
-			if in == (api.IdeaUpdateInput{}) && len(clear) == 0 && !f.Changed("pursuit") {
-				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--priority/--tag/--pursuit"))
+			switch edits := in != (api.IdeaUpdateInput{}) || len(clear) > 0 || f.Changed("pursuit"); {
+			case !edits && judgment == nil:
+				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--priority/--tag/--pursuit/--benefit-per-week"))
+			case !edits:
+				narrowGrant(cmd, judgmentGrant...)
+				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
+					idea, err := client.GetIdea(cmd.Context(), args[0])
+					return idea.Number, api.IdeaWritten{Idea: idea.Idea, WriteEffects: noEffects}, err
+				})
+			default:
+				// No scope reaches an idea's other fields, so a service is refused before any grant.
+				narrowGrant(cmd)
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -346,8 +370,12 @@ func newIdeasEditCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if err := reportWrite(cmd, asJSON, written, written.WriteEffects, ideaLine("Updated", written.Idea)); err != nil {
+			judged, judgeErr := judgeAfter(cmd, client, written.Idea.Number, judgment)
+			if err := reportEdit(cmd, asJSON, written, written.WriteEffects, ideaLine("Updated", written.Idea), judged); err != nil {
 				return err
+			}
+			if judgeErr != nil {
+				return judgeErr
 			}
 			if err := honoredTagWrite(in.Tags, written.Idea.Number, written.Idea.Tags); err != nil {
 				return err
@@ -360,7 +388,8 @@ func newIdeasEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices())
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	benefit.register(cmd)
+	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
 	return cmd
 }
 

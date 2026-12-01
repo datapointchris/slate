@@ -13,9 +13,11 @@ what an initiative's counts by status and the queue read. Reach is the wider set
 from __future__ import annotations
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import CompoundSelect
 from sqlalchemy import Select
 from sqlalchemy import or_
 from sqlalchemy import select
+from sqlalchemy import union
 from sqlalchemy.orm import aliased
 from sqlalchemy.sql.elements import SQLCoreOperations
 
@@ -58,3 +60,24 @@ def within_reach(record: models.Record, number: SQLCoreOperations[int]) -> Colum
             )
             initiatives = select(models.Initiative.id).where(models.Initiative.number.in_(members))
             return or_(number == record.number, number.in_(members), initiatives_reach(initiatives, number))
+
+
+def reach_pairs() -> CompoundSelect:
+    """Each issue, initiative and idea paired with each record its work reaches, itself included, as `(number, reached)` rows.
+
+    The batch form of `within_reach` for those three kinds, for a read that sums the work of every
+    record at once. `UNION` ends the walk at a cycle in the parent links, as `issue_tree_numbers` does.
+    """
+    trees = select(models.Issue.number.label('root'), models.Issue.id, models.Issue.number).cte('issue_trees', recursive=True)
+    child = aliased(models.Issue)
+    trees = trees.union(select(trees.c.root, child.id, child.number).join(trees, child.parent_id == trees.c.id))
+    issues = select(trees.c.root.label('number'), trees.c.number.label('reached'))
+    initiatives = (
+        select(models.Initiative.number.label('number'), trees.c.number.label('reached'))
+        .join(models.Issue, models.Issue.initiative_id == models.Initiative.id)
+        .join(trees, trees.c.root == models.Issue.number)
+    )
+    selves = select(models.Record.number.label('number'), models.Record.number.label('reached')).where(
+        models.Record.kind.in_([Kind.INITIATIVE, Kind.IDEA])
+    )
+    return union(issues, initiatives, selves)

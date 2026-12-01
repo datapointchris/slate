@@ -48,6 +48,7 @@ from slate import schemas
 from slate.config import Settings
 from slate.models.record import Kind
 from slate.models.record_change import TOUCHED_FIELDS
+from slate.models.record_change import writes_stamped
 from slate.models.upkeep_pass import FINDING_KINDS
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.upkeep_pass import pass_stamp
@@ -64,6 +65,8 @@ from slate.services.change_feed import watermark_age
 from slate.services.check_due import due_checks
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import holding_claims
+from slate.services.issue_readiness import IssueReadiness
+from slate.services.issue_readiness import measure_readiness
 from slate.services.likely_duplicates import likely_duplicates_of_open
 from slate.services.likely_duplicates import open_records
 from slate.services.open_records import is_open
@@ -76,8 +79,14 @@ from slate.services.plan_overlaps import plans_of
 from slate.services.plan_overlaps import shared_paths
 from slate.services.record_changes import KIND_TABLES
 from slate.services.record_changes import records_of_rows
+from slate.services.record_scores import OpenRecord
+from slate.services.record_scores import place
+from slate.services.record_scores import scorable_records
+from slate.services.record_scores import score_all
+from slate.services.record_scores import unscored_slots
 from slate.services.record_summaries import record_summaries
 from slate.services.upkeep_holds import held_fields
+from slate.services.weights import weights_in_force
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -108,6 +117,15 @@ BRIEF_FIELDS = {
     models.Idea.__tablename__: ('title', 'description'),
 }
 BRIEF_EDGES = (models.IssueDependency.__tablename__, models.InitiativeDependency.__tablename__, models.RecordRef.__tablename__)
+# Writes that move scores without changing what a brief reads: a benefit judged by anyone but a
+# pass, and a weights file applied. `pending` counts them as `rescorings`, apart from `changes`, so a
+# runner places the slots again with a pass that starts no agent.
+RESCORING_FIELDS = {models.Record.__tablename__: ('benefit_per_week', 'benefit_reason', 'benefit_unit')}
+RESCORING_TABLES = (models.AppliedWeights.__tablename__,)
+# The record fields a judgment and a placement write. A stamped write to them alone settles no finding,
+# because it says nothing about what the finding names.
+JUDGMENT_FIELDS = frozenset({'benefit_per_week', 'benefit_reason', 'benefit_unit'})
+PLACEMENT_FIELDS = frozenset({'placed_score', 'placed_ts'})
 
 # A number a text names as an issue: `#123`, or the numbers after `issue` or `issues`.
 NAMED_NUMBER = re.compile(r'#(\d{2,7})\b')
@@ -127,10 +145,26 @@ def counted_change() -> ColumnElement[bool]:
     return and_(or_(*fields, Change.table_name.in_(BRIEF_EDGES)), not_stamped())
 
 
+def rescoring_change() -> ColumnElement[bool]:
+    """A write that moves scores and nothing a brief reads, by anyone but a pass: a benefit judged, or a weights file applied."""
+    fields = [
+        and_(Change.table_name == table, Change.operation == 'update', Change.changes.has_any(array(columns)))
+        for table, columns in RESCORING_FIELDS.items()
+    ]
+    return and_(or_(*fields, Change.table_name.in_(RESCORING_TABLES)), not_stamped())
+
+
 def a_write() -> ColumnElement[bool]:
     """A row that changed more than the columns every write moves."""
     rest = Change.changes.op('-')(cast(array(sorted(TOUCHED_FIELDS)), ARRAY(Text)))
     return or_(Change.operation != 'update', rest != cast(literal('{}'), JSONB))
+
+
+def settles_findings(row: Any) -> bool:
+    """Whether a stamped row says anything about the records it reaches: anything but a judgment or a placement alone."""
+    if row.table_name != models.Record.__tablename__ or row.operation != 'update':
+        return True
+    return bool(set(row.changes) - TOUCHED_FIELDS - JUDGMENT_FIELDS - PLACEMENT_FIELDS)
 
 
 def filed_change() -> ColumnElement[bool]:
@@ -300,6 +334,7 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
     waiting_rows = select(func.count()).select_from(Change).where(in_epoch(epoch), after(start), Change.xact_id < watermark())
     changes = session.scalar(waiting_rows.where(counted_change())) or 0
     filings = session.scalar(waiting_rows.where(filed_change())) or 0
+    rescorings = session.scalar(waiting_rows.where(rescoring_change())) or 0
     due = len(due_checks(session, zone, settings.checks, None)) if reads_due(session, now) else 0
     held = open_pass_row(session)
     live = held is not None and held.lease_until_ts > now
@@ -308,6 +343,8 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
         changes=changes,
         filings=filings,
         due=due,
+        unscored=len(unscored_slots(scorable_records(session), weights_in_force(session).unit)),
+        rescorings=rescorings,
         due_read_ts=due_read_ts(session),
         due_every_hours=DUE_EVERY.total_seconds() / 3600,
         open_pass=pass_read(session, held) if held is not None else None,
@@ -317,9 +354,19 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
 
 
 def open_pass(
-    session: Session, actor: str, opened_session: str | None, now: dt.datetime, zone: str, settings: Settings, effects: WriteEffects
+    session: Session,
+    actor: str,
+    opened_session: str | None,
+    now: dt.datetime,
+    zone: str,
+    settings: Settings,
+    effects: WriteEffects,
+    unscored: int = 0,
 ) -> schemas.UpkeepBrief:
-    """Open the one pass, abandoning a lapsed one, and answer its brief. A live one answers 409 naming its holder."""
+    """Open the one pass, abandoning a lapsed one, and answer its brief. A live one answers 409 naming its holder.
+
+    `unscored` asks the brief for up to that many unscored slots past those a change touched.
+    """
     epoch = current_epoch(session)
     held = open_pass_row(session, lock=True)
     if held is not None and held.lease_until_ts > now:
@@ -355,8 +402,15 @@ def open_pass(
     except IntegrityError:
         session.rollback()
         raise refusal('another pass opened at the same moment; `slate upkeep pending` names it', 'upkeep_pass_open') from None
-    brief = assemble_brief(session, upkeep, now, zone, settings)
-    logger.info('upkeep_pass_opened', upkeep_pass=upkeep.id, changes=brief.changes_read, owed=len(brief.owed), restored=restored)
+    brief = assemble_brief(session, upkeep, now, zone, settings, unscored)
+    logger.info(
+        'upkeep_pass_opened',
+        upkeep_pass=upkeep.id,
+        changes=brief.changes_read,
+        owed=len(brief.owed),
+        unscored=len(brief.unscored),
+        restored=restored,
+    )
     return brief
 
 
@@ -664,8 +718,56 @@ def open_record_numbers(session: Session) -> set[int]:
     return {*issues, *initiatives}
 
 
-def assemble_brief(session: Session, upkeep: Pass, now: dt.datetime, zone: str, settings: Settings) -> schemas.UpkeepBrief:
-    """What the agent reads: the changes in the pass's range, each finding to judge, and what upkeep may not write."""
+def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.datetime) -> list[dict[str, Any]]:
+    """Each unscored slot a change touched, then up to `asked` more, head of today's order first.
+
+    A change to an issue inside an active initiative touches the initiative's slot.
+    """
+    records = scorable_records(session)
+    unscored = unscored_slots(records, weights_in_force(session).unit)
+    slots = {records[number].initiative or number for number in touched if number in records}
+    changed = [number for number in unscored if number in slots]
+    listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
+    if asked:
+        readiness = measure_readiness(session, now.date(), now)
+        rest = sorted(set(unscored) - set(changed), key=lambda number: today_order_key(readiness, records[number]))
+        listed += [{'number': number, 'listed_because': 'asked'} for number in rest[:asked]]
+    return listed
+
+
+def today_order_key(readiness: IssueReadiness, record: OpenRecord) -> tuple:
+    """Where today's order places a slot, so the backfill judges the head of it first. A slot the order skips goes last."""
+    key = readiness.queue_key.get(record.issue_id) if record.issue_id is not None else readiness.slot_key_by_number.get(record.number)
+    return (key is None, key or (), record.number)
+
+
+def unscored_reads(session: Session, listed: Sequence[dict[str, Any]]) -> list[schemas.UnscoredSlot]:
+    numbers = [entry['number'] for entry in listed]
+    summaries = record_summaries(session, numbers)
+    unit = weights_in_force(session).unit
+    judged = set(
+        session.scalars(
+            select(models.Record.number).where(
+                models.Record.number.in_(numbers), models.Record.benefit_per_week.is_not(None), models.Record.benefit_unit == unit
+            )
+        )
+    )
+    return [
+        schemas.UnscoredSlot(
+            number=entry['number'],
+            kind=summaries[entry['number']].kind if entry['number'] in summaries else 'gone',
+            title=summaries[entry['number']].title if entry['number'] in summaries else None,
+            listed_because=entry['listed_because'],
+            judged=entry['number'] in judged,
+        )
+        for entry in listed
+    ]
+
+
+def assemble_brief(
+    session: Session, upkeep: Pass, now: dt.datetime, zone: str, settings: Settings, unscored: int = 0
+) -> schemas.UpkeepBrief:
+    """What the agent reads: the changes in the pass's range, each finding to judge, each slot to score, and what upkeep may not write."""
     rows = range_rows(session, upkeep)
     reached = records_of_rows(session, rows)
     touched = set().union(*reached.values()) if reached else set()
@@ -685,6 +787,7 @@ def assemble_brief(session: Session, upkeep: Pass, now: dt.datetime, zone: str, 
     upkeep.summary = {
         'held_by_person': [hold.model_dump(mode='json') for hold in held_by_person],
         'held_by_claim': [hold.model_dump(mode='json') for hold in held_by_claim],
+        'unscored': unscored_to_judge(session, touched, unscored, now),
     }
     session.flush()
     return compose_brief(session, upkeep, rows, reached, new, carried, now)
@@ -725,6 +828,8 @@ def compose_brief(
         findings=[finding_read(finding) for finding in sorted(new, key=lambda finding: (FINDING_KINDS.index(finding.kind), finding.id))],
         held_by_person=[schemas.HeldField.model_validate(hold) for hold in held.get('held_by_person', [])],
         held_by_claim=[schemas.HeldRecord.model_validate(hold) for hold in held.get('held_by_claim', [])],
+        unscored=unscored_reads(session, held.get('unscored', [])),
+        cost_unit=weights_in_force(session).unit,
         watermark_age_seconds=watermark_age(session, now).total_seconds(),
         more_waiting=more or 0,
     )
@@ -775,24 +880,35 @@ def stamped_rows(session: Session, stamps: list[str]) -> Sequence[Any]:
     return session.scalars(select(Change).where(Change.job_run_id.in_(stamps), a_write()).order_by(Change.id)).all()
 
 
-def finish(session: Session, pass_id: int, actor: str, now: dt.datetime) -> schemas.UpkeepSummary:
-    """Settle each owed finding a stamped write reached, end the pass `finished`, and move the cursor to its end."""
+def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: str) -> schemas.UpkeepSummary:
+    """Settle each owed finding a stamped write reached, end the pass `finished`, move the cursor to its end, and place each slot.
+
+    Placing writes `placed_score` on each open record whose effective score moved past the replace
+    threshold, stamped with the pass, in its transaction. A judgment or a placement alone settles no
+    finding.
+    """
     upkeep = refuse_unless_open(locked_pass(session, pass_id), pass_id, now)
     refuse_another_client(upkeep, actor)
     credit_abandoned(session, upkeep)
     session.flush()
     rows = stamped_rows(session, pass_stamps(session, upkeep))
     reached = records_of_rows(session, rows)
-    written = set().union(*reached.values()) if reached else set()
+    written = set().union(*(reached[row.id] for row in rows if settles_findings(row)))
     for finding in session.scalars(select(Finding).where(Finding.state == 'owed').with_for_update()):
         if written & set(finding.numbers):
             finding.state, finding.settled_pass_id, finding.settled_ts = 'written', upkeep.id, now
     upkeep.state, upkeep.ended_ts, upkeep.ended_by = 'finished', now, actor
     session.flush()
+    with writes_stamped(session, upkeep.stamp):
+        placed = place(session, score_all(session, now, zone), now)
+    upkeep.summary = {
+        **(upkeep.summary or {}),
+        'placed': [{'number': p.number, 'placed_from': p.placed_from, 'placed_at': p.placed_at} for p in placed],
+    }
     summary = summarize_pass(session, upkeep, rows, reached)
-    upkeep.summary = {**(upkeep.summary or {}), 'changes_read': summary.changes_read, 'writes': len(summary.writes)}
+    upkeep.summary = {**upkeep.summary, 'changes_read': summary.changes_read, 'writes': len(summary.writes)}
     session.flush()
-    logger.info('upkeep_pass_finished', upkeep_pass=upkeep.id, writes=len(rows), owed=len(summary.owed))
+    logger.info('upkeep_pass_finished', upkeep_pass=upkeep.id, writes=len(rows), owed=len(summary.owed), placed=len(placed))
     return summary
 
 
@@ -825,6 +941,12 @@ def write_line(row: Any, numbers: list[int], titles: dict[int, str]) -> schemas.
         return schemas.UpkeepLine(label='fold', text=f'{changes["number"]["new"]} into {changes["into_number"]["new"]}')
     if row.table_name == models.Initiative.__tablename__ and row.operation == 'insert':
         return schemas.UpkeepLine(label='initiative', text=f'{number} {titles.get(number or 0, "")!r} created')
+    if row.table_name == models.Record.__tablename__ and row.operation == 'update' and 'benefit_per_week' in changes:
+        benefit = (changes.get('benefit_per_week') or {}).get('new')
+        reason = (changes.get('benefit_reason') or {}).get('new') or ''
+        return schemas.UpkeepLine(
+            label='judged', text=f'{number} {benefit:g} per week: {reason}' if benefit is not None else f'{number} benefit cleared'
+        )
     if row.table_name in (models.Record.__tablename__, models.RecordRedirect.__tablename__, models.Document.__tablename__):
         return None
     return None
@@ -872,6 +994,9 @@ def summarize_pass(session: Session, upkeep: Pass, rows: Sequence[Any], reached:
         if finding.kind == 'overlap' and finding.found_pass_id == upkeep.id:
             lines.append(schemas.UpkeepLine(label='overlap', text=finding.summary))
     held = upkeep.summary or {}
+    placed = [schemas.PlacedSlot.model_validate(slot) for slot in held.get('placed', [])]
+    if placed:
+        lines.append(schemas.UpkeepLine(label='placed', text=f'{len(placed)} slots moved past the replace threshold'))
     for hold in held.get('held_by_person', []):
         lines.append(schemas.UpkeepLine(label='held', text=f'{hold["number"]} {hold["field"]}, changed back by a person, left alone'))
     for hold in held.get('held_by_claim', []):
@@ -886,6 +1011,7 @@ def summarize_pass(session: Session, upkeep: Pass, rows: Sequence[Any], reached:
         upkeep_pass=pass_read(session, upkeep),
         changes_read=changes_read or 0,
         writes=writes,
+        placed=placed,
         written=[finding_read(finding) for finding in findings if finding.state == 'written'],
         left=[finding_read(finding) for finding in findings if finding.state == 'left'],
         owed=[finding_read(finding) for finding in findings if finding.state == 'owed'],

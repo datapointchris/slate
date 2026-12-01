@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:weights:file:v1",
+  "$defs": {
+    "CostDeclaration": {
+      "additionalProperties": false,
+      "description": "The unit cost is counted in, where the weights came from, and each kind's weight into one cost.",
+      "properties": {
+        "unit": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Unit",
+          "type": "string"
+        },
+        "basis": {
+          "minLength": 1,
+          "pattern": "\\S",
+          "title": "Basis",
+          "type": "string"
+        },
+        "kinds": {
+          "additionalProperties": false,
+          "minProperties": 1,
+          "patternProperties": {
+            "^[a-z][a-z0-9_]*$": {
+              "minimum": 0,
+              "type": "number"
+            }
+          },
+          "title": "Kinds",
+          "type": "object"
+        }
+      },
+      "required": [
+        "unit",
+        "basis",
+        "kinds"
+      ],
+      "title": "CostDeclaration",
+      "type": "object"
+    },
+    "ScoreWeights": {
+      "additionalProperties": false,
+      "description": "Each factor's weight in a slot's score, and how far a score moves before its slot is placed again.\n\n`replace_threshold` is in log2 units, so 1.0 places a slot again once its payback rate doubles or halves.\n`FactorName` in `schemas/record_scores.py` names the same factors, and an import of the scores refuses a mismatch.",
+      "properties": {
+        "delay_cost_over_cost": {
+          "default": 1.0,
+          "minimum": 0,
+          "title": "Delay Cost Over Cost",
+          "type": "number"
+        },
+        "focus": {
+          "default": 0.5,
+          "minimum": 0,
+          "title": "Focus",
+          "type": "number"
+        },
+        "age": {
+          "default": 0.1,
+          "minimum": 0,
+          "title": "Age",
+          "type": "number"
+        },
+        "replace_threshold": {
+          "default": 1.0,
+          "exclusiveMinimum": 0,
+          "title": "Replace Threshold",
+          "type": "number"
+        }
+      },
+      "title": "ScoreWeights",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "cost": {
+      "$ref": "#/$defs/CostDeclaration"
+    },
+    "score": {
+      "$ref": "#/$defs/ScoreWeights",
+      "default": {
+        "delay_cost_over_cost": 1.0,
+        "focus": 0.5,
+        "age": 0.1,
+        "replace_threshold": 1.0
+      }
+    }
+  },
+  "required": [
+    "cost"
+  ],
+  "title": "WeightsFile",
+  "type": "object"
+}

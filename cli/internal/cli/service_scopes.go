@@ -34,6 +34,10 @@ const (
 	scopeUpkeepRun      = "slate.upkeep.run"
 	// scopeInitiativesFold merges one initiative into another, as an upkeep pass may.
 	scopeInitiativesFold = "slate.initiatives.fold"
+	// scopeWeightsWrite applies a weights file, as a job keeping a deployment's file may.
+	scopeWeightsWrite = "slate.weights.write"
+	// scopeRecordsJudge judges what a record is worth per week, as an upkeep pass may.
+	scopeRecordsJudge = "slate.records.judge"
 	// scopeWorklogsObserve joins a session to a worklog another client opened.
 	// No command declares it. A job holding it reaches `worklogs join` on a
 	// token its token_command hands, which asks no grant.
@@ -45,6 +49,7 @@ var serviceScopes = []string{
 	scopeRecordsRead, scopeRecordsPlan, scopeClaimsHold, scopeIssuesClose,
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
 	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
+	scopeWeightsWrite, scopeRecordsJudge,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value

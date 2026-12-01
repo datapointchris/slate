@@ -1,0 +1,21 @@
+{
+  "id": 1,
+  "defaults": false,
+  "applied_ts": "2026-12-01T06:43:17.545142Z",
+  "applied_by": "acceptance",
+  "digest": "1062d39876c3f18b652156abc470e5cdd45260dc756a657e86813f94136d75e6",
+  "unit": "input-token-equivalents",
+  "basis": "Anthropic's published API prices relative to uncached input, standing in for the plan's unpublished weights, as of 2026-11",
+  "kinds": {
+    "cache_read": 0.1,
+    "cache_write": 1.25,
+    "output": 5,
+    "uncached_input": 1
+  },
+  "score": {
+    "delay_cost_over_cost": 1,
+    "focus": 0.5,
+    "age": 0.1,
+    "replace_threshold": 1
+  }
+}

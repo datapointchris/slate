@@ -361,11 +361,13 @@ func newIssuesShowCommand() *cobra.Command {
 				return err
 			}
 			defer noteChanges(cmd, changes)
+			scoring := readScoring(cmd, client, issue.Number)
 			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), issueShown{IssueDetail: issue, Changes: changes})
+				return encodeJSON(cmd.OutOrStdout(), issueShown{IssueDetail: issue, recordScoring: scoring, Changes: changes})
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			printIssueDetail(out, issue, now)
+			printScoring(out, scoring)
 			printChanges(out, changes, now)
 			return nil
 		},
@@ -379,6 +381,7 @@ func newIssuesShowCommand() *cobra.Command {
 // the changes the show read beside its own fields.
 type issueShown struct {
 	api.IssueDetail
+	recordScoring
 	Changes *recordChanges `json:"changes,omitempty"`
 }
 

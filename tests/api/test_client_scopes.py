@@ -43,6 +43,8 @@ IDEAS = 'slate.ideas.write'
 REFS = 'slate.refs.write'
 UPKEEP = 'slate.upkeep.run'
 FOLD = 'slate.initiatives.fold'
+WEIGHTS = 'slate.weights.write'
+JUDGE = 'slate.records.judge'
 CAPTURE_REF = 'capture/01a1b689-a5d6-7852-b675-6acbd13ece24'
 RUN_POD_SESSION = 'run-pod-session'
 CLOSER = 'worker/close-job@service-box'
@@ -66,6 +68,8 @@ SCOPED_URLS = {
     f'{API_PREFIX}/documents': '/documents?record={issue}',
     f'{API_PREFIX}/documents/{{record}}/{{name}}': '/documents/{issue}/plan',
     f'{API_PREFIX}/focus': '/focus',
+    f'{API_PREFIX}/weights': '/weights',
+    f'{API_PREFIX}/weights/history': '/weights/history',
     f'{API_PREFIX}/focus/history': '/focus/history',
     f'{API_PREFIX}/focus/usage': '/focus/usage',
     f'{API_PREFIX}/ideas': '/ideas',
@@ -164,6 +168,16 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     (CHECKS, 'DELETE', f'{API_PREFIX}/records/{{number}}/check-request'): ('/records/{issue}/check-request', None, status.HTTP_200_OK),
     (FOCUS, 'PUT', f'{API_PREFIX}/focus'): ('/focus', {'statement': 'The scheduler first', 'until_date': '2099-12-31'}, status.HTTP_200_OK),
     (FOCUS, 'POST', f'{API_PREFIX}/focus/end'): ('/focus/end', {'reason': 'The scheduler runs'}, status.HTTP_200_OK),
+    (WEIGHTS, 'PUT', f'{API_PREFIX}/weights'): (
+        '/weights',
+        {'file': 'cost:\n  unit: hours\n  basis: one hour of one person\n  kinds:\n    hours: 1.0\n'},
+        status.HTTP_200_OK,
+    ),
+    (JUDGE, 'PUT', f'{API_PREFIX}/records/{{number}}/benefit'): (
+        '/records/{issue}/benefit',
+        {'benefit_per_week': 2.0, 'benefit_reason': 'every scheduled run stops retrying by hand'},
+        status.HTTP_200_OK,
+    ),
     (CLOSE, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): ('/issues/{issue}', {'status': 'completed', 'closed_by': CLOSER}, status.HTTP_200_OK),
     (RECHECK, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): (
         '/issues/{issue}',

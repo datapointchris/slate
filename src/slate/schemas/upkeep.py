@@ -9,6 +9,7 @@ from typing import Any
 from typing import Literal
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 
 from slate.models.upkeep_pass import FindingKind
@@ -103,11 +104,27 @@ class HeldRecord(BaseModel):
     through: int | None = None
 
 
+class UnscoredSlot(BaseModel):
+    """A slot with no benefit judged, for the agent to judge with `--benefit-per-week` and `--benefit-reason`.
+
+    `listed_because` is `changed` where a change since the last pass touched it, a filing included,
+    and `asked` where the runner asked for more with `slate upkeep run --unscored`. `judged` turns
+    true once a benefit is written, so a brief read again shows what is left.
+    """
+
+    number: int
+    kind: str
+    title: str | None
+    listed_because: Literal['changed', 'asked']
+    judged: bool
+
+
 class UpkeepBrief(BaseModel):
     """What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
 
     `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
     this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+    `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
     `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
     watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
     """
@@ -119,6 +136,8 @@ class UpkeepBrief(BaseModel):
     findings: list[UpkeepFinding]
     held_by_person: list[HeldField]
     held_by_claim: list[HeldRecord]
+    unscored: list[UnscoredSlot]
+    cost_unit: str
     watermark_age_seconds: float
     more_waiting: int
 
@@ -129,18 +148,33 @@ class UpkeepPending(BaseModel):
     `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
     the new records among them. `due` counts records due for a check once `due_every_hours` has
     passed since a pass last read them, and 0 before. `waiting` is true where any of the three is
-    above zero and no pass is live. `open_pass` is the pass still open, live or lapsed.
+    above zero and no pass is live. Two counts leave `waiting` alone, because neither needs an agent
+    to read a brief. `unscored` counts the open slots with no benefit judged in the cost unit in
+    force, which a runner opens a pass with `--unscored` to judge. `rescorings` counts the judged
+    benefits and applied weights files since the last pass, by anyone but a pass. A runner places
+    those by opening a pass and finishing it with no agent. `open_pass` is the pass still open,
+    live or lapsed.
     """
 
     waiting: bool
     changes: int
     filings: int
     due: int
+    unscored: int
+    rescorings: int
     due_read_ts: dt.datetime | None
     due_every_hours: float
     open_pass: UpkeepPassRead | None
     from_cursor: str
     watermark_age_seconds: float
+
+
+class UpkeepRun(BaseModel):
+    """How a runner opens a pass. `unscored` asks for up to that many more unscored slots, head of today's order first."""
+
+    model_config = ConfigDict(extra='forbid')
+
+    unscored: int = Field(0, ge=0, le=1000)
 
 
 class UpkeepPassOpened(Written):
@@ -164,16 +198,26 @@ class UpkeepLine(BaseModel):
     text: str
 
 
+class PlacedSlot(BaseModel):
+    """A record the finish placed at a new effective score, null where it lost its score."""
+
+    number: int
+    placed_from: float | None
+    placed_at: float | None
+
+
 class UpkeepSummary(BaseModel):
-    """What a pass did: its changes read, its stamped writes, and its findings settled and still owed.
+    """What a pass did: its changes read, its stamped writes, its placements, and its findings settled and still owed.
 
     `lines` are the notification's lines after its head, one per write or finding a person reads.
-    `undo` is the command that reverses the pass.
+    `placed` lists each slot whose score moved past the replace threshold. `undo` is the command
+    that reverses the pass, and it leaves placements to the next finish.
     """
 
     upkeep_pass: UpkeepPassRead
     changes_read: int
     writes: list[UpkeepWrite]
+    placed: list[PlacedSlot]
     written: list[UpkeepFinding]
     left: list[UpkeepFinding]
     owed: list[UpkeepFinding]

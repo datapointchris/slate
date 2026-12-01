@@ -1,6 +1,7 @@
 """Any record by its number, whatever kind holds it, what an issue or an initiative waits on, and its checks."""
 
 from typing import Annotated
+from typing import Any
 
 from fastapi import APIRouter
 from fastapi import Depends
@@ -21,11 +22,14 @@ from slate.schemas.record_read import InitiativeRecord
 from slate.schemas.record_read import IssueRecord
 from slate.schemas.record_read import PursuitRecord
 from slate.schemas.record_read import RecordRead
+from slate.services.estimates import record_estimates
 from slate.services.idea_views import idea_detail
 from slate.services.initiative_views import counted
 from slate.services.initiative_views import initiative_detail
+from slate.services.issue_views import calendar_now
 from slate.services.issue_views import fresh_issue_detail
 from slate.services.pursuits import pursuit_detail
+from slate.services.record_benefits import judge
 from slate.services.record_changes import record_changes
 from slate.services.record_checks import add_check
 from slate.services.record_checks import check_request_of
@@ -40,7 +44,9 @@ from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_lists import listed_records
 from slate.services.record_lookup import resolve_issue_or_initiative
 from slate.services.record_lookup import resolve_record
+from slate.services.record_scores import record_score
 from slate.services.row_limit import RowLimit
+from slate.services.weights import weights_in_force
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
@@ -66,6 +72,12 @@ def read_many(
     return listed_records(session, search, list(Kind) if kind is None else [kind], limit)
 
 
+def scored(session: Session, record: models.Record, zone: str) -> dict[str, Any]:
+    """The record's score and estimates, which every kind but a pursuit carries beside its read."""
+    _, now = calendar_now(zone)
+    return {'score': record_score(session, record.number, now, zone), 'estimate': record_estimates(session, record.number)}
+
+
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK)
 def read_one(number: str, session: DbSession, zone: RequestZone) -> RecordRead:
     """The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
@@ -77,13 +89,13 @@ def read_one(number: str, session: DbSession, zone: RequestZone) -> RecordRead:
     match record.kind:
         case Kind.ISSUE:
             issue = session.scalars(select(models.Issue).where(models.Issue.number == record.number)).one()
-            return IssueRecord(number=record.number, record=fresh_issue_detail(session, issue, zone))
+            return IssueRecord(number=record.number, record=fresh_issue_detail(session, issue, zone), **scored(session, record, zone))
         case Kind.INITIATIVE:
             initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
-            return InitiativeRecord(number=record.number, record=initiative_detail(session, initiative))
+            return InitiativeRecord(number=record.number, record=initiative_detail(session, initiative), **scored(session, record, zone))
         case Kind.IDEA:
             idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
-            return IdeaRecord(number=record.number, record=idea_detail(session, idea))
+            return IdeaRecord(number=record.number, record=idea_detail(session, idea), **scored(session, record, zone))
         case Kind.PURSUIT:
             pursuit = session.scalars(select(models.Pursuit).where(models.Pursuit.number == record.number)).one()
             return PursuitRecord(number=record.number, record=pursuit_detail(session, pursuit))
@@ -180,6 +192,26 @@ def check_request_written(session: Session, record: models.Record, effects: Writ
     session.commit()
     session.refresh(record)
     return effects.answer(schemas.CheckRequestWritten, number=record.number, check_request=check_request_of(record))
+
+
+@router.put('/{number}/benefit', response_model=schemas.BenefitWritten, status_code=status.HTTP_200_OK)
+def judge_benefit(number: str, body: schemas.BenefitJudgment, session: DbSession, effects: Effects) -> schemas.BenefitWritten:
+    """Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
+
+    It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+    """
+    record = resolve_record(session, number)
+    name_record(record.number)
+    judge(record, body, weights_in_force(session).unit, effects)
+    session.commit()
+    session.refresh(record)
+    return effects.answer(
+        schemas.BenefitWritten,
+        number=record.number,
+        benefit_per_week=record.benefit_per_week,
+        benefit_reason=record.benefit_reason,
+        benefit_unit=record.benefit_unit,
+    )
 
 
 @router.put('/{number}/check-request', response_model=schemas.CheckRequestWritten, status_code=status.HTTP_200_OK)
