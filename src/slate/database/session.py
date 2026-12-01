@@ -2,6 +2,8 @@ import functools
 from collections.abc import Generator
 from contextlib import contextmanager
 
+from sqlalchemy import URL
+from sqlalchemy import NullPool
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
@@ -25,6 +27,12 @@ def cached_engine(db_uri: str, echo: bool) -> Engine:
             'keepalives_count': 5,
         },
     )
+
+
+@functools.lru_cache(maxsize=4)
+def unpooled_engine(url: URL) -> Engine:
+    """An engine that opens a connection for each session and closes it after, so it never waits on the request pool."""
+    return create_engine(url, poolclass=NullPool)
 
 
 def get_db_engine(settings: Settings) -> Engine:

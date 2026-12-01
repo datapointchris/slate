@@ -195,7 +195,7 @@
       "minimum": 0
     },
     "unscored": {
-      "description": "Each slot with no benefit judged that a change since the last pass touched, then up to the --unscored count more, head of today's order first. A change to an issue inside an active initiative touches the initiative's slot. The agent judges each with --benefit-per-week and --benefit-reason on the record's edit.",
+      "description": "Each slot with no benefit judged that a change since the last pass touched, then each whose claim stopped holding it since the last pass opened, then up to the --unscored count more, head of today's order first. A change to an issue inside an active initiative, or the end of a claim on one, touches the initiative's slot. The agent judges each with --benefit-per-week and --benefit-reason on the record's edit.",
       "type": "array",
       "items": {
         "type": "object",
@@ -222,9 +222,10 @@
             ]
           },
           "listed_because": {
-            "description": "changed where a change touched it, asked where the run asked for more.",
+            "description": "changed where a change touched it, claim_ended where a claim that may have kept the last pass from judging it ended, asked where the run asked for more.",
             "enum": [
               "changed",
+              "claim_ended",
               "asked"
             ]
           },

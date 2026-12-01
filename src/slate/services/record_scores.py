@@ -9,8 +9,9 @@ weighted sum of three log2 factors, each weight from the weights in force:
 - `focus`: log2 of the mean focus factor, `2^(-usage/share)`, of the pursuits the record reaches
 - `age`: log2 of one plus the weeks since the record was created
 
-Nothing here is stored except by `place`, which an upkeep finish calls. Each edge case has a row in
-the decision table that `docs/weights.md` gives:
+Nothing here is stored except by `place`, which an upkeep finish calls. `score_all` derives every
+score once and holds the derivation in the process for each read after it, until a write commits,
+as `ScoresMemo` says. Each edge case has a row in the decision table that `docs/weights.md` gives:
 
 - no benefit judged, or one judged in a unit other than the one in force: unscored, after every scored slot
 - benefit 0: the rate sits at its floor, below every payback faster than 1024 weeks
@@ -34,6 +35,7 @@ from __future__ import annotations
 import datetime as dt
 import math
 import statistics
+import threading
 from collections import defaultdict
 from collections.abc import Collection
 from collections.abc import Mapping
@@ -42,13 +44,16 @@ from dataclasses import field
 from typing import NamedTuple
 from typing import get_args
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 import structlog
+from sqlalchemy import URL
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.database.session import unpooled_engine
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.schemas.record_scores import Band
@@ -66,6 +71,9 @@ from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
 from slate.services.issue_readiness import holding_slot
 from slate.services.issue_readiness import issue_waiters
+from slate.services.trail_marks import TrailMark
+from slate.services.trail_marks import committed_since
+from slate.services.trail_marks import mark_trail
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -442,7 +450,7 @@ class Effective(NamedTuple):
 UNSCORED_EFFECTIVE = Effective(None, 'unscored', None)
 
 
-def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
+def derive_scores(session: Session, now: dt.datetime, zone: str) -> Scores:
     inputs = read_score_inputs(session, now, zone)
     threshold = inputs.weights.score.replace_threshold
     owned = {number: own_score(inputs, record, now) for number, record in inputs.records.items()}
@@ -502,6 +510,117 @@ def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
             record, scored, factor, age, inputs.spent.get(number, 0.0), best.value, best.through, best.band, slot, placing_at, moves
         )
     return Scores(inputs, by_number)
+
+
+# --- one derivation held for every read until a write commits
+
+# A score drifts with its age factor and its usage window, so a derivation serves reads for this long at most.
+HELD_FOR = dt.timedelta(minutes=1)
+
+
+@dataclass(frozen=True)
+class HeldScores:
+    mark: TrailMark
+    day: dt.date
+    derived_at: dt.datetime
+    scores: Scores
+
+    def serves(self, day: dt.date, now: dt.datetime) -> bool:
+        return self.day == day and abs(now - self.derived_at) <= HELD_FOR
+
+
+@dataclass
+class Derivation:
+    """One derivation for a zone and a day. Each reader aboard takes its scores, or raises its error."""
+
+    ended: threading.Event = field(default_factory=threading.Event)
+    held: HeldScores | None = None
+    error: BaseException | None = None
+
+    def scores(self) -> Scores:
+        self.ended.wait()
+        if self.error is not None:
+            raise self.error
+        if self.held is None:
+            raise RuntimeError('a derivation ended with neither scores nor an error')
+        return self.held.scores
+
+
+class ScoresMemo:
+    """One derivation of every score for each zone, which every read takes until a write commits.
+
+    A score depends on the committed rows and on `now`. `committed_since` tells whether any write
+    has committed since the derivation's mark. `now` reaches a score through its age, through the
+    usage window, and through the day in the reader's zone, which decides the focus in force. So a
+    derivation serves reads on its own day, for at most `HELD_FOR`.
+
+    Readers that miss board the next derivation for their zone and day, as writers share a group
+    commit. The reader that opens it leads it once the zone's last derivation ends. The leader
+    closes boarding before it takes its mark, so the mark covers every commit that a reader aboard
+    saw. A failed derivation hands its error to each reader aboard, so none of them derives again.
+
+    A derivation runs on `unpooled_engine`, so it never waits for a pooled connection that a
+    waiting reader holds. Its session never commits, and its rows stay loaded once it closes. So no
+    commit in a reader's session expires what the memo holds. A transaction that has written
+    derives in its own session, because it reads its own rows, and holds nothing.
+    """
+
+    def __init__(self) -> None:
+        self.guard = threading.Lock()
+        self.deriving: dict[str, threading.Lock] = {}
+        self.boarding: dict[tuple[str, dt.date], Derivation] = {}
+        self.held: dict[str, HeldScores] = {}
+
+    def scores(self, session: Session, now: dt.datetime, zone: str) -> Scores:
+        day = now.astimezone(ZoneInfo(zone)).date()
+        held = self.held.get(zone)
+        moved = committed_since(session, None if held is None else held.mark)
+        if moved is None:
+            return derive_scores(session, now, zone)
+        if held is not None and not moved and held.serves(day, now):
+            return held.scores
+        with self.guard:
+            derivation = self.boarding.get((zone, day))
+            leads = derivation is None
+            if derivation is None:
+                derivation = self.boarding[(zone, day)] = Derivation()
+            deriving = self.deriving.setdefault(zone, threading.Lock())
+        if leads:
+            with deriving:
+                with self.guard:
+                    del self.boarding[(zone, day)]
+                self.lead(derivation, session.get_bind().engine.url, now, zone, day)
+        return derivation.scores()
+
+    def lead(self, derivation: Derivation, url: URL, now: dt.datetime, zone: str, day: dt.date) -> None:
+        """Derive for every reader aboard, or hand them the held derivation where nothing committed while they waited."""
+        try:
+            with Session(bind=unpooled_engine(url), autoflush=False) as own:
+                held = self.held.get(zone)
+                if held is None or not held.serves(day, now) or committed_since(own, held.mark) is not False:
+                    held = HeldScores(mark_trail(own), day, now, derive_scores(own, now, zone))
+                    self.held[zone] = held
+                    logger.info(
+                        'scores_derived',
+                        zone=zone,
+                        records=len(held.scores.by_number),
+                        watermark=held.mark.watermark,
+                        trail_rows=held.mark.rows,
+                    )
+            derivation.held = held
+        except BaseException as error:
+            derivation.error = error
+            raise
+        finally:
+            derivation.ended.set()
+
+
+SCORES = ScoresMemo()
+
+
+def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
+    """Every open record's scoring at `now`, held from an earlier read where no write has committed since, as `ScoresMemo` says."""
+    return SCORES.scores(session, now, zone)
 
 
 # --- reading one record's score, and placing every slot
