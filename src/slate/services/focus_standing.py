@@ -87,7 +87,8 @@ def pursuits_reached(session: Session, numbers: Collection[int]) -> dict[int, li
         .where(models.Issue.number.in_(list(numbers)))
     ).all()
     reached = {number: [pursuit.number for pursuit in held] for number, held in issue_pursuits(session, issues).items() if held}
-    others = [number for number in numbers if number not in {issue.number for issue in issues}]
+    issue_numbers = {issue.number for issue in issues}
+    others = [number for number in numbers if number not in issue_numbers]
     reached |= {number: [pursuit.number for pursuit in held] for number, held in pursuits_of(session, others).items()}
     return reached
 
