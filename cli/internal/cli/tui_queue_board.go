@@ -537,7 +537,7 @@ func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, widt
 	}
 	for _, overlap := range row.Overlaps {
 		lines = append(lines, gotermboard.Line{}, gotermboard.Line{gotermboard.C(
-			fmt.Sprintf("its paths meet %d %s, held by %s, on %s", overlap.Number, overlap.Title, shortHolder(overlap.Holder), strings.Join(overlap.Paths, ", ")),
+			fmt.Sprintf("its paths meet %d %s, %s, on %s", overlap.Number, overlap.Title, overlapHolder(overlap), strings.Join(overlap.Paths, ", ")),
 			gotermboard.Yellow,
 		)})
 	}
@@ -701,4 +701,12 @@ func printedQueueRows(rows []api.QueueBoardRow) []api.QueueBoardRow {
 		printed = append(printed, row)
 	}
 	return printed
+}
+
+// overlapHolder says who holds the overlapping work, or that nobody does.
+func overlapHolder(overlap api.PathOverlap) string {
+	if overlap.Holder == nil {
+		return "free"
+	}
+	return "held by " + shortHolder(*overlap.Holder)
 }

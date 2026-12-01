@@ -8,6 +8,7 @@ from slate.models.document import Document
 from slate.models.document import DocumentKind
 from slate.models.document import DocumentVersion
 from slate.models.document_redirect import DocumentRedirect
+from slate.models.feed_epoch import FeedEpoch
 from slate.models.focus import Focus
 from slate.models.focus import FocusShare
 from slate.models.idea import Idea
@@ -15,6 +16,7 @@ from slate.models.initiative import Initiative
 from slate.models.initiative import InitiativeDependency
 from slate.models.initiative import InitiativeStatus
 from slate.models.initiative import InitiativeStepNotPlanned
+from slate.models.initiative_fold import InitiativeFold
 from slate.models.issue import Issue
 from slate.models.issue import IssueDependency
 from slate.models.issue import IssueLabel
@@ -35,6 +37,8 @@ from slate.models.record_redirect import RecordRedirect
 from slate.models.record_ref import RecordRef
 from slate.models.tag import RecordTag
 from slate.models.tag import Tag
+from slate.models.upkeep_pass import UpkeepFinding
+from slate.models.upkeep_pass import UpkeepPass
 from slate.models.worklog import Worklog
 from slate.models.worklog import WorklogLink
 from slate.models.worklog import WorklogLinkKind
@@ -61,11 +65,13 @@ __all__ = [
     'DocumentKind',
     'DocumentRedirect',
     'DocumentVersion',
+    'FeedEpoch',
     'Focus',
     'FocusShare',
     'Idea',
     'Initiative',
     'InitiativeDependency',
+    'InitiativeFold',
     'InitiativeStatus',
     'InitiativeStepNotPlanned',
     'Issue',
@@ -86,6 +92,8 @@ __all__ = [
     'RecordRef',
     'RecordTag',
     'Tag',
+    'UpkeepFinding',
+    'UpkeepPass',
     'Worklog',
     'WorklogLink',
     'WorklogLinkKind',

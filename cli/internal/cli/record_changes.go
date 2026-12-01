@@ -16,8 +16,9 @@ import (
 )
 
 // changesShownByDefault is how many of a record's latest changes a show
-// prints when --changes is not given.
-const changesShownByDefault = 20
+// prints when --changes is not given: none, so a record reads without its
+// history unless asked.
+const changesShownByDefault = 0
 
 // changeValueWidth is where a column's value is cut, so one change is one
 // line per column however long a description or a body runs.
@@ -26,7 +27,7 @@ const changeValueWidth = 60
 func addChangesFlag(cmd *cobra.Command, target *int) {
 	*target = changesShownByDefault
 	cmd.Flags().Var(limitValue{target: target}, "changes",
-		"How many of the record's latest changes to print; 0 prints none, and --json carries none unless this is set")
+		"Print this many of the record's latest changes, each naming the session or person that wrote it; none unless set")
 }
 
 // recordChanges is what a show read of a record's latest changes: the rows,
@@ -100,7 +101,7 @@ func printChanges(out io.Writer, changes *recordChanges, now time.Time) {
 		if !change.IsOwnRow {
 			row += " " + change.RecordID
 		}
-		_, _ = fmt.Fprintf(out, "  %s  %s  %s %s\n", localClock(change.ChangedTS, now), orDash(strValue(change.Actor)), row, change.Operation)
+		_, _ = fmt.Fprintf(out, "  %s  %s  %s %s\n", localClock(change.ChangedTS, now), changeWriter(change), row, change.Operation)
 		columns := make([]string, 0, len(change.Changes))
 		for column := range change.Changes {
 			columns = append(columns, column)
@@ -160,4 +161,20 @@ func changeValue(raw json.RawMessage) string {
 		first += "…"
 	}
 	return first
+}
+
+// changeWriter names who wrote a change and how: the session it came from, the
+// upkeep pass that stamped it, or a person's own write, which carries neither.
+func changeWriter(change api.RecordChange) string {
+	writer := orDash(strValue(change.Actor))
+	switch {
+	case change.SessionID != nil:
+		writer += " in session " + *change.SessionID
+	case change.JobRunID == nil && change.Actor != nil && !strings.HasPrefix(*change.Actor, "slate-svc-"):
+		writer += " by hand"
+	}
+	if change.JobRunID != nil {
+		writer += " · " + *change.JobRunID
+	}
+	return writer
 }

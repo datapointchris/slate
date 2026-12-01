@@ -21,14 +21,17 @@ type QueueFilter struct {
 	For int
 }
 
-// PathOverlap is another issue under a live claim whose paths meet a row's:
-// who holds it, and its paths that meet.
+// PathOverlap is other work changing paths a row changes. Kind is initiative
+// for a claimed plan, whose every open issue counts, and issue for one issue.
+// Holder and ExpiresTS are nil for a ready free issue nobody holds. Each path
+// is <repo>:<path>, every distinct path either side's meets.
 type PathOverlap struct {
-	Number    int       `json:"number"`
-	Title     string    `json:"title"`
-	Holder    string    `json:"holder"`
-	ExpiresTS time.Time `json:"expires_ts"`
-	Paths     []string  `json:"paths"`
+	Number    int        `json:"number"`
+	Kind      string     `json:"kind"`
+	Title     string     `json:"title"`
+	Holder    *string    `json:"holder"`
+	ExpiresTS *time.Time `json:"expires_ts"`
+	Paths     []string   `json:"paths"`
 }
 
 // QueueRow is one record in the queue, of any kind. Priority is the one it
@@ -51,6 +54,7 @@ type QueueRow struct {
 	HeldThrough *int          `json:"held_through"`
 	Overlaps    []PathOverlap `json:"overlaps"`
 	Unblocks    []int         `json:"unblocks"`
+	Round       *int          `json:"round,omitempty"`
 	Record      any           `json:"record"`
 	Issue       *Issue        `json:"-"`
 	Initiative  *Initiative   `json:"-"`

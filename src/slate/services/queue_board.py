@@ -18,9 +18,12 @@ from slate import models
 from slate import schemas
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
-from slate.services.issue_paths import held_overlaps
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
+from slate.services.plan_overlaps import held_work
+from slate.services.plan_overlaps import initiative_titles
+from slate.services.plan_overlaps import open_issues_naming_paths
+from slate.services.plan_overlaps import overlaps_with_held
 from slate.services.queue_moves import Standing
 from slate.services.queue_moves import board_moves
 from slate.services.queue_moves import issue_standing
@@ -80,7 +83,17 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
 
     every_row = schemas.QueueFilter.model_validate({})
     issues = queued_issues(session, readiness, every_row, None, held, options=ISSUE_COLUMNS)
-    overlaps = held_overlaps(session, issues, now)
+    path_issues = open_issues_naming_paths(session)
+    asking = {issue.number: issue for issue in path_issues}
+    work = held_work(session, held, path_issues)
+    titles = initiative_titles(session, work.plans)
+
+    def overlaps_of(number: int) -> list[schemas.PathOverlap]:
+        if (issue := asking.get(number)) is None:
+            return []
+        own_plan = set() if issue.initiative is None else {issue.initiative}
+        return path_overlaps(overlaps_with_held([issue], own_plan, work, titles))
+
     pursuits_of_issue = issue_pursuits(session, issues)
     for issue in issues:
         spot = issue_spot(readiness, issue)
@@ -96,7 +109,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 initiative=None if issue.initiative is None else schemas.InitiativeSummary.model_validate(issue.initiative),
                 repos=[] if issue.repo is None else [issue.repo],
                 pursuits=pursuits_of_issue[issue.number],
-                overlaps=path_overlaps(overlaps.get(issue.number, [])),
+                overlaps=overlaps_of(issue.number),
             ),
             # An issue filed since readiness was measured stands alone, as its spot places it.
             issue_standing(readiness, issue.id, issue.number, None if issue.initiative is None else issue.initiative.name)

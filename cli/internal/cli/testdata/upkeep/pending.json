@@ -1,0 +1,11 @@
+{
+  "waiting": true,
+  "changes": 2,
+  "filings": 2,
+  "due": 2,
+  "due_read_ts": null,
+  "due_every_hours": 6.0,
+  "open_pass": null,
+  "from_cursor": "1.0.18",
+  "watermark_age_seconds": 0.0
+}

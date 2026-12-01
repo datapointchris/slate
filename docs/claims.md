@@ -158,7 +158,7 @@ else it finds, and the answer carries a warning for each thing:
 | `claimed_initiative` | another holder claims the issue's initiative, or an initiative whose plan holds the issue |
 | `claimed_parent`, `claimed_child`, `claimed_dependent` | another holder claims an issue beside it |
 | `claimed_issue_in_initiative` | another holder claims an issue in the plan of the initiative held |
-| `claimed_overlapping_paths` | another holder claims an issue on the same repo whose paths meet this issue's, one warning each |
+| `claimed_overlapping_paths` | another holder claims an issue or a plan sharing a path with this issue, or with this initiative's plan, one warning each |
 
 `WriteEffectCode` in `services/write_effects.py` holds every code, the hold
 warnings under their own comment.

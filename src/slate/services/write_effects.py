@@ -102,6 +102,16 @@ class WriteEffectCode(enum.StrEnum):
     REDIRECT_RETARGETED = 'redirect_retargeted'
     RECORD_REDIRECTED = 'record_redirected'
     PIN_DROPPED = 'pin_dropped'
+    # An initiative's fold moving each of its issues into the target.
+    ISSUE_MOVED = 'issue_moved'
+
+    # Side effects of an upkeep pass: one abandoned when the next opened, findings a finish settled,
+    # and what an undo wrote back or left.
+    UPKEEP_PASS_ABANDONED = 'upkeep_pass_abandoned'
+    FINDINGS_SETTLED = 'findings_settled'
+    FIELD_WRITTEN_BACK = 'field_written_back'
+    FIELD_MOVED_SINCE = 'field_moved_since'
+    NO_UNDO = 'no_undo'
 
     # A side effect of deleting a record that numbers were folded into: each such number goes with it.
     REDIRECT_DELETED = 'redirect_deleted'

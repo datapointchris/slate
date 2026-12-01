@@ -204,6 +204,7 @@ func NewRootCommand() *cobra.Command {
 		withAPIFlag(newIssuesCommand()),
 		withAPIFlag(newDependenciesCommand()),
 		withAPIFlag(newChecksCommand()),
+		withAPIFlag(newUpkeepCommand()),
 	)...)
 	root.AddCommand(inGroup(groupDoing,
 		withAPIFlag(newClaimsCommand()),

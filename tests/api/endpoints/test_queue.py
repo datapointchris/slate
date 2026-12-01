@@ -345,7 +345,8 @@ def test_a_ready_issue_names_each_held_issue_changing_the_same_code(client):
     issue(client, 'Log each request', repo='webapp', paths=['src/api/main.py'])
 
     (row,) = ok(client.get(QUEUE))['queue']
-    assert [(overlap['number'], overlap['holder'], overlap['paths']) for overlap in row['overlaps']] == [(held, 'agent-a', ['src/api'])]
+    overlaps = [(overlap['number'], overlap['kind'], overlap['holder'], overlap['paths']) for overlap in row['overlaps']]
+    assert overlaps == [(held, 'issue', 'agent-a', ['webapp:src/api', 'webapp:src/api/main.py'])]
 
 
 def pin(client, noun: str, ref: int, **body) -> dict:

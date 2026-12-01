@@ -183,6 +183,7 @@ def fold_rows_into(
     reason: RedirectReason,
     redirected_ts: dt.datetime,
     redirected_by: str,
+    kind: Kind = Kind.IDEA,
 ) -> FoldedRows:
     """Move every row on idea number `idea` to record `target`, retire the idea, and lead its number there.
 
@@ -196,7 +197,8 @@ def fold_rows_into(
 
     Both `records` rows must already be locked, and no other session's live claim may sit on
     either. Every statement is Core SQL on the tables, so the ORM objects the session holds are
-    expired at the end.
+    expired at the end. `kind` is the folded record's kind: an initiative's fold moves its issues
+    first, in `services/initiative_folds.py`, and retires its `initiatives` row here.
     """
     folded = FoldedRows(idea, target)
     folded.pinned = session.scalar(select(models.Record.pinned_ts.is_not(None)).where(models.Record.number == idea)) or False
@@ -247,19 +249,21 @@ def fold_rows_into(
     retargeted = update(models.RecordRedirect).where(models.RecordRedirect.to_number == idea).values(to_number=target)
     folded.redirects_retargeted = sorted(returned(session, retargeted.returning(models.RecordRedirect.number)))
 
+    model = models.Initiative if kind == Kind.INITIATIVE else models.Idea
+    title = models.Initiative.name if kind == Kind.INITIATIVE else models.Idea.title
     former = session.execute(
-        select(models.Idea.id, models.Idea.title, models.Idea.priority, models.Idea.created_ts, models.Record.flow_id)
-        .join(models.Record, models.Record.number == models.Idea.number)
-        .where(models.Idea.number == idea)
+        select(model.id, title.label('title'), model.priority, model.created_ts, models.Record.flow_id)
+        .join(models.Record, models.Record.number == model.number)
+        .where(model.number == idea)
     ).one()
-    run(session, delete(models.Idea).where(models.Idea.number == idea))
+    run(session, delete(model).where(model.number == idea))
     run(session, delete(models.Record).where(models.Record.number == idea))
     session.execute(
         insert(models.RecordRedirect).values(
             number=idea,
             to_number=target,
             reason=reason,
-            former_kind=Kind.IDEA,
+            former_kind=kind,
             former_id=former.id,
             former_title=former.title,
             former_priority=former.priority,
@@ -270,7 +274,7 @@ def fold_rows_into(
         )
     )
     session.expire_all()
-    logger.info('idea_folded', idea=idea, target=target, reason=reason, worklogs=len(folded.worklogs), claims=folded.claims)
+    logger.info('record_folded', kind=kind, folded=idea, target=target, reason=reason, worklogs=len(folded.worklogs), claims=folded.claims)
     return folded
 
 

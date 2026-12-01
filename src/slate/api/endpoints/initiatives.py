@@ -25,9 +25,13 @@ from slate.api.request_zone import RequestZone
 from slate.api.time_window import TimeWindowQuery
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.record import Kind
+from slate.models.record_change import STAMP
+from slate.models.upkeep_pass import PASS_STAMP
 from slate.services.claims import end_with_record
+from slate.services.idea_folds import name_folded_rows
 from slate.services.initiative_board import initiative_board
 from slate.services.initiative_board import initiative_board_text
+from slate.services.initiative_folds import fold_initiative
 from slate.services.initiative_progress import initiatives_progress
 from slate.services.initiative_views import IssueCounts
 from slate.services.initiative_views import counted
@@ -179,6 +183,26 @@ def link(initiative: InitiativeFromPath, request: schemas.RecordRefsLink, sessio
     session.commit()
     session.refresh(initiative)
     return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+
+
+@router.post('/{id:path}/fold', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
+def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: CurrentCaller, effects: Effects):
+    """Fold this initiative into the one `into` names, in one transaction, and answer the target.
+
+    Its issues and documents move to the target, and its number then leads there. What it waited on
+    and what waited on it move to the target, as does every row on its number, as an idea's fold
+    moves them. `holder`'s claim on it moves to the target. Under an upkeep pass, an initiative
+    holding a pitch or a design document answers 409 `upkeep_fold_of_a_shaped_initiative`, because
+    only a person folds a shaped one. `slate upkeep undo` puts back the issues and documents.
+    """
+    by_upkeep = str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
+    actor = caller_actor(caller)
+    folded = fold_initiative(session, id, request.into, actor, request.holder or actor, by_upkeep, dt.datetime.now(dt.UTC), effects)
+    name_record(folded.folded)
+    name_folded_rows(folded.rows, effects)
+    session.commit()
+    target = session.scalars(select(models.Initiative).where(models.Initiative.number == folded.into)).one()
+    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, target))
 
 
 @router.get('/board', response_model=schemas.InitiativeBoard, status_code=status.HTTP_200_OK)

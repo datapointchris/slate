@@ -31,6 +31,9 @@ const (
 	scopeRecordsRecheck = "slate.records.recheck"
 	scopeIdeasWrite     = "slate.ideas.write"
 	scopeRefsWrite      = "slate.refs.write"
+	scopeUpkeepRun      = "slate.upkeep.run"
+	// scopeInitiativesFold merges one initiative into another, as an upkeep pass may.
+	scopeInitiativesFold = "slate.initiatives.fold"
 	// scopeWorklogsObserve joins a session to a worklog another client opened.
 	// No command declares it. A job holding it reaches `worklogs join` on a
 	// token its token_command hands, which asks no grant.
@@ -41,7 +44,7 @@ const (
 var serviceScopes = []string{
 	scopeRecordsRead, scopeRecordsPlan, scopeClaimsHold, scopeIssuesClose,
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
-	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite,
+	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value

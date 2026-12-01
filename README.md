@@ -181,7 +181,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, and the focus with each pursuit's standing against it |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, and the focus with each pursuit's standing against it |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
@@ -195,6 +195,8 @@ reaches only the routes its scopes list:
 | `slate.worklogs.write` | starting and linking a worklog under the service's own client id, and joining, editing and finishing one it opened |
 | `slate.worklogs.observe` | joining a session that commits nothing, such as a pull request's reviewer, to a live worklog another client opened |
 | `slate.sessions.write` | reporting the tokens an agent session spent, which replaces that session's last report |
+| `slate.upkeep.run` | reading what an upkeep pass would act on, opening the one pass and reading its brief, renewing its lease, leaving findings as judged, finishing it, and listing and showing passes |
+| `slate.initiatives.fold` | folding one initiative into another, which moves its issues and documents; under an upkeep pass, only an initiative with no pitch or design document |
 
 No scope deletes anything, and none edits, promotes or folds an idea. A service
 files one with `slate.ideas.write`, and a planning job moves one in the queue.

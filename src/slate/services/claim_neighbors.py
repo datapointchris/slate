@@ -6,8 +6,8 @@ A neighbor the same holder claims is that holder's own work, so it goes unnamed.
 
 An issue's neighbors are its initiative, what that initiative waits on, any initiative whose plan
 holds it, its parent, its children, what it depends on, what depends on it, and every issue on its
-repo naming a path that overlaps one of its own. An initiative's are the issues in its plan. An
-idea has none.
+repo naming a path that overlaps one of its own. An initiative's are the issues in its plan, and
+every claimed plan or claimed issue sharing a path with its open issues. An idea has none.
 """
 
 from __future__ import annotations
@@ -31,9 +31,14 @@ from slate.services.claim_views import held_by
 from slate.services.claim_views import live_claims
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
-from slate.services.issue_paths import held_overlaps
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import ISSUE_LOAD_OPTIONS
+from slate.services.plan_overlaps import PathIssue
+from slate.services.plan_overlaps import held_work
+from slate.services.plan_overlaps import initiative_titles
+from slate.services.plan_overlaps import open_issues_naming_paths
+from slate.services.plan_overlaps import overlaps_with_held
+from slate.services.plan_overlaps import plans_of
 from slate.services.record_summaries import record_summaries
 from slate.services.record_work import record_work
 from slate.services.write_effects import WriteEffectCode
@@ -178,15 +183,11 @@ def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetim
             f'which is claimed by {held_by(plan_claim, effects)}.',
             plan_claim.record_number,
         )
-    for overlap in held_overlaps(session, [issue], now).get(number, []):
-        if overlap.claim.holder == holder:
-            continue
-        effects.warn(
-            WriteEffectCode.CLAIMED_OVERLAPPING_PATHS,
-            f'#{overlap.number} {overlap.title!r} also changes {", ".join(overlap.paths)} in {issue.repo}, '
-            f'and is claimed by {held_by(overlap.claim, effects)}.',
-            overlap.number,
-        )
+    issues = open_issues_naming_paths(session)
+    mine = [path_issue for path_issue in issues if path_issue.number == number]
+    # The plan holding the issue is warned of above, so its other issues are not overlaps.
+    plans = {plan for plan in (own_initiative, plan_claim.record_number if plan_claim is not None else None) if plan is not None}
+    warn_overlapping_paths(session, mine, plans, issues, holder, now, effects)
 
 
 def warn_about_initiative(session: Session, number: int, holder: str, now: dt.datetime, today: dt.date, effects: WriteEffects) -> None:
@@ -201,6 +202,24 @@ def warn_about_initiative(session: Session, number: int, holder: str, now: dt.da
             WriteEffectCode.CLAIMED_ISSUE_IN_INITIATIVE,
             f'#{issue_number}, in the plan of #{number} {initiative.name!r}, is claimed by {held_by(claimed[issue_number], effects)}.',
             issue_number,
+        )
+    issues = open_issues_naming_paths(session)
+    warn_overlapping_paths(session, plans_of(issues).get(number, []), {number}, issues, holder, now, effects)
+
+
+def warn_overlapping_paths(
+    session: Session, mine: list[PathIssue], skip: set[int], issues: list[PathIssue], holder: str, now: dt.datetime, effects: WriteEffects
+) -> None:
+    """Warn of each claimed plan and each other claimed issue that changes a path `mine` changes, leaving out `skip`."""
+    work = held_work(session, live_claims_on_every_record(session, now), issues)
+    titles = initiative_titles(session, work.plans)
+    for overlap in overlaps_with_held(mine, skip, work, titles, holder=holder):
+        held_as = f'initiative #{overlap.number}' if overlap.kind == Kind.INITIATIVE else f'#{overlap.number}'
+        effects.warn(
+            WriteEffectCode.CLAIMED_OVERLAPPING_PATHS,
+            f'{held_as} {overlap.title!r} also changes {", ".join(overlap.paths)}, '
+            f'and is claimed by {held_by(work.claims[overlap.number], effects)}.',
+            overlap.number,
         )
 
 

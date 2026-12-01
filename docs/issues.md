@@ -142,6 +142,12 @@ initiative, because an initiative is finished by its issues. The rows include wo
 that is not ready yet, because that is the plan, and each names in `unblocks` which rows wait on it
 directly. The CLI's default cap does not apply, since a cut plan reads as a smaller one.
 
+Each row of a plan also carries its `round`. Round 1 waits on nothing open. Each later round waits
+only on rounds before it, so a round's issues can run at once. This is a topological sort by
+levels, as a build system schedules each target once its inputs are built. Every open edge counts,
+a merge edge included, because a round lands as a unit. `slate next --for <record> --rounds`
+prints the plan grouped by round, each issue naming what it waits on.
+
 ## A decision waits on a person, so it is decided rather than built
 
 The `decision` type is the one type that changes what happens to an issue.
@@ -459,11 +465,30 @@ wildcards does. Two paths overlap when they are equal or one is a directory
 holding the other. Two issues overlap when they are on the same repo and any
 of their paths do.
 
-Holding a claim on an issue warns `claimed_overlapping_paths` for each issue
-another holder has under a live claim whose paths meet its own. `next` marks a
-queued row the same way, in its `overlaps`, so the collision shows before
-anyone takes the work. Nothing refuses: two holders on the same code is often
-fine, and a refusal would make both ask twice.
+A plan's paths are those of every open issue in its initiative, ready or
+blocked. Two plans share each path that `meeting` returns in either direction,
+on a repo that both name. Both directions count, because a directory on one side
+meets several files on the other. Each shared path is written
+`<repo>:<path>`. `services/plan_overlaps.py` computes it for `next`, for a
+hold, and for the upkeep brief, so all three name the same paths.
+
+`next` marks each row's `overlaps`, so the collision shows before anyone takes
+the work:
+
+| Row | Its `overlaps` read |
+| --- | --- |
+| an issue | each claimed plan, and each other claimed issue |
+| a free issue | each claimed plan, each other claimed issue, and each other ready row |
+| an initiative | every open issue of its plan against each claimed plan and each claimed issue |
+
+Each overlap is `{number, kind, title, holder, expires_ts, paths}`. `kind` is
+`initiative` for a claimed plan and `issue` for one issue. `holder` and
+`expires_ts` are null for a ready row that nobody holds.
+
+Holding a claim warns `claimed_overlapping_paths` for each overlap with work
+that another holder claims, on an issue and on an initiative alike. Nothing
+refuses: two holders on the same code is often fine, and a refusal would make
+both ask twice.
 
 A write normalizes each path, dropping `.` and empty segments, and refuses an
 empty path, one climbing out with `..`, and a glob. An issue naming paths

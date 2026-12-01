@@ -1,0 +1,227 @@
+"""What the upkeep routes answer: what waits, a pass, its brief, its findings, and what its finish and undo did.
+
+`docs/upkeep.md` says what each part is for. The CLI commits a JSON Schema of each `--json` output
+beside its commands, and the data catalog generates its contracts from those files.
+"""
+
+import datetime as dt
+from typing import Any
+from typing import Literal
+
+from pydantic import BaseModel
+from pydantic import Field
+
+from slate.models.upkeep_pass import FindingKind
+from slate.models.upkeep_pass import FindingState
+from slate.models.upkeep_pass import PassState
+from slate.schemas.write_effects import Written
+
+
+class UpkeepPassRead(BaseModel):
+    """One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.
+
+    `restored` says the pass before it read an older epoch of the feed, so this one opened at its
+    epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
+    briefed that no write or `leave` has settled.
+    """
+
+    id: int
+    state: PassState
+    opened_by: str
+    opened_session: str | None
+    opened_ts: dt.datetime
+    lease_until_ts: dt.datetime
+    epoch: int
+    from_cursor: str
+    to_cursor: str
+    restored: bool
+    ended_ts: dt.datetime | None
+    ended_by: str | None
+    undone_ts: dt.datetime | None
+    undone_by: str | None
+    writes: int
+    owed: int
+
+
+class UpkeepFinding(BaseModel):
+    """Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
+
+    `numbers` are the records it names, and a stamped write to any of them settles it. `found_pass`
+    computed it first and `briefed_pass` carried it last.
+    """
+
+    id: int
+    key: str
+    kind: FindingKind
+    numbers: list[int]
+    summary: str
+    detail: dict[str, Any]
+    state: FindingState
+    found_pass: int
+    briefed_pass: int
+    settled_pass: int | None
+    settled_ts: dt.datetime | None
+    note: str | None
+
+
+class ChangedRecord(BaseModel):
+    """Every change the pass read on one record, its own rows and the rows hanging off it together.
+
+    `number` is null for a row no record holds any more. `filed` says the record was created in the
+    range. `fields` names each column written, and `writers` each actor, with `@<session>` where a
+    session wrote.
+    """
+
+    number: int | None
+    kind: str | None
+    title: str | None
+    filed: bool
+    tables: list[str]
+    operations: list[str]
+    fields: list[str]
+    writers: list[str]
+    rows: int
+
+
+class HeldField(BaseModel):
+    """A field upkeep may not write: a person wrote it after a pass did, or an undo wrote it back."""
+
+    number: int
+    table: str
+    field: str
+    written_by: str
+    written_ts: dt.datetime
+    by_undo: bool
+
+
+class HeldRecord(BaseModel):
+    """A record upkeep may not write, because another holder's claim on it, or on the plan holding it, is live."""
+
+    number: int
+    holder: str
+    expires_ts: dt.datetime
+    through: int | None = None
+
+
+class UpkeepBrief(BaseModel):
+    """What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
+
+    `owed` are findings earlier passes left unsettled, which head the brief. Each other list holds
+    the findings this pass computed. `watermark_age_seconds` is how long the oldest committed change
+    has waited behind the feed's watermark. `more_waiting` counts the changes after this pass's
+    range, which the next pass reads.
+    """
+
+    upkeep_pass: UpkeepPassRead
+    changes_read: int
+    changes: list[ChangedRecord]
+    owed: list[UpkeepFinding]
+    overlaps: list[UpkeepFinding]
+    duplicates: list[UpkeepFinding]
+    missing_edges: list[UpkeepFinding]
+    clusters: list[UpkeepFinding]
+    due: list[UpkeepFinding]
+    held_by_person: list[HeldField]
+    held_by_claim: list[HeldRecord]
+    watermark_age_seconds: float
+    more_waiting: int
+
+
+class UpkeepPending(BaseModel):
+    """What a pass would act on now, read before any model starts.
+
+    `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
+    the new records among them. `due` counts records due for a check once `due_every_hours` has
+    passed since a pass last read them, and 0 before. `waiting` is true where any of the three is
+    above zero and no pass is live. `open_pass` is the pass still open, live or lapsed.
+    """
+
+    waiting: bool
+    changes: int
+    filings: int
+    due: int
+    due_read_ts: dt.datetime | None
+    due_every_hours: float
+    open_pass: UpkeepPassRead | None
+    from_cursor: str
+    watermark_age_seconds: float
+
+
+class UpkeepPassOpened(Written):
+    brief: UpkeepBrief
+
+
+class UpkeepWrite(BaseModel):
+    """One trail row that the pass stamped, with the record it reached and what it changed."""
+
+    number: int | None
+    table: str
+    operation: str
+    fields: list[str]
+    changed_ts: dt.datetime
+
+
+class UpkeepLine(BaseModel):
+    """One line of the notification: what kind of write or finding it is, and its words."""
+
+    label: str
+    text: str
+
+
+class UpkeepSummary(BaseModel):
+    """What a pass did: its changes read, its stamped writes, and its findings settled and still owed.
+
+    `lines` are the notification's lines after its head, one per write or finding a person reads.
+    `undo` is the command that reverses the pass.
+    """
+
+    upkeep_pass: UpkeepPassRead
+    changes_read: int
+    writes: list[UpkeepWrite]
+    written: list[UpkeepFinding]
+    left: list[UpkeepFinding]
+    owed: list[UpkeepFinding]
+    lines: list[UpkeepLine]
+    undo: str
+
+
+class UpkeepPassFinished(Written):
+    summary: UpkeepSummary
+
+
+class UpkeepPassShown(BaseModel):
+    """One pass whole: its summary as of now, and every finding it computed or carried."""
+
+    summary: UpkeepSummary
+    findings: list[UpkeepFinding]
+
+
+class UpkeepPassRenewed(Written):
+    upkeep_pass: UpkeepPassRead
+
+
+class UpkeepLeave(BaseModel):
+    findings: list[int] = Field(min_length=1, description='The ids of the findings judged and left as they are')
+    note: str | None = Field(None, description='Why they are left')
+
+
+class UpkeepFindingsLeft(Written):
+    left: list[UpkeepFinding]
+
+
+class UndoneField(BaseModel):
+    """A field undo reached: written back where the pass's value still held, else left and named."""
+
+    number: int | None
+    table: str
+    record_id: str
+    field: str
+    outcome: Literal['written_back', 'moved_since', 'no_undo']
+    pass_value: Any = None
+    value_now: Any = None
+    written_back: Any = None
+
+
+class UpkeepPassUndone(Written):
+    upkeep_pass: UpkeepPassRead
+    fields: list[UndoneField]

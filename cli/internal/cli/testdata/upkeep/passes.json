@@ -1,0 +1,20 @@
+[
+  {
+    "id": 1,
+    "state": "finished",
+    "opened_by": "slate-svc-upkeep",
+    "opened_session": "agent-1",
+    "opened_ts": "2026-12-01T04:43:21.532634Z",
+    "lease_until_ts": "2026-12-01T06:13:21.613720Z",
+    "epoch": 1,
+    "from_cursor": "1.0.18",
+    "to_cursor": "1.764.22",
+    "restored": false,
+    "ended_ts": "2026-12-01T04:43:21.661031Z",
+    "ended_by": "slate-svc-upkeep",
+    "undone_ts": null,
+    "undone_by": null,
+    "writes": 1,
+    "owed": 1
+  }
+]

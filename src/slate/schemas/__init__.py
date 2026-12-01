@@ -3,6 +3,7 @@ from slate.schemas.agent_session import MessageTokensReport
 from slate.schemas.agent_session import SessionSpan
 from slate.schemas.agent_session import SessionUsageReport
 from slate.schemas.agent_session import SessionWritten
+from slate.schemas.change_feed import ChangesRead
 from slate.schemas.claim import Claim
 from slate.schemas.claim import ClaimAdopt
 from slate.schemas.claim import ClaimAdvance
@@ -56,6 +57,7 @@ from slate.schemas.idea import IdeaWritten
 from slate.schemas.initiative import Initiative
 from slate.schemas.initiative import InitiativeCreate
 from slate.schemas.initiative import InitiativeDetail
+from slate.schemas.initiative import InitiativeFold
 from slate.schemas.initiative import InitiativeSteps
 from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.initiative import InitiativeUpdate
@@ -135,6 +137,24 @@ from slate.schemas.tag import TagUpdate
 from slate.schemas.tag import TagWritten
 from slate.schemas.tokens import TokenEstimate
 from slate.schemas.tokens import TokensByKind
+from slate.schemas.upkeep import ChangedRecord
+from slate.schemas.upkeep import HeldField
+from slate.schemas.upkeep import HeldRecord
+from slate.schemas.upkeep import UndoneField
+from slate.schemas.upkeep import UpkeepBrief
+from slate.schemas.upkeep import UpkeepFinding
+from slate.schemas.upkeep import UpkeepFindingsLeft
+from slate.schemas.upkeep import UpkeepLeave
+from slate.schemas.upkeep import UpkeepLine
+from slate.schemas.upkeep import UpkeepPassFinished
+from slate.schemas.upkeep import UpkeepPassOpened
+from slate.schemas.upkeep import UpkeepPassRead
+from slate.schemas.upkeep import UpkeepPassRenewed
+from slate.schemas.upkeep import UpkeepPassShown
+from slate.schemas.upkeep import UpkeepPassUndone
+from slate.schemas.upkeep import UpkeepPending
+from slate.schemas.upkeep import UpkeepSummary
+from slate.schemas.upkeep import UpkeepWrite
 from slate.schemas.vocabulary import PriorityName
 from slate.schemas.vocabulary import Vocabulary
 from slate.schemas.work_totals import ModelTokens
@@ -318,4 +338,24 @@ __all__ = [
     'WorklogWritten',
     'WriteEffect',
     'Written',
+    'ChangedRecord',
+    'HeldField',
+    'HeldRecord',
+    'UndoneField',
+    'UpkeepBrief',
+    'UpkeepFinding',
+    'UpkeepFindingsLeft',
+    'UpkeepLeave',
+    'UpkeepLine',
+    'UpkeepPassFinished',
+    'UpkeepPassOpened',
+    'UpkeepPassRead',
+    'UpkeepPassRenewed',
+    'UpkeepPassShown',
+    'UpkeepPassUndone',
+    'UpkeepPending',
+    'UpkeepSummary',
+    'UpkeepWrite',
+    'ChangesRead',
+    'InitiativeFold',
 ]

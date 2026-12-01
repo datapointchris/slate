@@ -119,8 +119,14 @@ and key, and the columns it changed with their old and new values.
 `is_own_row` marks a write to the record's own row, in its kind's table or in
 `records`. `limit` keeps the latest.
 
-`slate show` and each kind's own show print the latest changes after the
-record, and `--changes` sets how many. A failed read leaves the record printed
+`GET /changes` serves the same rows across every record, in commit order,
+as [change-feed.md](change-feed.md) describes. Each row names `session_id`,
+the agent session that wrote it. A person's own write has none.
+
+`slate show` and each kind's own show print no changes unless `--changes
+<count>` is given. Each change line then names its actor and its writer's session,
+or says `by hand` where a person wrote it. Most reads want only the record.
+Its changes often ran longer than the record itself. A failed read leaves the record printed
 and names the failure on stderr. A `--changes` the caller set makes the failure
 the command's, because the changes are then what it asked for. `--json` reads
 no changes unless `--changes` is set. An insert holds the whole row, so a
