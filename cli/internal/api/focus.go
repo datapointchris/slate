@@ -66,14 +66,15 @@ type FocusWindow struct {
 	Until time.Time `json:"until"`
 }
 
-// PursuitFigures is one pursuit's share, output, usage and factor over one
-// window. Share and Factor are nil where no focus is in force or the pursuit
-// is not active. SplitOutputTokens may hold a fraction, because a worklog
-// reaching two pursuits gives each half its output.
+// PursuitFigures is one pursuit's share, cost, output, usage and factor over
+// one window. Share and Factor are nil where no focus is in force or the
+// pursuit is not active. SplitCost and SplitOutputTokens may hold a fraction,
+// because a worklog reaching two pursuits gives each half of each.
 type PursuitFigures struct {
 	Number            int      `json:"number"`
 	Share             *float64 `json:"share"`
 	ShareNamed        bool     `json:"share_named"`
+	SplitCost         float64  `json:"split_cost"`
 	SplitOutputTokens float64  `json:"split_output_tokens"`
 	WorklogCount      int      `json:"worklog_count"`
 	Usage             float64  `json:"usage"`
@@ -89,17 +90,20 @@ type PursuitStanding struct {
 	TouchedTS *time.Time `json:"touched_ts"`
 }
 
-// UnattributedUsage is the window's output that reached no pursuit.
+// UnattributedUsage is the window's cost and output that reached no pursuit.
 type UnattributedUsage struct {
-	OutputTokens                int `json:"output_tokens"`
-	WorklogCount                int `json:"worklog_count"`
-	OutsideWorklogsOutputTokens int `json:"outside_worklogs_output_tokens"`
+	Cost                        float64 `json:"cost"`
+	OutputTokens                int     `json:"output_tokens"`
+	WorklogCount                int     `json:"worklog_count"`
+	OutsideWorklogsCost         float64 `json:"outside_worklogs_cost"`
+	OutsideWorklogsOutputTokens int     `json:"outside_worklogs_output_tokens"`
 }
 
 // FocusStanding is the focus in force, nil where none is, and each pursuit's
 // standing against it, the furthest under its share first.
 type FocusStanding struct {
 	Focus        *Focus            `json:"focus"`
+	Unit         string            `json:"unit"`
 	Window       FocusWindow       `json:"window"`
 	Pursuits     []PursuitStanding `json:"pursuits"`
 	Unattributed UnattributedUsage `json:"unattributed"`
@@ -111,8 +115,21 @@ func (c *Client) GetFocusStanding(ctx context.Context, zone DayZone) (FocusStand
 	if err := c.get(ctx, withQuery("/focus", zoneQuery(zone)), &standing); err != nil {
 		return FocusStanding{}, err
 	}
+	if standing.Unit == "" {
+		standing.Unit = OutputTokensUnit
+		for at := range standing.Pursuits {
+			standing.Pursuits[at].SplitCost = standing.Pursuits[at].SplitOutputTokens
+		}
+		unattributed := &standing.Unattributed
+		unattributed.Cost, unattributed.OutsideWorklogsCost = float64(unattributed.OutputTokens), float64(unattributed.OutsideWorklogsOutputTokens)
+	}
 	return standing, nil
 }
+
+// OutputTokensUnit is the unit of an API that predates cost. It sends no unit,
+// and its usage is each pursuit's share of output tokens, so its reads take
+// their output token figures as their cost.
+const OutputTokensUnit = "output tokens"
 
 // FocusUsagePursuit is a pursuit that some day of a usage read lists, with its
 // status now.
@@ -126,6 +143,7 @@ type FocusUsagePursuit struct {
 // focus held.
 type PursuitUsageOnDay struct {
 	PursuitFigures
+	SplitCostOnDay         float64 `json:"split_cost_on_day"`
 	SplitOutputTokensOnDay float64 `json:"split_output_tokens_on_day"`
 }
 
@@ -149,6 +167,7 @@ type FocusUsageDay struct {
 // sure to equal GET /focus.
 type FocusUsage struct {
 	Focus       *Focus              `json:"focus"`
+	Unit        string              `json:"unit"`
 	Since       time.Time           `json:"since"`
 	Until       time.Time           `json:"until"`
 	DaysInFocus *int                `json:"days_in_focus"`
@@ -166,6 +185,15 @@ func (c *Client) GetFocusUsage(ctx context.Context, id *int, zone DayZone) (Focu
 	var usage FocusUsage
 	if err := c.get(ctx, withQuery("/focus/usage", query), &usage); err != nil {
 		return FocusUsage{}, err
+	}
+	if usage.Unit == "" {
+		usage.Unit = OutputTokensUnit
+		for _, day := range usage.Days {
+			for at := range day.Pursuits {
+				pursuit := &day.Pursuits[at]
+				pursuit.SplitCost, pursuit.SplitCostOnDay = pursuit.SplitOutputTokens, pursuit.SplitOutputTokensOnDay
+			}
+		}
 	}
 	return usage, nil
 }

@@ -1,10 +1,9 @@
 """Each record's cost estimate: p10, p50 and p90 per declared kind, drawn from the completed records nearest it.
 
 A record's recorded cost is the amount of each declared kind spent in its worklogs, and in those of
-every record its work reaches, as `services/record_reach.py` reaches them. The amounts come from
-each message's tokens, so a declared kind named for a token kind (`uncached_input`, `cache_write`,
-`cache_read`, `output`) reads that column, and any other kind reads nothing yet. A completed
-record with no amount in any declared kind has no recorded cost and stands behind no estimate.
+every record its work reaches, as `services/record_reach.py` reaches them. The amounts are the
+rows of `cost_amounts` of that kind. A completed record with no amount in any declared kind has no
+recorded cost and stands behind no estimate.
 
 The reference class is the completed records of the same kind, or for an idea the completed
 records promoted from one. Each is scored by how far it sits from the record: type, repo and
@@ -22,15 +21,19 @@ from __future__ import annotations
 
 import math
 import statistics
+from collections import defaultdict
 from collections.abc import Collection
-from collections.abc import Mapping
 from dataclasses import dataclass
 
 import structlog
+from sqlalchemy import Text
+from sqlalchemy import any_
+from sqlalchemy import bindparam
 from sqlalchemy import event
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy import true
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import UOWTransaction
 
@@ -38,8 +41,10 @@ from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.record import Kind
+from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import ITS_AMOUNTS
+from slate.services.cost_amounts import weighted_cost
 from slate.services.record_reach import reach_pairs
-from slate.services.session_usage import TOKEN_COLUMNS
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -88,36 +93,34 @@ def distance(target: Likeness, other: Likeness) -> float:
 
 
 def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
-    """Each record's amount of each declared token kind over everything its work reaches, by its number.
+    """Each record's amount of each declared kind over everything its work reaches, by its number.
 
-    A declared kind reads the `message_tokens` column of its name, and any other kind reads nothing.
-    A record that spent nothing is left out. Messages are summed per span before the join. Postgres
+    A record that spent nothing is left out. Amounts are summed per span before the join. Postgres
     guesses the reach tree's rows forty times too high, and joined row by row it spills to disk.
     """
-    columns = {kind: TOKEN_COLUMNS[kind] for kind in kinds if kind in TOKEN_COLUMNS}
-    if not columns:
+    if not kinds:
         return {}
+    declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     reach = reach_pairs().subquery('reach')
     per_span = (
-        select(models.MessageTokens.span_id, *(func.sum(column).label(kind) for kind, column in columns.items()))
-        .where(models.MessageTokens.span_id.is_not(None))
-        .group_by(models.MessageTokens.span_id)
+        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.is_not(None), models.CostAmount.kind == any_(declared))
+        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
         .subquery('per_span')
     )
     rows = session.execute(
-        select(reach.c.number, *(func.sum(per_span.c[kind]).label(kind) for kind in columns))
+        select(reach.c.number, per_span.c.kind, func.sum(per_span.c.amount).label('amount'))
         .select_from(reach)
         .join(models.Worklog, models.Worklog.record_number == reach.c.reached)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
         .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
-        .group_by(reach.c.number)
+        .group_by(reach.c.number, per_span.c.kind)
     ).all()
-    amounts = {row.number: {kind: float(getattr(row, kind) or 0) for kind in columns} for row in rows}
+    amounts: dict[int, Amounts] = defaultdict(lambda: dict.fromkeys(kinds, 0.0))
+    for row in rows:
+        amounts[row.number][row.kind] = float(row.amount)
     return {number: spent for number, spent in amounts.items() if any(spent.values())}
-
-
-def weighted(amounts: Mapping[str, float], weights: Mapping[str, float]) -> float:
-    return sum(weights.get(kind, 0.0) * amount for kind, amount in amounts.items())
 
 
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
@@ -205,7 +208,7 @@ def draft_estimate(history: History, target: Likeness, first: bool) -> models.Re
     if len(like) < TOO_LITTLE_HISTORY:
         return estimate
     estimate.cost_p10, estimate.cost_p50, estimate.cost_p90 = deciles(
-        [weighted(history.amounts[record.number], history.weights.kinds) for record in like]
+        [weighted_cost(history.amounts[record.number], history.weights.kinds) for record in like]
     )
     for kind in sorted(history.weights.kinds):
         values = [history.amounts[record.number].get(kind, 0.0) for record in like]

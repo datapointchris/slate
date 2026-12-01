@@ -18,6 +18,7 @@ from slate.schemas.record import Actor
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordRef
 from slate.schemas.record import RecordSummary
+from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokenEstimate
 from slate.schemas.tokens import TokensByKind
 from slate.schemas.write_effects import Written
@@ -55,8 +56,8 @@ class CheckedStep(RecordModel):
 class WorklogSpan(RecordModel):
     """One session's time in the worklog, and the tokens it spent there.
 
-    `ended_ts` is null while the session is still in it. `tokens` is null while no message the
-    session reported landed in it.
+    `ended_ts` is null while the session is still in it. `amounts` is each kind it spent there, and
+    `tokens` the token kinds among them. Both are null while no moment the session reported landed in it.
     """
 
     session: str
@@ -64,6 +65,7 @@ class WorklogSpan(RecordModel):
     started_ts: dt.datetime
     ended_ts: dt.datetime | None = None
     tokens: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
 
 
 class WorklogLink(RecordModel):
@@ -82,8 +84,9 @@ class Worklog(RecordModel):
     stopped being under way: its end, else where its claim ran out or ended, and null while live.
     `claim` is the claim it is worked under, and `waits` every stretch that claim's holder began
     waiting while the claim was on it. `follows` names the worklog that `claims advance` or
-    `claims adopt` ended to open it, null where none did. `tokens` sums its spans', as
-    each session last reported them, and is null while none of its spans holds a reported message.
+    `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
+    session last reported them, and is null while none of its spans holds a reported moment.
+    `tokens` is the token kinds among them.
     `document_versions` is every version a session wrote while in it, oldest first. `step` is the
     step of its record's life it performed, null where it names none. `estimate` is the tokens by
     kind its record's work is expected to spend, null where no kind is estimated. `flow_id` is its
@@ -111,6 +114,7 @@ class Worklog(RecordModel):
     claim: Claim | None = None
     waits: list[ClaimWait] = []
     tokens: TokensByKind | None = None
+    amounts: AmountsByKind | None = None
     spans: list[WorklogSpan] = []
     links: list[WorklogLink] = []
     document_versions: list[DocumentVersionRef] = []

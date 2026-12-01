@@ -83,5 +83,20 @@ class Weights(BaseModel):
     score: ScoreWeights
 
 
+class UndeclaredKind(BaseModel):
+    """A kind some session reported that the weights in force do not declare, so it counts at weight 0, and its amount in all."""
+
+    model_config = ConfigDict(extra='forbid')
+
+    kind: str
+    amount: float
+
+
+class WeightsInForce(Weights):
+    """The weights in force, with each kind reported that they leave at weight 0, by kind name."""
+
+    undeclared_kinds: list[UndeclaredKind]
+
+
 class WeightsWritten(Written):
-    weights: Weights
+    weights: WeightsInForce

@@ -1,8 +1,8 @@
 """Read worklogs back, with each one's state, stage and tokens derived from the moment of the read.
 
 None is stored. `models.Worklog` decides the state. Its stage is the furthest its links reached, or
-`planned` when it wrote a plan document and linked nothing further. Its tokens sum the messages its
-sessions reported inside its spans.
+`planned` when it wrote a plan document and linked nothing further. Its amounts sum what its
+sessions reported inside its spans, and its tokens are the token kinds among them.
 """
 
 from __future__ import annotations
@@ -30,10 +30,11 @@ from slate.models.worklog import WorklogStage
 from slate.models.worklog import estimate_column
 from slate.schemas.worklog import WorklogState
 from slate.services.claim_views import claim_view
+from slate.services.cost_amounts import added
+from slate.services.cost_amounts import amounts_by_span
+from slate.services.cost_amounts import tokens_or_none
 from slate.services.document_views import worklog_document_versions
 from slate.services.record_summaries import record_summaries
-from slate.services.session_usage import summed
-from slate.services.session_usage import tokens_by_span
 from slate.services.worklog_names import worklog_names
 from slate.services.worklogs import open_span
 
@@ -70,7 +71,7 @@ def worklog_estimate(worklog: models.Worklog) -> schemas.TokenEstimate | None:
 def worklog_view(
     worklog: models.Worklog,
     record: schemas.RecordSummary,
-    span_tokens: dict[int, schemas.TokensByKind],
+    span_amounts: dict[int, dict[str, float]],
     versions: list[schemas.DocumentVersionRef],
     now: dt.datetime,
     former_names: list[str],
@@ -84,7 +85,8 @@ def worklog_view(
             directory=span.directory,
             started_ts=span.started_ts,
             ended_ts=span.held_until(now),
-            tokens=span_tokens.get(span.id),
+            tokens=tokens_or_none(span_amounts.get(span.id)),
+            amounts=span_amounts.get(span.id),
         )
         for span in worklog.spans
     ]
@@ -108,7 +110,8 @@ def worklog_view(
         stage=worklog_stage(worklog, versions),
         claim=claim_view(claim, now) if claim is not None else None,
         waits=[schemas.ClaimWait.model_validate(wait) for wait in waits],
-        tokens=summed(span.tokens for span in spans),
+        tokens=tokens_or_none(added(span.amounts for span in spans)),
+        amounts=added(span.amounts for span in spans),
         spans=spans,
         links=[
             schemas.WorklogLink(
@@ -123,7 +126,7 @@ def worklog_view(
 def worklog_views(session: Session, worklogs: list[models.Worklog], now: dt.datetime) -> list[schemas.Worklog]:
     summaries = record_summaries(session, [worklog.record_number for worklog in worklogs])
     spans = chain.from_iterable(worklog.spans for worklog in worklogs)
-    span_tokens = tokens_by_span(session, (span.id for span in spans))
+    span_amounts = amounts_by_span(session, (span.id for span in spans))
     ids = [worklog.id for worklog in worklogs]
     versions = worklog_document_versions(session, ids)
     former = former_names(session, ids)
@@ -133,7 +136,7 @@ def worklog_views(session: Session, worklogs: list[models.Worklog], now: dt.date
         worklog_view(
             worklog,
             summaries[worklog.record_number],
-            span_tokens,
+            span_amounts,
             versions.get(worklog.id, []),
             now,
             former.get(worklog.id, []),

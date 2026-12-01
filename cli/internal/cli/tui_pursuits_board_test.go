@@ -19,7 +19,7 @@ import (
 )
 
 // pursuitsStandIn stands in for slate's focus and pursuits routes. Focus 3 is in force over
-// three days, naming 2984 and 2983, and completed 2992 drew output on the last two alone. Focus 2
+// three days, naming 2984 and 2983, and completed 2992 drew cost on the last two alone. Focus 2
 // ran before it and answers its last two days of 82. noFocus answers no focus in force, and
 // usageFails a 500 on the usage by day.
 type pursuitsStandIn struct {
@@ -30,8 +30,14 @@ type pursuitsStandIn struct {
 
 func onDay(day int) time.Time { return time.Date(2026, 11, day, 0, 0, 0, 0, time.Local) }
 
-func standingFigures(number int, share *float64, named bool, usage float64, factor *float64, output float64) api.PursuitFigures {
-	return api.PursuitFigures{Number: number, Share: share, ShareNamed: named, SplitOutputTokens: output, WorklogCount: 1, Usage: usage, Factor: factor}
+// testUnit is what the stand-in's costs count in, as the weights in force name it.
+const testUnit = "input-token-equivalents"
+
+// standingFigures is a pursuit's figures, with output tokens a fifth of its cost, as output weighs 5.
+func standingFigures(number int, share *float64, named bool, usage float64, factor *float64, cost float64) api.PursuitFigures {
+	return api.PursuitFigures{
+		Number: number, Share: share, ShareNamed: named, SplitCost: cost, SplitOutputTokens: cost / 5, WorklogCount: 1, Usage: usage, Factor: factor,
+	}
 }
 
 // usageDay is a day of the read: each pursuit's figures over its window, ending at the next
@@ -43,7 +49,9 @@ func usageDay(day int, figures ...api.PursuitFigures) api.FocusUsageDay {
 	}
 	listed := api.FocusUsageDay{Day: onDay(day).Format(time.DateOnly), Window: api.FocusWindow{Since: onDay(21), Until: until}}
 	for _, f := range figures {
-		listed.Pursuits = append(listed.Pursuits, api.PursuitUsageOnDay{PursuitFigures: f, SplitOutputTokensOnDay: f.SplitOutputTokens / 3})
+		listed.Pursuits = append(listed.Pursuits, api.PursuitUsageOnDay{
+			PursuitFigures: f, SplitCostOnDay: f.SplitCost / 3, SplitOutputTokensOnDay: f.SplitOutputTokens / 3,
+		})
 	}
 	return listed
 }
@@ -90,7 +98,7 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 	var answer any
 	switch r.URL.Path {
 	case "/api/v1/focus":
-		standing := api.FocusStanding{Window: api.FocusWindow{Since: onDay(21), Until: onDay(23).Add(15 * time.Hour)}}
+		standing := api.FocusStanding{Unit: testUnit, Window: api.FocusWindow{Since: onDay(21), Until: onDay(23).Add(15 * time.Hour)}}
 		if !s.noFocus {
 			standing.Focus = &current
 		}
@@ -125,19 +133,19 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"error":"Internal Server Error","message":"the usage read timed out"}`))
 			return
 		}
-		usage := api.FocusUsage{Since: onDay(21).Add(9 * time.Hour), Until: onDay(23).Add(15 * time.Hour), Days: []api.FocusUsageDay{
+		usage := api.FocusUsage{Unit: testUnit, Since: onDay(21).Add(9 * time.Hour), Until: onDay(23).Add(15 * time.Hour), Days: []api.FocusUsageDay{
 			usageDay(21, day21...), usageDay(22, day22...), usageDay(23, day23...),
 		}}
 		switch {
 		case r.URL.Query().Get("focus") == "2":
-			usage = api.FocusUsage{Focus: &before, Since: onDay(20), Until: onDay(21).Add(9 * time.Hour), DaysInFocus: new(82), Days: []api.FocusUsageDay{
+			usage = api.FocusUsage{Focus: &before, Unit: testUnit, Since: onDay(20), Until: onDay(21).Add(9 * time.Hour), DaysInFocus: new(82), Days: []api.FocusUsageDay{
 				usageDay(20, standingFigures(2983, new(0.6), true, 0.4, new(0.63), 4000), standingFigures(2984, new(0.2), false, 0.6, new(0.13), 6000)),
 				usageDay(21,
 					standingFigures(2983, new(0.6), true, 0.5, new(0.56), 5000), standingFigures(2984, new(0.2), false, 0.3, new(0.35), 3000),
 					standingFigures(2985, new(0.2), false, 0.2, new(0.5), 2000)),
 			}}
 		case s.noFocus:
-			usage = api.FocusUsage{Since: onDay(22), Until: onDay(23).Add(15 * time.Hour), Days: []api.FocusUsageDay{usageDay(22, day22...), usageDay(23, day23...)}}
+			usage = api.FocusUsage{Unit: testUnit, Since: onDay(22), Until: onDay(23).Add(15 * time.Hour), Days: []api.FocusUsageDay{usageDay(22, day22...), usageDay(23, day23...)}}
 		default:
 			usage.Focus, usage.DaysInFocus = &current, new(3)
 		}

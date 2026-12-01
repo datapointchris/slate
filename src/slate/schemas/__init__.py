@@ -23,6 +23,8 @@ from slate.schemas.comment import CommentDeleted
 from slate.schemas.comment import CommentLine
 from slate.schemas.comment import CommentWritten
 from slate.schemas.comment import PlacedComment
+from slate.schemas.cost_amounts import MomentAmounts
+from slate.schemas.cost_amounts import SessionAmountsReport
 from slate.schemas.document import Document
 from slate.schemas.document import DocumentSummary
 from slate.schemas.document import DocumentVersion
@@ -145,6 +147,7 @@ from slate.schemas.tag import TagCreate
 from slate.schemas.tag import TagDeleted
 from slate.schemas.tag import TagUpdate
 from slate.schemas.tag import TagWritten
+from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokenEstimate
 from slate.schemas.tokens import TokensByKind
 from slate.schemas.upkeep import ChangedRecord
@@ -172,8 +175,10 @@ from slate.schemas.vocabulary import PriorityName
 from slate.schemas.vocabulary import Vocabulary
 from slate.schemas.weights import CostDeclaration
 from slate.schemas.weights import ScoreWeights
+from slate.schemas.weights import UndeclaredKind
 from slate.schemas.weights import Weights
 from slate.schemas.weights import WeightsFile
+from slate.schemas.weights import WeightsInForce
 from slate.schemas.weights import WeightsSet
 from slate.schemas.weights import WeightsWritten
 from slate.schemas.work_totals import ModelTokens
@@ -198,6 +203,11 @@ from slate.schemas.write_effects import WriteEffect
 from slate.schemas.write_effects import Written
 
 __all__ = [
+    'WeightsInForce',
+    'UndeclaredKind',
+    'SessionAmountsReport',
+    'MomentAmounts',
+    'AmountsByKind',
     'AgentSession',
     'Blocker',
     'BoardCloses',

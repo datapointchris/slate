@@ -21,6 +21,7 @@ from fastapi import status
 from pydantic import ValidationError
 from sqlalchemy import func
 from sqlalchemy import select
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from slate import models
@@ -81,6 +82,36 @@ def weights_view(weights: WeightsInForce) -> schemas.Weights:
         kinds=weights.kinds,
         score=weights.score,
     )
+
+
+# Each distinct kind reported, one index probe per kind, since a deployment reports few kinds over many rows.
+KINDS_REPORTED = text("""
+WITH RECURSIVE reported AS (
+    (SELECT kind FROM cost_amounts ORDER BY kind LIMIT 1)
+    UNION ALL
+    SELECT (SELECT kind FROM cost_amounts WHERE kind > reported.kind ORDER BY kind LIMIT 1) FROM reported WHERE reported.kind IS NOT NULL
+)
+SELECT kind FROM reported WHERE kind IS NOT NULL
+""")
+
+
+def undeclared_kinds(session: Session, weights: WeightsInForce) -> list[schemas.UndeclaredKind]:
+    """Each kind some session reported that the weights leave out, so it counts at weight 0, with its amount in all, by name."""
+    undeclared = [kind for kind in session.scalars(KINDS_REPORTED) if kind not in weights.kinds]
+    if not undeclared:
+        return []
+    query = (
+        select(models.CostAmount.kind, func.sum(models.CostAmount.amount))
+        .where(models.CostAmount.kind.in_(undeclared))
+        .group_by(models.CostAmount.kind)
+        .order_by(models.CostAmount.kind)
+    )
+    return [schemas.UndeclaredKind(kind=kind, amount=amount) for kind, amount in session.execute(query)]
+
+
+def weights_in_force_view(session: Session, weights: WeightsInForce) -> schemas.WeightsInForce:
+    """The weights as `weights_view` gives them, with each kind reported that they leave at weight 0."""
+    return schemas.WeightsInForce(**weights_view(weights).model_dump(), undeclared_kinds=undeclared_kinds(session, weights))
 
 
 def weights_history(session: Session, limit: int | None) -> Sequence[models.AppliedWeights]:

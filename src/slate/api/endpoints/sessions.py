@@ -1,7 +1,9 @@
-"""Agent sessions: each one's read, and the report that replaces the tokens its messages spent.
+"""Agent sessions: each one's read, and the report that replaces what the session spent.
 
-`slate sessions report` reads a Claude Code transcript and sends its messages here. Any other agent
-sends its own the same way, since the write takes counts and never a transcript.
+`slate sessions report` reads a Claude Code transcript and sends each message's tokens here as
+amounts by kind. Any other agent sends its own the same way, in whatever kinds it counts, since
+the write takes amounts and never a transcript. `PUT /{id}/usage` takes the token report that
+CLIs released before amounts still send.
 """
 
 import datetime as dt
@@ -16,6 +18,7 @@ from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
 from slate.api.exceptions import NotFoundException
+from slate.services.session_usage import replace_amounts
 from slate.services.session_usage import replace_usage
 from slate.services.session_usage import session_view
 from slate.services.write_effects import Effects
@@ -38,7 +41,7 @@ SessionFromPath = Annotated[models.AgentSession, Depends(path_session)]
 
 @router.get('/{id}', response_model=schemas.AgentSession, status_code=status.HTTP_200_OK)
 def read_one(agent: SessionFromPath, session: DbSession):
-    """One agent session, with its tokens by kind in all, in each worklog span, and outside every worklog."""
+    """One agent session, with what it spent by kind in all, in each worklog span, and outside every worklog."""
     return session_view(session, agent, dt.datetime.now(dt.UTC))
 
 
@@ -53,6 +56,23 @@ def report_usage(id: str, request: schemas.SessionUsageReport, session: DbSessio
     name_agent_session(id)
     now = dt.datetime.now(dt.UTC)
     agent = replace_usage(session, id, request, now, effects)
+    session.commit()
+    session.refresh(agent)
+    return effects.answer(schemas.SessionWritten, session=session_view(session, agent, now))
+
+
+@router.put('/{id}/amounts', response_model=schemas.SessionWritten, status_code=status.HTTP_200_OK)
+def report_amounts(id: str, request: schemas.SessionAmountsReport, session: DbSession, effects: Effects):
+    """Replace what the session spent with the report's, one entry per moment with its amount in each kind.
+
+    Each moment goes to the worklog span the session was in when it was spent, or to the session
+    alone outside every span. A kind that the weights in force leave out is kept at weight 0, and
+    warns. A session slate has not seen is recorded. Reporting the same moments again changes
+    nothing and warns, so a session reports as often as it likes.
+    """
+    name_agent_session(id)
+    now = dt.datetime.now(dt.UTC)
+    agent = replace_amounts(session, id, request, now, effects)
     session.commit()
     session.refresh(agent)
     return effects.answer(schemas.SessionWritten, session=session_view(session, agent, now))

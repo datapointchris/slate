@@ -17,5 +17,8 @@
     "focus": 0.5,
     "age": 0.1,
     "replace_threshold": 1
-  }
+  },
+  "undeclared_kinds": [
+    {"kind": "hours", "amount": 1.5}
+  ]
 }

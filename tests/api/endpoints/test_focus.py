@@ -10,7 +10,7 @@ from slate.api.endpoints import focus as focus_routes
 from tests.util import show_status_and_response
 
 # The figures a day of `GET /focus/usage` shares with a pursuit's row in `GET /focus`.
-STANDING_FIGURES = ('number', 'share', 'share_named', 'split_output_tokens', 'worklog_count', 'usage', 'factor')
+STANDING_FIGURES = ('number', 'share', 'share_named', 'split_cost', 'split_output_tokens', 'worklog_count', 'usage', 'factor')
 
 
 def ok(response, code=status.HTTP_200_OK):
@@ -32,6 +32,12 @@ def an_initiative(client, name, pursuits) -> int:
 
 def output(key: str, written: dt.datetime, tokens: int) -> dict:
     return {'key': key, 'written_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'tokens': {'output': tokens}}
+
+
+def weigh_output(client, weight: float) -> None:
+    """Apply weights that count each output token at `weight`, so a worklog's cost is its output times it."""
+    file = f'cost:\n  unit: output-equivalents\n  basis: a test\n  kinds:\n    output: {weight!r}\n'
+    ok(client.put('/weights', json={'file': file}))
 
 
 class Clock:
@@ -72,9 +78,10 @@ def in_a_week() -> str:
     return (dt.datetime.now(dt.UTC).date() + dt.timedelta(days=7)).isoformat()
 
 
-def test_a_focus_fills_the_shares_it_left_unnamed_and_reads_each_pursuits_factor_from_its_split_output(txn_api_logged_in):
-    """An issue in an initiative in A draws 30, and an initiative in A and B draws 20, which each takes half of."""
+def test_a_focus_fills_the_shares_it_left_unnamed_and_reads_each_pursuits_factor_from_its_split_cost(txn_api_logged_in):
+    """An issue in an initiative in A draws 30 output, and an initiative in A and B draws 20, which each takes half of."""
     client, _ = txn_api_logged_in
+    weigh_output(client, 5.0)
     a, b, c = a_pursuit(client, 'Warehouse'), a_pursuit(client, 'Security'), a_pursuit(client, 'Home')
     in_a = an_initiative(client, 'Load the events', [a])
     in_a_and_b = an_initiative(client, 'Lock the loader', [a, b])
@@ -94,15 +101,22 @@ def test_a_focus_fills_the_shares_it_left_unnamed_and_reads_each_pursuits_factor
     ok(client.put('/sessions/s4/usage', json={'messages': [output('m_outside', entered, 5), before_the_focus]}))
 
     standing = ok(client.get('/focus'))
-    assert standing['window']['since'] == focus['focus']['started_ts']
+    assert (standing['unit'], standing['window']['since']) == ('output-equivalents', focus['focus']['started_ts'])
     rows = [
-        (row['number'], row['share'], row['share_named'], row['split_output_tokens'], row['worklog_count']) for row in standing['pursuits']
+        (row['number'], row['share'], row['share_named'], row['split_cost'], row['split_output_tokens'], row['worklog_count'])
+        for row in standing['pursuits']
     ]
-    assert rows == [(c, 0.25, False, 0, 0), (b, 0.25, False, 10, 1), (a, 0.5, True, 40, 2)]
+    assert rows == [(c, 0.25, False, 0, 0, 0), (b, 0.25, False, 50, 10, 1), (a, 0.5, True, 200, 40, 2)]
     assert [row['usage'] for row in standing['pursuits']] == pytest.approx([0, 0.2, 0.8])
     assert [row['factor'] for row in standing['pursuits']] == pytest.approx([1, 2**-0.8, 2**-1.6])
     assert [row['touched_ts'] is None for row in standing['pursuits']] == [True, False, False]
-    assert standing['unattributed'] == {'output_tokens': 7, 'worklog_count': 1, 'outside_worklogs_output_tokens': 5}
+    assert standing['unattributed'] == {
+        'cost': 35,
+        'output_tokens': 7,
+        'worklog_count': 1,
+        'outside_worklogs_cost': 25,
+        'outside_worklogs_output_tokens': 5,
+    }
 
 
 def test_a_set_replaces_the_focus_in_force_and_one_past_its_until_date_reads_as_ended(txn_api_logged_in):
@@ -158,6 +172,7 @@ def test_each_day_of_a_focus_reads_its_own_window_and_the_last_day_of_the_focus_
     """The first focus holds from 06-01 12:00 until the second replaces it at 06-03 12:00, read at 06-04 18:00 UTC."""
     client, session = txn_api_logged_in
     clock = Clock(monkeypatch, utc('2026-06-01T12:00'))
+    weigh_output(client, 1.0)
     a, b = a_pursuit(client, 'Warehouse'), a_pursuit(client, 'Security')
     in_a, in_b = an_initiative(client, 'Load the events', [a]), an_initiative(client, 'Lock the loader', [b])
     body = {'statement': 'Warehouse first', 'until_date': '2026-06-30', 'shares': [{'pursuit': a, 'share': 0.5}]}

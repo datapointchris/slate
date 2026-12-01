@@ -29,7 +29,7 @@ A weights file is YAML or JSON. The API checks it against `WeightsFile` in
 `schemas/weights.py`, and a 422 names each field that it refused. `slate
 weights schema` prints `cli/internal/cli/weights.schema.json`, the JSON Schema
 generated from that model. `tests/api/test_cli_schemas.py` writes it, and
-writes `weights-show.schema.json` from `Weights`. The test fails while either
+writes `weights-show.schema.json` from `WeightsInForce`. The test fails while either
 committed file differs from its model. So the CLI publishes the schema that the
 API checks.
 
@@ -54,7 +54,9 @@ score:
   them later. It is required.
 - **`cost.kinds`** weighs each reported kind into one cost, and holds at least
   one. Each key is lowercase with underscores. Each weight is a finite number,
-  0 or more.
+  0 or more. A kind that sessions report and the file leaves out counts at
+  weight 0. Applying such a file warns `kinds_undeclared`, and `GET /weights`
+  lists each such kind under `undeclared_kinds` with its amount in all.
 - **`score`** holds each factor's weight and `replace_threshold`. Each may be
   omitted, and the defaults are the values above.
 
@@ -100,20 +102,13 @@ A runner then opens a pass and finishes it with no agent between. That
 
 `services/estimates.py` writes the estimate. For each completed record, slate
 sums the amount of each declared kind spent in its worklogs. It adds the
-worklogs of every record that its work reaches. The amounts come from each
-message's tokens:
+worklogs of every record that its work reaches. The amounts are the
+`cost_amounts` rows of that kind ([sessions.md](sessions.md)). A Claude Code
+session reports `uncached_input`, `cache_write`, `cache_read` and `output`.
 
-| Declared kind | Reads |
-| --- | --- |
-| `uncached_input` | `message_tokens.uncached_input_tokens` |
-| `cache_write` | `message_tokens.cache_write_tokens` |
-| `cache_read` | `message_tokens.cache_read_tokens` |
-| `output` | `message_tokens.output_tokens` |
-| any other | nothing yet |
-
-The defaults declare one kind, `units`, and no column feeds it. So under the
+The defaults declare one kind, `units`, and no session reports it. So under the
 defaults, no completed record has a recorded cost. Every estimate then reads
-`too little history` until a file declaring token kinds is applied.
+`too little history` until a file declaring reported kinds is applied.
 
 The reference class is the completed records of the same kind. For an idea, it
 is the completed records promoted from one. Each candidate's distance from the
@@ -257,9 +252,9 @@ holds nothing. Readers that miss board the next derivation for their zone, as
 writers share a group commit. So a burst of reads after a write derives once.
 When that derivation fails, each reader aboard gets its error. A derivation
 opens a connection of its own, so it never waits for one that a waiting reader
-holds. The heaviest query sums each record's tokens
+holds. The heaviest query sums each record's amounts
 per worklog span before it joins the reach of the work. So the join reads one
-row per span rather than one per message.
+row per span rather than one per moment.
 
 ## Upkeep places a slot again only when its score moves past `replace_threshold`
 

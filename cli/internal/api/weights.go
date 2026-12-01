@@ -24,9 +24,23 @@ type Weights struct {
 	Score     map[string]float64 `json:"score"`
 }
 
+// WeightsInForce is the weights in force, with each kind some session
+// reported that they leave out, so it counts at weight 0.
+type WeightsInForce struct {
+	Weights
+	UndeclaredKinds []UndeclaredKind `json:"undeclared_kinds"`
+}
+
+// UndeclaredKind is a reported kind that the weights in force leave out, and
+// its amount in all.
+type UndeclaredKind struct {
+	Kind   string  `json:"kind"`
+	Amount float64 `json:"amount"`
+}
+
 // WeightsWritten is the answer to applying a weights file.
 type WeightsWritten struct {
-	Weights Weights `json:"weights"`
+	Weights WeightsInForce `json:"weights"`
 	WriteEffects
 }
 
@@ -35,8 +49,8 @@ type weightsSetInput struct {
 }
 
 // GetWeights reads the weights in force, or slate's defaults where none was applied.
-func (c *Client) GetWeights(ctx context.Context) (Weights, error) {
-	var weights Weights
+func (c *Client) GetWeights(ctx context.Context) (WeightsInForce, error) {
+	var weights WeightsInForce
 	err := c.get(ctx, "/weights", &weights)
 	return weights, err
 }

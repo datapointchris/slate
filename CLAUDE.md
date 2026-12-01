@@ -106,9 +106,9 @@ A new command takes a noun unless no one noun owns what it reads.
   cannot write it. pytest's Postgres holds both roles, migrates as `slate` and
   runs every test as `slate_app`. A test that seeds the trail takes the
   `app_writes_the_trail` fixture. The actor is the person's `actor` or the client
-  id, set per transaction by `bind_actor`. `message_tokens` opts out, because
-  its rows mirror a transcript, and each report that changes them is audited
-  on `agent_sessions`.
+  id, set per transaction by `bind_actor`. `cost_moments`, `cost_amounts` and
+  `message_tokens` opt out, because their rows mirror a transcript, and each
+  report that changes them is audited on `agent_sessions`.
 - **An opt-out from the trail says why it leaves no held score stale.**
   `score_all` holds one derivation of every score until the trail shows a
   commit, as `services/trail_marks.py` reads it. A write with no trail row ends

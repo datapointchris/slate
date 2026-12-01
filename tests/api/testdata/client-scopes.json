@@ -100,6 +100,7 @@
     "POST /api/v1/issues/{id}/refs"
   ],
   "slate.sessions.write": [
+    "PUT /api/v1/sessions/{id}/amounts",
     "PUT /api/v1/sessions/{id}/usage"
   ],
   "slate.upkeep.run": [

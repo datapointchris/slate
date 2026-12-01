@@ -38,6 +38,8 @@ from slate.services.change_feed import watermark
 UNRECORDED_WRITES = {
     'audit_trail': 'it is the trail',
     'audit_trail_tables': 'no score reads it',
+    'cost_amounts': "it is written beside its session's audited usage_reported_ts",
+    'cost_moments': "it is written beside its session's audited usage_reported_ts",
     'feed_epochs': 'no score reads it',
     'message_tokens': "it is written beside its session's audited usage_reported_ts",
     'record_estimates': 'it is written in the transaction that inserts its record',
