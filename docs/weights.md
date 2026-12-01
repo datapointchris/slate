@@ -211,12 +211,14 @@ The edge cases:
   left. A root is an open issue in it whose parent is not an open issue in the
   same initiative. A root's spend covers its whole tree, so no child is counted
   twice.
-- **An unpinned issue in an active initiative takes the initiative's score.**
-  It is not a slot of its own, so it is never listed as unscored. It runs in
-  the initiative's slot in rank order, as [issues.md](issues.md) gives, even
-  where its own judged score is higher. A pinned issue is a slot of its own
-  and keeps its own score. `holding_slot` in `services/issue_readiness.py`
-  decides which slot holds an issue, for the queue and the score alike.
+- **An issue in an active initiative takes the initiative's score, unless its
+  own is higher.** With no benefit judged, it is never a slot of its own, so it
+  is never listed as unscored. It runs in the initiative's slot in rank order,
+  as [issues.md](issues.md) gives. When its own score is higher than the
+  initiative's placed score, it leaves the slot and keeps its own score. Any
+  score is higher than an unscored initiative's. A pinned issue is a slot of
+  its own too. `holding_slot` in `services/issue_readiness.py` decides which
+  slot holds an issue, for the queue and the score alike.
 - **A blocker takes the highest score among what waits on it, at any depth.**
   What waits on an issue is each issue that depends on it, then its parent.
   That is priority inheritance. `issue_waiters` in
@@ -246,6 +248,11 @@ in log2 units, so 1.0 places a slot again once its payback rate doubles or
 halves. That hysteresis keeps a small change in usage or age from moving the
 order on every pass.
 
+- An issue in its initiative's slot is written at the slot's placed score,
+  each time that score moves. When the finish takes an issue out of the slot,
+  it writes the issue's own score at once, whatever the threshold. When the
+  issue returns, the finish writes the slot's score again. So the queue reads
+  which slot holds an issue from the two placed scores alone.
 - The placement is stamped with the pass. In the summary, `placed` lists
   each slot with `placed_from` and `placed_at`. One `placed` line counts them.
 - `undo` leaves placements alone, because the next finish would place the

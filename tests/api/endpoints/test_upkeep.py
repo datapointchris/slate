@@ -381,3 +381,41 @@ def test_the_order_follows_benefit_over_cost_and_moves_only_past_the_threshold(c
     order = placed()
     assert [(row['number'], row['band']) for row in order] == [(slow, 'week'), (fast, 'week'), (unjudged, 'unscored')]
     assert order[2]['score'] is None
+
+
+def test_an_issue_judged_above_its_initiative_takes_its_own_slot_until_judged_below_it(committed_api):
+    """No estimate costs each slot 1, so each score is log2 of its benefit."""
+    person = committed_api.call_as(PERSON)
+    plan = ok(person.post('/initiatives', json={'name': 'Resumable sync', 'summary': 'A sync resumes.'}))['initiative']['number']
+    crash = file(person, 'Resume a sync after a crash', repo='sync', initiative=plan)
+    reboot = file(person, 'Resume a sync after a reboot', repo='sync', initiative=plan)
+    progress = file(person, 'Show sync progress', repo='sync')
+
+    def judge(number: int, benefit: float) -> None:
+        ok(person.put(f'/records/{number}/benefit', json={'benefit_per_week': benefit, 'benefit_reason': 'Syncs finish sooner'}))
+
+    def placed() -> list[tuple]:
+        finished(committed_api, opened(committed_api)['upkeep_pass']['id'])
+        return [
+            (row['number'], round(row['score'], 3), row['placed_by'], row['score_inherited_from'])
+            for row in ok(person.get('/queue'))['queue']
+            if row['number'] in (plan, crash, reboot, progress)
+        ]
+
+    judge(plan, 2.0)
+    judge(crash, 16.0)
+    judge(progress, 4.0)
+    assert placed() == [
+        (crash, 4.0, 'own', None),
+        (progress, 2.0, 'own', None),
+        (plan, 1.0, 'own', None),
+        (reboot, 1.0, 'initiative', plan),
+    ]
+
+    judge(crash, 1.0)
+    assert placed() == [
+        (progress, 2.0, 'own', None),
+        (plan, 1.0, 'own', None),
+        (crash, 1.0, 'initiative', plan),
+        (reboot, 1.0, 'initiative', plan),
+    ]

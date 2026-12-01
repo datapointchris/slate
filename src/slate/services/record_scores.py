@@ -20,10 +20,13 @@ the decision table that `docs/weights.md` gives:
 - every cost: never below a tenth of its p90, which is all a record has left once it spends past its median
 
 An initiative is one slot. Its cost is what its root issues have left, each open issue in it whose
-parent is not. An unpinned issue inside it takes its score, and a pinned one is a slot of its own,
-as `holding_slot` in `services/issue_readiness.py` decides. A blocker takes
-the most valuable score among what waits on it at any depth, along the edges that `issue_waiters`
-in `services/issue_readiness.py` gives.
+parent is not. An issue inside it takes its score. A pinned issue is a slot of its own, and so is
+one whose own score is higher than the initiative's placed score, as `holding_slot` in
+`services/issue_readiness.py` decides. A blocker takes the most valuable score among what waits on
+it at any depth, along the edges that `issue_waiters` in `services/issue_readiness.py` gives.
+
+`place` writes an issue inside its initiative's slot at that slot's placed score exactly, raised or
+not, so the queue reads an issue placed above its initiative as one that left the slot.
 """
 
 from __future__ import annotations
@@ -193,9 +196,12 @@ class OpenRecord:
     pinned: bool = False
 
     @property
-    def slot(self) -> int:
-        """The slot that holds the record: an issue's active initiative's, unless it is pinned, else its own."""
-        return holding_slot(self.number, self.initiative, self.pinned)
+    def slot_without_own_score(self) -> int:
+        """The slot holding the record while it has no score of its own: an issue's active initiative's, unless pinned, else its own.
+
+        A judged issue scoring higher than its initiative holds its own slot instead, which `score_all` decides.
+        """
+        return holding_slot(self.number, self.initiative, self.pinned, None, None)
 
 
 @dataclass
@@ -276,7 +282,7 @@ def judged_in(record: OpenRecord, unit: str) -> bool:
 
 def unscored_slots(records: Mapping[int, OpenRecord], unit: str) -> list[int]:
     """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue that holds its own slot."""
-    return sorted(number for number, record in records.items() if not judged_in(record, unit) and record.slot == number)
+    return sorted(number for number, record in records.items() if not judged_in(record, unit) and record.slot_without_own_score == number)
 
 
 def focus_factors(session: Session, now: dt.datetime, zone: str) -> dict[int, float] | None:
@@ -360,6 +366,8 @@ class RecordScoring:
     """One open record's own score, where judged, and where the order would place it.
 
     `effective_band` is the band of the score `effective` took, and `unscored` where it took none.
+    The next finish places the record in `slot`, at `placing_at`: `effective` where `slot` is its
+    own, else that slot's placed score. `moves` says whether that finish writes it.
     """
 
     record: OpenRecord
@@ -370,6 +378,9 @@ class RecordScoring:
     effective: float | None
     inherited_from: int | None
     effective_band: Band = 'unscored'
+    slot: int = 0
+    placing_at: float | None = None
+    moves: bool = False
 
 
 def record_focus_factor(inputs: ScoreInputs, number: int) -> float:
@@ -433,15 +444,30 @@ UNSCORED_EFFECTIVE = Effective(None, 'unscored', None)
 
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     inputs = read_score_inputs(session, now, zone)
+    threshold = inputs.weights.score.replace_threshold
     owned = {number: own_score(inputs, record, now) for number, record in inputs.records.items()}
 
     def own_effective(number: int | None) -> Effective:
         scored = owned[number][0] if number is not None and number in owned else None
         return UNSCORED_EFFECTIVE if scored is None else Effective(scored.value, scored.band, None)
 
+    def placed_after_finish(initiative: int) -> float | None:
+        """An initiative's placed score once the next finish places it. Nothing waits on an initiative, so it places its own score."""
+        placed, own = inputs.records[initiative].placed_score, own_effective(initiative).value
+        return own if needs_placing(placed, own, threshold) else placed
+
+    def held_in(record: OpenRecord, score: float | None) -> int:
+        """The slot `holding_slot` holds the record in, at `score`, against its initiative as the next finish places it."""
+        if record.initiative is None:
+            return record.number
+        return holding_slot(record.number, record.initiative, record.pinned, score, placed_after_finish(record.initiative))
+
+    slots = {number: held_in(record, own_effective(number).value) for number, record in inputs.records.items()}
+
     def slot_effective(record: OpenRecord) -> Effective:
-        held = own_effective(record.slot)
-        return held if record.slot == record.number or held.value is None else held._replace(through=record.slot)
+        slot = slots[record.number]
+        held = own_effective(slot)
+        return held if slot == record.number or held.value is None else held._replace(through=slot)
 
     effective: dict[int, Effective] = {}
     walking: set[int] = set()
@@ -465,7 +491,16 @@ def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     for number, record in inputs.records.items():
         best = place(number)
         scored, factor, age = owned[number]
-        by_number[number] = RecordScoring(record, scored, factor, age, inputs.spent.get(number, 0.0), best.value, best.through, best.band)
+        slot = slots[number]
+        if slot == number:
+            placing_at = best.value
+            moves = held_in(record, record.placed_score) != number or needs_placing(record.placed_score, placing_at, threshold)
+        else:
+            placing_at = placed_after_finish(slot)
+            moves = placing_at != record.placed_score
+        by_number[number] = RecordScoring(
+            record, scored, factor, age, inputs.spent.get(number, 0.0), best.value, best.through, best.band, slot, placing_at, moves
+        )
     return Scores(inputs, by_number)
 
 
@@ -547,12 +582,16 @@ class Placement:
 
 
 def place(session: Session, scores: Scores, now: dt.datetime, numbers: Collection[int] | None = None) -> list[Placement]:
-    """Write `placed_score` on each open record whose effective score moved past the replace threshold. An upkeep finish alone calls it."""
+    """Write `placed_score` on each open record that `score_all` says moves. An upkeep finish alone calls it.
+
+    A record in a slot of its own moves once its effective score moves past the replace threshold, or
+    as it leaves its initiative's slot. An issue inside its initiative's slot moves with that slot.
+    """
     threshold = scores.inputs.weights.score.replace_threshold
     moved = [
-        Placement(number, scoring.record.placed_score, scoring.effective)
+        Placement(number, scoring.record.placed_score, scoring.placing_at)
         for number, scoring in sorted(scores.by_number.items())
-        if (numbers is None or number in numbers) and needs_placing(scoring.record.placed_score, scoring.effective, threshold)
+        if (numbers is None or number in numbers) and scoring.moves
     ]
     if not moved:
         return []

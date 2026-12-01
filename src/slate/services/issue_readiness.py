@@ -26,7 +26,8 @@ may take the issue now, which `ready` answers.
 
 The queue is ordered in slots. A slot is an active initiative with the issues
 it holds, or a record standing alone: an idea, an initiative with no issues, an
-issue outside any active initiative, or a pinned issue. Slots sort by pin, then
+issue outside any active initiative, a pinned issue, or an issue that an upkeep
+finish placed above its initiative. Slots sort by pin, then
 by `placed_score`, highest first. Every unscored slot sorts after the scored
 ones, oldest first. An upkeep finish is the one writer of `placed_score`, so a
 slot moves only when an upkeep pass places it again. Inside an initiative its
@@ -226,12 +227,20 @@ def issue_waiters(
     return dict(waiters)
 
 
-def holding_slot(number: int, active_initiative: int | None, pinned: bool) -> int:
-    """The slot that holds an issue: its active initiative's, unless the issue is pinned, else its own.
+def holding_slot(number: int, active_initiative: int | None, pinned: bool, own_score: float | None, initiative_score: float | None) -> int:
+    """The slot that holds an issue: its active initiative's, else its own.
 
-    `measure_readiness` sorts the issue in this slot, and `record_scores` gives it this slot's score.
+    A pinned issue takes its own slot. So does one whose own score is higher than the initiative's
+    placed score, and any score is higher than an unscored initiative's. `score_all` passes the
+    issue's own score now. `measure_readiness` passes its placed score, which an upkeep finish
+    writes as that slot's placed score while the initiative holds it. So the queue sorts the issue
+    in the slot that the last finish chose, and `record_scores` gives it that slot's score.
     """
-    return active_initiative if active_initiative is not None and not pinned else number
+    if active_initiative is None or pinned:
+        return number
+    if own_score is not None and (initiative_score is None or own_score > initiative_score):
+        return number
+    return active_initiative
 
 
 def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> IssueReadiness:
@@ -318,7 +327,11 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     for issue_id in unclosed:
         row = rows[issue_id]
         initiative = active_initiatives.get(row.initiative_id)
-        slot_of[issue_id] = holding_slot(row.number, initiative.number if initiative is not None else None, row.pinned_ts is not None)
+        slot_of[issue_id] = (
+            holding_slot(row.number, initiative.number, row.pinned_ts is not None, row.placed_score, initiative.key.score)
+            if initiative is not None
+            else row.number
+        )
         if initiative is not None and slot_of[issue_id] == initiative.number:
             home_key[issue_id] = inside_key(initiative.key, row.rank, row.number)
         else:
