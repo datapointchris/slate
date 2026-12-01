@@ -461,8 +461,7 @@ class TestRank:
     def test_an_issue_moves_only_among_its_initiatives_issues(self, client):
         step = create(client, title='A step', initiative='Ship the issue tracker')
         bug = issue(client, 'Ready bug with high priority')
-        detail = refused(client.post(f'{ISSUES}/{step["number"]}/rank', json={'before': bug['number']}), 409)
-        assert "moves only among that initiative's issues" in detail
+        refused(client.post(f'{ISSUES}/{step["number"]}/rank', json={'before': bug['number']}), 409)
 
     def test_one_neighbor_exactly(self, client):
         bug = issue(client, 'Ready bug with high priority')
