@@ -90,14 +90,19 @@ class ScoreStanding(BaseModel):
     `placed_score` is the record's own placed score, which an upkeep finish writes, and the queue
     sorts its slot by it. `effective_score` and `effective_band` are its effective score now and that
     score's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record
-    whose score it took, where that is not its own. A closed or shelved record keeps its
-    `placed_score`, and reads null, `unscored` and null for the other three.
+    whose score it took, where that is not its own. `benefit_per_week`, `cost` and `cost_basis` are
+    the record's own, as `RecordScore` serves them, and `cost_unit` is the unit both count in. A
+    closed or shelved record keeps its `placed_score`, and reads `unscored` and null for the rest.
     """
 
     placed_score: float | None = None
     effective_score: float | None = None
     effective_band: Band = 'unscored'
     score_inherited_from: int | None = None
+    benefit_per_week: float | None = None
+    cost: float | None = None
+    cost_basis: CostBasis | None = None
+    cost_unit: str | None = None
 
 
 class KindEstimate(BaseModel):

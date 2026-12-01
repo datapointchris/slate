@@ -231,7 +231,10 @@ initiative, have no score.
 
 **Every read of an issue, an initiative and an idea says where the score places
 it.** Each carries `placed_score`, `effective_score`, `effective_band` and
-`score_inherited_from`, and so does each row of the initiative board. A queue
+`score_inherited_from`, and so does each row of the initiative board. Each also
+carries the record's own `benefit_per_week`, `cost` and `cost_basis`, as
+`GET /records/{number}` serves them, and `cost_unit`, the unit both count in. A
+list then answers why the order ranks a record, with no read per record. A queue
 row carries `score`, the placed score it sorts at, beside `band` and
 `score_inherited_from`. `GET /records/{number}` adds `effective_band` to the
 score it already answers.

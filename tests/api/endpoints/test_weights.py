@@ -143,6 +143,15 @@ def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_un
     unestimated = ok(client.get(f'/records/{idea}'))['score']
     assert (unestimated['cost'], unestimated['cost_basis']) == (275.0, 'median_of_all_open')
 
+    def own_benefit_and_cost(row: dict) -> tuple:
+        return row['benefit_per_week'], row['cost'], row['cost_basis'], row['cost_unit']
+
+    issues = {row['number']: row for row in ok(client.get('/issues', params={'repo': 'sync'}))}
+    assert own_benefit_and_cost(issues[outside]) == (1000.0, outside_score['cost'], outside_score['cost_basis'], 'input-token-equivalents')
+    assert own_benefit_and_cost(issues[under_it]) == (None, None, None, 'input-token-equivalents')
+    ideas = {row['number']: row for row in ok(client.get('/ideas'))}
+    assert own_benefit_and_cost(ideas[idea]) == (1000.0, 275.0, 'median_of_all_open', 'input-token-equivalents')
+
 
 def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_holds_none(committed_api):
     """Records created before the estimate listener hold none. A completed one stays without."""

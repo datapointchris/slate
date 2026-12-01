@@ -231,12 +231,18 @@ type RecordListed struct {
 // one an upkeep finish placed it at, which the queue sorts its slot by.
 // EffectiveScore and EffectiveBand are its effective score now and that
 // score's band. ScoreInheritedFrom names the record whose score it took, where
-// that is not its own. A closed record reads nil, unscored and nil.
+// that is not its own. BenefitPerWeek, Cost and CostBasis are the record's own,
+// as RecordScore holds them, and CostUnit is the unit both count in. A closed
+// record reads unscored and nil for all but PlacedScore.
 type ScoreStanding struct {
 	PlacedScore        *float64 `json:"placed_score"`
 	EffectiveScore     *float64 `json:"effective_score"`
 	EffectiveBand      string   `json:"effective_band"`
 	ScoreInheritedFrom *int     `json:"score_inherited_from"`
+	BenefitPerWeek     *float64 `json:"benefit_per_week"`
+	Cost               *float64 `json:"cost"`
+	CostBasis          *string  `json:"cost_basis"`
+	CostUnit           *string  `json:"cost_unit"`
 }
 
 // RecordFilter narrows a list across kinds. A zero field narrows nothing.

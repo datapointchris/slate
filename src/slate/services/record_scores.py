@@ -685,11 +685,16 @@ def score_standing(scores: Scores, number: int, placed_score: float | None) -> s
     scoring = scores.of(number)
     if scoring is None:
         return schemas.ScoreStanding(placed_score=placed_score)
+    own = scoring.own
     return schemas.ScoreStanding(
         placed_score=placed_score,
         effective_score=scoring.effective,
         effective_band=scoring.effective_band,
         score_inherited_from=scoring.inherited_from,
+        benefit_per_week=scoring.record.benefit,
+        cost=None if own is None else own.cost.amount,
+        cost_basis=None if own is None else own.cost.basis,
+        cost_unit=scores.inputs.weights.unit,
     )
 
 
