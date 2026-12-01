@@ -94,6 +94,10 @@ type Issue struct {
 	PinnedTS      *time.Time `json:"pinned_ts"`
 	PinnedBy      *string    `json:"pinned_by"`
 	PinnedSession *string    `json:"pinned_session"`
+	// PinnedVia is the ref that carried a person's pin into a service's
+	// filing, such as a capture marked now. It is nil where the person pinned
+	// the issue themselves.
+	PinnedVia *string `json:"pinned_via"`
 	// FlowID is the flow of the work that filed it.
 	FlowID *string `json:"flow_id"`
 	// DeferredUntilDate is a day, so it decodes as the string the API sends. A
@@ -161,7 +165,9 @@ type IssueDetail struct {
 
 // IssueCreateInput is the body for POST /issues. Only Title is required. The
 // references take a number or a UUID for an issue, and a name or a UUID for an
-// initiative; the API resolves either. Refs are linked as the caller.
+// initiative; the API resolves either. Refs are linked as the caller. PinFor
+// and PinVia go together, and only a service's filing sends them: the person
+// whose pin it carries, and the ref that carried it, such as a capture.
 type IssueCreateInput struct {
 	Title             string   `json:"title"`
 	Description       *string  `json:"description,omitempty"`
@@ -180,6 +186,8 @@ type IssueCreateInput struct {
 	DependsOn         []string `json:"depends_on,omitempty"`
 	Paths             []string `json:"paths,omitempty"`
 	Refs              []string `json:"refs,omitempty"`
+	PinFor            *string  `json:"pin_for,omitempty"`
+	PinVia            *string  `json:"pin_via,omitempty"`
 }
 
 // IssueUpdateInput is a partial update. A field left nil is not sent. A field

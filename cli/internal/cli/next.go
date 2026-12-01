@@ -271,9 +271,17 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 		notes = append(notes, "unblocks "+strings.Join(waiting, ", "))
 	}
 	if row.Pinned {
-		notes = append([]string{"pinned"}, notes...)
+		notes = append([]string{pinnedNote(row)}, notes...)
 	}
 	return notes
+}
+
+// pinnedNote names a pinned row, with the ref that carried an issue's own pin.
+func pinnedNote(row api.QueueRow) string {
+	if row.Issue != nil && row.Issue.PinnedVia != nil {
+		return "pinned via " + *row.Issue.PinnedVia
+	}
+	return "pinned"
 }
 
 // readyQueueFlags narrow the ready issues, on `next` and `claims hold --next`.
