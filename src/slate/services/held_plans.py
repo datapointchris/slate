@@ -1,10 +1,12 @@
 """Which issues a live claim on an initiative holds, which is its plan, and which claim holds a record.
 
-The queue, the due order, `POST /claims/next` and a hold's warnings each read this, so they agree on one issue.
+The queue, the due order, `POST /claims/next`, a hold's warnings and the upkeep holds each read
+this, so they agree on one issue.
 """
 
 from __future__ import annotations
 
+import datetime as dt
 from collections.abc import Mapping
 
 from sqlalchemy import select
@@ -12,8 +14,14 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate.models.worklog import BUILD
+from slate.schemas.queue import Step
+from slate.services.claim_views import live_claims_on_every_record
 from slate.services.record_work import initiative_work
 from slate.services.record_work import read_work_graph
+
+
+def issue_step(issue_type: str) -> Step:
+    return 'decide' if issue_type == 'decision' else 'build'
 
 
 def held_plans(session: Session, held: Mapping[int, models.Claim]) -> dict[int, models.Claim]:
@@ -46,3 +54,15 @@ def holding_claim(
     if claim is None and step == BUILD:
         claim = plans.get(number)
     return claim
+
+
+def holding_claims(session: Session, now: dt.datetime) -> dict[int, models.Claim]:
+    """Every record that a live claim holds, with the claim, as `holding_claim` answers for each."""
+    held = live_claims_on_every_record(session, now)
+    plans = held_plans(session, held)
+    types = dict(session.execute(select(models.Issue.number, models.Issue.type).where(models.Issue.number.in_(list(plans)))).all())
+    holding = dict(held)
+    for number in plans:
+        if number not in holding and (claim := holding_claim(number, issue_step(types[number]), held, plans)) is not None:
+            holding[number] = claim
+    return holding

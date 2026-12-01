@@ -21,14 +21,24 @@ type QueueFilter struct {
 	For int
 }
 
-// PathOverlap is another issue under a live claim whose paths meet a row's:
-// who holds it, and its paths that meet.
+// PathOverlap is held work changing paths a row changes. Kind is initiative
+// for a claimed plan, whose every open issue counts, and issue for one claimed
+// issue. Each path is <repo>:<path>, every distinct path either side's meets.
 type PathOverlap struct {
 	Number    int       `json:"number"`
+	Kind      string    `json:"kind"`
 	Title     string    `json:"title"`
 	Holder    string    `json:"holder"`
 	ExpiresTS time.Time `json:"expires_ts"`
 	Paths     []string  `json:"paths"`
+}
+
+// ReadyOverlap is another free ready issue changing paths a free issue's row
+// changes. Nobody holds either, so taking both at once collides.
+type ReadyOverlap struct {
+	Number int      `json:"number"`
+	Title  string   `json:"title"`
+	Paths  []string `json:"paths"`
 }
 
 // QueueRow is one record in the queue, of any kind. Priority is the one it
@@ -39,22 +49,24 @@ type PathOverlap struct {
 // whose claim holds it where the row's own claim does not. Record holds
 // whichever of Issue, Initiative and Idea Kind names, and the other two are nil.
 type QueueRow struct {
-	Kind        string        `json:"kind"`
-	Number      int           `json:"number"`
-	Title       string        `json:"title"`
-	Step        string        `json:"step"`
-	Priority    int           `json:"priority"`
-	Pinned      bool          `json:"pinned"`
-	PlacedBy    *string       `json:"placed_by"`
-	RaisedBy    *int          `json:"raised_by"`
-	Holder      *string       `json:"holder"`
-	HeldThrough *int          `json:"held_through"`
-	Overlaps    []PathOverlap `json:"overlaps"`
-	Unblocks    []int         `json:"unblocks"`
-	Record      any           `json:"record"`
-	Issue       *Issue        `json:"-"`
-	Initiative  *Initiative   `json:"-"`
-	Idea        *Idea         `json:"-"`
+	Kind          string         `json:"kind"`
+	Number        int            `json:"number"`
+	Title         string         `json:"title"`
+	Step          string         `json:"step"`
+	Priority      int            `json:"priority"`
+	Pinned        bool           `json:"pinned"`
+	PlacedBy      *string        `json:"placed_by"`
+	RaisedBy      *int           `json:"raised_by"`
+	Holder        *string        `json:"holder"`
+	HeldThrough   *int           `json:"held_through"`
+	Overlaps      []PathOverlap  `json:"overlaps"`
+	ReadyOverlaps []ReadyOverlap `json:"ready_overlaps"`
+	Unblocks      []int          `json:"unblocks"`
+	Round         *int           `json:"round,omitempty"`
+	Record        any            `json:"record"`
+	Issue         *Issue         `json:"-"`
+	Initiative    *Initiative    `json:"-"`
+	Idea          *Idea          `json:"-"`
 }
 
 // UnmarshalJSON decodes `record` into the read its `kind` names.

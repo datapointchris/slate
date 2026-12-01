@@ -31,6 +31,7 @@ from starlette.routing import Match
 from slate.api import API_PREFIX
 from slate.api.callers import get_current_caller
 from slate.api.callers import mark_request_on_session
+from slate.api.endpoints import changes
 from slate.api.endpoints import checks
 from slate.api.endpoints import claims
 from slate.api.endpoints import comments
@@ -47,6 +48,7 @@ from slate.api.endpoints import repos
 from slate.api.endpoints import sessions
 from slate.api.endpoints import tags
 from slate.api.endpoints import totals
+from slate.api.endpoints import upkeep
 from slate.api.endpoints import vocabulary
 from slate.api.endpoints import worklogs
 from slate.api.hard_to_read_sentence_checks import check_sender
@@ -54,6 +56,7 @@ from slate.api.hard_to_read_sentence_checks import watch_text_written
 from slate.api.protected_resource import add_protected_resource_route
 from slate.api.request_logging import RequestLoggingMiddleware
 from slate.api.retired_record_refusal import refusal_behind_a_fold
+from slate.api.upkeep_pass_header import stamp_upkeep_pass
 from slate.config import Settings
 from slate.config import get_settings
 from slate.database.session import get_db_engine
@@ -75,6 +78,7 @@ SENTENCE_CHECKS_STOP_SECONDS = 2
 
 # Every resource router and the prefix it serves under `API_PREFIX`, one noun each.
 RESOURCE_ROUTERS: tuple[tuple[str, APIRouter], ...] = (
+    ('/changes', changes.router),
     ('/checks', checks.router),
     ('/claims', claims.router),
     ('/comments', comments.router),
@@ -91,6 +95,7 @@ RESOURCE_ROUTERS: tuple[tuple[str, APIRouter], ...] = (
     ('/sessions', sessions.router),
     ('/tags', tags.router),
     ('/totals', totals.router),
+    ('/upkeep', upkeep.router),
     ('/vocabulary', vocabulary.router),
     ('/worklogs', worklogs.router),
 )
@@ -259,7 +264,12 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
     )
     api.add_middleware(RequestLoggingMiddleware)
 
-    every_route = [Depends(mark_request_on_session), Depends(get_current_caller), Depends(watch_text_written)]
+    every_route = [
+        Depends(mark_request_on_session),
+        Depends(get_current_caller),
+        Depends(stamp_upkeep_pass),
+        Depends(watch_text_written),
+    ]
     v1 = APIRouter(prefix=API_PREFIX)
     for prefix, router in RESOURCE_ROUTERS:
         v1.include_router(router, prefix=prefix, dependencies=every_route)

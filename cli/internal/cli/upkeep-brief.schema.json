@@ -1,0 +1,387 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:upkeep:brief:v1",
+  "title": "What an upkeep pass's agent reads",
+  "description": "What `slate upkeep run --json` and `slate upkeep show <pass> --brief --json` print: the changes since the last finished pass, the findings owed from before it, the findings slate computed now, each keyed by its kind, and the fields and records the agent leaves alone.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "upkeep_pass",
+    "changes_read",
+    "changes",
+    "owed",
+    "findings",
+    "held_by_person",
+    "held_by_claim",
+    "watermark_age_seconds",
+    "more_waiting"
+  ],
+  "properties": {
+    "upkeep_pass": {
+      "$ref": "#/definitions/upkeep_pass"
+    },
+    "changes_read": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "changes": {
+      "description": "Every change read, one entry per record it reached; number is null for rows that reach none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "filed",
+          "tables",
+          "operations",
+          "fields",
+          "writers",
+          "rows"
+        ],
+        "properties": {
+          "number": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kind": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filed": {
+            "description": "The record was filed in the range.",
+            "type": "boolean"
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "operations": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "insert",
+                "update",
+                "delete"
+              ]
+            }
+          },
+          "fields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "writers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "owed": {
+      "description": "Findings from earlier passes neither written nor left, oldest first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/finding"
+      }
+    },
+    "findings": {
+      "description": "The findings this pass computed, grouped by kind in the order the kind enum lists them, each group oldest first.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/finding"
+      }
+    },
+    "held_by_person": {
+      "description": "Fields a pass wrote and a person, or an undo, wrote after it. A pass's write to one is refused.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "table",
+          "field",
+          "written_by",
+          "written_ts",
+          "by_undo"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "table": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "written_by": {
+            "type": "string"
+          },
+          "written_ts": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "by_undo": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "held_by_claim": {
+      "description": "Records another holder's live claim holds. A pass's write to one is refused.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "holder",
+          "expires_ts",
+          "through"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "holder": {
+            "type": "string"
+          },
+          "expires_ts": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "through": {
+            "description": "The initiative whose claimed plan holds it.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "watermark_age_seconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "more_waiting": {
+      "description": "Changes past this pass's range, which the next pass reads.",
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "definitions": {
+    "upkeep_pass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "opened_by",
+        "opened_session",
+        "opened_ts",
+        "lease_until_ts",
+        "epoch",
+        "from_cursor",
+        "to_cursor",
+        "restored",
+        "ended_ts",
+        "ended_by",
+        "undone_ts",
+        "undone_by",
+        "writes",
+        "owed"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "enum": [
+            "open",
+            "finished",
+            "abandoned"
+          ]
+        },
+        "opened_by": {
+          "description": "The client that opened it, as its writes are signed. Only it writes under the pass.",
+          "type": "string"
+        },
+        "opened_session": {
+          "description": "The agent session that opened it, where the request named one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opened_ts": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lease_until_ts": {
+          "description": "When the pass lapses unless a stamped write renews it.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "epoch": {
+          "type": "integer"
+        },
+        "from_cursor": {
+          "description": "The feed cursor the pass reads after.",
+          "type": "string"
+        },
+        "to_cursor": {
+          "description": "The last feed cursor the pass reads, which the next pass reads after once this one finishes.",
+          "type": "string"
+        },
+        "restored": {
+          "description": "The trail was restored since the last pass, so this one reads from its epoch's start.",
+          "type": "boolean"
+        },
+        "ended_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "ended_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "undone_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "undone_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "writes": {
+          "description": "The writes stamped with the pass.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "owed": {
+          "description": "The findings it carries unsettled.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "key",
+        "kind",
+        "numbers",
+        "summary",
+        "detail",
+        "state",
+        "found_pass",
+        "briefed_pass",
+        "settled_pass",
+        "settled_ts",
+        "note"
+      ],
+      "properties": {
+        "id": {
+          "description": "What `slate upkeep leave` names.",
+          "type": "integer"
+        },
+        "key": {
+          "description": "What the finding is about, stable across passes, so a later pass carries an owed one rather than raising it again.",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "overlap",
+            "duplicate",
+            "missing_edge",
+            "cluster",
+            "due"
+          ]
+        },
+        "numbers": {
+          "description": "Every record it names. A stamped write to any of them settles it.",
+          "type": "array",
+          "items": {
+            "type": "integer"
+          }
+        },
+        "summary": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "object"
+        },
+        "state": {
+          "enum": [
+            "owed",
+            "written",
+            "left"
+          ]
+        },
+        "found_pass": {
+          "type": "integer"
+        },
+        "briefed_pass": {
+          "type": "integer"
+        },
+        "settled_pass": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "settled_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "note": {
+          "description": "Why the agent left it, where it said.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -14,7 +14,9 @@ class RecordChange(RecordModel):
     no `new`. `is_own_row` is true for a write to the record's own row, in its kind's table or in
     `records`, and false for a write to a row hanging off it. `traceparent` and `baggage` are the W3C
     headers of the span that wrote it, null for a write made outside a trace. `flow_id` is the flow
-    the write was made under. `referenced_names`
+    the write was made under. `session_id` is the agent session that wrote it, and null for a
+    person's own write or a service's that named none. `job_run_id` is `upkeep/<pass>` on an upkeep
+    pass's write, and `upkeep-undo/<pass>` on a write that undid one. `referenced_names`
     maps each column holding the key of a row a person knows by name, as a tagging's `tag_id`, to
     that name on the same sides as `changes`. A row since deleted reads the name its delete held.
     """
@@ -31,5 +33,6 @@ class RecordChange(RecordModel):
     traceparent: str | None
     baggage: str | None
     flow_id: str | None = None
+    session_id: str | None = None
     is_own_row: bool = False
     referenced_names: dict[str, dict[str, str]] = {}

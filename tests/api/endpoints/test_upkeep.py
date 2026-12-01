@@ -1,0 +1,295 @@
+"""An upkeep pass reads each change once, judges what slate computed, and leaves alone what a person or a claim holds."""
+
+from fastapi import status
+from sqlalchemy import text
+
+from slate.api.oidc_auth import OIDCIdentity
+from slate.api.oidc_auth import ScopedClient
+from slate.api.upkeep_pass_header import UPKEEP_PASS_HEADER
+from tests.util import show_status_and_response
+
+PERSON = OIDCIdentity(subject='person-subject', client_id='slate-cli-test', username='river')
+AGENT = ScopedClient(
+    client_id='slate-svc-upkeep',
+    scopes=frozenset({'slate.records.read', 'slate.records.plan', 'slate.records.recheck', 'slate.upkeep.run', 'slate.initiatives.fold'}),
+)
+AGENT_SESSION = 'upkeep-agent-session'
+TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01'
+
+
+def under(session: str | None = None, upkeep: int | None = None) -> dict[str, str]:
+    headers = {'traceparent': TRACEPARENT}
+    if session is not None:
+        headers['baggage'] = f'fleet.session.id={session}'
+    if upkeep is not None:
+        headers[UPKEEP_PASS_HEADER] = str(upkeep)
+    return headers
+
+
+def ok(response) -> dict:
+    assert response.status_code in (status.HTTP_200_OK, status.HTTP_201_CREATED), show_status_and_response(response)
+    return response.json()
+
+
+def refused(response, code: str) -> dict:
+    assert response.status_code == status.HTTP_409_CONFLICT, show_status_and_response(response)
+    assert response.json()['code'] == code, show_status_and_response(response)
+    return response.json()
+
+
+def file(client, title: str, headers: dict[str, str] | None = None, **fields) -> int:
+    return ok(client.post('/issues', json={'title': title, **fields}, headers=headers or under()))['issue']['number']
+
+
+def opened(api) -> dict:
+    return ok(api.call_as(AGENT).post('/upkeep/passes', headers=under(AGENT_SESSION)))['brief']
+
+
+def as_agent(api, method: str, path: str, upkeep: int, **body):
+    return api.call_as(AGENT).request(method, path, json=body or None, headers=under(AGENT_SESSION, upkeep))
+
+
+def finished(api, upkeep: int) -> dict:
+    return ok(api.call_as(AGENT).post(f'/upkeep/passes/{upkeep}/finish', headers=under(AGENT_SESSION)))['summary']
+
+
+def ids(findings: list[dict]) -> list[int]:
+    return [finding['id'] for finding in findings]
+
+
+def numbers(findings: list[dict]) -> list[list[int]]:
+    return [sorted(finding['numbers']) for finding in findings]
+
+
+def of_kind(brief: dict, kind: str) -> list[dict]:
+    return [finding for finding in brief['findings'] if finding['kind'] == kind]
+
+
+def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes(committed_api):
+    person = committed_api.call_as(PERSON)
+    first = file(person, 'Retry the upload when the network drops', repo='sync', paths=['src/upload.py'])
+    waiting = ok(person.get('/upkeep/pending'))
+    assert (waiting['waiting'], waiting['filings']) == (True, 1)
+
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert [change['number'] for change in brief['changes']] == [first]
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{first}', upkeep, acceptance='An upload resumes after the network returns'))
+    second = file(committed_api.call_as(PERSON), 'Log each dropped connection', repo='sync')
+    finished(committed_api, upkeep)
+
+    assert ok(committed_api.client.get('/upkeep/pending'))['filings'] == 1
+    assert [change['number'] for change in opened(committed_api)['changes']] == [second]
+
+
+def test_a_lapsed_pass_cannot_write_or_finish_and_the_next_finish_takes_its_writes_and_undo(committed_api):
+    filed = file(committed_api.call_as(PERSON), 'Cache the parsed schema', repo='api')
+    upkeep = opened(committed_api)['upkeep_pass']['id']
+    assert refused(committed_api.client.post('/upkeep/passes', headers=under(AGENT_SESSION)), 'upkeep_pass_open')['upkeep_pass'] == upkeep
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
+
+    with committed_api.engine.begin() as connection:
+        connection.execute(text("UPDATE upkeep_passes SET lease_until_ts = now() - interval '1 minute' WHERE id = :id"), {'id': upkeep})
+    refused(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='It parses once'), 'upkeep_pass_lapsed')
+    refused(committed_api.client.post(f'/upkeep/passes/{upkeep}/finish'), 'upkeep_pass_lapsed')
+
+    reopened = ok(committed_api.client.post('/upkeep/passes', headers=under(AGENT_SESSION)))
+    assert [warning['code'] for warning in reopened['warnings']] == ['upkeep_pass_abandoned']
+    ended = refused(committed_api.client.post(f'/upkeep/passes/{upkeep}/finish'), 'upkeep_pass_ended')
+    assert ended['state'] == 'abandoned'
+    other = ScopedClient(client_id='slate-svc-other', scopes=AGENT.scopes)
+    stranger = committed_api.call_as(other).patch(
+        f'/issues/{filed}', json={'acceptance': 'It parses once'}, headers=under('other-session', reopened['brief']['upkeep_pass']['id'])
+    )
+    refused(stranger, 'upkeep_pass_not_yours')
+
+    credited = reopened['brief']['upkeep_pass']['id']
+    assert [(write['number'], write['fields']) for write in finished(committed_api, credited)['writes']] == [
+        (filed, ['acceptance', 'updated_ts'])
+    ]
+    person = committed_api.call_as(PERSON)
+    assert person.post(f'/upkeep/passes/{upkeep}/undo', headers=under()).status_code == status.HTTP_409_CONFLICT
+    undone = ok(person.post(f'/upkeep/passes/{credited}/undo', headers=under()))
+    assert [(field['number'], field['field'], field['outcome']) for field in undone['fields']] == [(filed, 'acceptance', 'written_back')]
+
+
+def test_a_persons_reversal_holds_against_upkeep_and_a_sessions_filing_does_not(committed_api):
+    person = committed_api.call_as(PERSON)
+    filed = file(person, 'Cache the parsed schema', headers=under('person-session'), repo='api', paths=['src/schema.py'])
+    upkeep = opened(committed_api)['upkeep_pass']['id']
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']))
+    ok(committed_api.call_as(PERSON).patch(f'/issues/{filed}', json={'paths': ['src/schema.py']}, headers=under()))
+    finished(committed_api, upkeep)
+
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert [(hold['number'], hold['field'], hold['written_by']) for hold in brief['held_by_person']] == [(filed, 'paths', 'river')]
+    held = refused(
+        as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person'
+    )
+    assert (held['record'], held['field']) == (filed, 'paths')
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
+
+
+def test_a_live_claim_holds_its_record_against_an_upkeep_edit_and_a_fold_of_its_plan(committed_api):
+    person = committed_api.call_as(PERSON)
+    filed = file(person, 'Cache the parsed schema', repo='api', paths=['src/schema.py'])
+    ok(person.post('/claims', json={'record': filed, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
+
+    brief = opened(committed_api)
+    assert [(held['number'], held['holder']) for held in brief['held_by_claim']] == [(filed, 'claude-code/worker')]
+    held = refused(
+        as_agent(committed_api, 'PATCH', f'/issues/{filed}', brief['upkeep_pass']['id'], paths=['src/cache.py']), 'upkeep_held_by_claim'
+    )
+    assert held['record'] == filed
+
+    plan = ok(person.post('/initiatives', json={'name': 'Cache what parses', 'summary': 'It is done.'}, headers=under()))['initiative']
+    into = ok(person.post('/initiatives', json={'name': 'Parse faster', 'summary': 'It is done.'}, headers=under()))['initiative']
+    ok(person.patch(f'/issues/{filed}', json={'initiative': plan['number']}, headers=under()))
+    folding = as_agent(committed_api, 'POST', f'/initiatives/{plan["number"]}/fold', brief['upkeep_pass']['id'], into=into['number'])
+    assert refused(folding, 'upkeep_held_by_claim')['record'] == filed
+    assert ok(person.get(f'/issues/{filed}'))['initiative']['number'] == plan['number']
+
+
+def test_an_unsettled_finding_heads_the_next_brief_and_leave_settles_it(committed_api):
+    person = committed_api.call_as(PERSON)
+    file(person, 'Retry the upload when the network drops', repo='sync')
+    file(person, 'Retry the upload when the network drops out', repo='sync')
+    brief = opened(committed_api)
+    (duplicate,) = of_kind(brief, 'duplicate')
+    assert duplicate['id'] in ids(finished(committed_api, brief['upkeep_pass']['id'])['owed'])
+
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert (duplicate['id'] in ids(brief['owed']), of_kind(brief, 'duplicate')) == (True, [])
+    left = ok(
+        committed_api.client.post(
+            f'/upkeep/passes/{upkeep}/leave',
+            json={'findings': [duplicate['id']], 'note': 'one retries, the other gives up'},
+            headers=under(AGENT_SESSION),
+        )
+    )
+    assert [(finding['state'], finding['note']) for finding in left['left']] == [('left', 'one retries, the other gives up')]
+    assert [finding['id'] for finding in finished(committed_api, upkeep)['left']] == [duplicate['id']]
+    assert duplicate['id'] not in ids(opened(committed_api)['owed'])
+
+
+def test_picking_a_plan_while_another_is_held_names_their_shared_paths(txn_api_logged_in):
+    client, _ = txn_api_logged_in
+
+    def initiative(name: str) -> int:
+        return ok(client.post('/initiatives', json={'name': name, 'summary': 'It is done.'}))['initiative']['number']
+
+    picked, held = initiative('Score the turn-end models'), initiative('Count every turn end')
+    schema = 'templates/clickhouse/otel-schema.sql.j2'
+    file(client, 'Add the score columns', initiative=picked, repo='deploys', paths=[schema])
+    file(
+        client,
+        'Score the gold error lines',
+        initiative=picked,
+        repo='warehouse',
+        paths=['transforms/models/gold/error_lines.sql'],
+    )
+    file(client, 'Widen the otel schema', initiative=held, repo='deploys', paths=[schema])
+    file(client, 'Rebuild the gold models', initiative=held, repo='warehouse', paths=['transforms/models/gold'])
+    ok(client.post('/claims', json={'record': held, 'holder': 'agent-b'}))
+
+    shared = [
+        f'deploys:{schema}',
+        'warehouse:transforms/models/gold',
+        'warehouse:transforms/models/gold/error_lines.sql',
+    ]
+    (row,) = [row for row in ok(client.get('/queue'))['queue'] if row['number'] == picked]
+    assert [(overlap['number'], overlap['kind'], overlap['holder'], overlap['paths']) for overlap in row['overlaps']] == [
+        (held, 'initiative', 'agent-b', shared)
+    ]
+    claimed = ok(client.post('/claims', json={'record': picked, 'holder': 'agent-a'}))
+    (warning,) = [warning for warning in claimed['warnings'] if warning['code'] == 'claimed_overlapping_paths']
+    assert warning['record'] == held
+    assert all(path in warning['message'] for path in shared)
+
+
+def test_the_brief_names_a_duplicate_a_missing_edge_and_a_cluster(committed_api):
+    # A description names a record as `#` and two digits or more.
+    with committed_api.superuser.begin() as connection:
+        connection.execute(text("SELECT setval('record_numbers', 100)"))
+    person = committed_api.call_as(PERSON)
+    retry = file(person, 'Retry the upload when the network drops', repo='sync')
+    again = file(person, 'Retry the upload when the network drops out', repo='sync')
+    fetch = file(person, 'Fetch the manifest before a sync', repo='sync')
+    parse = file(person, 'Parse the manifest', repo='sync', description=f'Reads what #{fetch} fetched.')
+    invoices = [
+        file(person, 'Render the invoice layout', repo='web', paths=['src/invoice']),
+        file(person, 'Render the invoice header', repo='web', paths=['src/invoice/header.tsx']),
+        file(person, 'Render the invoice total', repo='web', paths=['src/invoice/total.tsx']),
+    ]
+
+    brief = opened(committed_api)
+    assert sorted([retry, again]) in numbers(of_kind(brief, 'duplicate'))
+    assert [finding['numbers'] for finding in of_kind(brief, 'missing_edge')] == [[parse, fetch]]
+    assert numbers(of_kind(brief, 'cluster')) == [invoices]
+
+
+def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(committed_api):
+    person = committed_api.call_as(PERSON)
+    kept = file(person, 'Cache the parsed schema', repo='api', paths=['src/schema.py'])
+    moved = file(person, 'Cache the parsed routes', repo='api', paths=['src/routes.py'])
+    upkeep = opened(committed_api)['upkeep_pass']['id']
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{kept}', upkeep, paths=['src/schema.py', 'src/cache.py']))
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{moved}', upkeep, paths=['src/routes.py', 'src/cache.py']))
+    ok(as_agent(committed_api, 'POST', f'/issues/{moved}/dependencies', upkeep, depends_on=kept))
+    summary = finished(committed_api, upkeep)
+    assert [(write['table'], write['number']) for write in summary['writes']] == [
+        ('issues', kept),
+        ('issues', moved),
+        ('issue_dependencies', moved),
+    ]
+    assert [(line['label'], line['text']) for line in summary['lines']] == [
+        ('edited', f'{kept} paths'),
+        ('edited', f'{moved} paths'),
+        ('edge', f'{moved} waits on {kept}'),
+    ]
+    assert summary['undo'] == f'slate upkeep undo {upkeep}'
+    person = committed_api.call_as(PERSON)
+    ok(person.patch(f'/issues/{moved}', json={'paths': ['src/router.py']}, headers=under()))
+
+    assert committed_api.call_as(AGENT).post(f'/upkeep/passes/{upkeep}/undo').status_code == status.HTTP_403_FORBIDDEN
+    undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
+    outcomes = {(field['number'], field['table'], field['field'], field['outcome']) for field in undone['fields']}
+    assert outcomes == {
+        (kept, 'issues', 'paths', 'written_back'),
+        (moved, 'issues', 'paths', 'moved_since'),
+        (moved, 'issue_dependencies', '*', 'written_back'),
+    }
+    issue = ok(person.get(f'/issues/{kept}'))
+    assert (issue['paths'], ok(person.get(f'/issues/{moved}'))['paths']) == (['src/schema.py'], ['src/router.py'])
+
+    again = opened(committed_api)['upkeep_pass']['id']
+    refused(as_agent(committed_api, 'PATCH', f'/issues/{kept}', again, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person')
+
+
+def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_api):
+    person = committed_api.call_as(PERSON)
+
+    def initiative(name: str) -> int:
+        return ok(person.post('/initiatives', json={'name': name, 'summary': 'It is done.'}, headers=under()))['initiative']['number']
+
+    folded, into, shaped = initiative('Resume uploads'), initiative('Sync uploads'), initiative('Sync protocol')
+    issues = [file(person, title, initiative=folded) for title in ('Resume a dropped upload', 'Retry a failed chunk')]
+    ok(person.put(f'/documents/{folded}/plan', json={'body': '1. Resume', 'kind': 'plan'}, headers=under()))
+    ok(person.put(f'/documents/{shaped}/design', json={'body': 'One protocol', 'kind': 'design'}, headers=under()))
+
+    upkeep = opened(committed_api)['upkeep_pass']['id']
+    refused(as_agent(committed_api, 'POST', f'/initiatives/{shaped}/fold', upkeep, into=into), 'upkeep_fold_of_a_shaped_initiative')
+    unstamped = committed_api.call_as(AGENT).post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under(AGENT_SESSION))
+    refused(unstamped, 'upkeep_fold_of_a_shaped_initiative')
+    ok(as_agent(committed_api, 'POST', f'/initiatives/{folded}/fold', upkeep, into=into))
+    person = committed_api.call_as(PERSON)
+    assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': into}))) == issues
+    assert [document['name'] for document in ok(person.get('/documents', params={'record': into}))] == ['plan']
+    finished(committed_api, upkeep)
+
+    undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
+    assert [(field['table'], field['outcome']) for field in undone['fields']] == [('initiative_folds', 'written_back')]
+    assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': folded}))) == issues
+    ok(person.post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under()))

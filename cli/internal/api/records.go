@@ -187,6 +187,9 @@ type RecordChange struct {
 	Baggage     *string `json:"baggage"`
 	// FlowID is the flow the write was made under.
 	FlowID *string `json:"flow_id"`
+	// SessionID is the agent session that wrote it, nil for a person's own
+	// write. JobRunID is upkeep/<pass> on an upkeep pass's write.
+	SessionID *string `json:"session_id"`
 	// IsOwnRow is a write to the record's own row, as the API decides it.
 	IsOwnRow bool `json:"is_own_row"`
 	// ReferencedNames is the name a person knows a row by, for each column of

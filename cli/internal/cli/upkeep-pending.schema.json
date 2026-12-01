@@ -1,0 +1,178 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:upkeep:pending:v1",
+  "title": "What an upkeep pass would act on now",
+  "description": "What `slate upkeep pending --json` prints. A runner starts its agent only where `waiting` is true. Changes count only writes to the fields and edges a brief reads, and filings; a pass's own writes never count. This read writes nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "waiting",
+    "changes",
+    "filings",
+    "due",
+    "due_read_ts",
+    "due_every_hours",
+    "open_pass",
+    "from_cursor",
+    "watermark_age_seconds"
+  ],
+  "properties": {
+    "waiting": {
+      "description": "Something waits and no pass is open under a live lease.",
+      "type": "boolean"
+    },
+    "changes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "filings": {
+      "description": "The records filed since the last finished pass, a part of changes.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "due": {
+      "description": "The records due for a check, counted once every due_every_hours; 0 between.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "due_read_ts": {
+      "description": "When a pass last read the records due, or null where none has.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "due_every_hours": {
+      "type": "number"
+    },
+    "open_pass": {
+      "description": "The pass open now, lapsed or not, or null.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/definitions/upkeep_pass"
+        }
+      ]
+    },
+    "from_cursor": {
+      "description": "Where the next pass reads from.",
+      "type": "string"
+    },
+    "watermark_age_seconds": {
+      "description": "How long the oldest committed change has waited behind a transaction still open.",
+      "type": "number",
+      "minimum": 0
+    }
+  },
+  "definitions": {
+    "upkeep_pass": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "opened_by",
+        "opened_session",
+        "opened_ts",
+        "lease_until_ts",
+        "epoch",
+        "from_cursor",
+        "to_cursor",
+        "restored",
+        "ended_ts",
+        "ended_by",
+        "undone_ts",
+        "undone_by",
+        "writes",
+        "owed"
+      ],
+      "properties": {
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "state": {
+          "enum": [
+            "open",
+            "finished",
+            "abandoned"
+          ]
+        },
+        "opened_by": {
+          "description": "The client that opened it, as its writes are signed. Only it writes under the pass.",
+          "type": "string"
+        },
+        "opened_session": {
+          "description": "The agent session that opened it, where the request named one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "opened_ts": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lease_until_ts": {
+          "description": "When the pass lapses unless a stamped write renews it.",
+          "type": "string",
+          "format": "date-time"
+        },
+        "epoch": {
+          "type": "integer"
+        },
+        "from_cursor": {
+          "description": "The feed cursor the pass reads after.",
+          "type": "string"
+        },
+        "to_cursor": {
+          "description": "The last feed cursor the pass reads, which the next pass reads after once this one finishes.",
+          "type": "string"
+        },
+        "restored": {
+          "description": "The trail was restored since the last pass, so this one reads from its epoch's start.",
+          "type": "boolean"
+        },
+        "ended_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "ended_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "undone_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "undone_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "writes": {
+          "description": "The writes stamped with the pass.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "owed": {
+          "description": "The findings it carries unsettled.",
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

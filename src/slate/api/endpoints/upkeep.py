@@ -1,0 +1,128 @@
+"""Upkeep passes: what waits, opening the one pass, its brief, leaving findings, finishing it, and undoing it.
+
+A runner reads `pending`, opens a pass when something waits, and finishes it once its agent exits.
+The agent reads the brief, writes with slate's ordinary routes under `Slate-Upkeep-Pass`, and
+leaves each finding it judged needs nothing. `docs/upkeep.md` says why each part is there.
+"""
+
+import datetime as dt
+from typing import Annotated
+
+from fastapi import APIRouter
+from fastapi import Depends
+from fastapi import status
+
+from slate import schemas
+from slate.api.callers import CurrentCaller
+from slate.api.callers import DbSession
+from slate.api.callers import caller_actor
+from slate.api.request_zone import RequestZone
+from slate.config import Settings
+from slate.config import get_settings
+from slate.models.record_change import writing_session
+from slate.services import upkeep_passes
+from slate.services import upkeep_undo
+from slate.services.row_limit import CappedRowLimit
+from slate.services.write_effects import Effects
+from slate.services.write_effects import WriteEffectCode
+
+router = APIRouter()
+
+PASS_LIST = 20
+SlateSettings = Annotated[Settings, Depends(get_settings)]
+
+
+def now() -> dt.datetime:
+    return dt.datetime.now(dt.UTC)
+
+
+@router.get('/pending', response_model=schemas.UpkeepPending, status_code=status.HTTP_200_OK)
+def read_pending(session: DbSession, zone: RequestZone, settings: SlateSettings) -> schemas.UpkeepPending:
+    """What a pass would act on now: the changes and filings since the last finished pass, and the records due.
+
+    `waiting` is true when a pass has something to do and no pass is open under a live lease. A
+    runner starts its agent only then, so a second runner, or a runner during a pass, starts none.
+    """
+    return upkeep_passes.pending(session, now(), zone, settings)
+
+
+@router.post('/passes', response_model=schemas.UpkeepPassOpened, status_code=status.HTTP_201_CREATED)
+def open_(
+    session: DbSession, zone: RequestZone, settings: SlateSettings, caller: CurrentCaller, effects: Effects
+) -> schemas.UpkeepPassOpened:
+    """Open the one pass and answer its brief. Its range runs from the last finished pass's end.
+
+    A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
+    One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+    """
+    brief = upkeep_passes.open_pass(session, caller_actor(caller), writing_session(), now(), zone, settings, effects)
+    session.commit()
+    return effects.answer(schemas.UpkeepPassOpened, brief=brief)
+
+
+@router.get('/passes', response_model=list[schemas.UpkeepPassRead], status_code=status.HTTP_200_OK)
+def read_many(session: DbSession, limit: CappedRowLimit = PASS_LIST) -> list[schemas.UpkeepPassRead]:
+    """The newest passes first, each with its range, its state and how it ended."""
+    return upkeep_passes.list_passes(session, limit)
+
+
+@router.get('/passes/{pass_id}', response_model=schemas.UpkeepPassShown, status_code=status.HTTP_200_OK)
+def read_one(pass_id: int, session: DbSession) -> schemas.UpkeepPassShown:
+    """One pass: what it wrote, its notification lines, and every finding it found, carried or settled."""
+    return upkeep_passes.show(session, pass_id)
+
+
+@router.get('/passes/{pass_id}/brief', response_model=schemas.UpkeepBrief, status_code=status.HTTP_200_OK)
+def read_brief(pass_id: int, session: DbSession, zone: RequestZone, settings: SlateSettings) -> schemas.UpkeepBrief:
+    """An open pass's brief, read again. An ended or lapsed pass answers 409."""
+    return upkeep_passes.brief(session, pass_id, now(), zone, settings)
+
+
+@router.post('/passes/{pass_id}/renew', response_model=schemas.UpkeepPassRenewed, status_code=status.HTTP_200_OK)
+def renew(pass_id: int, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassRenewed:
+    """Move the pass's lease on, as every stamped write does. Only its opener renews it."""
+    upkeep = upkeep_passes.renew(session, pass_id, caller_actor(caller), now())
+    session.commit()
+    return effects.answer(schemas.UpkeepPassRenewed, upkeep_pass=upkeep_passes.pass_read(session, upkeep))
+
+
+@router.post('/passes/{pass_id}/leave', response_model=schemas.UpkeepFindingsLeft, status_code=status.HTTP_200_OK)
+def leave(
+    pass_id: int, body: schemas.UpkeepLeave, session: DbSession, caller: CurrentCaller, effects: Effects
+) -> schemas.UpkeepFindingsLeft:
+    """Settle each finding the agent judged and left as it is, with its note. It renews the lease."""
+    left = upkeep_passes.leave(session, pass_id, caller_actor(caller), body.findings, body.note, now())
+    session.commit()
+    for finding in left:
+        effects.did(
+            WriteEffectCode.FINDINGS_SETTLED,
+            f'Left finding {finding.id}: {finding.summary}',
+            finding.numbers[0] if finding.numbers else None,
+        )
+    return effects.answer(schemas.UpkeepFindingsLeft, left=[upkeep_passes.finding_read(finding) for finding in left])
+
+
+@router.post('/passes/{pass_id}/finish', response_model=schemas.UpkeepPassFinished, status_code=status.HTTP_200_OK)
+def finish(pass_id: int, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassFinished:
+    """End the pass `finished`, settle each owed finding a stamped write reached, and move the cursor to its end.
+
+    Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
+    and a lapsed one answers 409 `upkeep_pass_lapsed`.
+    """
+    summary = upkeep_passes.finish(session, pass_id, caller_actor(caller), now())
+    session.commit()
+    if summary.written:
+        effects.did(WriteEffectCode.FINDINGS_SETTLED, f'Settled {len(summary.written)} findings its writes reached.')
+    return effects.answer(schemas.UpkeepPassFinished, summary=summary)
+
+
+@router.post('/passes/{pass_id}/undo', response_model=schemas.UpkeepPassUndone, status_code=status.HTTP_200_OK)
+def undo(pass_id: int, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.UpkeepPassUndone:
+    """Write back each value that the pass wrote, where the field still holds it, and name the rest.
+
+    A person's verb: no service scope reaches it. Each field it writes back is held against every
+    later pass, as a person's own reversal is.
+    """
+    upkeep, fields = upkeep_undo.undo(session, pass_id, caller_actor(caller), now(), effects)
+    session.commit()
+    return effects.answer(schemas.UpkeepPassUndone, upkeep_pass=upkeep_passes.pass_read(session, upkeep), fields=fields)

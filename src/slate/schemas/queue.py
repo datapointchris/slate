@@ -40,12 +40,26 @@ class QueueFilter(ReadyFilter):
 
 
 class PathOverlap(BaseModel):
-    """Another issue under a live claim whose paths meet this one's: who holds it, and its paths that meet."""
+    """Held work changing paths this row's work changes: who holds it, until when, and each path the two share.
+
+    `kind` is `initiative` for a claimed plan, whose every open issue counts, and `issue` for one
+    claimed issue. Each path is `<repo>:<path>`, taken from `meeting` in either direction, so a
+    directory on one side and the files under it on the other are both named.
+    """
 
     number: int
+    kind: Literal['issue', 'initiative'] = 'issue'
     title: str
     holder: str
     expires_ts: dt.datetime
+    paths: list[str]
+
+
+class ReadyOverlap(BaseModel):
+    """Another free ready issue changing paths this free issue changes, and each path the two share, as `<repo>:<path>`."""
+
+    number: int
+    title: str
     paths: list[str]
 
 
@@ -55,8 +69,12 @@ class QueueRowBase(BaseModel):
     `holder` is who holds a claimed row, and null in the queue. `held_through` is the initiative
     whose live claim holds it, and null where the row's own claim does or nothing does. A row with
     `held_through` has no claim of its own, so `holder` holds the initiative and cannot extend or
-    release the issue. `overlaps` names each issue under a live claim whose paths meet this issue's,
-    so the collision shows before anyone takes it.
+    release the issue. `overlaps` names the held work that changes the same paths, so the collision
+    shows before anyone takes it. An issue's row reads each claimed plan and each other claimed
+    issue. An initiative's row reads every open issue of its plan, ready or blocked, against each
+    claimed plan and each claimed issue. `ready_overlaps` names, on a free issue's row, each other
+    free ready row that changes the same paths. Nobody holds either one, so taking both at once
+    collides.
     `pinned` says a pin put the row ahead of every priority: its own, its initiative's, or that of
     what waits on it. The record's `pinned_ts` is set only where its own pin is. `placed_by` says
     what set the row's place, one hop back. `raised_by` is the issue whose wait put this one ahead
@@ -73,12 +91,20 @@ class QueueRowBase(BaseModel):
     holder: str | None = None
     held_through: int | None = None
     overlaps: list[PathOverlap] = []
+    ready_overlaps: list[ReadyOverlap] = []
 
 
 class RecordQueueRow(QueueRowBase):
-    """`unblocks` is filled only under `for_record`: each issue in that record's work waiting on this one directly."""
+    """`unblocks` and `round` are filled only under `for_record`.
+
+    `unblocks` is each issue in that record's work waiting on this one directly. `round` is an
+    issue's place among that work's rounds: round 1 waits on nothing open, and each later round
+    waits only on rounds before it, so a round's issues can start at once. A merge edge holds no
+    start, so it never moves a round, and `merge_held_by` names it.
+    """
 
     unblocks: list[int] = []
+    round: int | None = None
 
 
 class IssueRow(RecordQueueRow):

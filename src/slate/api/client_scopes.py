@@ -20,11 +20,17 @@ WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Every read of a record of any kind, of who holds which, of the documents, comments and checks
-    # on it, of the order records come due for a check, of the work's totals, of the focus and each
-    # pursuit's standing against it, and of the values each flag accepts. An issue in a series often
-    # has no description of its own, so a reader judging it needs its initiative's.
+    # on it, of the change feed and the upkeep passes over it, of the order records come due for a
+    # check, of the work's totals, of the focus and each pursuit's standing against it, and of the
+    # values each flag accepts. An issue in a series often has no description of its own, so a
+    # reader judging it needs its initiative's.
     'slate.records.read': frozenset(
         {
+            ('GET', f'{API_PREFIX}/changes'),
+            ('GET', f'{API_PREFIX}/upkeep/pending'),
+            ('GET', f'{API_PREFIX}/upkeep/passes'),
+            ('GET', f'{API_PREFIX}/upkeep/passes/{{pass_id}}'),
+            ('GET', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/brief'),
             ('GET', f'{API_PREFIX}/records'),
             ('GET', f'{API_PREFIX}/records/{{number}}'),
             ('GET', f'{API_PREFIX}/records/{{number}}/changes'),
@@ -163,6 +169,21 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('POST', f'{API_PREFIX}/ideas/{{id}}/refs'),
         }
     ),
+    # Opening the one upkeep pass, renewing its lease, leaving the findings its agent judged, and
+    # finishing it, for a runner and the agent it starts. The handlers let only the client that
+    # opened a pass write under it. Undoing a pass is in no scope, because an undo is a person's
+    # reversal.
+    'slate.upkeep.run': frozenset(
+        {
+            ('POST', f'{API_PREFIX}/upkeep/passes'),
+            ('POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/renew'),
+            ('POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/leave'),
+            ('POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/finish'),
+        }
+    ),
+    # Folding one initiative into another, for an upkeep pass merging two plans for one problem. The
+    # handler refuses a service client an initiative holding a pitch or a design document.
+    'slate.initiatives.fold': frozenset({('POST', f'{API_PREFIX}/initiatives/{{id:path}}/fold')}),
 }
 
 

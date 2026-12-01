@@ -25,6 +25,9 @@
   "slate.ideas.write": [
     "POST /api/v1/ideas"
   ],
+  "slate.initiatives.fold": [
+    "POST /api/v1/initiatives/{id:path}/fold"
+  ],
   "slate.issues.close": [
     "PATCH /api/v1/issues/{id}"
   ],
@@ -44,6 +47,7 @@
     "POST /api/v1/records/{ref:path}/dependencies"
   ],
   "slate.records.read": [
+    "GET /api/v1/changes",
     "GET /api/v1/checks/due",
     "GET /api/v1/claims",
     "GET /api/v1/comments",
@@ -74,6 +78,10 @@
     "GET /api/v1/tags",
     "GET /api/v1/tags/{name}",
     "GET /api/v1/totals",
+    "GET /api/v1/upkeep/passes",
+    "GET /api/v1/upkeep/passes/{pass_id}",
+    "GET /api/v1/upkeep/passes/{pass_id}/brief",
+    "GET /api/v1/upkeep/pending",
     "GET /api/v1/vocabulary",
     "GET /api/v1/worklogs",
     "GET /api/v1/worklogs/current",
@@ -90,6 +98,12 @@
   ],
   "slate.sessions.write": [
     "PUT /api/v1/sessions/{id}/usage"
+  ],
+  "slate.upkeep.run": [
+    "POST /api/v1/upkeep/passes",
+    "POST /api/v1/upkeep/passes/{pass_id}/finish",
+    "POST /api/v1/upkeep/passes/{pass_id}/leave",
+    "POST /api/v1/upkeep/passes/{pass_id}/renew"
   ],
   "slate.worklogs.observe": [
     "POST /api/v1/worklogs/{name}/join"

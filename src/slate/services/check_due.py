@@ -36,6 +36,7 @@ from slate.schemas.record_check import DueBecause
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
+from slate.services.held_plans import issue_step
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import QueueKey
 from slate.services.issue_readiness import measure_readiness
@@ -46,7 +47,6 @@ from slate.services.open_records import is_open
 from slate.services.record_checks import CHECK_REQUEST_COLUMNS
 from slate.services.record_checks import check_request_of
 from slate.services.record_checks import latest_checks
-from slate.services.work_queue import issue_step
 from slate.services.work_queue import queue_as_measured
 
 INCOMING = 'incoming'

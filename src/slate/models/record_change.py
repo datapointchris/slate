@@ -4,9 +4,15 @@ A row trigger on each table writes the entry, so every path that reaches the dat
 the ORM, a Core statement, raw SQL, and an `ON DELETE` action Postgres takes itself. The trigger
 reads who is writing from the transaction-local `audit.*` settings `set_writer_settings` sets,
 which `name_the_writer` calls each time a session begins a transaction. The API binds the caller's actor to the session where it resolves
-the caller: a person's username, else their `sub`, or a service client's id. `request_id` and `job_run_id` come from structlog's context,
-where the request middleware or a batch job binds them. `traceparent` and `baggage` are the span
-writing and its baggage, so a reader of the change can follow it to the trace that made it.
+the caller: a person's username, else their `sub`, or a service client's id. `request_id` comes from structlog's context,
+where the request middleware binds it. `session_id` is the agent session the request names in its
+`fleet.session.id` baggage member, so a session's write stays apart from its person's under one
+login. `job_run_id` is the upkeep pass that `bind_writer_stamp` names, as `upkeep/<id>`, or the
+undo of one, as `upkeep-undo/<id>`. Elsewhere it is the run a batch job binds in structlog's
+context. `traceparent` and `baggage` are the span writing and its baggage, so a reader of the
+change can follow it to the trace that made it.
+`xact_id` is the writing transaction's id, which `GET /changes` reads under a watermark, so a row
+that commits late is still served in commit order. `docs/change-feed.md` says why.
 `flow_id` is the write's flow, which `tracing/writer_flow.py` resolves once per database session,
 and so once per request. Every row the write creates that keeps its writer's flow reads the same
 setting through `WRITERS_FLOW`.
@@ -21,6 +27,7 @@ import datetime as dt
 from typing import Any
 
 import structlog
+from opentelemetry import baggage
 from opentelemetry import propagate
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
@@ -37,12 +44,15 @@ from sqlalchemy import text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql.base import ischema_names as postgresql_types
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import SessionTransaction
 from sqlalchemy.orm import mapped_column
+from sqlalchemy.types import UserDefinedType
 
 from slate.database.base import Base
+from slate.tracing.writer_flow import SESSION_ID_MEMBER
 from slate.tracing.writer_flow import writers_flow
 
 RECORDED = 'record_changes'
@@ -50,9 +60,27 @@ ACTOR = 'record_changes_actor'
 FLOW = 'record_changes_flow'
 # The server default of a `flow_id` column that keeps its writer's flow.
 WRITERS_FLOW = text("nullif(current_setting('audit.flow_id', true), '')")
+# The session key naming what stamps a write's `job_run_id`, which `bind_writer_stamp` sets.
+STAMP = 'record_changes_stamp'
+# Every write moves these. So a row changing nothing else touched its record without writing it,
+# and no person reverts one.
+TOUCHED_FIELDS = frozenset({'updated_ts'})
 # A table's `info` key naming the column a person knows its rows by, as a tag by its name. A change
 # to a row holding one of its keys reads that name beside the key.
 KNOWN_BY = 'record_changes_known_by'
+
+
+class Xid8(UserDefinedType[str]):
+    """PostgreSQL's 64-bit transaction id, which never wraps. psycopg reads it as text."""
+
+    cache_ok = True
+
+    def get_col_spec(self, **kw: Any) -> str:
+        return 'xid8'
+
+
+# Reflection, as `alembic check` runs it, then reads the column back as this type rather than warning.
+postgresql_types['xid8'] = Xid8
 
 
 class RecordChange(Base):
@@ -67,6 +95,10 @@ class RecordChange(Base):
     __table_args__ = (
         CheckConstraint("operation IN ('insert', 'update', 'delete')", name='operation_is_a_write'),
         Index('idx_audit_trail_record', 'table_name', 'record_id', 'changed_ts'),
+        # The change feed reads in this order, after a cursor and under the watermark.
+        Index('ix_audit_trail_xact_id_id', 'xact_id', 'id'),
+        # Each upkeep pass's writes, and each undo's, read back by their stamp.
+        Index('idx_audit_trail_job_run_id', 'job_run_id', postgresql_where=text('job_run_id IS NOT NULL')),
         # Finds the rows naming a parent, through `changes @> {"<column>": {"new": <key>}}`.
         Index(
             'idx_audit_trail_whole_rows',
@@ -90,6 +122,9 @@ class RecordChange(Base):
     traceparent: Mapped[str | None] = mapped_column(Text, nullable=True)
     baggage: Mapped[str | None] = mapped_column(Text, nullable=True)
     flow_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Null on each row written before the feed, so the feed never serves one.
+    xact_id: Mapped[str | None] = mapped_column(Xid8(), nullable=True, server_default=func.pg_current_xact_id())
+    session_id: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     def __repr__(self) -> str:
         return f'RecordChange({self.operation} {self.table_name}/{self.record_id} by {self.actor!r})'
@@ -98,6 +133,13 @@ class RecordChange(Base):
 def bind_actor(session: Session, actor: str) -> None:
     """Name who makes every write `session` sends from here on, including in the open transaction."""
     session.info[ACTOR] = actor
+    if session.in_transaction():
+        set_writer_settings(session, session.connection())
+
+
+def bind_writer_stamp(session: Session, stamp: str) -> None:
+    """Stamp every write `session` sends from here on with `stamp` as its `job_run_id`, including in the open transaction."""
+    session.info[STAMP] = stamp
     if session.in_transaction():
         set_writer_settings(session, session.connection())
 
@@ -117,13 +159,20 @@ def set_writer_settings(session: Session, connection: Connection) -> None:
         select(
             func.set_config('audit.actor', session.info.get(ACTOR) or '', True),
             func.set_config('audit.request_id', bound.get('request_id') or '', True),
-            func.set_config('audit.job_run_id', bound.get('job_run_id') or '', True),
+            func.set_config('audit.job_run_id', session.info.get(STAMP) or bound.get('job_run_id') or '', True),
+            func.set_config('audit.session_id', writing_session() or '', True),
             func.set_config('audit.traceparent', trace_context.get('traceparent', ''), True),
             func.set_config('audit.baggage', trace_context.get('baggage', ''), True),
             func.set_config('audit.flow_id', writers_flow() if flow is None else flow, True),
         )
     ).one()
     session.info[FLOW] = settings[-1]
+
+
+def writing_session() -> str | None:
+    """The agent session the request names in its baggage, or None for a person's own write."""
+    session_id = baggage.get_baggage(SESSION_ID_MEMBER)
+    return session_id if isinstance(session_id, str) and session_id else None
 
 
 @event.listens_for(Session, 'after_begin')

@@ -1,0 +1,149 @@
+{
+  "upkeep_pass": {
+    "id": 1,
+    "state": "open",
+    "opened_by": "slate-svc-upkeep",
+    "opened_session": "agent-1",
+    "opened_ts": "2026-12-01T04:43:21.532634Z",
+    "lease_until_ts": "2026-12-01T06:13:21.529897Z",
+    "epoch": 1,
+    "from_cursor": "1.0.18",
+    "to_cursor": "1.764.22",
+    "restored": false,
+    "ended_ts": null,
+    "ended_by": null,
+    "undone_ts": null,
+    "undone_by": null,
+    "writes": 0,
+    "owed": 3
+  },
+  "changes_read": 2,
+  "changes": [
+    {
+      "number": 1,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops",
+      "filed": true,
+      "tables": [
+        "issues"
+      ],
+      "operations": [
+        "insert"
+      ],
+      "fields": [],
+      "writers": [
+        "river"
+      ],
+      "rows": 1
+    },
+    {
+      "number": 2,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops out",
+      "filed": true,
+      "tables": [
+        "issues"
+      ],
+      "operations": [
+        "insert"
+      ],
+      "fields": [],
+      "writers": [
+        "river"
+      ],
+      "rows": 1
+    }
+  ],
+  "owed": [],
+  "findings": [
+    {
+      "id": 1,
+      "key": "duplicate:1:2",
+      "kind": "duplicate",
+      "numbers": [
+        1,
+        2
+      ],
+      "summary": "#1 reads like #2 'Retry the upload when the network drops out'",
+      "detail": {},
+      "state": "owed",
+      "found_pass": 1,
+      "briefed_pass": 1,
+      "settled_pass": null,
+      "settled_ts": null,
+      "note": null
+    },
+    {
+      "id": 2,
+      "key": "due:1:never_checked:never",
+      "kind": "due",
+      "numbers": [
+        1
+      ],
+      "summary": "#1 'Retry the upload when the network drops' is due a check: never_checked",
+      "detail": {
+        "number": 1,
+        "kind": "issue",
+        "title": "Retry the upload when the network drops",
+        "status": "open",
+        "priority": 0,
+        "repo": "sync",
+        "due_because": "never_checked",
+        "last_check": null,
+        "check_request": null,
+        "likely_duplicates": [
+          {
+            "number": 2,
+            "kind": "issue",
+            "title": "Retry the upload when the network drops out",
+            "status": null
+          }
+        ]
+      },
+      "state": "owed",
+      "found_pass": 1,
+      "briefed_pass": 1,
+      "settled_pass": null,
+      "settled_ts": null,
+      "note": null
+    },
+    {
+      "id": 3,
+      "key": "due:2:never_checked:never",
+      "kind": "due",
+      "numbers": [
+        2
+      ],
+      "summary": "#2 'Retry the upload when the network drops out' is due a check: never_checked",
+      "detail": {
+        "number": 2,
+        "kind": "issue",
+        "title": "Retry the upload when the network drops out",
+        "status": "open",
+        "priority": 0,
+        "repo": "sync",
+        "due_because": "never_checked",
+        "last_check": null,
+        "check_request": null,
+        "likely_duplicates": [
+          {
+            "number": 1,
+            "kind": "issue",
+            "title": "Retry the upload when the network drops",
+            "status": null
+          }
+        ]
+      },
+      "state": "owed",
+      "found_pass": 1,
+      "briefed_pass": 1,
+      "settled_pass": null,
+      "settled_ts": null,
+      "note": null
+    }
+  ],
+  "held_by_person": [],
+  "held_by_claim": [],
+  "watermark_age_seconds": 0.0,
+  "more_waiting": 0
+}

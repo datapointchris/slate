@@ -13,17 +13,28 @@ record. An insert or a delete holds the whole row. So a row hanging off a record
 parent its insert or its delete names, and every write to that row is then read by its own key.
 Audit rows imported with another tracker's rows are found the same way, under the table names they
 were written with. A dropped table a kind's rows lived in, and the placements kept beside it, are
-linked here by hand, because no foreign key leads to them.
+linked here by hand, because no foreign key leads to them. So are an initiative's fold and a
+number's redirect, which name their records in columns no foreign key cascades from.
+
+`records_of_rows` walks the same links the other way. It answers which records a trail row is part
+of, so an upkeep pass settles its findings, and its holds refuse its writes, by the same rule that
+`slate show` reads a record's changes by.
 """
 
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Collection
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from sqlalchemy import ColumnElement
+from sqlalchemy import Text
 from sqlalchemy import and_
+from sqlalchemy import cast
+from sqlalchemy import func
 from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -65,6 +76,13 @@ FORMER_LINKS = (
     ('directions', Hanging('record_directions', 'direction_id', key_is_int=False)),
     (models.Idea.__tablename__, Hanging('idea_evidence', 'idea_id', key_is_int=False)),
 )
+# A fold names the initiative it retired and the one it went into, and a redirect the number it
+# retired. A retired number keeps no `records` row, so no foreign key leads from it.
+LINKED_BY_HAND = (
+    (models.Record.__tablename__, Hanging(models.InitiativeFold.__tablename__, 'number', key_is_int=True)),
+    (models.Record.__tablename__, Hanging(models.InitiativeFold.__tablename__, 'into_number', key_is_int=True)),
+    (models.Record.__tablename__, Hanging(models.RecordRedirect.__tablename__, 'number', key_is_int=True)),
+)
 
 
 def hanging_tables() -> dict[str, tuple[Hanging, ...]]:
@@ -81,13 +99,121 @@ def hanging_tables() -> dict[str, tuple[Hanging, ...]]:
             if list(parent.primary_key.columns) == [key.column]:
                 children[parent.name].append(Hanging(table.name, key.parent.name, key.column.type.python_type is int))
     children[models.Issue.__tablename__].append(Hanging(ISSUE_COMMENTS, 'issue_id', key_is_int=False))
-    for parent_table, link in FORMER_LINKS:
+    for parent_table, link in (*FORMER_LINKS, *LINKED_BY_HAND):
         if link not in children[parent_table]:
             children[parent_table].append(link)
     return {parent: tuple(links) for parent, links in children.items()}
 
 
 HANGING = hanging_tables()
+KIND_TABLES = {model.__tablename__: model for model in models.KIND_MODELS.values()}
+
+
+def owning_links() -> dict[str, tuple[tuple[str, str], ...]]:
+    """Each hanging table's parents: the parent's table, and the column in the hanging table holding the parent's key."""
+    owners: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    for parent, links in HANGING.items():
+        for link in links:
+            owners[link.table].append((parent, link.parent_column))
+    return {table: tuple(links) for table, links in owners.items()}
+
+
+OWNERS = owning_links()
+
+type Node = tuple[str, str]
+
+
+def records_of_rows(session: Session, rows: Sequence[Any], unfollowed: Collection[tuple[str, str]] = ()) -> dict[int, set[int]]:
+    """Each trail row's id, with the numbers of the records that hold the row: its own record, or each that its links reach.
+
+    `unfollowed` names links to skip, as `(table, column)`, such as an edge's `depends_on_id`. Each
+    parent's key comes from the row's key, else from its trail rows, else from the row as it is now.
+    """
+    written: dict[Node, list[dict[str, Any]]] = defaultdict(list)
+    for row in rows:
+        written[(row.table_name, row.record_id)].append(row.changes)
+    parents: dict[Node, set[Node]] = {}
+    level = set(written)
+    seen = set(level)
+    while level:
+        found = parents_of(session, [node for node in level if node[0] in OWNERS], written, unfollowed)
+        parents.update(found)
+        level = set().union(*found.values()) - seen
+        seen |= level
+    own = record_numbers(session, seen, written)
+    memo: dict[Node, set[int]] = {}
+
+    def numbers(node: Node) -> set[int]:
+        if node not in memo:
+            memo[node] = set(own.get(node, set()))
+            for parent in parents.get(node, set()):
+                memo[node] |= numbers(parent)
+        return memo[node]
+
+    return {row.id: numbers((row.table_name, row.record_id)) for row in rows}
+
+
+def key_parts(table: str, key: str) -> dict[str, str]:
+    """A row's key as the audit trigger joins it, split back into its columns. A comma in the last column's value stays."""
+    columns = [column.name for column in Base.metadata.tables[table].primary_key.columns]
+    return dict(zip(columns, key.split(',', len(columns) - 1), strict=False))
+
+
+def parents_of(
+    session: Session, nodes: list[Node], written: dict[Node, list[dict[str, Any]]], unfollowed: Collection[tuple[str, str]]
+) -> dict[Node, set[Node]]:
+    """Each hanging row's parent rows, read from its key, from what its trail rows wrote, else from the row as it stands."""
+    found: dict[Node, set[Node]] = {}
+    unread: dict[str, set[str]] = defaultdict(set)
+    for table, key in nodes:
+        parts = key_parts(table, key)
+        values: dict[str, set[str]] = defaultdict(set)
+        for changes in written.get((table, key), []):
+            for column, sides in changes.items():
+                values[column].update(str(value) for value in sides.values() if value is not None)
+        found[(table, key)] = set()
+        for parent, column in OWNERS[table]:
+            if (table, column) in unfollowed:
+                continue
+            if column in parts:
+                found[(table, key)].add((parent, parts[column]))
+            elif values.get(column):
+                found[(table, key)].update((parent, value) for value in values[column])
+            else:
+                unread[table].add(key)
+    for table, keys in unread.items():
+        source = Base.metadata.tables[table]
+        key_text = func.concat_ws(',', *(cast(column, Text) for column in source.primary_key.columns)).label('key')
+        links = [(parent, column) for parent, column in OWNERS[table] if (table, column) not in unfollowed]
+        for row in session.execute(select(key_text, *(source.c[column] for _, column in links)).where(key_text.in_(sorted(keys)))):
+            found.setdefault((table, row.key), set()).update(
+                (parent, str(value)) for (parent, _), value in zip(links, row[1:], strict=True) if value is not None
+            )
+    return found
+
+
+def record_numbers(session: Session, nodes: set[Node], written: dict[Node, list[dict[str, Any]]]) -> dict[Node, set[int]]:
+    """The number of each `records` row and each kind row among `nodes`. A deleted kind row's number is read from its delete."""
+    found: dict[Node, set[int]] = {}
+    kind_keys: dict[str, set[str]] = defaultdict(set)
+    for table, key in nodes:
+        if table == models.Record.__tablename__:
+            found[(table, key)] = {int(key)}
+        elif table in KIND_TABLES:
+            kind_keys[table].add(key)
+    for table, keys in kind_keys.items():
+        model = KIND_TABLES[table]
+        current = {
+            str(id_): number
+            for id_, number in session.execute(select(model.id, model.number).where(model.id.in_([UUID(key) for key in keys])))
+        }
+        for key in keys:
+            if (number := current.get(key)) is not None:
+                found[(table, key)] = {number}
+                continue
+            deleted = (changes.get('number') or {} for changes in written.get((table, key), []))
+            found[(table, key)] = {int(value) for sides in deleted for value in sides.values() if value is not None}
+    return found
 
 
 def record_changes(session: Session, record: models.Record, limit: int | None) -> list[schemas.RecordChange]:

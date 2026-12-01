@@ -41,6 +41,8 @@ SESSIONS = 'slate.sessions.write'
 OBSERVE = 'slate.worklogs.observe'
 IDEAS = 'slate.ideas.write'
 REFS = 'slate.refs.write'
+UPKEEP = 'slate.upkeep.run'
+FOLD = 'slate.initiatives.fold'
 CAPTURE_REF = 'capture/01a1b689-a5d6-7852-b675-6acbd13ece24'
 RUN_POD_SESSION = 'run-pod-session'
 CLOSER = 'worker/close-job@service-box'
@@ -86,6 +88,11 @@ SCOPED_URLS = {
     f'{API_PREFIX}/worklogs': '/worklogs?state=all',
     f'{API_PREFIX}/worklogs/current': '/worklogs/current?session=run-pod-session',
     f'{API_PREFIX}/worklogs/{{name}}': '/worklogs/{worklog}',
+    f'{API_PREFIX}/changes': '/changes?limit=5',
+    f'{API_PREFIX}/upkeep/pending': '/upkeep/pending',
+    f'{API_PREFIX}/upkeep/passes': '/upkeep/passes',
+    f'{API_PREFIX}/upkeep/passes/{{pass_id}}': '/upkeep/passes/{upkeep}',
+    f'{API_PREFIX}/upkeep/passes/{{pass_id}}/brief': '/upkeep/passes/{upkeep}/brief',
 }
 
 # Each write a scope lists, as the CLI sends it: the claim holding the issue for the fix agent, the
@@ -231,6 +238,20 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'refs': [CAPTURE_REF], 'linked_by': SERVICE},
         status.HTTP_200_OK,
     ),
+    # The fixture's pass is open under a live lease, so a second open reaches the route and answers 409.
+    (UPKEEP, 'POST', f'{API_PREFIX}/upkeep/passes'): ('/upkeep/passes', None, status.HTTP_409_CONFLICT),
+    (UPKEEP, 'POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/renew'): ('/upkeep/passes/{upkeep}/renew', None, status.HTTP_200_OK),
+    (UPKEEP, 'POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/leave'): (
+        '/upkeep/passes/{upkeep}/leave',
+        {'findings': ['{finding}'], 'note': 'the two issues fix different bugs'},
+        status.HTTP_200_OK,
+    ),
+    (UPKEEP, 'POST', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/finish'): ('/upkeep/passes/{upkeep}/finish', None, status.HTTP_200_OK),
+    (FOLD, 'POST', f'{API_PREFIX}/initiatives/{{id:path}}/fold'): (
+        '/initiatives/{initiative}/fold',
+        {'into': '{successor}'},
+        status.HTTP_200_OK,
+    ),
 }
 
 
@@ -275,6 +296,28 @@ def as_caller(txn_api):
     plan = models.Document(record_number=issue.number, name='plan', kind='plan')
     session.add(models.DocumentVersion(document=plan, version=1, body='1. Fix it', written_by=PERSON.subject))
     session.add(models.Focus(statement='The scheduler first', until_date=dt.date(2099, 12, 31), set_by=PERSON.subject))
+    successor = models.Initiative(name='scheduler-successor', summary='The scheduler runs on its own.')
+    epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
+    upkeep = models.UpkeepPass(
+        opened_by=SERVICE,
+        lease_until_ts=now + dt.timedelta(minutes=90),
+        epoch_id=epoch.id,
+        from_xact_id=0,
+        from_row_id=epoch.after_row_id,
+        to_xact_id=0,
+        to_row_id=epoch.after_row_id,
+    )
+    session.add_all([successor, upkeep])
+    session.flush()
+    finding = models.UpkeepFinding(
+        key='duplicate:scheduler',
+        kind='duplicate',
+        numbers=[issue.number, neighbor.number],
+        summary='two scheduler issues',
+        found_pass_id=upkeep.id,
+        briefed_pass_id=upkeep.id,
+    )
+    session.add(finding)
     session.flush()
 
     def caller(identity):
@@ -290,9 +333,18 @@ def as_caller(txn_api):
             idea=idea.number,
             pursuit=pursuit.name,
             worklog=f'{issue.number}.1',
+            successor=successor.name,
+            upkeep=upkeep.id,
+            finding=finding.id,
         )
 
     return SimpleNamespace(caller=caller, url=url, issue=issue, session=session)
+
+
+def filled(as_caller: SimpleNamespace, value: Any) -> Any:
+    if isinstance(value, list):
+        return [filled(as_caller, item) for item in value]
+    return as_caller.url(value) if isinstance(value, str) else value
 
 
 @pytest.mark.parametrize(('scope', 'method', 'template'), SCOPED_ROUTES)
@@ -301,7 +353,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         url, body, expected = SCOPED_URLS[template], None, status.HTTP_200_OK
     else:
         url, body, expected = SCOPED_WRITES[(scope, method, template)]
-        body = body and {key: as_caller.url(value) if isinstance(value, str) else value for key, value in body.items()}
+        body = body and {key: filled(as_caller, value) for key, value in body.items()}
     response = as_caller.caller(scoped(scope)).request(method, as_caller.url(url), json=body)
     assert response.status_code == expected, show_status_and_response(response)
 

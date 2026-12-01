@@ -24,7 +24,8 @@ var errNeedsLogin = errors.New("not logged in")
 // newAPIClient builds an authenticated API client for the running command. The
 // oauth2 client injects (and refreshes) the bearer token on every request via
 // goclilogin's token source, so resource commands never touch tokens directly.
-// Each request also carries the trace slate was started under.
+// Each request also carries the trace slate was started under, and the
+// upkeep pass SLATE_UPKEEP_PASS names.
 //
 // Every error after the deployment loads carries it, so handleAPIError words
 // a credential failure from what the client was built from.
@@ -46,7 +47,7 @@ func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
 		return nil, carry(fmt.Errorf("prepare API client: %w", err))
 	}
 	httpClient := oauth2.NewClient(cmd.Context(), source)
-	httpClient.Transport = retryingTransport{next: carryingTrace(cmd, httpClient.Transport), pause: randomPause}
+	httpClient.Transport = retryingTransport{next: carryingUpkeepPass(carryingTrace(cmd, httpClient.Transport)), pause: randomPause}
 	httpClient.Timeout = apiRequestTimeout
 	return api.New(deployment.API.Value, httpClient, api.WrapErrors(carry)), nil
 }

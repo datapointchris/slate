@@ -1,0 +1,477 @@
+package cli
+
+import (
+	"fmt"
+	"io"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/datapointchris/goclikit"
+	"github.com/spf13/cobra"
+
+	"github.com/datapointchris/slate/cli/internal/api"
+)
+
+// upkeepHints point a command meeting a 404 at the passes that exist.
+var upkeepHints = []string{
+	"List the passes by their ids: slate upkeep list",
+	"See which API slate is pointed at: slate auth status",
+}
+
+func newUpkeepCommand() *cobra.Command {
+	cmd := goclikit.AsNamespace(&cobra.Command{
+		Use:   "upkeep",
+		Short: "Run an upkeep pass over the changes since the last one, and read or undo what passes wrote",
+		Long: "An upkeep pass reads every change since the last finished pass, once. slate\n" +
+			"computes what needs no judgment: plans that change the same paths, likely\n" +
+			"duplicates, numbers named without an edge, clusters of free issues, and the\n" +
+			"records due for a check. An agent judges each with slate's ordinary commands.\n" +
+			"\n" +
+			"A runner reads `pending`, opens a pass with `run` when something waits, and sets\n" +
+			"SLATE_UPKEEP_PASS to its id for the agent. Every request slate sends then carries\n" +
+			"the Slate-Upkeep-Pass header, so each write is stamped with the pass and renews\n" +
+			"its lease. The agent settles a finding by writing to one of its records,\n" +
+			"or with `leave` where nothing needs writing. The runner then runs `finish`.\n" +
+			"\n" +
+			"A pass never writes a field a person changed back after a pass wrote it, nor a\n" +
+			"record another holder's live claim holds. `undo` writes back each value a pass\n" +
+			"wrote where the field still holds it, and names the rest.",
+		Example: "  slate upkeep pending\n" +
+			"  slate upkeep run --json > brief.json\n" +
+			"  SLATE_UPKEEP_PASS=12 slate issues edit 57 --paths src/a.py\n" +
+			"  slate upkeep leave 12 31 32 --note \"they fix different bugs\"\n" +
+			"  slate upkeep finish 12\n" +
+			"  slate upkeep undo 12",
+	})
+	goclikit.WithRecoveryHints(cmd, upkeepHints...)
+	splitReadingFromChanging(cmd)
+	cmd.AddCommand(inGroup(groupReading,
+		newUpkeepPendingCommand(),
+		newUpkeepShowCommand(),
+		newUpkeepListCommand(),
+	)...)
+	cmd.AddCommand(inGroup(groupChanging,
+		newUpkeepRunCommand(),
+		newUpkeepLeaveCommand(),
+		newUpkeepRenewCommand(),
+		newUpkeepFinishCommand(),
+		newUpkeepUndoCommand(),
+	)...)
+	return cmd
+}
+
+// passArg reads a pass id, with or without a leading #.
+func passArg(raw string) (int, error) {
+	id, err := strconv.Atoi(strings.TrimPrefix(raw, "#"))
+	if err != nil || id < 1 {
+		return 0, goclikit.UsageError(fmt.Errorf("%q is no pass id; `slate upkeep list` names each", raw))
+	}
+	return id, nil
+}
+
+func newUpkeepPendingCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "pending",
+		Short: "Say whether a pass has anything to do: the changes, filings and due records waiting",
+		Long: "Counts only writes to the fields and edges a brief reads, and filings. Claims,\n" +
+			"worklogs, sessions and a pass's own writes never count. Records due for a check\n" +
+			"count once per due_every_hours, a value the API sets. A pass open under a live lease reads as nothing to do,\n" +
+			"so a second runner starts no agent. The watermark's age is how long the oldest\n" +
+			"committed change has waited behind a transaction still open.",
+		Example:     "  slate upkeep pending\n  slate upkeep pending --json | jq .waiting",
+		Args:        cobra.NoArgs,
+		Annotations: scopesForService(scopeRecordsRead),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			pending, err := client.GetUpkeepPending(cmd.Context(), issueZone())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), pending)
+			}
+			printUpkeepPending(cmd.OutOrStdout(), pending, time.Now())
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output what waits as JSON to stdout")
+	return cmd
+}
+
+func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time) {
+	verdict := "nothing waits"
+	if pending.Waiting {
+		verdict = "a pass has work"
+	}
+	_, _ = fmt.Fprintf(out, "%s: %d %s, %d %s, %d due\n", verdict,
+		pending.Changes, plural(pending.Changes, "change", "changes"), pending.Filings, plural(pending.Filings, "filing", "filings"), pending.Due)
+	if pending.OpenPass != nil {
+		open := pending.OpenPass
+		_, _ = fmt.Fprintf(out, "pass %d is open, held by %s until %s\n", open.ID, open.OpenedBy, open.LeaseUntilTS.Local().Format("15:04 MST"))
+	}
+	read := "never"
+	if pending.DueReadTS != nil {
+		read = humanAge(now.Sub(*pending.DueReadTS)) + " ago"
+	}
+	_, _ = fmt.Fprintf(out, "due records read every %gh, last %s\n", pending.DueEveryHours, read)
+	_, _ = fmt.Fprintf(out, "watermark %s behind\n", humanAge(time.Duration(pending.WatermarkAgeSeconds*float64(time.Second))))
+}
+
+// humanAge is a duration as its largest whole unit.
+func humanAge(d time.Duration) string {
+	switch {
+	case d >= time.Hour:
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	case d >= time.Minute:
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	default:
+		return fmt.Sprintf("%ds", int(d.Seconds()))
+	}
+}
+
+func newUpkeepRunCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "run",
+		Short: "Open the one upkeep pass and print its brief",
+		Long: "Opens a pass over the changes since the last finished one and prints what its\n" +
+			"agent reads: the findings owed from before, the changes, the findings slate\n" +
+			"computed, and the fields and records held. A pass already open under a live\n" +
+			"lease is refused, naming it. One whose lease lapsed is abandoned first, with a\n" +
+			"warning, and this pass counts its writes. --json prints the brief alone.",
+		Example:     "  slate upkeep run\n  slate upkeep run --json | jq .upkeep_pass.id",
+		Args:        cobra.NoArgs,
+		Annotations: scopesForService(scopeUpkeepRun),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			opened, err := client.OpenUpkeepPass(cmd.Context(), issueZone())
+			if err != nil {
+				return handleAPIError(err)
+			}
+			for _, warning := range opened.Warnings {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning.Message)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), opened.Brief)
+			}
+			printUpkeepBrief(cmd.OutOrStdout(), opened.Brief)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the brief as JSON to stdout")
+	return cmd
+}
+
+func printUpkeepBrief(out io.Writer, brief api.UpkeepBrief) {
+	pass := brief.UpkeepPass
+	_, _ = fmt.Fprintf(out, "pass %d · read %d %s on %d %s · lease until %s\n",
+		pass.ID, brief.ChangesRead, plural(brief.ChangesRead, "change", "changes"),
+		len(brief.Changes), plural(len(brief.Changes), "record", "records"), pass.LeaseUntilTS.Local().Format("15:04 MST"))
+	_, _ = fmt.Fprintf(out, "export SLATE_UPKEEP_PASS=%d\n", pass.ID)
+	if pass.Restored {
+		_, _ = fmt.Fprintln(out, "The trail was restored since the last pass, so this one reads from the new epoch's start.")
+	}
+	printFindings(out, "owed from before", brief.Owed)
+	_, _ = fmt.Fprintln(out, "\nchanges")
+	for _, change := range brief.Changes {
+		number, title := "-", ""
+		if change.Number != nil {
+			number = "#" + strconv.Itoa(*change.Number)
+		}
+		if change.Title != nil {
+			title = *change.Title
+		}
+		filed := ""
+		if change.Filed {
+			filed = " filed"
+		}
+		_, _ = fmt.Fprintf(out, "  %s%s %s · %s by %s\n", number, filed, title, strings.Join(change.Fields, ", "), strings.Join(change.Writers, ", "))
+	}
+	kind := ""
+	for _, finding := range brief.Findings {
+		if finding.Kind != kind {
+			kind = finding.Kind
+			_, _ = fmt.Fprintf(out, "\n%s\n", strings.ReplaceAll(kind, "_", " "))
+		}
+		_, _ = fmt.Fprintf(out, "  %d  %s\n", finding.ID, finding.Summary)
+	}
+	if len(brief.HeldByPerson) > 0 {
+		_, _ = fmt.Fprintln(out, "\nheld by a person: leave these fields")
+		for _, held := range brief.HeldByPerson {
+			_, _ = fmt.Fprintf(out, "  #%d %s, written by %s\n", held.Number, held.Field, held.WrittenBy)
+		}
+	}
+	if len(brief.HeldByClaim) > 0 {
+		_, _ = fmt.Fprintln(out, "\nheld by a claim: leave these records")
+		for _, held := range brief.HeldByClaim {
+			_, _ = fmt.Fprintf(out, "  #%d held by %s until %s\n", held.Number, held.Holder, held.ExpiresTS.Local().Format("15:04 MST"))
+		}
+	}
+	if brief.MoreWaiting > 0 {
+		_, _ = fmt.Fprintf(out, "\n%d more changes wait for the next pass\n", brief.MoreWaiting)
+	}
+}
+
+func printFindings(out io.Writer, heading string, findings []api.UpkeepFinding) {
+	if len(findings) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(out, "\n%s\n", heading)
+	for _, finding := range findings {
+		_, _ = fmt.Fprintf(out, "  %d  %s\n", finding.ID, finding.Summary)
+	}
+}
+
+func newUpkeepLeaveCommand() *cobra.Command {
+	var note string
+	cmd := &cobra.Command{
+		Use:   "leave <pass> <finding>...",
+		Short: "Settle findings the agent judged need no write, so no later brief carries them",
+		Long: "The agent's verb, under the pass its client opened. Each finding settles as\n" +
+			"left, with --note saying why. A finding settled before is refused. Leaving\n" +
+			"renews the pass's lease.",
+		Example:     "  slate upkeep leave 12 31 32 --note \"they fix different bugs\"",
+		Args:        cobra.MinimumNArgs(2),
+		Annotations: scopesForService(scopeUpkeepRun),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pass, err := passArg(args[0])
+			if err != nil {
+				return err
+			}
+			findings := make([]int, 0, len(args)-1)
+			for _, raw := range args[1:] {
+				id, err := strconv.Atoi(raw)
+				if err != nil || id < 1 {
+					return goclikit.UsageError(fmt.Errorf("%q is no finding id; the brief names each", raw))
+				}
+				findings = append(findings, id)
+			}
+			var notePtr *string
+			if note != "" {
+				notePtr = &note
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			left, err := client.LeaveUpkeepFindings(cmd.Context(), pass, findings, notePtr)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			return reportWrite(cmd, false, left, left.WriteEffects, fmt.Sprintf("Left %d findings under pass %d.", len(left.Left), pass))
+		},
+	}
+	cmd.Flags().StringVar(&note, "note", "", "Why the findings need no write")
+	return cmd
+}
+
+func newUpkeepRenewCommand() *cobra.Command {
+	return &cobra.Command{
+		Use:         "renew <pass>",
+		Short:       "Move an open pass's lease on, as each stamped write does",
+		Example:     "  slate upkeep renew 12",
+		Args:        cobra.ExactArgs(1),
+		Annotations: scopesForService(scopeUpkeepRun),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pass, err := passArg(args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			renewed, err := client.RenewUpkeepPass(cmd.Context(), pass)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			summary := fmt.Sprintf("Pass %d holds its lease until %s.", pass, renewed.UpkeepPass.LeaseUntilTS.Local().Format("15:04 MST"))
+			return reportWrite(cmd, false, renewed, renewed.WriteEffects, summary)
+		},
+	}
+}
+
+func newUpkeepFinishCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "finish <pass>",
+		Short: "End a pass, settle each finding its writes reached, and print what it did",
+		Long: "The runner's verb, once its agent exits. The cursor moves to the pass's end, so\n" +
+			"the next pass reads only what came after. A finding the pass's writes reached\n" +
+			"settles as written. One neither written nor left stays owed, and heads the next\n" +
+			"brief. A pass no longer open is refused, naming who ended it and how.",
+		Example:     "  slate upkeep finish 12\n  slate upkeep finish 12 --json | jq .summary.lines",
+		Args:        cobra.ExactArgs(1),
+		Annotations: scopesForService(scopeUpkeepRun),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pass, err := passArg(args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			finished, err := client.FinishUpkeepPass(cmd.Context(), pass)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), finished)
+			}
+			printUpkeepSummary(cmd.OutOrStdout(), finished.Summary)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the summary and its effects as JSON to stdout")
+	return cmd
+}
+
+// printUpkeepSummary is a pass as its notification reads: one line of counts, a
+// line per write a person meets, and the command undoing it.
+func printUpkeepSummary(out io.Writer, summary api.UpkeepSummary) {
+	pass := summary.UpkeepPass
+	_, _ = fmt.Fprintf(out, "slate upkeep · pass %d · %s · read %d %s · wrote %d · %d owed\n",
+		pass.ID, pass.State, summary.ChangesRead, plural(summary.ChangesRead, "change", "changes"), len(summary.Writes), len(summary.Owed))
+	width := 0
+	for _, line := range summary.Lines {
+		width = max(width, len(line.Label))
+	}
+	for _, line := range summary.Lines {
+		_, _ = fmt.Fprintf(out, "  %-*s  %s\n", width, line.Label, line.Text)
+	}
+	_, _ = fmt.Fprintf(out, "undo: %s\n", summary.Undo)
+}
+
+func newUpkeepUndoCommand() *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:   "undo <pass>",
+		Short: "Write back each value an ended pass wrote, where the field still holds it",
+		Long: "A person's verb, which no service scope reaches. A field changed since the pass\n" +
+			"stays as it is, and the answer names it. An edge the pass added is removed, and\n" +
+			"one it removed returns. A fold moves its issues and documents back. A comment\n" +
+			"or a check has no undo. Each field written back is held against every later\n" +
+			"pass, as a person's own reversal is.",
+		Example:     "  slate upkeep undo 12",
+		Args:        cobra.ExactArgs(1),
+		Annotations: personOnly(),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pass, err := passArg(args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			undone, err := client.UndoUpkeepPass(cmd.Context(), pass)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			return reportWrite(cmd, asJSON, undone, undone.WriteEffects, fmt.Sprintf("Undid pass %d.", pass))
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output each field the undo reached as JSON to stdout")
+	return cmd
+}
+
+func newUpkeepShowCommand() *cobra.Command {
+	var asJSON, brief bool
+	cmd := &cobra.Command{
+		Use:   "show <pass>",
+		Short: "Show what a pass wrote and every finding it found, carried or settled",
+		Long: "--brief reads an open pass's brief again, as `slate upkeep run` printed it.\n" +
+			"A pass no longer open has no brief to read.",
+		Example:     "  slate upkeep show 12\n  slate upkeep show 12 --brief --json",
+		Args:        cobra.ExactArgs(1),
+		Annotations: scopesForService(scopeRecordsRead),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			pass, err := passArg(args[0])
+			if err != nil {
+				return err
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if brief {
+				read, err := client.GetUpkeepBrief(cmd.Context(), pass, issueZone())
+				if err != nil {
+					return handleAPIError(err)
+				}
+				if asJSON {
+					return encodeJSON(cmd.OutOrStdout(), read)
+				}
+				printUpkeepBrief(cmd.OutOrStdout(), read)
+				return nil
+			}
+			shown, err := client.GetUpkeepPass(cmd.Context(), pass)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), shown)
+			}
+			printUpkeepSummary(cmd.OutOrStdout(), shown.Summary)
+			for _, finding := range shown.Findings {
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "  %d  %-7s %s\n", finding.ID, finding.State, finding.Summary)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the pass as JSON to stdout")
+	cmd.Flags().BoolVar(&brief, "brief", false, "Read an open pass's brief again")
+	return cmd
+}
+
+func newUpkeepListCommand() *cobra.Command {
+	var (
+		asJSON bool
+		limit  int
+	)
+	cmd := &cobra.Command{
+		Use:         "list",
+		Short:       "List the passes, the newest first, each with its state and what it wrote",
+		Example:     "  slate upkeep list\n  slate upkeep list -n 5 --json",
+		Args:        cobra.NoArgs,
+		Annotations: scopesForService(scopeRecordsRead),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			passes, err := client.ListUpkeepPasses(cmd.Context(), limitFlag(cmd))
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
+			if asJSON {
+				return encodeJSON(cmd.OutOrStdout(), passes)
+			}
+			for _, pass := range passes {
+				ended := "-"
+				if pass.EndedBy != nil {
+					ended = *pass.EndedBy
+				}
+				undone := ""
+				if pass.UndoneTS != nil {
+					undone = " · undone"
+				}
+				_, _ = fmt.Fprintf(cmd.OutOrStdout(), "%d  %-9s %s  wrote %d · %d owed · by %s, ended by %s%s\n",
+					pass.ID, pass.State, pass.OpenedTS.Local().Format("2006-01-02 15:04"), pass.Writes, pass.Owed, pass.OpenedBy, ended, undone)
+			}
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the passes as JSON to stdout")
+	addLimitFlag(cmd, &limit)
+	return cmd
+}

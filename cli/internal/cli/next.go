@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -27,6 +28,7 @@ func newNextCommand() *cobra.Command {
 		step      string
 		limit     int
 		forRecord string
+		rounds    bool
 	)
 	cmd := &cobra.Command{
 		Use:   "next",
@@ -67,9 +69,13 @@ func newNextCommand() *cobra.Command {
 			"--for reads the plan of one record: its own open work and every open issue it\n" +
 			"transitively waits on, in any initiative or repo, ready or not, in queue order.\n" +
 			"Each row says which of them it unblocks, and every row shows unless -n caps it.\n" +
-			"An initiative's claim moves nothing under --for, so its holder reads the plan whole.",
+			"An initiative's claim moves nothing under --for, so its holder reads the plan whole.\n" +
+			"--rounds groups that plan by round: round 1 waits on nothing open, and each\n" +
+			"later round waits only on rounds before it, so a round's issues can start together.\n" +
+			"A merge edge holds no start, so it moves no round, and the row names it instead.",
 		Example: "  slate next\n" +
 			"  slate next --for 1544\n" +
+			"  slate next --for 1544 --rounds\n" +
 			"  slate next --step build --limit 1\n" +
 			"  slate next --step build --repo webapp --json\n" +
 			"  slate next --step decide\n" +
@@ -84,6 +90,9 @@ func newNextCommand() *cobra.Command {
 			}
 			if cmd.Flags().Changed("step") && !slices.Contains(api.QueueSteps, step) {
 				return goclikit.UsageError(fmt.Errorf("unknown step %q — one of: %s", step, strings.Join(api.QueueSteps, ", ")))
+			}
+			if rounds && !cmd.Flags().Changed("for") {
+				return goclikit.UsageError(errors.New("--rounds groups one plan, so it needs --for <number>"))
 			}
 			var forNumber int
 			if cmd.Flags().Changed("for") {
@@ -111,6 +120,10 @@ func newNextCommand() *cobra.Command {
 				return encodeJSON(cmd.OutOrStdout(), api.Queue{Queue: shown, Claimed: read.Claimed})
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
+			if rounds {
+				printPlanRounds(out, shown)
+				return nil
+			}
 			if len(read.Queue) == 0 {
 				_, _ = fmt.Fprintln(out, "Nothing is queued.")
 			} else if len(shown) > 0 {
@@ -129,6 +142,7 @@ func newNextCommand() *cobra.Command {
 	cmd.Flags().StringVar(&step, "step", "", "Only rows at this step: "+strings.Join(api.QueueSteps, ", "))
 	withFlagValues(cmd, "step", api.QueueSteps...)
 	cmd.Flags().StringVar(&forRecord, "for", "", "Only this record's open work and every open issue it transitively waits on")
+	cmd.Flags().BoolVar(&rounds, "rounds", false, "With --for, group the plan's issues by the round each can start in")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the queue and the claimed work as JSON to stdout")
 	addCapFlag(cmd, &limit, defaultNextLimit, "Maximum number of queued records to show; claimed work is always shown")
 	return cmd
@@ -234,7 +248,10 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 		}
 	}
 	for _, overlap := range row.Overlaps {
-		notes = append(notes, fmt.Sprintf("overlaps #%d held by %s on %s", overlap.Number, overlap.Holder, strings.Join(overlap.Paths, ", ")))
+		notes = append(notes, overlapNote(overlap))
+	}
+	for _, overlap := range row.ReadyOverlaps {
+		notes = append(notes, fmt.Sprintf("shares paths with ready #%d on %s", overlap.Number, strings.Join(overlap.Paths, ", ")))
 	}
 	if len(row.Unblocks) > 0 {
 		waiting := make([]string, len(row.Unblocks))
@@ -311,4 +328,58 @@ func (v *readyQueueFlags) filter(cmd *cobra.Command) (api.ReadyFilter, error) {
 		filter.Autofixable = &v.autofixable
 	}
 	return filter, nil
+}
+
+// overlapNote names the held work changing a row's paths, who holds it, and
+// every path the two share.
+func overlapNote(overlap api.PathOverlap) string {
+	return fmt.Sprintf("overlaps %s #%d held by %s on %s", overlap.Kind, overlap.Number, overlap.Holder, strings.Join(overlap.Paths, ", "))
+}
+
+// printPlanRounds prints a plan's issues by round, each with its repo, the
+// issues it waits on to start and to merge, and its title. A row with no
+// round, such as the initiative's own, is left out.
+func printPlanRounds(out io.Writer, rows []api.QueueRow) {
+	mergesAfter := map[int][]string{}
+	for _, row := range rows {
+		if row.Issue != nil {
+			for _, held := range row.Issue.MergeHeldBy {
+				mergesAfter[row.Number] = append(mergesAfter[row.Number], "#"+strconv.Itoa(held.Number))
+			}
+		}
+	}
+	after := map[int][]string{}
+	for _, row := range rows {
+		for _, waiting := range row.Unblocks {
+			if !slices.Contains(mergesAfter[waiting], "#"+strconv.Itoa(row.Number)) {
+				after[waiting] = append(after[waiting], "#"+strconv.Itoa(row.Number))
+			}
+		}
+	}
+	byRound := map[int][]api.QueueRow{}
+	last := 0
+	for _, row := range rows {
+		if row.Round == nil || row.Issue == nil {
+			continue
+		}
+		byRound[*row.Round] = append(byRound[*row.Round], row)
+		last = max(last, *row.Round)
+	}
+	if last == 0 {
+		_, _ = fmt.Fprintln(out, "No open issue in this plan.")
+		return
+	}
+	for round := 1; round <= last; round++ {
+		_, _ = fmt.Fprintf(out, "round %d\n", round)
+		for _, row := range byRound[round] {
+			waits := ""
+			if len(after[row.Number]) > 0 {
+				waits = "  after " + strings.Join(after[row.Number], ", ")
+			}
+			if len(mergesAfter[row.Number]) > 0 {
+				waits += "  merges after " + strings.Join(mergesAfter[row.Number], ", ")
+			}
+			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", row.Number, orDash(strValue(row.Issue.Repo)), row.Title, waits)
+		}
+	}
 }

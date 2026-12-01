@@ -63,6 +63,7 @@ func newInitiativesCommand() *cobra.Command {
 		newInitiativesShelveCommand(),
 		newInitiativesReopenCommand(),
 		newInitiativesReorderCommand(),
+		newInitiativesFoldCommand(),
 		newInitiativesPinCommand(),
 		newInitiativesUnpinCommand(),
 		newInitiativesDeleteCommand(),

@@ -12,6 +12,7 @@ from slate.models.worklog import StepName
 from slate.schemas.claim import Claim
 from slate.schemas.not_null import NotNull
 from slate.schemas.pursuit import InPursuits
+from slate.schemas.record import Actor
 from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
@@ -165,3 +166,16 @@ class InitiativeDetail(Initiative, RecordParts):
 
 class InitiativeWritten(Written):
     initiative: Initiative
+
+
+class InitiativeFold(RecordModel):
+    """A fold: the initiative `into` names takes this one's issues, documents and every row on its number.
+
+    `holder` names whose claim on the folded initiative moves to the target, as an idea's fold
+    names it. Left out, it is the caller's actor.
+    """
+
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
+    into: InitiativeRef
+    holder: Actor | None = None

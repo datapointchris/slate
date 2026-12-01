@@ -1,0 +1,170 @@
+"""The audit trail served after a cursor in commit order, which `GET /changes` and every upkeep pass read.
+
+Each trail row's `id` is drawn at insert, and the row becomes visible when its transaction commits.
+So a cursor on `id` skips a row whose transaction commits late. The feed orders by the pair
+`(xact_id, id)` instead, and serves only rows whose transaction is below
+`pg_snapshot_xmin(pg_current_snapshot())`, the oldest one still running. A row below that has
+committed or rolled back, and no later commit can sort before it. `docs/change-feed.md` says why,
+and what the watermark costs.
+
+A cursor is `<epoch>.<xact_id>.<id>`, opaque to a reader. An epoch is a stretch of the trail whose
+transaction ids come from one server. A trail whose highest `xact_id` is ahead of the server was
+restored from a dump, so each read checks for that with `pg_snapshot_xmax`, which assigns no
+transaction id, and opens a new epoch where it finds one. A cursor from an older epoch then answers
+410 `feed_restored`.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+
+import structlog
+from fastapi import HTTPException
+from fastapi import status
+from sqlalchemy import ColumnElement
+from sqlalchemy import Select
+from sqlalchemy import cast
+from sqlalchemy import func
+from sqlalchemy import literal
+from sqlalchemy import select
+from sqlalchemy import tuple_
+from sqlalchemy.orm import Session
+
+from slate import models
+from slate.models.record_change import Xid8
+
+logger = structlog.get_logger()
+
+Change = models.RecordChange
+
+# The error a cursor from before a restore answers, beside its 410.
+FEED_RESTORED = 'feed_restored'
+CURSOR_SHAPE = re.compile(r'(\d+)\.(\d+)\.(\d+)')
+# Taken while opening an epoch, so two readers finding one restore open one epoch.
+EPOCH_LOCK = 'slate.feed_epochs'
+
+
+@dataclass(frozen=True, order=True)
+class Cursor:
+    """A place in the feed: the epoch, and the last row read in it as its transaction id and row id."""
+
+    epoch: int
+    xact: int
+    row: int
+
+    def __str__(self) -> str:
+        return f'{self.epoch}.{self.xact}.{self.row}'
+
+    @classmethod
+    def parse(cls, text: str) -> Cursor:
+        if (match := CURSOR_SHAPE.fullmatch(text)) is None:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail=f'{text!r} is not a feed cursor; pass back the `next` a read of /changes answered',
+            )
+        return cls(*(int(part) for part in match.groups()))
+
+
+def as_xid8(xact: int) -> ColumnElement:
+    return cast(literal(str(xact)), Xid8())
+
+
+def watermark() -> ColumnElement:
+    """The oldest transaction still running anywhere on the server. Every row below it has ended."""
+    return func.pg_snapshot_xmin(func.pg_current_snapshot())
+
+
+def server_next_xact() -> ColumnElement:
+    """The server's next transaction id, not yet handed out. A trail row at or above it came from another server."""
+    return func.pg_snapshot_xmax(func.pg_current_snapshot())
+
+
+def current_epoch(session: Session) -> models.FeedEpoch:
+    """The trail's current epoch, after opening a new one where the trail is ahead of its server."""
+    epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
+    if not trail_is_ahead(session, epoch):
+        return epoch
+    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(EPOCH_LOCK))))
+    epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
+    if not trail_is_ahead(session, epoch):
+        return epoch
+    ahead = Change.xact_id >= server_next_xact()
+    newest_ahead = session.scalar(select(func.max(Change.id)).where(Change.id > epoch.after_row_id, ahead))
+    restored = models.FeedEpoch(after_row_id=newest_ahead, reason='restore')
+    session.add(restored)
+    session.commit()
+    logger.warning('feed_epoch_opened', epoch=restored.id, after_row_id=restored.after_row_id, previous_epoch=epoch.id)
+    return restored
+
+
+def trail_is_ahead(session: Session, epoch: models.FeedEpoch) -> bool:
+    ahead = select(Change.id).where(Change.id > epoch.after_row_id, Change.xact_id >= server_next_xact()).limit(1)
+    return session.scalar(ahead) is not None
+
+
+def epoch_start(epoch: models.FeedEpoch) -> Cursor:
+    return Cursor(epoch.id, 0, epoch.after_row_id)
+
+
+def in_epoch(epoch: models.FeedEpoch) -> ColumnElement[bool]:
+    return (Change.id > epoch.after_row_id) & Change.xact_id.is_not(None)
+
+
+def after(cursor: Cursor) -> ColumnElement[bool]:
+    return tuple_(Change.xact_id, Change.id) > tuple_(as_xid8(cursor.xact), literal(cursor.row))
+
+
+def up_to(cursor: Cursor) -> ColumnElement[bool]:
+    return tuple_(Change.xact_id, Change.id) <= tuple_(as_xid8(cursor.xact), literal(cursor.row))
+
+
+def visible_rows(epoch: models.FeedEpoch, start: Cursor) -> Select[models.RecordChange]:
+    """Every row of `epoch` after `start` below the watermark, in commit order."""
+    return select(Change).where(in_epoch(epoch), after(start), Change.xact_id < watermark()).order_by(Change.xact_id, Change.id)
+
+
+def cursor_of(epoch: models.FeedEpoch, row: models.RecordChange) -> Cursor:
+    return Cursor(epoch.id, int(row.xact_id or 0), row.id)
+
+
+def checked_cursor(session: Session, epoch: models.FeedEpoch, cursor: Cursor) -> Cursor:
+    """`cursor` where it is from `epoch`, else 410 `feed_restored`."""
+    if cursor.epoch != epoch.id:
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail={
+                'message': f'the trail was restored since cursor {cursor} was read; read again from the start of epoch {epoch.id}',
+                'code': FEED_RESTORED,
+                'epoch': epoch.id,
+                'start': str(epoch_start(epoch)),
+            },
+        )
+    return cursor
+
+
+@dataclass(frozen=True)
+class FeedPage:
+    """`rows` after the cursor read, `next` the cursor after the last of them, and `more` whether another waits."""
+
+    epoch: models.FeedEpoch
+    rows: Sequence[models.RecordChange]
+    next: Cursor
+    more: bool
+
+
+def read_feed(session: Session, start: Cursor | None, limit: int) -> FeedPage:
+    """Up to `limit` rows after `start`, or after the epoch's start where `start` is None."""
+    epoch = current_epoch(session)
+    cursor = epoch_start(epoch) if start is None else checked_cursor(session, epoch, start)
+    rows = session.scalars(visible_rows(epoch, cursor).limit(limit + 1)).all()
+    page = rows[:limit]
+    return FeedPage(epoch=epoch, rows=page, next=cursor_of(epoch, page[-1]) if page else cursor, more=len(rows) > limit)
+
+
+def watermark_age(session: Session, now: dt.datetime) -> dt.timedelta:
+    """How long the oldest committed row has waited behind the watermark, or zero where none waits."""
+    oldest = session.scalar(select(func.min(Change.changed_ts)).where(Change.xact_id >= watermark()))
+    return dt.timedelta(0) if oldest is None else max(now - oldest, dt.timedelta(0))
