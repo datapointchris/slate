@@ -211,10 +211,12 @@ The edge cases:
   left. A root is an open issue in it whose parent is not an open issue in the
   same initiative. A root's spend covers its whole tree, so no child is counted
   twice.
-- **An issue in an active initiative takes the initiative's score**, unless its
-  own is higher. It is not a slot of its own, so it is never listed as
-  unscored. It runs in the initiative's slot even where its own score is
-  higher, in rank order, as [issues.md](issues.md) gives.
+- **An unpinned issue in an active initiative takes the initiative's score.**
+  It is not a slot of its own, so it is never listed as unscored. It runs in
+  the initiative's slot in rank order, as [issues.md](issues.md) gives, even
+  where its own judged score is higher. A pinned issue is a slot of its own
+  and keeps its own score. `holding_slot` in `services/issue_readiness.py`
+  decides which slot holds an issue, for the queue and the score alike.
 - **A blocker takes the highest score among what waits on it, at any depth.**
   What waits on an issue is each issue that depends on it, then its parent.
   That is priority inheritance. `issue_waiters` in
@@ -232,8 +234,8 @@ row carries `score`, the placed score it sorts at, beside `band` and
 `score_inherited_from`. `GET /records/{number}` adds `effective_band` to the
 score it already answers. Each list scores every open record once per read, as
 readiness is derived. Its heaviest query sums each record's tokens per worklog
-span before it joins the reach of the work, which keeps one read near a sixth
-of a second over a production-sized table of messages.
+span before it joins the reach of the work, so the join reads one row per span
+rather than one per message.
 
 ## Upkeep places a slot again only when its score moves past `replace_threshold`
 

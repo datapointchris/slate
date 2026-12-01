@@ -20,7 +20,8 @@ the decision table that `docs/weights.md` gives:
 - every cost: never below a tenth of its p90, which is all a record has left once it spends past its median
 
 An initiative is one slot. Its cost is what its root issues have left, each open issue in it whose
-parent is not. An issue inside it takes its score unless the issue's own is higher. A blocker takes
+parent is not. An unpinned issue inside it takes its score, and a pinned one is a slot of its own,
+as `holding_slot` in `services/issue_readiness.py` decides. A blocker takes
 the most valuable score among what waits on it at any depth, along the edges that `issue_waiters`
 in `services/issue_readiness.py` gives.
 """
@@ -60,6 +61,7 @@ from slate.services.focus_standing import pursuits_listed
 from slate.services.focus_standing import pursuits_reached
 from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
+from slate.services.issue_readiness import holding_slot
 from slate.services.issue_readiness import issue_waiters
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
@@ -188,6 +190,12 @@ class OpenRecord:
     initiative: int | None = None
     issue_id: UUID | None = None
     parent_id: UUID | None = None
+    pinned: bool = False
+
+    @property
+    def slot(self) -> int:
+        """The slot that holds the record: an issue's active initiative's, unless it is pinned, else its own."""
+        return holding_slot(self.number, self.initiative, self.pinned)
 
 
 @dataclass
@@ -225,6 +233,7 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
                 models.Record.benefit_unit,
                 models.Record.placed_score,
                 models.Record.placed_ts,
+                models.Record.pinned_ts,
             ).where(models.Record.kind.in_([Kind.ISSUE, Kind.INITIATIVE, Kind.IDEA]))
         )
     }
@@ -232,7 +241,16 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
     def record(number: int, kind: Kind, created_ts: dt.datetime, **more) -> OpenRecord:
         row = judged[number]
         return OpenRecord(
-            number, kind, created_ts, row.benefit_per_week, row.benefit_reason, row.benefit_unit, row.placed_score, row.placed_ts, **more
+            number,
+            kind,
+            created_ts,
+            row.benefit_per_week,
+            row.benefit_reason,
+            row.benefit_unit,
+            row.placed_score,
+            row.placed_ts,
+            pinned=row.pinned_ts is not None,
+            **more,
         )
 
     found = {row.number: record(row.number, Kind.INITIATIVE, row.created_ts) for row in initiatives.values() if row.status == 'active'}
@@ -257,12 +275,8 @@ def judged_in(record: OpenRecord, unit: str) -> bool:
 
 
 def unscored_slots(records: Mapping[int, OpenRecord], unit: str) -> list[int]:
-    """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue in no active initiative."""
-    return sorted(
-        number
-        for number, record in records.items()
-        if not judged_in(record, unit) and (record.kind != Kind.ISSUE or record.initiative is None)
-    )
+    """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue that holds its own slot."""
+    return sorted(number for number, record in records.items() if not judged_in(record, unit) and record.slot == number)
 
 
 def focus_factors(session: Session, now: dt.datetime, zone: str) -> dict[int, float] | None:
@@ -426,11 +440,8 @@ def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
         return UNSCORED_EFFECTIVE if scored is None else Effective(scored.value, scored.band, None)
 
     def slot_effective(record: OpenRecord) -> Effective:
-        own = own_effective(record.number)
-        initiative = own_effective(record.initiative) if record.kind == Kind.ISSUE else UNSCORED_EFFECTIVE
-        if initiative.value is not None and (own.value is None or initiative.value > own.value):
-            return initiative._replace(through=record.initiative)
-        return own
+        held = own_effective(record.slot)
+        return held if record.slot == record.number or held.value is None else held._replace(through=record.slot)
 
     effective: dict[int, Effective] = {}
     walking: set[int] = set()

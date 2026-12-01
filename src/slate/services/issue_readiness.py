@@ -226,6 +226,14 @@ def issue_waiters(
     return dict(waiters)
 
 
+def holding_slot(number: int, active_initiative: int | None, pinned: bool) -> int:
+    """The slot that holds an issue: its active initiative's, unless the issue is pinned, else its own.
+
+    `measure_readiness` sorts the issue in this slot, and `record_scores` gives it this slot's score.
+    """
+    return active_initiative if active_initiative is not None and not pinned else number
+
+
 def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> IssueReadiness:
     """Read every issue's light columns once and derive the readiness of all of them.
 
@@ -310,12 +318,11 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     for issue_id in unclosed:
         row = rows[issue_id]
         initiative = active_initiatives.get(row.initiative_id)
-        if initiative is not None and row.pinned_ts is None:
+        slot_of[issue_id] = holding_slot(row.number, initiative.number if initiative is not None else None, row.pinned_ts is not None)
+        if initiative is not None and slot_of[issue_id] == initiative.number:
             home_key[issue_id] = inside_key(initiative.key, row.rank, row.number)
-            slot_of[issue_id] = initiative.number
         else:
             home_key[issue_id] = slot_key(row.placed_score, row.number, pin_term(row.pinned_ts))
-            slot_of[issue_id] = row.number
 
     queue_key: dict[UUID, QueueKey] = {}
     raised_by: dict[UUID, int] = {}
