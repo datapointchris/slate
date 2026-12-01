@@ -43,7 +43,7 @@ func newFocusCommand() *cobra.Command {
 			"reads them all.\n" +
 			"\n" +
 			"`slate focus show` reads each pursuit's standing against its share: its usage,\n" +
-			"the part of the window's output tokens it drew, and its factor, 2^(-usage/share).\n" +
+			"the part of the window's cost it drew, and its factor, 2^(-usage/share).\n" +
 			"A factor reads 0.5 at its share, toward 1 under it and toward 0 over it. A\n" +
 			"reader ordering the queue takes slate's factor rather than working it out.",
 		Example: "  slate focus show\n" +
@@ -71,15 +71,18 @@ func newFocusShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Show the focus in force and each pursuit's share, usage, factor and last work",
-		Long: "Usage is a pursuit's part of the output tokens every pursuit drew in the window,\n" +
-			"which opens at the later of the focus's start and 30 days ago. A worklog's output\n" +
-			"splits evenly across the pursuits its record reaches, an issue through its\n" +
-			"initiative. A share marked (rest) is the focus leaving that pursuit unnamed, so it\n" +
-			"takes an even part of what the named shares left. With no focus in force, SHARE\n" +
-			"and FACTOR read -, and usage still reads.\n" +
+		Long: "Usage is a pursuit's part of the cost every pursuit drew in the window, which\n" +
+			"opens at the later of the focus's start and 30 days ago. Cost is each amount a\n" +
+			"session spent times its kind's weight in force, in the weights' unit, and a kind\n" +
+			"no weights declare counts 0. A worklog's cost splits evenly across the pursuits\n" +
+			"its record reaches, an issue through its initiative. A share marked (rest) is\n" +
+			"the focus leaving that pursuit unnamed, so it takes an even part of what the\n" +
+			"named shares left. With no focus in force, SHARE and FACTOR read -, and usage\n" +
+			"still reads.\n" +
 			"\n" +
-			"UNATTRIBUTED is the output of worklogs whose record reaches no pursuit, and the\n" +
-			"output sessions spent in no worklog.",
+			"UNATTRIBUTED is the cost of worklogs whose record reaches no pursuit, and the\n" +
+			"cost sessions spent in no worklog. --json keeps each output token count beside\n" +
+			"its cost.",
 		Example:     "  slate focus show\n  slate focus show --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
@@ -375,13 +378,13 @@ func printFocusStanding(out io.Writer, standing api.FocusStanding, now time.Time
 	} else {
 		_, _ = fmt.Fprintf(out, "No focus is in force. Set one with `%s`.\n\n", focusSetUsage)
 	}
-	_, _ = fmt.Fprintf(out, "Usage counts output tokens from %s to %s.\n\n",
-		localClock(standing.Window.Since, now), localClock(standing.Window.Until, now))
+	_, _ = fmt.Fprintf(out, "Usage counts cost in %s from %s to %s.\n\n",
+		standing.Unit, localClock(standing.Window.Since, now), localClock(standing.Window.Until, now))
 	if len(standing.Pursuits) == 0 {
-		_, _ = fmt.Fprintln(out, "No active pursuits, and none drew output in the window.")
+		_, _ = fmt.Fprintln(out, "No active pursuits, and none drew cost in the window.")
 	} else {
 		tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-		_, _ = fmt.Fprintln(tw, "PURSUIT\tSTATUS\tSHARE\tUSAGE\tFACTOR\tOUTPUT\tWORKLOGS\tLAST WORKED\tNAME")
+		_, _ = fmt.Fprintln(tw, "PURSUIT\tSTATUS\tSHARE\tUSAGE\tFACTOR\tCOST\tWORKLOGS\tLAST WORKED\tNAME")
 		for _, pursuit := range standing.Pursuits {
 			share := fractionOrDash(pursuit.Share)
 			if pursuit.Share != nil && !pursuit.ShareNamed {
@@ -393,14 +396,14 @@ func printFocusStanding(out io.Writer, standing api.FocusStanding, now time.Time
 			}
 			_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\n",
 				pursuit.Number, pursuit.Status, share, fraction(pursuit.Usage), fractionOrDash(pursuit.Factor),
-				groupedDigits(int(math.Round(pursuit.SplitOutputTokens))), pursuit.WorklogCount, touched, pursuit.Name)
+				groupedDigits(int(math.Round(pursuit.SplitCost))), pursuit.WorklogCount, touched, pursuit.Name)
 		}
 		_ = tw.Flush()
 	}
 	unattributed := standing.Unattributed
-	_, _ = fmt.Fprintf(out, "\nUNATTRIBUTED  %s output in %d %s reaching no pursuit · %s output in no worklog\n",
-		groupedDigits(unattributed.OutputTokens), unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
-		groupedDigits(unattributed.OutsideWorklogsOutputTokens))
+	_, _ = fmt.Fprintf(out, "\nUNATTRIBUTED  %s in %d %s reaching no pursuit · %s in no worklog\n",
+		groupedDigits(int(math.Round(unattributed.Cost))), unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
+		groupedDigits(int(math.Round(unattributed.OutsideWorklogsCost))))
 }
 
 // noFigure stands in a cell for a share or factor that the read holds none of, and for a usage
@@ -514,10 +517,10 @@ func printFocusUsage(out io.Writer, usage api.FocusUsage, now time.Time) {
 	if cut := usageCut(usage); cut != "" {
 		days += ", " + cut
 	}
-	_, _ = fmt.Fprintf(out, "%s, counted from %s to %s.\n\n", days, localClock(usage.Since, now), localClock(usage.Until, now))
+	_, _ = fmt.Fprintf(out, "%s, cost in %s counted from %s to %s.\n\n", days, usage.Unit, localClock(usage.Since, now), localClock(usage.Until, now))
 	rows := byPursuit(usage)
 	if len(rows) == 0 {
-		_, _ = fmt.Fprintln(out, "No active pursuits, and none drew output on these days.")
+		_, _ = fmt.Fprintln(out, "No active pursuits, and none drew cost on these days.")
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)

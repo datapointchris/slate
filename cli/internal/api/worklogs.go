@@ -53,6 +53,7 @@ type WorklogSpan struct {
 	StartedTS time.Time  `json:"started_ts"`
 	EndedTS   *time.Time `json:"ended_ts"`
 	Tokens    *Tokens    `json:"tokens"`
+	Amounts   Amounts    `json:"amounts"`
 }
 
 // WorklogLink is a commit, pull request or landing a worklog produced, as given.
@@ -99,6 +100,7 @@ type Worklog struct {
 	Claim     *Claim        `json:"claim"`
 	Waits     []ClaimWait   `json:"waits"`
 	Tokens    *Tokens       `json:"tokens"`
+	Amounts   Amounts       `json:"amounts"`
 	Spans     []WorklogSpan `json:"spans"`
 	Links     []WorklogLink `json:"links"`
 	// DocumentVersions is every document version a session wrote while in it.

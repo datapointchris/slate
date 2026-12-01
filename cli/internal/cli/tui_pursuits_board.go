@@ -50,7 +50,7 @@ var pursuitColumns = []gotermboard.Column{
 	{Title: "SHARE"},
 	{Title: "USAGE"},
 	{Title: "FACTOR"},
-	{Title: "OUTPUT", Right: true},
+	{Title: "COST", Right: true},
 	{Title: "INIT", Right: true},
 	{Title: "IDEAS", Right: true},
 	{Title: "LAST WORKED"},
@@ -232,6 +232,8 @@ type pursuitsView struct {
 	// rows are in the standing's order, the furthest under its share first.
 	rows   []standingRow
 	window api.FocusWindow
+	// unit is what the rows' cost counts in, the weights' unit, empty until the rows are read.
+	unit string
 	// usage is the usage by day of the focus shown, nil until it is read, and days each
 	// pursuit's figures on each of its days.
 	usage *api.FocusUsage
@@ -256,6 +258,9 @@ func (b *pursuitsBoard) view() pursuitsView {
 	}
 	if v.viewing == 0 {
 		v.focus, v.window, v.read = standing.Focus, standing.Window, !b.standing.Status().ReadAt.IsZero()
+		if v.read {
+			v.unit = standing.Unit
+		}
 		for _, pursuit := range standing.Pursuits {
 			v.rows = append(v.rows, standingRow{PursuitFigures: pursuit.PursuitFigures, name: pursuit.Name, status: pursuit.Status, touched: pursuit.TouchedTS})
 		}
@@ -267,7 +272,7 @@ func (b *pursuitsBoard) view() pursuitsView {
 	if v.usage == nil || len(v.usage.Days) == 0 {
 		return v
 	}
-	v.read = true
+	v.read, v.unit = true, v.usage.Unit
 	if v.usage.Focus != nil {
 		v.focus = v.usage.Focus
 	}
@@ -404,20 +409,20 @@ func cutText(text string, runes int) string {
 	return text
 }
 
-// totalGroup is every pursuit's line: the output they drew in the window and the latest work.
+// totalGroup is every pursuit's line: the cost they drew in the window and the latest work.
 // Its panel charts the named shares and the rest by day.
 func (b *pursuitsBoard) totalGroup(view pursuitsView, now time.Time) gotermboard.Group {
-	output := 0.0
+	cost := 0.0
 	var latest *time.Time
 	for _, line := range view.rows {
-		output += line.SplitOutputTokens
+		cost += line.SplitCost
 		if line.touched != nil && (latest == nil || line.touched.After(*latest)) {
 			latest = line.touched
 		}
 	}
 	cells := []gotermboard.Cell{
 		gotermboard.C("", ""), gotermboard.C("", ""), gotermboard.C("", ""),
-		outputCell(output),
+		costCell(cost),
 		gotermboard.C("", ""), gotermboard.C("", ""),
 		touchedCell(latest, now),
 		gotermboard.C("", ""),
@@ -439,7 +444,7 @@ func (b *pursuitsBoard) totalGroup(view pursuitsView, now time.Time) gotermboard
 	case !view.read:
 		group.Below = []gotermboard.Line{dimLine(fmt.Sprintf("reading focus %d…", view.viewing))}
 	case len(view.rows) == 0:
-		group.Below = []gotermboard.Line{dimLine("No active pursuit, and none drew output in the window.")}
+		group.Below = []gotermboard.Line{dimLine("No active pursuit, and none drew cost in the window.")}
 	}
 	return group
 }
@@ -473,11 +478,12 @@ func usageCell(usage float64) gotermboard.Cell {
 	return gotermboard.C(fraction(usage), "")
 }
 
-func outputCell(tokens float64) gotermboard.Cell {
-	if tokens <= 0 {
+// costCell is a cost in the weights' unit, and a dot for none.
+func costCell(cost float64) gotermboard.Cell {
+	if cost <= 0 {
 		return gotermboard.C(noFigure, dimCode)
 	}
-	return gotermboard.C(shortTokenCount(tokens), "")
+	return gotermboard.C(shortTokenCount(cost), "")
 }
 
 func touchedCell(touched *time.Time, now time.Time) gotermboard.Cell {
@@ -507,7 +513,7 @@ func (b *pursuitsBoard) pursuitRow(view pursuitsView, line standingRow, now time
 			figureCell(line.Share),
 			usageCell(line.Usage),
 			figureCell(line.Factor),
-			outputCell(line.SplitOutputTokens),
+			costCell(line.SplitCost),
 			heldCountCell(len(pursuit.Initiatives), read),
 			heldCountCell(len(pursuit.Ideas), read),
 			touchedCell(line.touched, now),
@@ -675,9 +681,9 @@ func (b *pursuitsBoard) totalPanel(view pursuitsView, now time.Time) gotermboard
 		})...)
 		if standing := b.standing.Value(); view.viewing == 0 && view.read {
 			unattributed := standing.Unattributed
-			lines = append(lines, gotermboard.Line{}, heading("Reaching no pursuit"), plainLine(fmt.Sprintf("%s output in %d %s · %s in no worklog",
-				shortTokenCount(float64(unattributed.OutputTokens)), unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
-				shortTokenCount(float64(unattributed.OutsideWorklogsOutputTokens)))))
+			lines = append(lines, gotermboard.Line{}, heading("Reaching no pursuit"), plainLine(fmt.Sprintf("%s %s in %d %s · %s in no worklog",
+				shortTokenCount(unattributed.Cost), standing.Unit, unattributed.WorklogCount, plural(unattributed.WorklogCount, "worklog", "worklogs"),
+				shortTokenCount(unattributed.OutsideWorklogsCost))))
 		}
 		return lines
 	}
@@ -740,6 +746,7 @@ type pursuitsSnapshot struct {
 	Tab           string                 `json:"tab"`
 	Focus         *api.Focus             `json:"focus"`
 	Window        *api.FocusWindow       `json:"window"`
+	Unit          *string                `json:"unit"`
 	Days          *pursuitsSnapshotDays  `json:"days"`
 	Rows          []pursuitSnapshotRow   `json:"rows"`
 	Unattributed  *api.UnattributedUsage `json:"unattributed"`
@@ -785,7 +792,7 @@ func (b *pursuitsBoard) Snapshot(now time.Time) pursuitsSnapshot {
 		Reads: []gotermboard.Status{b.standing.Status(), b.pursuits.Status(), b.history.Status(), b.usage.Status()},
 	}
 	if view.read {
-		snapshot.Window = &view.window
+		snapshot.Window, snapshot.Unit = &view.window, &view.unit
 	}
 	if usage := view.usage; usage != nil && len(usage.Days) > 0 {
 		snapshot.Days = &pursuitsSnapshotDays{

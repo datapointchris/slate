@@ -67,7 +67,9 @@ func newWeightsShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "show",
 		Short: "Show the weights in force: the unit, the basis, the digest, and each kind's and factor's weight",
-		Long: "--json prints the shape weights-show.schema.json in slate's cli/internal/cli\n" +
+		Long: "Each kind a session reported that the weights leave out is listed at weight 0,\n" +
+			"with its amount in all. A weights file declaring it gives it a weight.\n\n" +
+			"--json prints the shape weights-show.schema.json in slate's cli/internal/cli\n" +
 			"describes. Its digest is the sha256 of the applied file's bytes, as sha256sum\n" +
 			"prints it, and null on slate's defaults.",
 		Example:     "  slate weights show\n  slate weights show --json | jq -r .digest",
@@ -175,7 +177,7 @@ func newWeightsSetCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			weights := written.Weights
-			summary := fmt.Sprintf("Weights %s in force: %s, digest %s.", weightsID(weights), weights.Unit, strValue(weights.Digest))
+			summary := fmt.Sprintf("Weights %s in force: %s, digest %s.", weightsID(weights.Weights), weights.Unit, strValue(weights.Digest))
 			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
 		},
 	}
@@ -191,7 +193,7 @@ func weightsID(weights api.Weights) string {
 	return strconv.Itoa(*weights.ID)
 }
 
-func printWeights(out io.Writer, weights api.Weights) {
+func printWeights(out io.Writer, weights api.WeightsInForce) {
 	if weights.Defaults {
 		_, _ = fmt.Fprintln(out, "slate's defaults: no weights file applied")
 	} else {
@@ -199,7 +201,7 @@ func printWeights(out io.Writer, weights api.Weights) {
 		if weights.AppliedTS != nil {
 			applied = weights.AppliedTS.Local().Format("2006-01-02 15:04 MST")
 		}
-		_, _ = fmt.Fprintf(out, "Weights %s, applied %s by %s\n", weightsID(weights), applied, strValue(weights.AppliedBy))
+		_, _ = fmt.Fprintf(out, "Weights %s, applied %s by %s\n", weightsID(weights.Weights), applied, strValue(weights.AppliedBy))
 	}
 	field := func(label, value string) {
 		_, _ = fmt.Fprintf(out, "  %-8s %s\n", label+":", value)
@@ -209,8 +211,17 @@ func printWeights(out io.Writer, weights api.Weights) {
 	field("digest", orDash(strValue(weights.Digest)))
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	printNamedWeights(tw, "KIND", weights.Kinds)
+	if len(weights.UndeclaredKinds) > 0 {
+		_, _ = fmt.Fprintln(tw, "\n  UNDECLARED KIND\tWEIGHT\tREPORTED")
+		for _, kind := range weights.UndeclaredKinds {
+			_, _ = fmt.Fprintf(tw, "  %s\t0\t%s\n", kind.Kind, amountDigits(kind.Amount))
+		}
+	}
 	printNamedWeights(tw, "SCORE FACTOR", weights.Score)
 	_ = tw.Flush()
+	if len(weights.UndeclaredKinds) > 0 {
+		_, _ = fmt.Fprintln(out, "\nSessions reported kinds these weights leave out, so each counts at weight 0 until a weights file declares it.")
+	}
 }
 
 // printNamedWeights prints each weight under its name, in name order.

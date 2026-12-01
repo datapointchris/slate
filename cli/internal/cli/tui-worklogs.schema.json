@@ -30,18 +30,22 @@
       "type": ["string", "null"]
     },
     "cursor_record_totals": {
-      "description": "The record holding cursor_worklog, with its tokens by kind over all its work and the estimate its latest preflight set. tokens and estimate carry the names and values `slate totals --json` gives them, and record is that answer's scope.record. Null where no worklog is live, or before its read lands.",
+      "description": "The record holding cursor_worklog, with its tokens and amounts by kind over all its work and the estimate its latest preflight set. tokens, amounts and estimate carry the names and values `slate totals --json` gives them, and record is that answer's scope.record. Null where no worklog is live, or before its read lands.",
       "oneOf": [
         {"type": "null"},
         {
           "type": "object",
           "additionalProperties": false,
-          "required": ["record", "tokens", "estimate"],
+          "required": ["record", "tokens", "amounts", "estimate"],
           "properties": {
             "record": {"$ref": "#/definitions/record"},
             "tokens": {
               "description": "Every token the record's worklogs and those of every record under it hold. Null while none was reported.",
               "oneOf": [{"type": "null"}, {"$ref": "#/definitions/tokens"}]
+            },
+            "amounts": {
+              "description": "Every amount the record's worklogs and those of every record under it hold, by kind. Null while none was reported.",
+              "oneOf": [{"type": "null"}, {"$ref": "#/definitions/amounts"}]
             },
             "estimate": {
               "description": "The estimate the record's latest preflight worklog holding one set, and that worklog's name. Null where none did.",
@@ -105,6 +109,11 @@
         "output": {"type": "integer", "minimum": 0}
       }
     },
+    "amounts": {
+      "description": "Each kind's amount spent, by the kind's name. Tokens are the four token kinds among them, so both sum the same reports.",
+      "type": "object",
+      "additionalProperties": {"type": "number", "minimum": 0}
+    },
     "estimate": {
       "description": "The tokens by kind a piece of work is expected to spend, null for a kind not estimated.",
       "type": "object",
@@ -159,13 +168,14 @@
       "description": "One session's time in the worklog. ended_ts is null while the session is still in it, and tokens while no message it reported landed in it.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["session", "directory", "started_ts", "ended_ts", "tokens"],
+      "required": ["session", "directory", "started_ts", "ended_ts", "tokens", "amounts"],
       "properties": {
         "session": {"type": "string"},
         "directory": {"type": ["string", "null"]},
         "started_ts": {"type": "string", "format": "date-time"},
         "ended_ts": {"type": ["string", "null"], "format": "date-time"},
-        "tokens": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/tokens"}]}
+        "tokens": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/tokens"}]},
+        "amounts": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/amounts"}]}
       }
     },
     "link": {
@@ -201,7 +211,7 @@
       "required": [
         "name", "former_names", "record_number", "sequence", "record", "opened_by", "step", "follows", "estimate",
         "started_ts", "ended_ts", "outcome", "ended_by", "flow_id", "held_until", "state", "stage", "claim", "waits",
-        "tokens", "spans", "links", "document_versions"
+        "tokens", "amounts", "spans", "links", "document_versions"
       ],
       "properties": {
         "name": {"type": "string"},
@@ -233,6 +243,7 @@
         "claim": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/claim"}]},
         "waits": {"description": "Every stretch the claim's holder spent waiting, oldest first.", "type": "array", "items": {"$ref": "#/definitions/wait"}},
         "tokens": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/tokens"}]},
+        "amounts": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/amounts"}]},
         "spans": {"type": "array", "items": {"$ref": "#/definitions/span"}},
         "links": {"type": "array", "items": {"$ref": "#/definitions/link"}},
         "document_versions": {"description": "Every document version a session wrote while in it, oldest first.", "type": "array", "items": {"$ref": "#/definitions/documentVersion"}}

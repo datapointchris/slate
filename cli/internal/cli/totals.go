@@ -91,9 +91,9 @@ func printTotals(out io.Writer, totals api.WorkTotals, now time.Time) {
 	_, _ = fmt.Fprintf(out, "  sessions:  %s\n", groupedDigits(totals.SessionCount))
 	_, _ = fmt.Fprintf(out, "  links:     %s\n", linkCountsLine(totals.LinkCounts))
 	_, _ = fmt.Fprintf(out, "  messages:  %s\n", groupedDigits(totals.MessageCount))
-	_, _ = fmt.Fprintf(out, "  tokens:    %s\n", reportedTokens(totals.Tokens))
+	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(totals.Amounts, totals.Tokens))
 	if scope.Record == nil && scope.Worklog == nil && scope.Repo == nil {
-		_, _ = fmt.Fprintf(out, "  outside:   %s\n", reportedTokens(totals.TokensOutsideWorklogs))
+		_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(totals.AmountsOutsideWorklogs, totals.TokensOutsideWorklogs))
 	}
 	if totals.Estimate != nil {
 		printSpentBesideEstimate(out, totals.Tokens, *totals.Estimate)
@@ -103,7 +103,7 @@ func printTotals(out io.Writer, totals api.WorkTotals, now time.Time) {
 		tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 		for _, model := range totals.TokensByModel {
 			_, _ = fmt.Fprintf(tw, "  %s\t%s %s\t%s\n", orDash(strValue(model.Model)),
-				groupedDigits(model.MessageCount), plural(model.MessageCount, "message", "messages"), tokensLine(model.Tokens))
+				groupedDigits(model.MessageCount), plural(model.MessageCount, "message", "messages"), spentLine(model.Amounts, &model.Tokens))
 		}
 		_ = tw.Flush()
 	}
@@ -112,7 +112,7 @@ func printTotals(out io.Writer, totals api.WorkTotals, now time.Time) {
 	}
 }
 
-// printByStep sets each step's worklogs, sessions, messages and tokens on a
+// printByStep sets each step's worklogs, sessions, messages and amounts on a
 // line, naming worklogs with no step none.
 func printByStep(out io.Writer, steps []api.StepTotals) {
 	_, _ = fmt.Fprintf(out, "\nBy step (%d):\n", len(steps))
@@ -126,7 +126,7 @@ func printByStep(out io.Writer, steps []api.StepTotals) {
 			groupedDigits(step.WorklogCount), plural(step.WorklogCount, "worklog", "worklogs"),
 			groupedDigits(step.SessionCount), plural(step.SessionCount, "session", "sessions"),
 			groupedDigits(step.MessageCount), plural(step.MessageCount, "message", "messages"),
-			reportedTokens(step.Tokens))
+			spentLine(step.Amounts, step.Tokens))
 	}
 	_ = tw.Flush()
 }

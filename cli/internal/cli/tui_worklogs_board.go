@@ -816,11 +816,12 @@ type worklogsSnapshot struct {
 	Reads              []gotermboard.Status `json:"reads"`
 }
 
-// cursorRecordTotals is what the panel draws of the cursor's worklog's record. Tokens and
-// Estimate are `slate totals --json`'s, and Record is that answer's scope.record.
+// cursorRecordTotals is what the panel draws of the cursor's worklog's record. Tokens, Amounts
+// and Estimate are `slate totals --json`'s, and Record is that answer's scope.record.
 type cursorRecordTotals struct {
 	Record   api.RecordSummary      `json:"record"`
 	Tokens   *api.Tokens            `json:"tokens"`
+	Amounts  api.Amounts            `json:"amounts"`
 	Estimate *api.PreflightEstimate `json:"estimate"`
 }
 
@@ -835,7 +836,7 @@ func (b *worklogsBoard) Snapshot(now time.Time) worklogsSnapshot {
 	if cursor := b.cursor.Load(); cursor != nil {
 		snapshot.CursorWorklog = &cursor.name
 		if totals, read := b.totals.Value()[cursor.record]; read && totals.Scope.Record != nil {
-			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Tokens: totals.Tokens, Estimate: totals.Estimate}
+			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Tokens: totals.Tokens, Amounts: totals.Amounts, Estimate: totals.Estimate}
 		}
 	}
 	return snapshot

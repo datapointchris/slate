@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -32,15 +33,17 @@ var sessionHints = []string{
 func newSessionsCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "sessions",
-		Short: "Report and read the tokens each agent session spent, split across the worklogs it joined",
-		Long: "A session's tokens are counted by kind: uncached input, cache write, cache\n" +
-			"read and output. `report` reads a Claude Code session's transcript and its\n" +
-			"subagents', and sends each model message's tokens. slate puts each message in\n" +
-			"the worklog span the session was in when it was written, and keeps the rest as\n" +
-			"the session's alone. A report replaces the one before, so a session reports at\n" +
-			"every turn and at its end and counts nothing twice.\n" +
+		Short: "Report and read what each agent session spent, by kind, split across the worklogs it joined",
+		Long: "A session's spending is amounts by kind, such as a Claude Code session's four\n" +
+			"token kinds: uncached input, cache write, cache read and output. `report` reads\n" +
+			"a Claude Code session's transcript and its subagents', and sends each model\n" +
+			"message's tokens as one moment's amounts. slate puts each moment in the worklog\n" +
+			"span the session was in when it was spent, and keeps the rest as the session's\n" +
+			"alone. A report replaces the one before, so a session reports at every turn and\n" +
+			"at its end and counts nothing twice. The weights in force weigh each kind into\n" +
+			"one cost, and a kind they leave out counts 0 and warns.\n" +
 			"\n" +
-			"`show` prints a session's tokens in all, in each worklog, and outside them.\n" +
+			"`show` prints a session's amounts in all, in each worklog, and outside them.\n" +
 			"`slate worklogs show` prints a worklog's.",
 		Example: "  slate sessions show \"$" + claudeCodeSessionEnv + "\"  this session's tokens, by worklog\n" +
 			"  slate sessions report >/dev/null               from a Claude Code hook, at every turn",
@@ -67,8 +70,9 @@ func newSessionsReportCommand() *cobra.Command {
 		Use:   "report [--transcript <path>]",
 		Short: "Report a session's tokens by kind from its transcript, replacing its last report",
 		Long: "Reads every model message the session's transcript and its subagents' hold,\n" +
-			"counted once each, and sends their tokens by kind. A message's lines repeat its\n" +
-			"usage, so each counts once by its id, at the figure with the most output.\n" +
+			"counted once each, and sends their tokens by kind as amounts. A message's lines\n" +
+			"repeat its usage, so each counts once by its id, at the figure with the most\n" +
+			"output. An API released before amounts takes the same tokens on its usage route.\n" +
 			"\n" +
 			"Run as a Claude Code hook, it reads the session_id and transcript_path every\n" +
 			"hook is handed on stdin. Run by hand, --transcript names the file, and the\n" +
@@ -92,28 +96,24 @@ func newSessionsReportCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("read the transcript of session %s: %w", session, err)
 			}
-			report := api.SessionUsageReport{Messages: make([]api.MessageTokens, 0, len(messages))}
-			if host, err := os.Hostname(); err == nil {
-				report.Host = nonEmpty(host)
-			}
-			for _, m := range messages {
-				report.Messages = append(report.Messages, api.MessageTokens{
-					Key:       m.Key,
-					WrittenTS: m.WrittenAt,
-					Model:     nonEmpty(m.Model),
-					Subagent:  nonEmpty(m.Subagent),
-					Tokens:    api.Tokens(m.Tokens),
-				})
+			var host *string
+			if name, err := os.Hostname(); err == nil {
+				host = nonEmpty(name)
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, err := client.ReportSessionUsage(cmd.Context(), session, report, issueZone())
+			written, err := client.ReportSessionAmounts(cmd.Context(), session, momentsReport(host, messages), issueZone())
+			if noRouteFor(err) {
+				// An API released before amounts has no amounts route, so the report goes as tokens.
+				written, err = client.ReportSessionUsage(cmd.Context(), session, usageReport(host, messages), issueZone())
+			}
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			summary := fmt.Sprintf("Session %s spent %s over %d messages", session, reportedTokens(written.Session.Tokens), written.Session.MessageCount)
+			summary := fmt.Sprintf("Session %s spent %s over %d messages", session,
+				spentLine(written.Session.Amounts, written.Session.Tokens), written.Session.MessageCount)
 			if slices.ContainsFunc(written.Warnings, func(w api.WriteEffect) bool { return slices.Contains(usageNotReplaced, w.Code) }) {
 				summary = ""
 			}
@@ -123,6 +123,34 @@ func newSessionsReportCommand() *cobra.Command {
 	cmd.Flags().StringVar(&path, "transcript", "", "The session's transcript, <session>.jsonl (default: the hook event on stdin)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
+}
+
+// momentsReport sends each message's four token kinds as its amounts, zero
+// included, so every moment reports the same kinds.
+func momentsReport(host *string, messages []transcript.Message) api.SessionAmountsReport {
+	report := api.SessionAmountsReport{Host: host, Moments: make([]api.MomentAmounts, 0, len(messages))}
+	for _, m := range messages {
+		tokens := api.Tokens(m.Tokens)
+		amounts := make(api.Amounts, len(api.TokenKinds))
+		for at, kind := range api.TokenKinds {
+			amounts[kind] = float64(tokens.ByKind()[at])
+		}
+		report.Moments = append(report.Moments, api.MomentAmounts{
+			Key: m.Key, SpentTS: m.WrittenAt, Model: nonEmpty(m.Model), Subagent: nonEmpty(m.Subagent), Amounts: amounts,
+		})
+	}
+	return report
+}
+
+// usageReport is the report an API released before amounts takes.
+func usageReport(host *string, messages []transcript.Message) api.SessionUsageReport {
+	report := api.SessionUsageReport{Host: host, Messages: make([]api.MessageTokens, 0, len(messages))}
+	for _, m := range messages {
+		report.Messages = append(report.Messages, api.MessageTokens{
+			Key: m.Key, WrittenTS: m.WrittenAt, Model: nonEmpty(m.Model), Subagent: nonEmpty(m.Subagent), Tokens: api.Tokens(m.Tokens),
+		})
+	}
+	return report
 }
 
 // sessionToReport is the session and its transcript: the file --transcript
@@ -148,9 +176,9 @@ func newSessionsShowCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "show <session>",
-		Short: "Show a session's tokens by kind: in all, in each worklog, and outside them",
-		Long: "The tokens are as the session last reported them. A session that has not\n" +
-			"reported shows none.",
+		Short: "Show a session's amounts by kind: in all, in each worklog, and outside them",
+		Long: "The amounts are as the session last reported them. A session that has not\n" +
+			"reported shows none. --json carries each sum's tokens beside its amounts.",
 		Example: "  slate sessions show \"$" + claudeCodeSessionEnv + "\"\n" +
 			"  slate sessions show 6b3f0c1e-2d4a-4e8b-9c7d-0a1b2c3d4e51 --json",
 		Args:        cobra.ExactArgs(1),
@@ -185,12 +213,12 @@ func printSessionDetail(out io.Writer, session api.AgentSession, now time.Time) 
 		return
 	}
 	_, _ = fmt.Fprintf(out, "  reported:  %s, %d messages\n", localClock(*session.UsageReportedTS, now), session.MessageCount)
-	_, _ = fmt.Fprintf(out, "  tokens:    %s\n", reportedTokens(session.Tokens))
-	_, _ = fmt.Fprintf(out, "  outside:   %s\n", reportedTokens(session.TokensOutsideWorklogs))
+	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(session.Amounts, session.Tokens))
+	_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(session.AmountsOutsideWorklogs, session.TokensOutsideWorklogs))
 	if len(session.Spans) > 0 {
 		_, _ = fmt.Fprintf(out, "\nWorklogs (%d):\n", len(session.Spans))
 		for _, span := range session.Spans {
-			_, _ = fmt.Fprintf(out, "  %s  %s\n    %s\n", span.Worklog, spanTimes(span.StartedTS, span.EndedTS, now, "still in it"), reportedTokens(span.Tokens))
+			_, _ = fmt.Fprintf(out, "  %s  %s\n    %s\n", span.Worklog, spanTimes(span.StartedTS, span.EndedTS, now, "still in it"), spentLine(span.Amounts, span.Tokens))
 		}
 	}
 }
@@ -202,6 +230,47 @@ func reportedTokens(t *api.Tokens) string {
 		return "none reported"
 	}
 	return tokensLine(*t)
+}
+
+// spentLine names each kind's amount, never a total across them. The API
+// leaves a sum null while nothing it covers was reported, and an API released
+// before amounts sends only tokens.
+func spentLine(amounts api.Amounts, tokens *api.Tokens) string {
+	switch {
+	case amounts == nil:
+		return reportedTokens(tokens)
+	case len(amounts) == 0:
+		return "nothing"
+	}
+	kinds := make([]string, 0, len(amounts))
+	for _, kind := range api.TokenKinds {
+		if _, ok := amounts[kind]; ok {
+			kinds = append(kinds, kind)
+		}
+	}
+	for _, kind := range slices.Sorted(maps.Keys(amounts)) {
+		if !slices.Contains(api.TokenKinds, kind) {
+			kinds = append(kinds, kind)
+		}
+	}
+	parts := make([]string, len(kinds))
+	for at, kind := range kinds {
+		parts[at] = amountDigits(amounts[kind]) + " " + tokenKindWord(kind)
+	}
+	return strings.Join(parts, " · ")
+}
+
+// amountDigits writes an amount as groupedDigits does, with its fraction where it has one.
+func amountDigits(amount float64) string {
+	whole, fraction, _ := strings.Cut(strconv.FormatFloat(amount, 'f', -1, 64), ".")
+	digits, err := strconv.Atoi(whole)
+	if err != nil {
+		return whole
+	}
+	if fraction == "" {
+		return groupedDigits(digits)
+	}
+	return groupedDigits(digits) + "." + fraction
 }
 
 // tokensLine names each kind's count, never a total across them.

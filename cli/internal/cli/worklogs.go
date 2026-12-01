@@ -592,8 +592,8 @@ func printWorklogDetail(out io.Writer, worklog api.Worklog, now time.Time) {
 		}
 		_, _ = fmt.Fprintf(out, "  ended:     %s\n", ended)
 	}
-	if worklog.Tokens != nil {
-		_, _ = fmt.Fprintf(out, "  tokens:    %s\n", tokensLine(*worklog.Tokens))
+	if worklog.Amounts != nil || worklog.Tokens != nil {
+		_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(worklog.Amounts, worklog.Tokens))
 	}
 	if worklog.Estimate != nil {
 		_, _ = fmt.Fprintf(out, "  estimate:  %s\n", estimateLine(*worklog.Estimate))

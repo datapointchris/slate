@@ -74,6 +74,7 @@ type PursuitFigures struct {
 	Number            int      `json:"number"`
 	Share             *float64 `json:"share"`
 	ShareNamed        bool     `json:"share_named"`
+	SplitCost         float64  `json:"split_cost"`
 	SplitOutputTokens float64  `json:"split_output_tokens"`
 	WorklogCount      int      `json:"worklog_count"`
 	Usage             float64  `json:"usage"`
@@ -91,15 +92,18 @@ type PursuitStanding struct {
 
 // UnattributedUsage is the window's output that reached no pursuit.
 type UnattributedUsage struct {
-	OutputTokens                int `json:"output_tokens"`
-	WorklogCount                int `json:"worklog_count"`
-	OutsideWorklogsOutputTokens int `json:"outside_worklogs_output_tokens"`
+	Cost                        float64 `json:"cost"`
+	OutputTokens                int     `json:"output_tokens"`
+	WorklogCount                int     `json:"worklog_count"`
+	OutsideWorklogsCost         float64 `json:"outside_worklogs_cost"`
+	OutsideWorklogsOutputTokens int     `json:"outside_worklogs_output_tokens"`
 }
 
 // FocusStanding is the focus in force, nil where none is, and each pursuit's
 // standing against it, the furthest under its share first.
 type FocusStanding struct {
 	Focus        *Focus            `json:"focus"`
+	Unit         string            `json:"unit"`
 	Window       FocusWindow       `json:"window"`
 	Pursuits     []PursuitStanding `json:"pursuits"`
 	Unattributed UnattributedUsage `json:"unattributed"`
@@ -126,6 +130,7 @@ type FocusUsagePursuit struct {
 // focus held.
 type PursuitUsageOnDay struct {
 	PursuitFigures
+	SplitCostOnDay         float64 `json:"split_cost_on_day"`
 	SplitOutputTokensOnDay float64 `json:"split_output_tokens_on_day"`
 }
 
@@ -149,6 +154,7 @@ type FocusUsageDay struct {
 // sure to equal GET /focus.
 type FocusUsage struct {
 	Focus       *Focus              `json:"focus"`
+	Unit        string              `json:"unit"`
 	Since       time.Time           `json:"since"`
 	Until       time.Time           `json:"until"`
 	DaysInFocus *int                `json:"days_in_focus"`

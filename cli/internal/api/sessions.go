@@ -31,6 +31,10 @@ func (t Tokens) Plus(more Tokens) Tokens {
 	}
 }
 
+// Amounts is each kind's amount spent, by the kind's name, such as
+// "cache_read" or "hours". The weights in force weigh each into one cost.
+type Amounts map[string]float64
+
 // TokenEstimate is the tokens by kind a piece of work is expected to spend. A
 // nil kind was not estimated, which differs from an estimate of zero.
 type TokenEstimate struct {
@@ -57,10 +61,28 @@ type MessageTokens struct {
 }
 
 // SessionUsageReport is every message a session has spent tokens on so far.
-// It replaces whatever the session reported before.
+// It replaces whatever the session reported before. An API released before
+// amounts takes it.
 type SessionUsageReport struct {
 	Host     *string         `json:"host,omitempty"`
 	Messages []MessageTokens `json:"messages"`
+}
+
+// MomentAmounts is one moment a session spent at, with its amount in each
+// kind. Key is the reporter's key for the moment, unique across sessions.
+type MomentAmounts struct {
+	Key      string    `json:"key"`
+	SpentTS  time.Time `json:"spent_ts"`
+	Model    *string   `json:"model,omitempty"`
+	Subagent *string   `json:"subagent,omitempty"`
+	Amounts  Amounts   `json:"amounts"`
+}
+
+// SessionAmountsReport is every moment a session has spent at so far. It
+// replaces whatever the session reported before.
+type SessionAmountsReport struct {
+	Host    *string         `json:"host,omitempty"`
+	Moments []MomentAmounts `json:"moments"`
 }
 
 // SessionSpan is a session's time in one worklog, and the tokens it spent
@@ -71,20 +93,24 @@ type SessionSpan struct {
 	StartedTS    time.Time  `json:"started_ts"`
 	EndedTS      *time.Time `json:"ended_ts"`
 	Tokens       *Tokens    `json:"tokens"`
+	Amounts      Amounts    `json:"amounts"`
 }
 
-// AgentSession is a session slate has seen, with its tokens by kind in all,
-// in each worklog span, and outside every worklog, as it last reported them.
-// Each sum is nil while no message it covers was reported.
+// AgentSession is a session slate has seen, with what it spent by kind in
+// all, in each worklog span, and outside every worklog, as it last reported
+// it. Each sum is nil while no moment it covers was reported. Tokens are the
+// token kinds among the amounts.
 type AgentSession struct {
-	ID                    string        `json:"id"`
-	Host                  *string       `json:"host"`
-	FirstSeenTS           time.Time     `json:"first_seen_ts"`
-	UsageReportedTS       *time.Time    `json:"usage_reported_ts"`
-	MessageCount          int           `json:"message_count"`
-	Tokens                *Tokens       `json:"tokens"`
-	TokensOutsideWorklogs *Tokens       `json:"tokens_outside_worklogs"`
-	Spans                 []SessionSpan `json:"spans"`
+	ID                     string        `json:"id"`
+	Host                   *string       `json:"host"`
+	FirstSeenTS            time.Time     `json:"first_seen_ts"`
+	UsageReportedTS        *time.Time    `json:"usage_reported_ts"`
+	MessageCount           int           `json:"message_count"`
+	Tokens                 *Tokens       `json:"tokens"`
+	TokensOutsideWorklogs  *Tokens       `json:"tokens_outside_worklogs"`
+	Amounts                Amounts       `json:"amounts"`
+	AmountsOutsideWorklogs Amounts       `json:"amounts_outside_worklogs"`
+	Spans                  []SessionSpan `json:"spans"`
 }
 
 // SessionWritten is the answer to a usage report.
@@ -110,8 +136,22 @@ func (c *Client) GetSession(ctx context.Context, id string) (AgentSession, error
 	return session, nil
 }
 
-// ReportSessionUsage replaces the tokens the session spent with the report's.
-// The answer's messages give each time in zone.
+// ReportSessionAmounts replaces what the session spent with the report's.
+// The answer's messages give each time in zone. An API released before
+// amounts answers 404.
+func (c *Client) ReportSessionAmounts(ctx context.Context, id string, report SessionAmountsReport, zone DayZone) (SessionWritten, error) {
+	if report.Moments == nil {
+		report.Moments = []MomentAmounts{}
+	}
+	var written SessionWritten
+	if err := c.send(ctx, http.MethodPut, withQuery(sessionPath(id, "amounts"), zoneQuery(zone)), report, &written); err != nil {
+		return SessionWritten{}, err
+	}
+	return written, nil
+}
+
+// ReportSessionUsage replaces the tokens the session spent with the report's,
+// on an API released before amounts. The answer's messages give each time in zone.
 func (c *Client) ReportSessionUsage(ctx context.Context, id string, report SessionUsageReport, zone DayZone) (SessionWritten, error) {
 	if report.Messages == nil {
 		report.Messages = []MessageTokens{}
