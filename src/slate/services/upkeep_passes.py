@@ -19,6 +19,7 @@ import hashlib
 import re
 from collections import defaultdict
 from collections.abc import Iterable
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
@@ -327,6 +328,28 @@ def reads_due(session: Session, now: dt.datetime) -> bool:
     return last is None or now - last >= DUE_EVERY
 
 
+def unscored_slots_a_claim_let_go(
+    session: Session, records: Mapping[int, OpenRecord], unscored: Sequence[int], now: dt.datetime
+) -> list[int]:
+    """Each unscored slot whose claim stopped holding since the last finished pass opened, where no live claim holds it now.
+
+    That pass may have been refused the slot's judgment while the claim held it. A claim on an issue
+    counts for the issue's slot, as a change to it does. Every other claim event counts nothing.
+    """
+    if not unscored:
+        return []
+    stopped = models.Claim.stopped_holding_at(now)
+    query = select(models.Claim.record_number).where(stopped.is_not(None)).distinct()
+    if (finished := last_finished(session)) is not None:
+        query = query.where(stopped > finished.opened_ts)
+    let_go = {records[number].slot_without_own_score for number in session.scalars(query) if number in records}
+    candidates = [number for number in unscored if number in let_go]
+    if not candidates:
+        return []
+    held = holding_claims(session, now)
+    return [number for number in candidates if number not in held]
+
+
 def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -> schemas.UpkeepPending:
     """What a pass would act on now. A live open pass reads as nothing to do, so a second runner starts no model."""
     epoch = current_epoch(session)
@@ -336,14 +359,18 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
     filings = session.scalar(waiting_rows.where(filed_change())) or 0
     rescorings = session.scalar(waiting_rows.where(rescoring_change())) or 0
     due = len(due_checks(session, zone, settings.checks, None)) if reads_due(session, now) else 0
+    records = scorable_records(session)
+    unscored = unscored_slots(records, weights_in_force(session).unit)
+    claims_ended = len(unscored_slots_a_claim_let_go(session, records, unscored, now))
     held = open_pass_row(session)
     live = held is not None and held.lease_until_ts > now
     return schemas.UpkeepPending(
-        waiting=not live and (changes > 0 or due > 0),
+        waiting=not live and (changes > 0 or due > 0 or claims_ended > 0),
         changes=changes,
         filings=filings,
         due=due,
-        unscored=len(unscored_slots(scorable_records(session), weights_in_force(session).unit)),
+        claims_ended=claims_ended,
+        unscored=len(unscored),
         rescorings=rescorings,
         due_read_ts=due_read_ts(session),
         due_every_hours=DUE_EVERY.total_seconds() / 3600,
@@ -719,7 +746,7 @@ def open_record_numbers(session: Session) -> set[int]:
 
 
 def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.datetime) -> list[dict[str, Any]]:
-    """Each unscored slot a change touched, then up to `asked` more, head of today's order first.
+    """Each unscored slot a change touched, then each a claim let go, then up to `asked` more, head of today's order first.
 
     A change to an unpinned issue inside an active initiative touches the initiative's slot.
     """
@@ -727,10 +754,12 @@ def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.d
     unscored = unscored_slots(records, weights_in_force(session).unit)
     slots = {records[number].slot_without_own_score for number in touched if number in records}
     changed = [number for number in unscored if number in slots]
+    let_go = [number for number in unscored_slots_a_claim_let_go(session, records, unscored, now) if number not in slots]
     listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
+    listed += [{'number': number, 'listed_because': 'claim_ended'} for number in let_go]
     if asked:
         readiness = measure_readiness(session, now.date(), now)
-        rest = sorted(set(unscored) - set(changed), key=lambda number: today_order_key(readiness, records[number]))
+        rest = sorted(set(unscored) - set(changed) - set(let_go), key=lambda number: today_order_key(readiness, records[number]))
         listed += [{'number': number, 'listed_because': 'asked'} for number in rest[:asked]]
     return listed
 

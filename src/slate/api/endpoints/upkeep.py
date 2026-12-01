@@ -38,7 +38,7 @@ def now() -> dt.datetime:
 
 @router.get('/pending', response_model=schemas.UpkeepPending, status_code=status.HTTP_200_OK)
 def read_pending(session: DbSession, zone: RequestZone, settings: SlateSettings) -> schemas.UpkeepPending:
-    """What a pass would act on now: the changes and filings since the last finished pass, and the records due.
+    """What a pass would act on now: changes and filings since the last finished pass, unscored slots a claim let go, and records due.
 
     `waiting` is true when a pass has something to do and no pass is open under a live lease. A
     runner starts its agent only then, so a second runner, or a runner during a pass, starts none.

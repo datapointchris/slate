@@ -55,8 +55,17 @@ brief acts on:
 - any write to a dependency edge, an initiative's edge, or a ref
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
-one. A claim, a worklog or a comment is never counted either. Records due for
-a check count once each `DUE_EVERY`, as `due`.
+one. A worklog or a comment is never counted either. Records due for a check
+count once each `DUE_EVERY`, as `due`.
+
+A claim counts only when it stops holding an unscored slot, as `claims_ended`.
+While the claim lives, slate refuses a pass's judgment of its record. No later
+change need touch that slot again. So `claims_ended` counts an unscored slot
+once its claim ends or expires after the last finished pass opened. When a
+live claim holds the slot again, the count leaves it out. A claim on an issue
+counts for the issue's slot, as a change to it does. Every other claim event
+stays uncounted, because claims, worklogs and session reports are written all
+day. Claims end on unscored slots rarely.
 
 `waiting` is true when something counted and no pass is open under a live
 lease. Two more counts leave `waiting` alone, because neither needs an agent:
@@ -74,7 +83,7 @@ The CLI commits a JSON Schema of each `--json` answer:
 `upkeep-passes.schema.json`.
 
 ```json
-{"waiting": true, "changes": 14, "filings": 3, "due": 2, "unscored": 40, "rescorings": 1,
+{"waiting": true, "changes": 14, "filings": 3, "due": 2, "claims_ended": 1, "unscored": 40, "rescorings": 1,
  "due_read_ts": "2026-11-30T18:00:00Z", "due_every_hours": 6,
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
@@ -135,8 +144,11 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
 
 `unscored` lists every unscored slot that a change touched, a filing included,
-as `listed_because: changed`. `run --unscored <n>` adds up to n more, to the
-cap that `UpkeepRunRequest.unscored` declares, as `listed_because: asked`. They come head of today's order first. Each
+as `listed_because: changed`. Each slot that `claims_ended` counts follows, as
+`listed_because: claim_ended`. A pass lists such a slot once, because the next
+pass reads only claims that ended after it opened. `run --unscored <n>` adds up
+to n more, to the cap that `UpkeepRunRequest.unscored` declares, as
+`listed_because: asked`. They come head of today's order first. Each
 slot's `judged` turns true once a benefit is written, so a brief read again
 shows what is left. The agent judges each with `--benefit-per-week` and
 `--benefit-reason` on the record's edit. [weights.md](weights.md) says what

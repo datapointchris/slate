@@ -352,6 +352,28 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     assert (score['band'], score['placed_score'] is not None) == ('unscored', True)
 
 
+def test_an_unscored_slot_a_claim_held_against_a_pass_is_listed_once_when_the_claim_ends(committed_api):
+    person = committed_api.call_as(PERSON)
+    filed = file(person, 'Cache the parsed schema', repo='api')
+    ok(person.post('/claims', json={'record': filed, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert [(slot['number'], slot['listed_because']) for slot in brief['unscored']] == [(filed, 'changed')]
+    judging = as_agent(committed_api, 'PUT', f'/records/{filed}/benefit', upkeep, benefit_per_week=2.0, benefit_reason='Runs parse once')
+    refused(judging, 'upkeep_held_by_claim')
+    finished(committed_api, upkeep)
+    assert ok(committed_api.client.get('/upkeep/pending'))['waiting'] is False
+
+    ok(committed_api.call_as(PERSON).post(f'/claims/{filed}/release', json={'released_by': 'river'}, headers=under()))
+    waiting = ok(committed_api.client.get('/upkeep/pending'))
+    assert (waiting['waiting'], waiting['changes'], waiting['claims_ended']) == (True, 0, 1)
+    brief = opened(committed_api)
+    assert [(slot['number'], slot['listed_because']) for slot in brief['unscored']] == [(filed, 'claim_ended')]
+    finished(committed_api, brief['upkeep_pass']['id'])
+    after = ok(committed_api.client.get('/upkeep/pending'))
+    assert (after['waiting'], after['claims_ended']) == (False, 0)
+
+
 def test_the_order_follows_benefit_over_cost_and_moves_only_past_the_threshold(committed_api):
     """No estimate costs each slot 1, so benefit alone sets its rate. A finish places a slot again once its log2 score moves past 1."""
     person = committed_api.call_as(PERSON)

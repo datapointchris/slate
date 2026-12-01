@@ -107,15 +107,17 @@ class HeldRecord(BaseModel):
 class UnscoredSlot(BaseModel):
     """A slot with no benefit judged, for the agent to judge with `--benefit-per-week` and `--benefit-reason`.
 
-    `listed_because` is `changed` where a change since the last pass touched it, a filing included,
-    and `asked` where the runner asked for more with `slate upkeep run --unscored`. `judged` turns
-    true once a benefit is written, so a brief read again shows what is left.
+    `listed_because` is `changed` where a change since the last pass touched it, a filing included.
+    It is `claim_ended` where a claim stopped holding it since the last pass opened, so that pass may
+    have been refused its judgment. It is `asked` where the runner asked for more with `slate upkeep
+    run --unscored`. `judged` turns true once a benefit is written, so a brief read again shows what
+    is left.
     """
 
     number: int
     kind: str
     title: str | None
-    listed_because: Literal['changed', 'asked']
+    listed_because: Literal['changed', 'claim_ended', 'asked']
     judged: bool
 
 
@@ -147,19 +149,22 @@ class UpkeepPending(BaseModel):
 
     `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
     the new records among them. `due` counts records due for a check once `due_every_hours` has
-    passed since a pass last read them, and 0 before. `waiting` is true where any of the three is
-    above zero and no pass is live. Two counts leave `waiting` alone, because neither needs an agent
-    to read a brief. `unscored` counts the open slots with no benefit judged in the cost unit in
-    force, which a runner opens a pass with `--unscored` to judge. `rescorings` counts the judged
-    benefits and applied weights files since the last pass, by anyone but a pass. A runner places
-    those by opening a pass and finishing it with no agent. `open_pass` is the pass still open,
-    live or lapsed.
+    passed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a
+    claim stopped holding since the last finished pass opened, where no live claim holds them now.
+    That pass may have been refused their judgment. `waiting` is true where `changes`, `due` or
+    `claims_ended` is above zero and no pass is live. Two counts leave `waiting` alone, because
+    neither needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
+    in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `rescorings`
+    counts the judged benefits and applied weights files since the last pass, by anyone but a pass.
+    A runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass
+    still open, live or lapsed.
     """
 
     waiting: bool
     changes: int
     filings: int
     due: int
+    claims_ended: int
     unscored: int
     rescorings: int
     due_read_ts: dt.datetime | None
