@@ -344,14 +344,16 @@ def queue_as_measured(
     filters: schemas.QueueFilter,
     limit: int | None,
     plans_hold: bool = True,
+    scores: Scores | None = None,
 ) -> schemas.Queue:
     """The queue from readiness already measured at `now`, so a read that needs readiness for more shares its pass and its order.
 
     `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so nothing moves under it.
+    A read that scored already passes its `scores`, so the tracker is scored once.
     """
     held = live_claims_on_every_record(session, now)
     placement: QueuePlacement[Row] = QueuePlacement(held, held_plans(session, held) if plans_hold and filters.for_record is None else {})
-    scores = score_all(session, now, zone)
+    scores = scores if scores is not None else score_all(session, now, zone)
 
     work = record_work(session, filters.for_record) if filters.for_record is not None else None
     reads_other_kinds = not reads_only_issues(filters)

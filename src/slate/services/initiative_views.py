@@ -151,7 +151,9 @@ def counted(session: Session, initiative: models.Initiative, scores: Scores | No
     return initiative_views(session, [(initiative, IssueCounts.of(counts))], scores)[0]
 
 
-def counted_initiatives(session: Session, initiatives: Sequence[models.Initiative]) -> list[schemas.Initiative]:
+def counted_initiatives(
+    session: Session, initiatives: Sequence[models.Initiative], scores: Scores | None = None
+) -> list[schemas.Initiative]:
     """Each initiative counted, in the order given, in one query for all of them."""
     query = (
         select(models.Initiative.id, *issue_count_columns())
@@ -160,7 +162,7 @@ def counted_initiatives(session: Session, initiatives: Sequence[models.Initiativ
         .group_by(models.Initiative.id)
     )
     counts = {row.id: IssueCounts.of(row) for row in session.execute(query).all()}
-    return initiative_views(session, [(initiative, counts[initiative.id]) for initiative in initiatives])
+    return initiative_views(session, [(initiative, counts[initiative.id]) for initiative in initiatives], scores)
 
 
 def initiative_detail(session: Session, initiative: models.Initiative, scores: Scores | None = None) -> schemas.InitiativeDetail:

@@ -131,11 +131,12 @@ def listed_ideas(session: Session, groupings: RecordGroupings, state: IdeaStateF
     for number, source in listed:
         by_source.setdefault(source, []).append(number)
     views: dict[int, schemas.Idea] = {}
+    scored = score_all(session, dt.datetime.now(dt.UTC), 'UTC') if {Kind.IDEA.value, Kind.INITIATIVE.value} & by_source.keys() else None
     if open_numbers := by_source.get(Kind.IDEA.value):
         ideas = session.scalars(select(models.Idea).where(models.Idea.number.in_(open_numbers))).all()
-        views |= {view.number: view for view in idea_views(session, ideas)}
+        views |= {view.number: view for view in idea_views(session, ideas, scored)}
     if numbers := by_source.get(Kind.INITIATIVE.value):
-        views |= {view.number: view for view in promoted_initiative_views(session, numbers)}
+        views |= {view.number: view for view in promoted_initiative_views(session, numbers, scored)}
     if numbers := by_source.get(Kind.ISSUE.value):
         views |= {view.number: view for view in promoted_issue_views(session, numbers)}
     if numbers := by_source.get(REDIRECT):
@@ -148,7 +149,7 @@ def promotion_moments(session: Session, numbers: list[int]) -> dict[int, dt.date
     return {number: promoted_ts for number, promoted_ts in session.execute(query) if promoted_ts is not None}
 
 
-def promoted_initiative_views(session: Session, numbers: list[int]) -> list[schemas.Idea]:
+def promoted_initiative_views(session: Session, numbers: list[int], scores: Scores | None = None) -> list[schemas.Idea]:
     """Each initiative that was promoted in place from an idea, read as the idea it was."""
     initiatives = session.scalars(select(models.Initiative).where(models.Initiative.number.in_(numbers))).all()
     promoted = promotion_moments(session, numbers)
@@ -179,7 +180,7 @@ def promoted_initiative_views(session: Session, numbers: list[int]) -> list[sche
             ),
             claim=initiative.claim,
         )
-        for initiative in counted_initiatives(session, initiatives)
+        for initiative in counted_initiatives(session, initiatives, scores)
     ]
 
 

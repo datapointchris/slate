@@ -37,6 +37,7 @@ from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import ISSUE_LOAD_OPTIONS
 from slate.services.issue_views import calendar_now
 from slate.services.issue_views import issue_views
+from slate.services.record_scores import score_all
 from slate.services.time_window import TimeWindow
 from slate.services.work_queue import queue_as_measured
 from slate.services.work_totals import work_totals
@@ -104,10 +105,13 @@ def initiatives_progress(
         closed[issue.initiative_id].append(issue)
 
     shown = [*chain.from_iterable(listed.values()), *chain.from_iterable(closed.values())]
-    views = dict(zip((issue.id for issue in shown), issue_views(session, shown, zone, readiness), strict=True))
+    scores = score_all(session, now, zone)
+    views = dict(zip((issue.id for issue in shown), issue_views(session, shown, zone, readiness, scores), strict=True))
 
     only_one = {'initiative': initiatives[0].id} if len(initiatives) == 1 else {}
-    queue = queue_as_measured(session, zone, now, readiness, schemas.QueueFilter.model_validate(only_one), None, plans_hold=False)
+    queue = queue_as_measured(
+        session, zone, now, readiness, schemas.QueueFilter.model_validate(only_one), None, plans_hold=False, scores=scores
+    )
     next_in = next_rows(queue)
     burnup_of = burnups(session, initiatives, issues, now)
 
@@ -128,5 +132,5 @@ def initiatives_progress(
             totals=work_totals(session, now, TimeWindow(), record=initiative.record),
             burnup=burnup_of[initiative.id],
         )
-        for initiative, view in zip(initiatives, counted_initiatives(session, initiatives), strict=True)
+        for initiative, view in zip(initiatives, counted_initiatives(session, initiatives, scores), strict=True)
     ]
