@@ -244,13 +244,15 @@
           "type": "number"
         },
         "cost_basis": {
+          "description": "What priced its cost left. drawn_initiative_estimate is an estimate drawn at read time, never stored",
           "enum": [
             "estimate",
             "median_of_open",
             "median_of_all_open",
             "no_estimate",
             "past_median",
-            "initiative_estimate"
+            "initiative_estimate",
+            "drawn_initiative_estimate"
           ],
           "title": "Cost Basis",
           "type": "string"

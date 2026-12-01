@@ -31,7 +31,7 @@ name, as `weights.md` sets out.
 - **An initiative with no estimate draws one on each read.** The draw comes from the completed
   initiatives nearest it, as an estimate written at create would. Without it, the score's stand-in
   is a median of open records. Those are mostly issues, so the stand-in prices an initiative as one
-  issue. The draw is never stored.
+  issue. The draw is never stored, and its slot reads `cost_basis: drawn_initiative_estimate`.
 
 ## The Monte Carlo replays whole past weeks in random order
 

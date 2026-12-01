@@ -11,7 +11,9 @@ from slate.schemas.record import RecordModel
 Lane = Literal['initiative', 'free']
 ForecastGrouping = Literal['initiative', 'pursuit']
 # What a slot's cost left came from: the score's own bases, or an initiative's estimate where it is larger than its issues' cost left.
-SlotCostBasis = Literal['estimate', 'median_of_open', 'median_of_all_open', 'no_estimate', 'past_median', 'initiative_estimate']
+SlotCostBasis = Literal[
+    'estimate', 'median_of_open', 'median_of_all_open', 'no_estimate', 'past_median', 'initiative_estimate', 'drawn_initiative_estimate'
+]
 
 
 class WeekOfFlow(RecordModel):
@@ -30,7 +32,10 @@ class SlotForecast(RecordModel):
     kind: Literal['initiative', 'issue']
     title: str
     cost_left: float
-    cost_basis: SlotCostBasis
+    cost_basis: Annotated[
+        SlotCostBasis,
+        Field(description='What priced its cost left. drawn_initiative_estimate is an estimate drawn at read time, never stored'),
+    ]
     cost_ahead: Annotated[float, Field(description='What every slot ahead of it in the lane has left')]
     p50_weeks: Annotated[int | None, Field(description='Weeks until half the runs finish it; null past the horizon or with no forecast')]
     p85_weeks: int | None

@@ -204,13 +204,16 @@ def initiative_cost_left(scores: Scores, record: OpenRecord, drawn: Mapping[int,
     """The larger of what an initiative's issues have left and what its estimate has left."""
     inputs = scores.inputs
     issues = record_cost(inputs, record)
-    stand_in = estimate_stand_in(inputs.estimates.get(record.number), inputs.weights) or drawn.get(record.number)
+    stored = estimate_stand_in(inputs.estimates.get(record.number), inputs.weights)
+    stand_in = stored or drawn.get(record.number)
     if stand_in is None:
         return issues.amount, issues.basis
     estimated = cost_of(stand_in, inputs.spent.get(record.number, 0.0))
     if inputs.initiative_roots.get(record.number) and issues.amount >= estimated.amount:
         return issues.amount, issues.basis
-    return estimated.amount, 'initiative_estimate' if estimated.basis == 'estimate' else estimated.basis
+    if estimated.basis != 'estimate':
+        return estimated.amount, estimated.basis
+    return estimated.amount, 'initiative_estimate' if stored is not None else 'drawn_initiative_estimate'
 
 
 def lane_slots(session: Session, scores: Scores, readiness: IssueReadiness, lane: Lane) -> list[Slot]:
