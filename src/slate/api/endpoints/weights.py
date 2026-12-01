@@ -16,6 +16,7 @@ from slate.services.weights import weights_in_force
 from slate.services.weights import weights_in_force_view
 from slate.services.weights import weights_view
 from slate.services.write_effects import Effects
+from slate.services.write_effects import WriteEffectCode
 
 logger = structlog.get_logger()
 router = APIRouter()
@@ -40,8 +41,15 @@ def read_history(session: DbSession, limit: RowLimit = None) -> list[schemas.Wei
 def set_(body: schemas.WeightsSet, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.WeightsWritten:
     """Apply a weights file as the row in force, keeping every earlier one. The row stores the sha256 of the file's UTF-8 bytes.
 
-    A file whose digest matches the row in force writes nothing and warns `weights_unchanged`.
+    A file whose digest matches the row in force writes nothing and warns `weights_unchanged`. A file leaving out a kind
+    some session reported warns `kinds_undeclared`, because that kind counts at weight 0 while it is in force.
     """
     weights = set_weights(session, body, caller_actor(caller), effects)
     session.commit()
-    return effects.answer(schemas.WeightsWritten, weights=weights_in_force_view(session, weights))
+    view = weights_in_force_view(session, weights)
+    if view.undeclared_kinds:
+        effects.warn(
+            WriteEffectCode.KINDS_UNDECLARED,
+            f'These weights declare no {", ".join(kind.kind for kind in view.undeclared_kinds)}, so each counts at weight 0.',
+        )
+    return effects.answer(schemas.WeightsWritten, weights=view)

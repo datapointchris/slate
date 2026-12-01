@@ -124,3 +124,5 @@ def test_a_kind_no_weights_declare_is_kept_at_weight_0_and_weights_show_lists_it
     answer = ok(client.put('/sessions/pairing/amounts', json={'moments': [hours]}))
     assert (warned(answer), answer['session']['amounts']) == (['kinds_undeclared'], {'hours': 1.5})
     assert ok(client.get('/weights'))['undeclared_kinds'] == [{'kind': 'hours', 'amount': 1.5}]
+    applied = ok(client.put('/weights', json={'file': TOKEN_WEIGHTS + '# the same kinds again\n'}))
+    assert (warned(applied), applied['weights']['undeclared_kinds']) == (['kinds_undeclared'], [{'kind': 'hours', 'amount': 1.5}])
