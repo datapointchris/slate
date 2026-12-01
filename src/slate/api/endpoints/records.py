@@ -66,7 +66,10 @@ def read_many(
     kind: Annotated[Kind | None, Query(description='Only records of this kind')] = None,
     limit: RowLimit = None,
 ) -> list[schemas.RecordListed]:
-    """Records of every kind and every status: a record a word names by number first, then the unclosed, the most urgent and the newest.
+    """Records of every kind and every status, in this order.
+
+    A record a word names by number comes first, then the unclosed, then the highest placed score
+    with the unscored last, then the newest.
 
     No status is left out, because the record a reader remembers may be the one that closed. An
     idea has no status, so it lists among the unclosed.

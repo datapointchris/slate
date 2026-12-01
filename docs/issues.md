@@ -90,8 +90,8 @@ as `record`. Its score fields say where it sorts:
 - `score_inherited_from`, the record whose score the band reads, where that is
   not the record's own: its initiative, its parent, or the work waiting on it.
 
-`priority` is an issue's effective priority, else the record's own. It orders
-nothing, and stays on the row until every reader has moved to the score.
+`priority` is an issue's effective priority, else the record's own, and orders
+nothing.
 
 **Each row names what set its place, one hop back, as `placed_by`:**
 
@@ -131,9 +131,10 @@ carries only what a board draws, and no `record`:
   back
 - on a queued row, `moves`: for `ahead` and `behind`, the record that a rank
   write names to move the row past the place beside it, and the rows that it
-  passes, or the 409 that write would answer. Only an issue inside an
-  initiative moves, so every slot's answers the 409. The rank write's own rule
-  works each out, so a board makes the move it offers. A claimed row's is null.
+  passes, or the 409 that write would answer. An issue inside an initiative,
+  or one a wait raises, moves, and a slot's row answers the 409. The rank
+  write's own rule in `services/queue_moves.py` works each out, so a board
+  makes the move it offers. A claimed row's is null.
 - an initiative's `open_count`, an issue's `overlaps`, and a free issue's
   `ready_overlaps`
 - on a claimed row, `holder`, `held_through`, and the claim's `expires_ts` and
@@ -370,22 +371,13 @@ no pass has scored sorts after every scored one, oldest first, by number.
 Inside an initiative, its issues sort by their own rank. So an initiative's
 work runs together, and the initiative's placed score decides where all of it
 falls. An issue whose own score is higher than its initiative's still runs in
-the initiative's slot, because it belongs with that plan. Its band names its
-own score.
+the initiative's slot, because it belongs with that plan. Its effective score
+and band are the initiative's, and `slate show` still prints its own.
 
-```python
-# services/issue_readiness.py
-class QueueKey(NamedTuple):
-    pin: int            # a pin's term, ahead of every unpinned slot
-    unscored: int       # 0 for a scored slot, 1 for an unscored one
-    slot_score: float   # minus the slot's placed score, so the highest sorts first
-    slot_number: int    # the slot's number, oldest first on a tie
-    inner_rank: float   # an issue's rank inside its initiative's slot
-    inner_number: int
-    ahead: int          # how far ahead of what waits on it a blocker sorts
-    tie_rank: float
-    tie_number: int
-```
+So a record's place is its pin, then whether its slot is scored, then the
+slot's placed score, then the slot's number, then its rank inside its
+initiative, then a blocker's place ahead of what waits on it. `QueueKey` in
+`services/issue_readiness.py` holds the order.
 
 An issue something waits on sorts just ahead of the earliest issue waiting on
 it, at any depth. A blocker is waited on by its dependents, and a child by its
@@ -406,8 +398,7 @@ unscored   idea 60, then idea 61
 
 **Each issue still carries `priority` and `effective_priority`, and neither
 orders anything.** `effective_priority` is the most urgent of its own, its open
-parent's, its active initiative's, and that of any open issue it blocks. Both
-stay on every read until every reader has moved to the score.
+parent's, its active initiative's, and that of any open issue it blocks.
 
 `rank` lives on `records`, as a float, the way Linear's `sortOrder` is. A new
 record goes one past the last, placed by the `records_rank_at_end` trigger, so a
@@ -432,9 +423,9 @@ through one rule in `services/queue_moves.py`:
 A move that would land anywhere but beside the record named answers 409,
 saying why.
 
-- *Rejected:* keeping the rank writes on initiatives and ideas. Every one of
-  them is a slot, and a rank between slots would order nothing once the score
-  does, so the routes were removed rather than left to refuse every call.
+- *Rejected:* a rank write on initiatives and ideas. Every one of them is a
+  slot, and the placed score orders slots, so neither kind has a rank route
+  rather than one that refuses every call.
 - *Rejected:* giving an issue whose own score beats its initiative's a slot of
   its own. The plan's issues ship together, so the slot keeps them together.
 
@@ -729,7 +720,7 @@ as its own read does. `totals` rolls the same counts and closes up over every
 initiative, and `bands` per band of an effective score, fastest payback first.
 Every band is in `bands`, whether or not an initiative is in it, and a pinned
 initiative counts only in `pinned`. `tiers` rolls them up per priority the same
-way, orders nothing, and stays until every reader has moved to `bands`.
+way, and orders nothing.
 
 **Each initiative's `by_repo` cuts its issues by the repo each names, and `repos`
 rolls those cuts up per repo.** Both come most open first, with no repo last.

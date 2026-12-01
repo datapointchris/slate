@@ -1,7 +1,7 @@
 # Checks
 
-The queue orders by placed score and rank alone, so an issue filed against code that has since moved
-keeps its place until someone reads it again. A check is that reading: one row saying what an issue
+Nothing in the queue's order reads the code an issue names, so an issue filed against code that has
+since moved keeps its place until someone reads it again. A check is that reading: one row saying what an issue
 or an initiative was found to be, when, by whom, and on what evidence.
 
 ## A check is one row, added and never edited

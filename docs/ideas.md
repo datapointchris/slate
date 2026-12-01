@@ -92,7 +92,7 @@ release after the API stopped mapping it.
 
 ## `GET /ideas` lists the open ideas, and `state` adds every number that ended, saying what it became
 
-`GET /ideas` lists the ideas in `state`, most urgent first, then by number.
+`GET /ideas` lists the ideas in `state`, the highest placed score first and the unscored last, then by number.
 `open`, the default, is the ideas still open. `ended` is every number that was
 an idea and was promoted or folded. `all` is both, each number once. A released
 reader that knows no `state` asks for nothing, so it gets the open ideas it

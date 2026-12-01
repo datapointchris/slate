@@ -90,8 +90,8 @@ class ScoreStanding(BaseModel):
     `placed_score` is the record's own placed score, which an upkeep finish writes, and the queue
     sorts its slot by it. `effective_score` and `effective_band` are its effective score now and that
     score's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record
-    whose score it took, where that is not its own. A closed or shelved record has no score, so it
-    reads null, `unscored` and null.
+    whose score it took, where that is not its own. A closed or shelved record keeps its
+    `placed_score`, and reads null, `unscored` and null for the other three.
     """
 
     placed_score: float | None = None
