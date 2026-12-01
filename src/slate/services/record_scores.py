@@ -636,6 +636,17 @@ def record_note(record: OpenRecord, scored: Scored | None, unit: str) -> str:
     return cost_note(scored.cost, record.kind)
 
 
+def own_benefit_and_cost(scoring: RecordScoring) -> schemas.OwnBenefitAndCost:
+    """The record's own benefit and cost, which `slate show` and every list serve alike."""
+    own = scoring.own
+    return schemas.OwnBenefitAndCost(
+        benefit_per_week=scoring.record.benefit,
+        benefit_unit=scoring.record.benefit_unit,
+        cost=None if own is None else own.cost.amount,
+        cost_basis=None if own is None else own.cost.basis,
+    )
+
+
 def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
     """One open record's score as `slate show` prints it, or None for a closed or shelved record."""
     scoring = scores.by_number.get(number)
@@ -654,9 +665,8 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
             for name in FACTOR_NAMES
         ]
     return schemas.RecordScore(
-        benefit_per_week=record.benefit,
+        **dict(own_benefit_and_cost(scoring)),
         benefit_reason=record.reason,
-        benefit_unit=record.benefit_unit,
         unit=weights.unit,
         score=None if scored is None else scored.value,
         effective_score=scoring.effective,
@@ -664,8 +674,6 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
         inherited_from=scoring.inherited_from,
         band='unscored' if scored is None else scored.band,
         rate=None if scored is None else scored.rate,
-        cost=None if scored is None else scored.cost.amount,
-        cost_basis=None if scored is None else scored.cost.basis,
         spent=scoring.spent,
         factors=factors,
         placed_score=record.placed_score,
@@ -685,15 +693,12 @@ def score_standing(scores: Scores, number: int, placed_score: float | None) -> s
     scoring = scores.of(number)
     if scoring is None:
         return schemas.ScoreStanding(placed_score=placed_score)
-    own = scoring.own
     return schemas.ScoreStanding(
+        **dict(own_benefit_and_cost(scoring)),
         placed_score=placed_score,
         effective_score=scoring.effective,
         effective_band=scoring.effective_band,
         score_inherited_from=scoring.inherited_from,
-        benefit_per_week=scoring.record.benefit,
-        cost=None if own is None else own.cost.amount,
-        cost_basis=None if own is None else own.cost.basis,
         cost_unit=scores.inputs.weights.unit,
     )
 

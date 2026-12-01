@@ -53,21 +53,33 @@ class ScoreFactor(BaseModel):
     weighted: float
 
 
-class RecordScore(BaseModel):
+class OwnBenefitAndCost(BaseModel):
+    """The record's own judged benefit, and the cost that its own score divides that benefit by.
+
+    `benefit_unit` names the unit of the judged benefit. `cost` is what is left to spend in the
+    unit in force, and `cost_basis` says which edge case set it. Where `benefit_unit` differs from
+    the unit in force, the record is unscored until it is judged again, so `cost` and `cost_basis`
+    read null. They read null too while no benefit is judged.
+    """
+
+    benefit_per_week: float | None = None
+    benefit_unit: str | None = None
+    cost: float | None = None
+    cost_basis: CostBasis | None = None
+
+
+class RecordScore(OwnBenefitAndCost):
     """A record's score and how it was reached.
 
     `score` is the record's own: the weighted sum of `factors`, null while no benefit is judged.
     `band` is the band of that own score. `effective_score` is where the order would place it: its
     own, else the slot's that holds it, raised to the most valuable score among what waits on it.
     `effective_band` is the band of that score. `inherited_from` names the record whose score it
-    took, where that is not its own. `cost` is in `unit`, and `cost_basis` says which
-    edge case set it. `benefit_unit` is the unit the benefit was judged in. Where it differs from
-    `unit`, the record is unscored until it is judged again. `note` is the line `slate show` prints.
+    took, where that is not its own. `unit` is the unit in force, which `cost` counts in.
+    `note` is the line `slate show` prints.
     """
 
-    benefit_per_week: float | None
     benefit_reason: str | None
-    benefit_unit: str | None
     unit: str
     score: float | None
     effective_score: float | None
@@ -75,8 +87,6 @@ class RecordScore(BaseModel):
     inherited_from: int | None
     band: Band
     rate: float | None
-    cost: float | None
-    cost_basis: CostBasis | None
     spent: float
     factors: list[ScoreFactor]
     placed_score: float | None
@@ -84,24 +94,23 @@ class RecordScore(BaseModel):
     note: str
 
 
-class ScoreStanding(BaseModel):
+class ScoreStanding(OwnBenefitAndCost):
     """Where the score places a record now, carried on its read for the views that name and color it by band.
 
     `placed_score` is the record's own placed score, which an upkeep finish writes, and the queue
     sorts its slot by it. `effective_score` and `effective_band` are its effective score now and that
     score's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record
-    whose score it took, where that is not its own. `benefit_per_week`, `cost` and `cost_basis` are
-    the record's own, as `RecordScore` serves them, and `cost_unit` is the unit both count in. A
-    closed or shelved record keeps its `placed_score`, and reads `unscored` and null for the rest.
+    whose score it took, where that is not its own. The benefit and the cost are the record's own,
+    as `RecordScore` serves them. `cost` counts in `cost_unit`, the unit in force. Where
+    `score_inherited_from` is set, the order ranks the record by that record's score, so its own
+    benefit and cost can read null. A closed or shelved record keeps its `placed_score`, and reads
+    `unscored` and null for the rest.
     """
 
     placed_score: float | None = None
     effective_score: float | None = None
     effective_band: Band = 'unscored'
     score_inherited_from: int | None = None
-    benefit_per_week: float | None = None
-    cost: float | None = None
-    cost_basis: CostBasis | None = None
     cost_unit: str | None = None
 
 

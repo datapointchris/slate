@@ -140,6 +140,7 @@ from slate.schemas.record_scores import BenefitJudgment
 from slate.schemas.record_scores import BenefitWritten
 from slate.schemas.record_scores import Estimate
 from slate.schemas.record_scores import KindEstimate
+from slate.schemas.record_scores import OwnBenefitAndCost
 from slate.schemas.record_scores import RecordEstimates
 from slate.schemas.record_scores import RecordScore
 from slate.schemas.record_scores import ScoreFactor
@@ -423,6 +424,7 @@ __all__ = [
     'BenefitWritten',
     'Estimate',
     'KindEstimate',
+    'OwnBenefitAndCost',
     'RecordEstimates',
     'RecordScore',
     'ScoreFactor',

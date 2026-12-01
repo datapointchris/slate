@@ -48,6 +48,13 @@ def test_weights_set_from_a_file_rescore_the_queue_and_keep_every_earlier_row(co
     assert (pending['waiting'], pending['changes'], pending['rescorings'], pending['unscored']) == (False, 0, 1, 1)
     score = ok(person.get(f'/records/{retry}'))['score']
     assert (score['band'], score['benefit_unit'], score['unit']) == ('unscored', 'units', 'input-token-equivalents')
+    listed = next(row for row in ok(person.get('/issues', params={'repo': 'sync'})) if row['number'] == retry)
+    assert (listed['benefit_per_week'], listed['benefit_unit'], listed['cost'], listed['cost_unit']) == (
+        4.0,
+        'units',
+        None,
+        'input-token-equivalents',
+    )
 
     hours = ok(person.put('/weights', json={'file': HOURS.read_text()}))
     assert codes(hours) == (['weights_replaced'], ['cost_unit_changed'])
@@ -144,13 +151,14 @@ def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_un
     assert (unestimated['cost'], unestimated['cost_basis']) == (275.0, 'median_of_all_open')
 
     def own_benefit_and_cost(row: dict) -> tuple:
-        return row['benefit_per_week'], row['cost'], row['cost_basis'], row['cost_unit']
+        return row['benefit_per_week'], row['benefit_unit'], row['cost'], row['cost_basis'], row['cost_unit']
 
+    tokens = 'input-token-equivalents'
     issues = {row['number']: row for row in ok(client.get('/issues', params={'repo': 'sync'}))}
-    assert own_benefit_and_cost(issues[outside]) == (1000.0, outside_score['cost'], outside_score['cost_basis'], 'input-token-equivalents')
-    assert own_benefit_and_cost(issues[under_it]) == (None, None, None, 'input-token-equivalents')
+    assert own_benefit_and_cost(issues[outside]) == (1000.0, tokens, outside_score['cost'], outside_score['cost_basis'], tokens)
+    assert own_benefit_and_cost(issues[under_it]) == (None, None, None, None, tokens)
     ideas = {row['number']: row for row in ok(client.get('/ideas'))}
-    assert own_benefit_and_cost(ideas[idea]) == (1000.0, 275.0, 'median_of_all_open', 'input-token-equivalents')
+    assert own_benefit_and_cost(ideas[idea]) == (1000.0, tokens, 275.0, 'median_of_all_open', tokens)
 
 
 def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_holds_none(committed_api):

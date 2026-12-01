@@ -726,7 +726,8 @@ them, it answers the counts by state above, the repos, the pin, the live claim,
 the tags and pursuits, the closes, the checked steps and stage, and a slim row per issue: the unclosed in queue order, then the
 closed, latest first. Each initiative and each of its issues carries
 `placed_score`, `effective_score`, `effective_band`, `score_inherited_from`,
-`benefit_per_week`, `cost`, `cost_basis` and `cost_unit`, as its own read does. `totals` rolls the same counts and closes up over every
+`benefit_per_week`, `benefit_unit`, `cost`, `cost_basis` and `cost_unit`, as its
+own read does. `totals` rolls the same counts and closes up over every
 initiative, and `bands` per band of an effective score, fastest payback first.
 Every band is in `bands`, whether or not an initiative is in it, and a pinned
 initiative counts only in `pinned`. `tiers` rolls them up per priority the same
