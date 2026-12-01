@@ -62,6 +62,7 @@ from slate.schemas.initiative import InitiativeSteps
 from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.initiative import InitiativeUpdate
 from slate.schemas.initiative import InitiativeWritten
+from slate.schemas.initiative_board import BoardBand
 from slate.schemas.initiative_board import BoardCloses
 from slate.schemas.initiative_board import BoardGroupingRollup
 from slate.schemas.initiative_board import BoardInitiative
@@ -134,6 +135,7 @@ from slate.schemas.record_scores import KindEstimate
 from slate.schemas.record_scores import RecordEstimates
 from slate.schemas.record_scores import RecordScore
 from slate.schemas.record_scores import ScoreFactor
+from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.repo_board import BoardRepo
 from slate.schemas.repo_board import ReadyIssue
 from slate.schemas.repo_board import RepoBoard
@@ -210,6 +212,7 @@ __all__ = [
     'BoardRepoRollup',
     'BoardRollup',
     'BoardTagRollup',
+    'BoardBand',
     'BoardTier',
     'BoardUntouched',
     'BurnupStep',
@@ -383,6 +386,7 @@ __all__ = [
     'RecordEstimates',
     'RecordScore',
     'ScoreFactor',
+    'ScoreStanding',
     'CostDeclaration',
     'ScoreWeights',
     'Weights',

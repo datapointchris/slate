@@ -11,6 +11,7 @@ from slate import schemas
 from slate.services.initiatives import ROUTED_NAMES
 from tests.session_database import insert_test_data_transactional
 from tests.util import check_step
+from tests.util import place_scores
 from tests.util import show_status_and_response
 
 from .crud_test import ApiCrudTester
@@ -44,9 +45,10 @@ def test_lifecycle(client):
     ApiCrudTester(endpoint=INITIATIVES, new_obj=NEW_INITIATIVE, written='initiative', expected_length=2).test_lifecycle(client)
 
 
-def test_active_initiatives_order_by_priority_with_none_last(client):
-    ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Urgent cleanup', 'priority': 1}), status.HTTP_201_CREATED)
-    assert names(ok(client.get(INITIATIVES))) == ['Urgent cleanup', 'Ship the issue tracker', 'Retire the old capture path']
+def test_active_initiatives_order_by_placed_score_with_the_unscored_oldest_first(client, txn_api_logged_in):
+    created = ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Worth the most'}), status.HTTP_201_CREATED)
+    place_scores(txn_api_logged_in[1], {created['initiative']['number']: 3.0})
+    assert names(ok(client.get(INITIATIVES))) == ['Worth the most', 'Ship the issue tracker', 'Retire the old capture path']
 
 
 @pytest.mark.parametrize(

@@ -29,6 +29,7 @@ from slate.schemas.idea import IdeaStateFilter
 from slate.schemas.idea import PromotedKind
 from slate.schemas.queue import PlacedBy
 from slate.schemas.queue import Step
+from slate.schemas.record_scores import BANDS
 from slate.services import initiatives
 from slate.services.issues import CREATE_STATUSES
 from slate.services.row_limit import RECORD_LIMIT_MAX
@@ -52,6 +53,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'issue_types': ISSUE_TYPES,
         'dependency_holds': DEPENDENCY_HOLDS,
         'priority_names': [PRIORITIES[value] for value in sorted(PRIORITIES)],
+        'bands': list(BANDS),
         'initiative_statuses': [*INITIATIVE_STATUSES, initiatives.ALL_STATUSES],
         'initiative_sorts': list(get_args(InitiativeSort)),
         'initiative_statuses_closed': TERMINAL_INITIATIVE_STATUSES,

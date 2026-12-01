@@ -45,7 +45,6 @@ from slate.services.initiatives import new_initiative
 from slate.services.issue_views import fresh_issue_detail
 from slate.services.issues import new_issue
 from slate.services.likely_duplicates import warn_likely_duplicates
-from slate.services.queue_moves import move_in_queue
 from slate.services.record_deletes import name_record_parts_deleted
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_lookup import REQUEST_WRITES
@@ -89,7 +88,7 @@ def read_many(
     state: Annotated[IdeaStateFilter, Query(description='open is still an idea; ended was promoted or folded')] = 'open',
     limit: RowLimit = None,
 ):
-    """The ideas in `state`, most urgent first. Priority 0 is no priority and sorts last.
+    """The ideas in `state`, the highest placed score first. An unscored idea sorts last.
 
     `open` lists the ideas still open, each with `became` null. `ended` lists every number that was
     an idea and ended, and `all` lists both, each number once. An ended item's `became` says how it
@@ -119,18 +118,9 @@ def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, 
     return effects.answer(schemas.IdeaWritten, idea=idea_view(session, db_obj))
 
 
-@router.post('/{id}/rank', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
-def rank(idea: IdeaFromPath, move: schemas.RecordRankMove, session: DbSession, zone: RequestZone, effects: Effects):
-    """Place this idea directly before or after another record of its priority in the queue."""
-    move_in_queue(session, zone, idea.record, move)
-    session.commit()
-    session.refresh(idea)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
-
-
 @router.post('/{id}/pin', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
 def pin(idea: IdeaFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Hold this idea ahead of every priority in the queue, a person's choice alone, until unpinned. A promotion keeps it on the number."""
+    """Hold this idea ahead of every score in the queue, a person's choice alone, until unpinned. A promotion keeps it on the number."""
     pin_record(session, idea.record, request, caller_actor(caller), effects)
     session.commit()
     session.refresh(idea)
@@ -139,7 +129,7 @@ def pin(idea: IdeaFromPath, request: schemas.RecordPin, session: DbSession, call
 
 @router.delete('/{id}/pin', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
 def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects):
-    """Return this idea to the place its priority and rank give it."""
+    """Return this idea to the place its placed score gives it."""
     unpin_record(idea.record, effects)
     session.commit()
     session.refresh(idea)

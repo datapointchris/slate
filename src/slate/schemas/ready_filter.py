@@ -5,6 +5,8 @@ from pydantic import Field
 
 AUTOFIXABLE_FILTER = "True for issues whose own, initiative's and parents' autofix are all on, false for the rest"
 
+FREE_FILTER = 'True for free issues, which sit in no initiative, false for the issues in one'
+
 TAG_FILTER = "A tag's name: only records carrying it, an issue also through its initiative's"
 
 PURSUIT_FILTER = "A pursuit's number or exact name: only ideas and initiatives in it, and the issues of those initiatives"
@@ -34,3 +36,4 @@ class ReadyFilter(RecordGroupings):
         None, description='An initiative, by any reference GET /initiatives/{id} accepts: its UUID, number or name'
     )
     autofixable: bool | None = Field(None, description=AUTOFIXABLE_FILTER)
+    free: bool | None = Field(None, description=FREE_FILTER)

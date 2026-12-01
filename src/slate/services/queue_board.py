@@ -30,6 +30,7 @@ from slate.services.queue_moves import issue_standing
 from slate.services.queue_moves import slot_standing
 from slate.services.record_pursuits import issue_pursuits
 from slate.services.record_pursuits import pursuits_of
+from slate.services.record_scores import score_all
 from slate.services.record_steps import initiative_step_views
 from slate.services.work_queue import QueuePlacement
 from slate.services.work_queue import QueueSpot
@@ -49,6 +50,7 @@ ISSUE_COLUMNS = (
         models.Issue.type,
         models.Issue.priority,
         models.Issue.rank,
+        models.Issue.placed_score,
         models.Issue.initiative_id,
         models.Issue.repo,
         models.Issue.paths,
@@ -61,14 +63,17 @@ ISSUE_COLUMNS = (
         models.Initiative.autofix,
     ),
 )
-INITIATIVE_COLUMNS = load_only(models.Initiative.number, models.Initiative.name, models.Initiative.priority, models.Initiative.rank)
-IDEA_COLUMNS = load_only(models.Idea.number, models.Idea.title, models.Idea.priority, models.Idea.rank)
+INITIATIVE_COLUMNS = load_only(
+    models.Initiative.number, models.Initiative.name, models.Initiative.priority, models.Initiative.rank, models.Initiative.placed_score
+)
+IDEA_COLUMNS = load_only(models.Idea.number, models.Idea.title, models.Idea.priority, models.Idea.rank, models.Idea.placed_score)
 
 
 def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
     """The queue as of now, every row slim, its deferral days read in `zone`."""
     today, now = calendar_now(zone)
     readiness = measure_readiness(session, today, now)
+    scores = score_all(session, now, zone)
     held = live_claims_on_every_record(session, now)
     placement: QueuePlacement[schemas.QueueBoardRow] = QueuePlacement(held, held_plans(session, held))
     standings: dict[int, Standing] = {}
@@ -96,7 +101,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
 
     pursuits_of_issue = issue_pursuits(session, issues)
     for issue in issues:
-        spot = issue_spot(readiness, issue)
+        spot = issue_spot(readiness, issue, scores)
         place(
             spot,
             schemas.QueueBoardRow(
@@ -125,7 +130,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
         step = initiative_row_step(initiative.number, steps[initiative.number], counts.open_count, readiness, held)
         if step is None:
             continue
-        spot = record_spot(readiness, initiative.number, initiative.priority, initiative.rank, step)
+        spot = record_spot(readiness, initiative.number, initiative.priority, initiative.placed_score, step, scores)
         place(
             spot,
             schemas.QueueBoardRow(
@@ -143,7 +148,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
         )
 
     for idea in ideas:
-        spot = idea_spot(readiness, idea)
+        spot = idea_spot(readiness, idea, scores)
         place(
             spot,
             schemas.QueueBoardRow(

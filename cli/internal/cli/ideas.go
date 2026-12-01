@@ -26,18 +26,18 @@ var promoteStatuses = []string{"active", "someday"}
 func newIdeasCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "ideas",
-		Short: "Keep the work nobody has taken on, with its priority and refs",
-		Long: "An idea is work nobody has taken on yet. It carries its own priority, like any\n" +
-			"record, and links what it rests on by key or URL. slate stores each ref as\n" +
+		Short: "Keep the work nobody has taken on, with its score and refs",
+		Long: "An idea is work nobody has taken on yet. Its judged benefit scores it, like any\n" +
+			"record, and it links what it rests on by key or URL. slate stores each ref as\n" +
 			"given and never follows it, so a key from any system works.\n" +
 			"\n" +
 			"An idea is never work, so it has no status. `promote` turns it into the\n" +
 			"initiative or issue that is the work, under the same number. `fold` ends it\n" +
 			"into work that already covers it, and its number then leads there. An idea\n" +
 			"shares its number sequence with initiatives and issues.",
-		Example: "  slate ideas create --title \"Scheduled review rounds\" --priority high  keep it for later\n" +
+		Example: "  slate ideas create --title \"Scheduled review rounds\"                  keep it for later\n" +
 			"  slate ideas link 1860 https://example.com/thread/9                    link what it rests on\n" +
-			"  slate ideas list                                                      every idea, most urgent first\n" +
+			"  slate ideas list                                                      every idea, highest score first\n" +
 			"  slate ideas promote 1860 --summary \"Rounds run on a schedule\"         take it on as an initiative\n" +
 			"  slate ideas fold 1860 --into 1501                                     end it into work that covers it",
 	})
@@ -55,7 +55,6 @@ func newIdeasCommand() *cobra.Command {
 				"  slate ideas link 1860 https://example.com/thread/9 --note \"Where it came up\""), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasPromoteCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasFoldCommand(), ideaHints...),
-		goclikit.WithRecoveryHints(newIdeasReorderCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasPinCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasUnpinCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newIdeasDeleteCommand(), ideaHints...),
@@ -114,12 +113,6 @@ func newIdeasDeleteCommand() *cobra.Command {
 	return cmd
 }
 
-func newIdeasReorderCommand() *cobra.Command {
-	return newReorderCommand("idea",
-		"`slate next` lists an idea at step discuss until it is promoted.",
-		"  slate ideas reorder 1530 --before 1491")
-}
-
 func newIdeasListCommand() *cobra.Command {
 	var (
 		asJSON  bool
@@ -131,8 +124,10 @@ func newIdeasListCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "list",
-		Short: "List the open ideas, or those that ended, most urgent first",
-		Long: "Priority none sorts after every level. --state ended lists every number that\n" +
+		Short: "List the open ideas, or those that ended, highest score first",
+		Long: "Ideas sort by the score an upkeep pass placed, and the unscored come after,\n" +
+			"oldest first. BAND is how soon the idea pays back its cost at its score now.\n" +
+			"--state ended lists every number that\n" +
 			"was an idea and ended, and --state all lists both, each number once. BECAME\n" +
 			"names what an idea turned into: the initiative or issue it was promoted to, or\n" +
 			"the record it folded into, and — while it is open. --json carries it as\n" +
@@ -238,7 +233,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "create --title <title> [flags]",
 		Short: "Record an idea",
-		Example: "  slate ideas create --title \"Run review rounds on a schedule\" --priority high --tag agents\n" +
+		Example: "  slate ideas create --title \"Run review rounds on a schedule\" --tag agents\n" +
 			"  slate ideas create --title \"Run review rounds on a schedule\" --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead, scopeIdeasWrite),
@@ -286,7 +281,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "What the idea is, in a line (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The idea in full")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices()+" (default none)")
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp()+" (default none)")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
@@ -315,7 +310,7 @@ func newIdeasEditCommand() *cobra.Command {
 			"\n" +
 			"A service reaches only the benefit, under slate.records.judge. Every other\n" +
 			"field of an idea is a person's to write.",
-		Example: "  slate ideas edit 1860 --priority urgent\n  slate ideas edit 1860 --tag agents --tag security\n" +
+		Example: "  slate ideas edit 1860 --tag agents --tag security\n" +
 			"  slate ideas edit 1860 --benefit-per-week 0 --benefit-reason \"The schedule already covers it\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
@@ -385,7 +380,7 @@ func newIdeasEditCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "New title")
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
-	cmd.Flags().StringVar(&priority, "priority", "", "One of: "+priorityChoices())
+	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp())
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
@@ -575,7 +570,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&to, "to", api.PromotedToInitiative, "What the idea becomes: "+strings.Join(api.PromoteKinds, " or "))
 	withFlagValues(cmd, "to", api.PromoteKinds...)
 	f.StringVar(&description, "description", "", "The description it carries (default the idea's)")
-	f.StringVar(&priority, "priority", "", "One of: "+priorityChoices()+" (default the idea's)")
+	f.StringVar(&priority, "priority", "", priorityHelp()+" (default the idea's)")
 	f.StringArrayVar(&tags, "tag", nil, "Tag it carries (repeatable; default the idea's, empty for none)")
 	f.StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required for an initiative)")
 	f.StringVar(&name, "name", "", "The initiative's name (default the idea's title)")
@@ -734,9 +729,9 @@ func printIdeasTable(out io.Writer, ideas []api.Idea) {
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "IDEA\tPRIORITY\tREFS\tBECAME\tTITLE")
+	_, _ = fmt.Fprintln(tw, "IDEA\tBAND\tREFS\tBECAME\tTITLE")
 	for _, idea := range ideas {
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, priorityName(idea.Priority), len(idea.Refs), becameCell(idea.Became), idea.Title)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, bandCell(idea.EffectiveBand, nil), len(idea.Refs), becameCell(idea.Became), idea.Title)
 	}
 	_ = tw.Flush()
 }
@@ -759,8 +754,8 @@ func becameCell(became *api.Became) string {
 func printIdeaDetail(out io.Writer, idea api.IdeaDetail, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(idea.Number)), p.Bold(idea.Title))
-	priority := tierColor(p, idea.Priority)(priorityName(idea.Priority))
-	_, _ = fmt.Fprintf(out, "  priority:    %s\n", withPin(priority, idea.PinnedTS, idea.PinnedBy))
+	band := bandColor(p, idea.EffectiveBand)(scoreLine(idea.ScoreStanding))
+	_, _ = fmt.Fprintf(out, "  band:        %s\n", withPin(band, idea.PinnedTS, idea.PinnedBy))
 	if len(idea.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:        %s\n", strings.Join(idea.Tags, ", "))
 	}

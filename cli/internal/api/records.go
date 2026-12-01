@@ -73,11 +73,16 @@ type ScoreFactor struct {
 	Weighted float64 `json:"weighted"`
 }
 
+// Bands is every band of a score, the fastest payback first, as --band takes
+// them and the views name and color rows by them.
+var Bands = []string{"week", "month", "quarter", "longer", "no_benefit", "unscored"}
+
 // RecordScore is a record's score and how it was reached. Score is its own,
 // nil while no benefit is judged. EffectiveScore is where the order would place
 // it, and InheritedFrom names the record whose score it took where that is not
-// its own. Band is week, month, quarter, longer, no_benefit or unscored. Cost
-// and Spent are in Unit, and CostBasis names the edge case that set the cost.
+// its own. Band is the band of its own score, and EffectiveBand that of its
+// effective one. Cost and Spent are in Unit, and CostBasis names the edge case
+// that set the cost.
 type RecordScore struct {
 	BenefitPerWeek *float64      `json:"benefit_per_week"`
 	BenefitReason  *string       `json:"benefit_reason"`
@@ -85,6 +90,7 @@ type RecordScore struct {
 	Unit           string        `json:"unit"`
 	Score          *float64      `json:"score"`
 	EffectiveScore *float64      `json:"effective_score"`
+	EffectiveBand  string        `json:"effective_band"`
 	InheritedFrom  *int          `json:"inherited_from"`
 	Band           string        `json:"band"`
 	Rate           *float64      `json:"rate"`
@@ -209,14 +215,28 @@ func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone) (Recor
 }
 
 // RecordListed is one record of any kind in a list across kinds. Status is nil
-// for an idea, which has none.
+// for an idea, which has none. PlacedScore is what the list sorts by, nil where
+// no upkeep pass placed the record.
 type RecordListed struct {
-	Number    int       `json:"number"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Status    *string   `json:"status"`
-	Priority  int       `json:"priority"`
-	CreatedTS time.Time `json:"created_ts"`
+	Number      int       `json:"number"`
+	Kind        string    `json:"kind"`
+	Title       string    `json:"title"`
+	Status      *string   `json:"status"`
+	Priority    int       `json:"priority"`
+	PlacedScore *float64  `json:"placed_score"`
+	CreatedTS   time.Time `json:"created_ts"`
+}
+
+// ScoreStanding is where the score places a record now. PlacedScore is the
+// one an upkeep finish placed it at, which the queue sorts its slot by.
+// EffectiveScore and EffectiveBand are its effective score now and that
+// score's band. ScoreInheritedFrom names the record whose score it took, where
+// that is not its own. A closed record reads nil, unscored and nil.
+type ScoreStanding struct {
+	PlacedScore        *float64 `json:"placed_score"`
+	EffectiveScore     *float64 `json:"effective_score"`
+	EffectiveBand      string   `json:"effective_band"`
+	ScoreInheritedFrom *int     `json:"score_inherited_from"`
 }
 
 // RecordFilter narrows a list across kinds. A zero field narrows nothing.
@@ -226,8 +246,8 @@ type RecordFilter struct {
 }
 
 // ListRecords returns records of every kind and status whose title or
-// description holds every word of the search: unclosed first, then the most
-// urgent, then the newest.
+// description holds every word of the search: unclosed first, then the highest
+// placed score, then the newest.
 func (c *Client) ListRecords(ctx context.Context, filter RecordFilter, limit *int) ([]RecordListed, error) {
 	query := url.Values{}
 	if filter.Search != "" {

@@ -122,7 +122,7 @@ func newTUICommand() *cobra.Command {
 	var (
 		view, initiativeStatus, grouping string
 		once, asJSON                     bool
-		perTier, firstInList             int
+		perBand, firstInList             int
 	)
 	cmd := &cobra.Command{
 		Use:   "tui",
@@ -130,12 +130,13 @@ func newTUICommand() *cobra.Command {
 		Long: "One program with a tab per view, reading the API at its own pace. It draws its\n" +
 			"last good read with that read's age, so a rollout leaves the board drawn. Tab\n" +
 			"cycles the tabs once there is more than one.\n\n" +
-			"initiatives is the total, each priority tier and each initiative on one set of\n" +
+			"initiatives is the total, each band of an effective score and each initiative on\n" +
+			"one set of\n" +
 			"columns, an initiative's number and name above them: done over done and open, the\n" +
 			"issues completed in 24 hours, 7 days and 30 days, the age of the last close, the\n" +
 			"issues running or waiting, blocked and ready,\n" +
 			"then a bar with one cell per issue. Canceled issues stay off the bar. 1 shows the\n" +
-			"first of each tier, 2 the first in list order, 3 all of them, and + and - change\n" +
+			"first of each band, 2 the first in list order, 3 all of them, and + and - change\n" +
 			"the count. / searches past what the scope shows. enter unfolds an initiative's\n" +
 			"issues, and an issue's sessions and pull requests from its worklogs. enter on a\n" +
 			"pull request opens `prs tui` on it, and o opens it in the browser. d opens an\n" +
@@ -160,16 +161,17 @@ func newTUICommand() *cobra.Command {
 			"in the checkout the repo registry names for its repo: in a new window inside\n" +
 			"tmux, and otherwise in this terminal until it ends.\n\n" +
 			"queue is every kind of open work in the order `slate next` takes it, with its\n" +
-			"step, priority, initiative, repos and title. A * marks a priority inherited, and\n" +
-			"pinned a row that a pin placed. " +
+			"step, band, initiative, repos and title. A * marks the score of its initiative,\n" +
+			"its parent or the work waiting on it, and pinned a row that a pin placed. " +
 			fmt.Sprintf("1 shows the first %d rows, 2 the first %d and 3\n", queueFirstFew, queueFirstMany) +
 			"all of them, each cut from one read of the whole queue. The claimed work sits\n" +
 			"apart below, each row naming its holder and what its claim waits on. The panel\n" +
-			"names what set the row's place and the record that did, its pin, its rank, each\n" +
+			"names the placed score it sorts at, what set the row's place and the record that\n" +
+			"did, its pin, its rank, each\n" +
 			"of its pursuits' factors against the focus in force, and its description. P pins\n" +
 			"or unpins the row. < and > make the move that the board answers for the row, which\n" +
-			"the API works out by its rank write's own rules: past the place above or below,\n" +
-			"with every row sorting in that place. Where the API would refuse the move, the\n" +
+			"the API works out by its rank write's own rules: only an issue moves, among its\n" +
+			"initiative's issues, since a score places every slot. Where the API would refuse the move, the\n" +
 			"footer gives its reason and nothing is written. A move asks first where it passes\n" +
 			"a row hidden by the scope. The queue and initiatives tabs share one writer, so one\n" +
 			"write runs at a time across both. tui-queue.schema.json in slate's\n" +
@@ -180,7 +182,7 @@ func newTUICommand() *cobra.Command {
 			"closes per week as columns and its ready issues by how long each has waited, and\n" +
 			"on the total every repo's. s cycles the order.\n\n" +
 			"ideas is every idea not promoted to an initiative, newest first, with its\n" +
-			"priority, the day it was created, its pursuits, its tags and how many refs it\n" +
+			"band, the day it was created, its pursuits, its tags and how many refs it\n" +
 			"carries. u narrows it to one pursuit and # to one tag, each cycling back to all\n" +
 			"after the last. enter opens an idea's read: its placements, its refs and its\n" +
 			"description. tui-ideas.schema.json in slate's cli/internal/cli holds the shape\n" +
@@ -225,7 +227,7 @@ func newTUICommand() *cobra.Command {
 			"at a grouping, as v leaves it. With no terminal and neither flag it refuses.",
 		Example: "  slate tui\n" +
 			"  slate tui --view repos\n" +
-			"  slate tui --per-tier 3\n" +
+			"  slate tui --per-band 3\n" +
 			"  slate tui --status someday\n" +
 			"  COLUMNS=188 LINES=88 slate tui --once > frame.txt\n" +
 			"  slate tui --grouping pursuit --once\n" +
@@ -252,8 +254,8 @@ func newTUICommand() *cobra.Command {
 			if once && asJSON {
 				return goclikit.UsageError(errors.New("--once prints a frame and --json a snapshot, so give one of them"))
 			}
-			if cmd.Flags().Changed("per-tier") && cmd.Flags().Changed("limit") {
-				return goclikit.UsageError(errors.New("--per-tier and --limit each set the scope, so give one of them"))
+			if cmd.Flags().Changed("per-band") && cmd.Flags().Changed("limit") {
+				return goclikit.UsageError(errors.New("--per-band and --limit each set the scope, so give one of them"))
 			}
 			printing := once || asJSON
 			if !printing && !onTerminal() {
@@ -263,7 +265,7 @@ func newTUICommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			scope := boardScope{perTier: perTier, first: firstInList}
+			scope := boardScope{perBand: perBand, first: firstInList}
 			if cmd.Flags().Changed("limit") {
 				scope.kind = scopeFirstInList
 			}
@@ -288,12 +290,12 @@ func newTUICommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&view, "view", "", "Open on this tab: "+strings.Join(tuiTabNames(), ", "))
 	withFlagValues(cmd, "view", tuiTabNames()...)
-	cmd.Flags().StringVar(&grouping, "grouping", "", "Open the initiatives tab grouped by: "+strings.Join(initiativeGroupings, ", ")+" (default tier)")
+	cmd.Flags().StringVar(&grouping, "grouping", "", "Open the initiatives tab grouped by: "+strings.Join(initiativeGroupings, ", ")+" (default band)")
 	withFlagValues(cmd, "grouping", initiativeGroupings...)
 	cmd.Flags().BoolVar(&once, "once", false, "Print one frame of the tab at COLUMNS by LINES, then exit")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the tab's snapshot as JSON to stdout")
-	perTier = defaultBoardPerTier
-	cmd.Flags().Var(limitValue{target: &perTier}, "per-tier", "Open on the first N of each priority tier")
+	perBand = defaultBoardPerBand
+	cmd.Flags().Var(limitValue{target: &perBand}, "per-band", "Open on the first N of each band")
 	addCapFlag(cmd, &firstInList, defaultBoardFirst, "Open on the first N initiatives in list order")
 	cmd.Flags().StringVar(&initiativeStatus, "status", "", "One of: "+strings.Join(api.InitiativeStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", api.InitiativeStatuses...)

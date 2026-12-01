@@ -1,4 +1,4 @@
-"""`GET /queue`: every kind of open work by priority, each row's step, and held work apart."""
+"""`GET /queue`: every kind of open work by placed score, each row's step, and held work apart."""
 
 import pytest
 from fastapi import status
@@ -9,6 +9,7 @@ from slate.services import work_queue
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
 from tests.util import check_step
+from tests.util import place_scores
 from tests.util import show_status_and_response
 
 QUEUE = '/queue'
@@ -18,6 +19,11 @@ BOARD = '/queue/board'
 @pytest.fixture
 def client(txn_api_logged_in):
     return txn_api_logged_in[0]
+
+
+@pytest.fixture
+def session(txn_api_logged_in):
+    return txn_api_logged_in[1]
 
 
 def ok(response, code=status.HTTP_200_OK):
@@ -39,43 +45,50 @@ def hold(client, record: int, holder: str) -> None:
     ok(client.post('/claims', json={'record': record, 'holder': holder}))
 
 
-def rows(client) -> list[tuple[str, str, int]]:
-    return [(row['title'], row['step'], row['priority']) for row in ok(client.get(QUEUE))['queue']]
+def rows(client) -> list[tuple[str, str]]:
+    return [(row['title'], row['step']) for row in ok(client.get(QUEUE))['queue']]
 
 
-def test_every_kind_sorts_by_priority_with_its_step_and_held_work_listed_apart(client):
-    ok(client.post('/ideas', json={'title': 'Schedule review rounds', 'priority': 2}), status.HTTP_201_CREATED)
-    initiative(client, 'Plan the importer', priority=1)
-    issue(client, 'Pick a storage format', type='decision', priority=3)
-    issue(client, 'Write the parser', priority=4)
-    hold(client, issue(client, 'Fix the flaky test', priority=1), 'agent-a')
+def test_every_kind_sorts_by_its_placed_score_with_the_unscored_last_and_held_work_apart(client, session):
+    idea = ok(client.post('/ideas', json={'title': 'Schedule review rounds'}), status.HTTP_201_CREATED)['idea']['number']
+    plan = initiative(client, 'Plan the importer', priority=4)
+    decision = issue(client, 'Pick a storage format', type='decision')
+    parser = issue(client, 'Write the parser', priority=1)
+    issue(client, 'Rename the config keys', priority=1)
+    held = issue(client, 'Fix the flaky test')
+    hold(client, held, 'agent-a')
+    place_scores(session, {plan: 3.0, idea: 2.0, decision: 1.5, parser: -1.0, held: 9.0})
 
-    assert rows(client) == [
-        ('Plan the importer', 'shape', 1),
-        ('Schedule review rounds', 'discuss', 2),
-        ('Pick a storage format', 'decide', 3),
-        ('Write the parser', 'build', 4),
+    queue = ok(client.get(QUEUE))['queue']
+    assert [(row['title'], row['step'], row['score']) for row in queue] == [
+        ('Plan the importer', 'shape', 3.0),
+        ('Schedule review rounds', 'discuss', 2.0),
+        ('Pick a storage format', 'decide', 1.5),
+        ('Write the parser', 'build', -1.0),
+        ('Rename the config keys', 'build', None),
     ]
+    assert [(row['priority'], row['band']) for row in queue[3:]] == [(1, 'unscored'), (1, 'unscored')]
     assert [(row['title'], row['holder']) for row in ok(client.get(QUEUE))['claimed']] == [('Fix the flaky test', 'agent-a')]
 
 
-def test_each_initiatives_issues_run_together_and_move_with_it(client):
-    """Filed interleaved, each initiative's issues still run together, in the order the initiatives rank."""
-    importer = initiative(client, 'Ship the importer', priority=1)
-    exporter = initiative(client, 'Ship the exporter', priority=1)
+def test_each_initiatives_issues_run_together_where_its_placed_score_puts_them(client, session):
+    """Filed interleaved, each initiative's issues still run together, in rank order, wherever its slot's score places it."""
+    importer = initiative(client, 'Ship the importer')
+    exporter = initiative(client, 'Ship the exporter')
     for planned in (importer, exporter):
         check_step(client, planned, 'preflight')
     for step in (1, 2):
         issue(client, f'Import stage {step}', initiative=importer)
         issue(client, f'Export stage {step}', initiative=exporter)
-    issue(client, 'Patch the outage', priority=1)
+    outage = issue(client, 'Patch the outage', priority=1)
+    place_scores(session, {importer: 2.0, exporter: 1.0, outage: 1.5})
 
-    importer_first = ['Import stage 1', 'Import stage 2', 'Export stage 1', 'Export stage 2', 'Patch the outage']
-    assert [title for title, _, _ in rows(client)] == importer_first
+    importer_first = ['Import stage 1', 'Import stage 2', 'Patch the outage', 'Export stage 1', 'Export stage 2']
+    assert [title for title, _ in rows(client)] == importer_first
 
-    ok(client.post(f'/initiatives/{exporter}/rank', json={'before': importer}))
+    place_scores(session, {exporter: 3.0})
     exporter_first = ['Export stage 1', 'Export stage 2', 'Import stage 1', 'Import stage 2', 'Patch the outage']
-    assert [title for title, _, _ in rows(client)] == exporter_first
+    assert [title for title, _ in rows(client)] == exporter_first
 
 
 def test_an_initiative_lists_at_the_step_after_its_furthest_checked_one_beside_its_issues_at_build(client):
@@ -91,20 +104,22 @@ def test_an_initiative_lists_at_the_step_after_its_furthest_checked_one_beside_i
     check_step(client, preflighted, 'preflight')
 
     assert rows(client) == [
-        ('Ship the importer', 'design', 1),
-        ('Ship the exporter', 'preflight', 2),
-        ('Write the exporter', 'build', 2),
-        ('Ship the syncer', 'retro', 3),
-        ('Ship the parser', 'shape', 4),
-        ('Write the parser', 'build', 4),
+        ('Ship the importer', 'design'),
+        ('Ship the exporter', 'preflight'),
+        ('Write the exporter', 'build'),
+        ('Ship the syncer', 'retro'),
+        ('Ship the parser', 'shape'),
+        ('Write the parser', 'build'),
     ]
     assert [row['title'] for row in ok(client.get(QUEUE, params={'step': 'design'}))['queue']] == ['Ship the importer']
 
 
-def test_a_decision_the_work_waits_on_is_decided_at_that_works_priority(client):
+def test_a_decision_the_work_waits_on_is_decided_at_that_works_score_and_priority(client, session):
     decision = issue(client, 'Choose the wire format', type='decision')
-    issue(client, 'Ship the sync', priority=2, depends_on=[decision])
-    assert rows(client) == [('Choose the wire format', 'decide', 2)]
+    place_scores(session, {issue(client, 'Ship the sync', priority=2, depends_on=[decision]): 2.5})
+    assert [(row['title'], row['step'], row['score'], row['priority']) for row in ok(client.get(QUEUE))['queue']] == [
+        ('Choose the wire format', 'decide', 2.5, 2)
+    ]
 
 
 def test_a_records_work_holds_everything_it_transitively_waits_on_with_what_each_unblocks(client):
@@ -231,7 +246,7 @@ def test_the_board_lists_the_queues_rows_in_its_order_in_the_same_queries_howeve
     )
 
 
-def test_each_row_names_what_placed_it_one_hop_back(client):
+def test_each_row_names_what_placed_it_one_hop_back(client, session):
     def depends(waiter: int, waited_on: int) -> None:
         ok(client.post(f'/issues/{waiter}/dependencies', json={'depends_on': waited_on}), status.HTTP_201_CREATED)
 
@@ -254,6 +269,7 @@ def test_each_row_names_what_placed_it_one_hop_back(client):
     urgent = issue(client, 'Ship the export today', priority=1)
     pin(client, 'issues', urgent)
     depends(urgent, pulled)
+    place_scores(session, {alone: 1.0, plan: 1.0, parent: 2.0, gated: 2.0, pinned_plan: 1.0, urgent: 5.0})
 
     placed = {
         alone: ('own', None, None, alone),
@@ -273,29 +289,33 @@ def test_each_row_names_what_placed_it_one_hop_back(client):
     }
 
 
-def test_each_board_row_says_where_the_rank_write_moves_it_and_the_write_lands_it_there(client):
-    """A waiter's two blockers each wait on a ready issue, so those two draw side by side and move past each other."""
+def test_each_board_row_says_where_the_rank_write_moves_it_and_the_write_lands_it_there(client, session):
+    """A waiter's two blockers each wait on a ready issue, so those two draw side by side and move past each other.
+
+    A slot's placed score places it, so a slot's row offers no move, and an initiative's issues move only among themselves.
+    """
 
     def depends(waiter: int, waited_on: int) -> None:
         ok(client.post(f'/issues/{waiter}/dependencies', json={'depends_on': waited_on}), status.HTTP_201_CREATED)
 
-    def idea(title: str, priority: int) -> int:
-        return ok(client.post('/ideas', json={'title': title, 'priority': priority}), status.HTTP_201_CREATED)['idea']['number']
+    def idea(title: str) -> int:
+        return ok(client.post('/ideas', json={'title': title}), status.HTTP_201_CREATED)['idea']['number']
 
-    pinned = idea('Water the plants', 2)
+    pinned = idea('Water the plants')
     pin(client, 'ideas', pinned)
-    urgent = issue(client, 'Ship the export today', priority=1)
+    urgent = issue(client, 'Ship the export today')
     first_wait, second_wait = issue(client, 'Export the rows'), issue(client, 'Export the columns')
     first_raised, second_raised = issue(client, 'Read the rows'), issue(client, 'Read the columns')
     depends(urgent, first_wait)
     depends(urgent, second_wait)
     depends(first_wait, first_raised)
     depends(second_wait, second_raised)
-    urgent_idea = idea('Try a layout', 1)
-    plan = initiative(client, 'Ship the importer', priority=2)
+    urgent_idea = idea('Try a layout')
+    plan = initiative(client, 'Ship the importer')
     check_step(client, plan, 'preflight')
     first_inside, second_inside = issue(client, 'Import stage 1', initiative=plan), issue(client, 'Import stage 2', initiative=plan)
-    last = idea('Schedule review rounds', 2)
+    last = idea('Schedule review rounds')
+    place_scores(session, {urgent: 5.0, urgent_idea: 4.0, plan: 3.0, last: 2.0})
 
     def board() -> list[dict]:
         return ok(client.get(BOARD))['queue']
@@ -310,18 +330,17 @@ def test_each_board_row_says_where_the_rank_write_moves_it_and_the_write_lands_i
         pinned: ('refused', 'refused'),
         first_raised: ('refused', (second_raised, [second_raised])),
         second_raised: ((first_raised, [first_raised]), 'refused'),
-        urgent_idea: ((urgent, [second_raised, first_raised]), 'refused'),
+        urgent_idea: ('refused', 'refused'),
         first_inside: ('refused', (second_inside, [second_inside])),
         second_inside: ((first_inside, [first_inside]), 'refused'),
-        last: ((plan, [second_inside, first_inside]), 'refused'),
+        last: ('refused', 'refused'),
     }
     refused = client.post(f'/issues/{second_raised}/rank', json={'after': first_inside})
     assert refused.json()['message'] == drawn[2]['moves']['behind']['refused']
 
     ok(client.post(f'/issues/{second_raised}/rank', json={'before': first_raised}))
-    ok(client.post(f'/ideas/{urgent_idea}/rank', json={'before': urgent}))
-    ok(client.post(f'/ideas/{last}/rank', json={'before': plan}))
-    assert [row['number'] for row in board()] == [pinned, urgent_idea, second_raised, first_raised, last, first_inside, second_inside]
+    ok(client.post(f'/issues/{first_inside}/rank', json={'after': second_inside}))
+    assert [row['number'] for row in board()] == [pinned, second_raised, first_raised, urgent_idea, second_inside, first_inside, last]
 
 
 def test_an_issue_filed_and_claimed_after_readiness_was_measured_lists_under_its_holder_alone(client, txn_api_logged_in, monkeypatch):
@@ -355,15 +374,16 @@ def pin(client, noun: str, ref: int, **body) -> dict:
     return ok(client.post(f'/{noun}/{ref}/pin', json=body))
 
 
-def test_a_pin_leads_every_priority_and_an_initiative_brings_its_issues(client):
-    issue(client, 'Patch the outage', priority=1)
-    free = issue(client, 'Water the plants', priority=4)
-    idea = ok(client.post('/ideas', json={'title': 'Try a layout', 'priority': 4}), status.HTTP_201_CREATED)['idea']['number']
-    importer = initiative(client, 'Ship the importer', priority=4)
+def test_a_pin_leads_every_score_and_an_initiative_brings_its_issues(client, session):
+    outage = issue(client, 'Patch the outage')
+    free = issue(client, 'Water the plants')
+    idea = ok(client.post('/ideas', json={'title': 'Try a layout'}), status.HTTP_201_CREATED)['idea']['number']
+    importer = initiative(client, 'Ship the importer')
     check_step(client, importer, 'preflight')
     issue(client, 'Import stage 1', initiative=importer)
-    by_priority = ['Patch the outage', 'Water the plants', 'Try a layout', 'Import stage 1']
-    assert [title for title, _, _ in rows(client)] == by_priority
+    place_scores(session, {outage: 4.0, free: 1.0, idea: 0.5})
+    by_score = ['Patch the outage', 'Water the plants', 'Try a layout', 'Import stage 1']
+    assert [title for title, _ in rows(client)] == by_score
 
     assert pin(client, 'issues', free, session='s1', host='box')['issue']['pinned_session'] == 's1'
     pin(client, 'ideas', idea)
@@ -379,7 +399,7 @@ def test_a_pin_leads_every_priority_and_an_initiative_brings_its_issues(client):
 
     for noun, ref in (('issues', free), ('ideas', idea), ('initiatives', importer)):
         ok(client.delete(f'/{noun}/{ref}/pin'))
-    assert [title for title, _, _ in rows(client)] == by_priority
+    assert [title for title, _ in rows(client)] == by_score
 
 
 def test_a_blocker_of_a_pinned_issue_sorts_just_ahead_of_it(client):
@@ -414,13 +434,12 @@ def test_a_pin_ends_with_the_record_and_each_ending_says_so(client):
     assert [effect['code'] for effect in promoted['side_effects']] == ['pin_cleared']
 
 
-def test_a_move_across_the_pin_and_a_pin_on_what_the_queue_cannot_hold_are_refused(client):
-    pinned = issue(client, 'Water the plants', priority=2)
-    plain = issue(client, 'Patch the outage', priority=2)
+def test_a_slot_never_moves_by_hand_and_a_pin_on_what_the_queue_cannot_hold_is_refused(client):
+    pinned = issue(client, 'Water the plants')
+    plain = issue(client, 'Patch the outage')
     pin(client, 'issues', pinned)
     moved = client.post(f'/issues/{plain}/rank', json={'before': pinned})
     assert moved.status_code == status.HTTP_409_CONFLICT, show_status_and_response(moved)
-    assert f'#{pinned} is pinned' in moved.json()['message']
 
     ok(client.patch(f'/issues/{plain}', json={'status': 'completed'}))
     someday = initiative(client, 'Measure everything', status='someday')
@@ -442,6 +461,6 @@ def test_an_initiative_skips_each_step_it_does_not_plan_and_once_none_is_left_li
     hold(client, finished, 'coordinator')
     ok(client.patch(f'/issues/{last}', json={'status': 'completed'}))
 
-    assert rows(client) == [('Ship the importer', 'design', 1), ('Ship the exporter', 'preflight', 2), ('Write the exporter', 'build', 2)]
+    assert rows(client) == [('Ship the importer', 'design'), ('Ship the exporter', 'preflight'), ('Write the exporter', 'build')]
     claimed = ok(client.get(QUEUE))['claimed']
     assert [(row['title'], row['step'], row['holder']) for row in claimed] == [('Ship the syncer', 'build', 'coordinator')]

@@ -49,7 +49,6 @@ from slate.services.initiatives import require_reason_when_dropped
 from slate.services.initiatives import validate_status
 from slate.services.initiatives import work_order
 from slate.services.likely_duplicates import warn_likely_duplicates
-from slate.services.queue_moves import move_in_queue
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
@@ -73,7 +72,7 @@ from slate.tracing.named_work import name_record
 logger = structlog.get_logger()
 router = APIRouter()
 
-InitiativeSort = Literal['priority', 'open', 'newest']
+InitiativeSort = Literal['score', 'open', 'newest']
 
 InitiativeStatusQuery = Annotated[
     str,
@@ -104,19 +103,19 @@ def read_many(
     initiative_status: InitiativeStatusQuery = 'active',
     sort: Annotated[
         InitiativeSort,
-        Query(description='priority: the order the queue takes them in. open: most unclosed issues first. newest: latest started first.'),
-    ] = 'priority',
+        Query(description='score: the order the queue takes them in. open: most unclosed issues first. newest: latest started first.'),
+    ] = 'score',
     limit: RowLimit = None,
 ):
     """Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
 
-    Finished ones come latest first whatever the sort. Priority 0 is no priority
-    and sorts after every level, as it does on issues.
+    Finished ones come latest first whatever the sort. An unscored initiative
+    sorts after every scored one, as it does in the queue.
     """
     counts = issue_count_columns()
     open_count = counts[1]
     orders: dict[str, tuple[ColumnElement[Any], ...]] = {
-        'priority': work_order(),
+        'score': work_order(),
         'open': (open_count.desc(), *work_order()),
         'newest': (models.Initiative.created_ts.desc(),),
     }
@@ -143,18 +142,9 @@ def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: Cur
     return effects.answer(schemas.InitiativeWritten, initiative=counted(session, db_obj))
 
 
-@router.post('/{id:path}/rank', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def rank(initiative: InitiativeFromPath, move: schemas.RecordRankMove, session: DbSession, zone: RequestZone, effects: Effects):
-    """Place this initiative, with its issues, directly before or after another record of its priority in the queue."""
-    move_in_queue(session, zone, initiative.record, move)
-    session.commit()
-    session.refresh(initiative)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
-
-
 @router.post('/{id:path}/pin', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
 def pin(initiative: InitiativeFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Hold this initiative and its issues ahead of every priority, a person's choice alone, until unpinned, finished or shelved."""
+    """Hold this initiative and its issues ahead of every score, a person's choice alone, until unpinned, finished or shelved."""
     if initiative.status != 'active':
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -168,7 +158,7 @@ def pin(initiative: InitiativeFromPath, request: schemas.RecordPin, session: DbS
 
 @router.delete('/{id:path}/pin', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
 def unpin(initiative: InitiativeFromPath, session: DbSession, effects: Effects):
-    """Return this initiative to the place its priority and rank give it."""
+    """Return this initiative to the place its placed score gives it."""
     unpin_record(initiative.record, effects)
     session.commit()
     session.refresh(initiative)
@@ -209,7 +199,7 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
 
 @router.get('/board', response_model=schemas.InitiativeBoard, status_code=status.HTTP_200_OK)
 def read_board(session: DbSession, zone: RequestZone, initiative_status: InitiativeStatusQuery = 'active'):
-    """Every initiative's counts, closes and slim issue rows, with their rollups overall and per priority, cheap enough to poll."""
+    """Every initiative's counts, closes and slim issue rows, with their rollups overall and per band, cheap enough to poll."""
     return initiative_board(session, initiative_status, zone)
 
 

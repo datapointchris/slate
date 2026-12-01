@@ -209,7 +209,9 @@ func newIssuesCreateCommand() *cobra.Command {
 		Short: "File an issue",
 		Long: "--title is required. --type is one of\n" +
 			strings.Join(api.IssueTypes, ", ") + " (default task).\n" +
-			"--priority is one of " + priorityChoices() + " (default none).\n" +
+			"--priority is one of " + priorityChoices() + " (default none). It is kept on\n" +
+			"the issue and orders nothing: the placed score orders the work, and a pin\n" +
+			"puts it first.\n" +
 			"--status is " + strings.Join(createStatuses, " or ") + " (default open). --repo takes a registry name, and\n" +
 			"--initiative a number, name or id.\n" +
 			"\n" +
@@ -241,7 +243,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			"--autofix are never asked for. A new issue that depends on its own parent is\n" +
 			"refused, since neither could ever start.",
 		Example: "  slate issues create\n" +
-			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp --priority high\n" +
+			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp\n" +
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
@@ -345,7 +347,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.String("title", "", "Issue title (asked for when omitted)")
 	f.String("type", "", "One of: "+strings.Join(api.IssueTypes, ", ")+" (default task)")
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.String("priority", "", "One of: "+priorityChoices()+" (default none)")
+	f.String("priority", "", priorityHelp()+" (default none)")
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.String("repo", "", "Repo this is work on, by registry name (omit for work on no repo)")
 	f.String("initiative", "", "Initiative this ships toward, by number, name or id")
@@ -439,8 +441,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"A service's grant asks for slate.records.recheck where the description is\n" +
 			"the only change, for slate.records.plan for any other field, and for\n" +
 			"slate.records.judge for a benefit.",
-		Example: "  slate issues edit 412 --priority urgent\n" +
-			"  slate issues edit 412 --autofix=false\n" +
+		Example: "  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
@@ -488,7 +489,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.repo, "repo", "", "Repo by registry name (empty takes it off every repo)")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.StringVar(&v.priority, "priority", "", "One of: "+priorityChoices())
+	f.StringVar(&v.priority, "priority", "", priorityHelp())
 	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.StringVar(&v.initiative, "initiative", "", "Initiative by number, name or id (empty removes it)")
 	f.StringVar(&v.parent, "parent", "", "Parent issue (empty removes it)")
@@ -822,32 +823,25 @@ func newIssuesReopenCommand() *cobra.Command {
 
 // --- Order and dependencies ---
 
+// newIssuesReorderCommand moves an issue beside another of its initiative's
+// issues in the queue `slate next` reads.
 func newIssuesReorderCommand() *cobra.Command {
-	return newReorderCommand("issue",
-		"An issue inside an initiative moves only among that initiative's issues.",
-		"  slate issues reorder 412 --before 398\n  slate issues reorder 412 --after 420")
-}
-
-// newReorderCommand moves a record of one kind beside a record of any kind in
-// the queue `slate next` reads. Every kind's move is refused for the same
-// reasons, so each kind's command shares this one.
-func newReorderCommand(kind, rule, example string) *cobra.Command {
 	var (
 		before string
 		after  string
 		asJSON bool
 	)
 	cmd := &cobra.Command{
-		Use:   "reorder <" + kind + "> --before <record> | --after <record>",
-		Short: "Move an " + kind + " directly before or after another record in the queue",
-		Long: "The queue sorts by priority first, so the record named by --before or\n" +
-			"--after must sort at the same priority, and one of another is refused. `edit\n" +
-			"--priority` moves a record across priorities. A record moves among the\n" +
-			"records of its priority: ideas, initiatives with their issues, and issues in\n" +
-			"no initiative. Named beside an issue inside an initiative, it goes beside\n" +
-			"that whole initiative. A pinned record moves only among pinned ones, and\n" +
-			"`pin` and `unpin` cross that line.\n" + rule,
-		Example:     example,
+		Use:   "reorder <issue> --before <issue> | --after <issue>",
+		Short: "Move an issue directly before or after another of its initiative's issues",
+		Long: "An initiative's issues run together in its slot, in the order their ranks\n" +
+			"set, and this moves one among them. Every other slot is an idea, an\n" +
+			"initiative, or an issue in no initiative, and its placed score sets its place,\n" +
+			"so a move of one is refused: judging its benefit again moves it at the next\n" +
+			"upkeep pass, and `pin` holds it ahead of every score. An issue sorting just\n" +
+			"ahead of the work waiting on it moves with that work. A pinned issue moves only\n" +
+			"among pinned ones.",
+		Example:     "  slate issues reorder 412 --before 398\n  slate issues reorder 412 --after 420",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsPlan),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -858,7 +852,7 @@ func newReorderCommand(kind, rule, example string) *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, effects, moved, err := queuePlaceWrites[kind].rank(cmd.Context(), client, args[0], api.RankMove{Before: before, After: after})
+			written, effects, moved, err := queuePlaceWrites["issue"].rank(cmd.Context(), client, args[0], api.RankMove{Before: before, After: after})
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -869,8 +863,8 @@ func newReorderCommand(kind, rule, example string) *cobra.Command {
 			return reportWrite(cmd, asJSON, written, effects, fmt.Sprintf("Moved %s %s", moved, where))
 		},
 	}
-	cmd.Flags().StringVar(&before, "before", "", "Record to place it directly ahead of, of any kind")
-	cmd.Flags().StringVar(&after, "after", "", "Record to place it directly behind, of any kind")
+	cmd.Flags().StringVar(&before, "before", "", "Issue to place it directly ahead of, in the same initiative")
+	cmd.Flags().StringVar(&after, "after", "", "Issue to place it directly behind, in the same initiative")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }

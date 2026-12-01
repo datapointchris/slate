@@ -5,14 +5,16 @@ API serves it under `/api/v1/ideas`.
 
 ## An idea is never work, so it has no status
 
-An idea records what the work would be, how urgent it is, and what it rests
-on. Promoting it turns it into the initiative or issue that is the work, under
+An idea records what the work would be, what having it is worth, and what it
+rests on. Promoting it turns it into the initiative or issue that is the work, under
 the same number.
 
-An idea carries its own priority on the scale every record shares. A
-high-priority idea is one worth deciding on soon. Nothing about being an idea
-caps how urgent it can be. `slate next` lists every idea at step `discuss`, at
-its priority, and `slate ideas reorder` places it.
+An idea is scored like every other slot, from its judged benefit over its
+estimated cost, as [weights.md](weights.md) gives. A high-scoring idea is one
+worth deciding on soon. Nothing about being an idea caps its score. `slate next`
+lists every idea at step `discuss`, where its placed score puts it. Its benefit
+judged again moves it at the next upkeep pass, and a pin holds it ahead of
+every score. No rank write moves an idea, because every idea is a slot.
 
 This is product discovery, as Jira Product Discovery runs it: an idea collects
 its insights, and once committed it links the delivery work, whose progress
@@ -90,7 +92,7 @@ release after the API stopped mapping it.
 
 ## `GET /ideas` lists the open ideas, and `state` adds every number that ended, saying what it became
 
-`GET /ideas` lists the ideas in `state`, most urgent first, then by number.
+`GET /ideas` lists the ideas in `state`, the highest placed score first and the unscored last, then by number.
 `open`, the default, is the ideas still open. `ended` is every number that was
 an idea and was promoted or folded. `all` is both, each number once. A released
 reader that knows no `state` asks for nothing, so it gets the open ideas it

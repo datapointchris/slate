@@ -15,9 +15,9 @@ An issue is ready when all of these hold:
   taken on, with no unclosed issue outside one depending on it at any depth
 
 A `merge` edge leaves the dependent ready and holds only its merge, which
-`merge_held_by` lists while the other issue is unclosed. It still lends
-priority and unshelves, as a `start` edge does, because the dependent finishes
-only once the other issue closes.
+`merge_held_by` lists while the other issue is unclosed. It still raises what
+it waits on and unshelves, as a `start` edge does, because the dependent
+finishes only once the other issue closes.
 
 An issue is autofixable when none of it, its initiative and its unclosed parent
 says `autofix` is false, and the parent is read the same way up the tree. That
@@ -25,24 +25,26 @@ is a person's veto on an unattended fix, and says nothing about whether anyone
 may take the issue now, which `ready` answers.
 
 The queue is ordered in slots. A slot is an active initiative with the issues
-it holds, or a record standing alone: an idea, an initiative with no issues, or
-an issue outside any initiative. Slots sort by pin, then urgency, then their
-record's rank. Inside an initiative its issues sort by rank. An issue whose own
-priority is more urgent than its initiative's stands alone at its own, unless
-the initiative is pinned, which brings all its issues with it. A pinned issue
-stands alone at its own pin.
+it holds, or a record standing alone: an idea, an initiative with no issues, an
+issue outside any active initiative, or a pinned issue. Slots sort by pin, then
+by `placed_score`, highest first. Every unscored slot sorts after the scored
+ones, oldest first. An upkeep finish is the one writer of `placed_score`, so a
+slot moves only when an upkeep pass places it again. Inside an initiative its
+issues sort by rank. A pinned initiative brings all its issues with it.
 
 An issue something waits on, a dependent or its parent, sorts just ahead of the
 earliest of them when that is earlier than its own place, at any depth. That
-is priority inheritance from scheduling: without it a blocker ranked near the
+is priority inheritance from scheduling: without it a blocker placed near the
 bottom keeps waiting while the work it gates sits at the top of the queue,
-hidden because it is blocked. So an issue's effective priority is the urgency
-of the place it sorts at: the most urgent of its own, its active initiative's,
-and that of everything waiting on it. Nothing in that set lowers it.
+hidden because it is blocked.
 
 `placed_by` names what set each unclosed issue's place, one hop back: the
 waiter or parent that raised it, else its initiative's slot, else its own pin,
-else its own priority and rank.
+else its own placed score.
+
+Each unclosed issue's effective priority is still derived, for the readers of
+the priority field, and orders nothing. It is the most urgent of its own, its
+active initiative's, and that of everything waiting on it.
 """
 
 from __future__ import annotations
@@ -76,9 +78,13 @@ NO_PRIORITY_URGENCY = 5
 # A slot's own record sorts ahead of whatever the slot holds.
 AHEAD_OF_ITS_ISSUES = float('-inf')
 
-# A pinned slot sorts ahead of every unpinned one, whatever its priority.
+# A pinned slot sorts ahead of every unpinned one, whatever its score.
 PINNED = 0
 UNPINNED = 1
+
+# A scored slot sorts ahead of every unscored one, whatever its score.
+SCORED = 0
+UNSCORED = 1
 
 
 def urgency(priority: int) -> int:
@@ -96,13 +102,15 @@ def pin_term(pinned_ts: dt.datetime | None) -> int:
 class QueueKey(NamedTuple):
     """Where a record sorts. The slot comes first, then the place inside it.
 
-    `ahead` counts how many steps before `inner` a waited-on issue sorts, and
-    `tie_rank` and `tie_number` order the issues sorting at the same step.
+    `slot_score` is the slot's placed score negated, so the highest sorts first, and 0 while
+    `unscored`. `slot_number` breaks a tie, so an unscored slot sorts oldest first. `ahead` counts
+    how many steps before `inner` a waited-on issue sorts, and `tie_rank` and `tie_number` order the
+    issues sorting at the same step.
     """
 
     pin: int
-    urgency: int
-    slot_rank: float
+    unscored: int
+    slot_score: float
     slot_number: int
     inner_rank: float
     inner_number: int
@@ -115,14 +123,25 @@ class QueueKey(NamedTuple):
         """The key up to the tie, which every issue sorting at one step ahead of a waiter shares."""
         return self[:7]
 
+    @property
+    def score(self) -> float | None:
+        """The placed score of the key's slot, or None for an unscored slot."""
+        return None if self.unscored == UNSCORED else -self.slot_score
 
-def slot_key(urgency_value: int, rank: float, number: int, pin: int = UNPINNED) -> QueueKey:
+
+def slot_key(placed_score: float | None, number: int, pin: int = UNPINNED) -> QueueKey:
     """The key of a record standing as its own slot: an idea, an initiative, or an issue outside one."""
-    return QueueKey(pin, urgency_value, rank, number, AHEAD_OF_ITS_ISSUES, 0, 0, 0.0, 0)
+    unscored, slot_score = (UNSCORED, 0.0) if placed_score is None else (SCORED, -placed_score)
+    return QueueKey(pin, unscored, slot_score, number, AHEAD_OF_ITS_ISSUES, 0, 0, 0.0, 0)
+
+
+def inside_key(slot: QueueKey, rank: float, number: int) -> QueueKey:
+    """The key of an issue at `rank` inside the slot `slot` keys."""
+    return slot._replace(inner_rank=rank, inner_number=number)
 
 
 def slot_placed_by(key: QueueKey) -> PlacedBy:
-    """What placed a record standing as its own slot at `key`: its own pin, else its own priority and rank."""
+    """What placed a record standing as its own slot at `key`: its own pin, else its own placed score."""
     return 'pin' if key.pin == PINNED else 'own'
 
 
@@ -132,9 +151,8 @@ def just_ahead_of(waiter: QueueKey, rank: float, number: int) -> QueueKey:
 
 class ActiveInitiative(NamedTuple):
     number: int
-    pin: int
     urgency: int
-    rank: float
+    key: QueueKey
 
 
 class Blocking(NamedTuple):
@@ -173,19 +191,20 @@ class IssueReadiness:
     slot_key_by_number: dict[int, QueueKey]
 
     def sort_key(self, issue: models.Issue) -> QueueKey:
-        return self.issue_sort_key(issue.id, issue.priority, issue.rank, issue.number)
+        """A closed issue, or one this pass never read, stands alone at its own placed score."""
+        return self.queue_key.get(issue.id) or slot_key(issue.placed_score, issue.number)
 
-    def issue_sort_key(self, issue_id: UUID, priority: int, rank: float, number: int) -> QueueKey:
-        """A closed issue stands alone at its own priority, which the queue never reads."""
-        return self.queue_key.get(issue_id) or slot_key(urgency(priority), rank, number)
+    def issue_sort_key(self, issue_id: UUID, placed_score: float | None, number: int) -> QueueKey:
+        """A closed issue stands alone at its own placed score, which the queue never reads."""
+        return self.queue_key.get(issue_id) or slot_key(placed_score, number)
 
     def issue_placed_by(self, issue: models.Issue) -> PlacedBy:
-        """An issue this pass never read, such as one filed and claimed since, stands alone as `issue_sort_key` places it."""
+        """An issue this pass never read, such as one filed and claimed since, stands alone as `sort_key` places it."""
         return self.placed_by.get(issue.id, 'own')
 
-    def record_sort_key(self, number: int, priority: int, rank: float) -> QueueKey:
-        """An idea or an initiative the queue holds no slot for, such as a held someday one, stands alone at its own priority."""
-        return self.slot_key_by_number.get(number) or slot_key(urgency(priority), rank, number)
+    def record_sort_key(self, number: int, placed_score: float | None) -> QueueKey:
+        """An idea or an initiative the queue holds no slot for, such as a held someday one, stands alone at its own placed score."""
+        return self.slot_key_by_number.get(number) or slot_key(placed_score, number)
 
 
 def issue_waiters(
@@ -207,6 +226,14 @@ def issue_waiters(
     return dict(waiters)
 
 
+def holding_slot(number: int, active_initiative: int | None, pinned: bool) -> int:
+    """The slot that holds an issue: its active initiative's, unless the issue is pinned, else its own.
+
+    `measure_readiness` sorts the issue in this slot, and `record_scores` gives it this slot's score.
+    """
+    return active_initiative if active_initiative is not None and not pinned else number
+
+
 def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> IssueReadiness:
     """Read every issue's light columns once and derive the readiness of all of them.
 
@@ -224,27 +251,31 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         models.Issue.autofix,
         models.Record.rank,
         models.Record.pinned_ts,
+        models.Record.placed_score,
     )
     query = select(*columns).join(models.Record, models.Record.number == models.Issue.number)
     rows = {row.id: row for row in session.execute(query).all()}
     active_initiatives = {
-        row.id: ActiveInitiative(row.number, pin_term(row.pinned_ts), urgency(row.priority), row.rank)
+        row.id: ActiveInitiative(row.number, urgency(row.priority), slot_key(row.placed_score, row.number, pin_term(row.pinned_ts)))
         for row in session.execute(
-            select(models.Initiative.id, models.Initiative.number, models.Initiative.priority, models.Record.rank, models.Record.pinned_ts)
+            select(
+                models.Initiative.id,
+                models.Initiative.number,
+                models.Initiative.priority,
+                models.Record.pinned_ts,
+                models.Record.placed_score,
+            )
             .join(models.Record, models.Record.number == models.Initiative.number)
             .where(models.Initiative.status == 'active')
         ).all()
     }
-    slot_key_by_number = {
-        initiative.number: slot_key(initiative.urgency, initiative.rank, initiative.number, initiative.pin)
-        for initiative in active_initiatives.values()
-    }
-    for number, priority, rank, pinned_ts in session.execute(
-        select(models.Idea.number, models.Idea.priority, models.Record.rank, models.Record.pinned_ts)
+    slot_key_by_number = {initiative.number: initiative.key for initiative in active_initiatives.values()}
+    for number, pinned_ts, placed_score in session.execute(
+        select(models.Idea.number, models.Record.pinned_ts, models.Record.placed_score)
         .join(models.Record, models.Record.number == models.Idea.number)
         .where(is_open(Kind.IDEA))
     ).all():
-        slot_key_by_number[number] = slot_key(urgency(priority), rank, number, pin_term(pinned_ts))
+        slot_key_by_number[number] = slot_key(placed_score, number, pin_term(pinned_ts))
     someday_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.status == 'someday')).all())
     no_autofix_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.autofix.is_(False))).all())
     edges = session.execute(
@@ -287,15 +318,11 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     for issue_id in unclosed:
         row = rows[issue_id]
         initiative = active_initiatives.get(row.initiative_id)
-        stays_inside = initiative is not None and (initiative.pin == PINNED or urgency(row.priority) >= initiative.urgency)
-        if initiative is not None and stays_inside and row.pinned_ts is None:
-            home_key[issue_id] = QueueKey(
-                initiative.pin, initiative.urgency, initiative.rank, initiative.number, row.rank, row.number, 0, 0.0, 0
-            )
-            slot_of[issue_id] = initiative.number
+        slot_of[issue_id] = holding_slot(row.number, initiative.number if initiative is not None else None, row.pinned_ts is not None)
+        if initiative is not None and slot_of[issue_id] == initiative.number:
+            home_key[issue_id] = inside_key(initiative.key, row.rank, row.number)
         else:
-            home_key[issue_id] = slot_key(urgency(row.priority), row.rank, row.number, pin_term(row.pinned_ts))
-            slot_of[issue_id] = row.number
+            home_key[issue_id] = slot_key(row.placed_score, row.number, pin_term(row.pinned_ts))
 
     queue_key: dict[UUID, QueueKey] = {}
     raised_by: dict[UUID, int] = {}
@@ -333,8 +360,21 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         for issue_id in unclosed
     }
 
+    inherited: dict[UUID, int] = {}
+
+    def inherit(issue_id: UUID) -> int:
+        if issue_id in inherited:
+            return inherited[issue_id]
+        # Seeded before the walk, so a loop written around the write check ends.
+        inherited[issue_id] = NO_PRIORITY_URGENCY
+        row = rows[issue_id]
+        initiative = active_initiatives.get(row.initiative_id)
+        found = min(urgency(row.priority), NO_PRIORITY_URGENCY if initiative is None else initiative.urgency)
+        inherited[issue_id] = min([found, *(inherit(waiter_id) for waiter_id in waiting_on.get(issue_id, []))])
+        return inherited[issue_id]
+
     effective_priority = {
-        issue_id: priority_of(queue_key[issue_id].urgency) if issue_id in unclosed else row.priority for issue_id, row in rows.items()
+        issue_id: priority_of(inherit(issue_id)) if issue_id in unclosed else row.priority for issue_id, row in rows.items()
     }
 
     deferred = {

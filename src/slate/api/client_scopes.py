@@ -135,7 +135,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     RECORDS_RECHECK: frozenset({ISSUE_UPDATE, ('POST', f'{API_PREFIX}/records/{{number}}/checks')}),
     # Filing an issue, setting the issue fields `SCOPED_PLAN_FIELDS` in `endpoints/issues.py` names,
     # adding and removing what an issue or an initiative waits on, creating and updating an
-    # initiative, and moving an issue, initiative or idea in the queue, for a job ordering and
+    # initiative, and moving an issue among its initiative's issues, for a job ordering and
     # specifying the work. A filing reads the vocabulary first, and an initiative placed in a pursuit
     # by name reads the pursuit for its number. The handlers narrow any other issue update to those
     # fields, and a filing to incoming under no parent. An issue's description stays out, because a
@@ -152,14 +152,12 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('DELETE', f'{API_PREFIX}/issues/{{id}}/dependencies/{{dep_id}}'),
             ('POST', f'{API_PREFIX}/initiatives'),
             ('PATCH', f'{API_PREFIX}/initiatives/{{id:path}}'),
-            ('POST', f'{API_PREFIX}/initiatives/{{id:path}}/rank'),
             ('POST', f'{API_PREFIX}/records/{{ref:path}}/dependencies'),
             ('DELETE', f'{API_PREFIX}/records/{{ref:path}}/dependencies/{{dep_id}}'),
-            ('POST', f'{API_PREFIX}/ideas/{{id}}/rank'),
         }
     ),
     # Filing an idea with its refs, for a job keeping a capture as an idea. It reaches no edit,
-    # promote, fold, rank or delete, so what becomes of the idea stays a person's call.
+    # promote, fold or delete, so what becomes of the idea stays a person's call.
     'slate.ideas.write': frozenset({('POST', f'{API_PREFIX}/ideas')}),
     # Linking refs to an existing issue, initiative or idea, for a job recording what a record came
     # from, such as the inbox row that triage tracked behind it. The handlers refuse a scoped client

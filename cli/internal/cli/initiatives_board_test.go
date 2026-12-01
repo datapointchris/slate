@@ -15,7 +15,7 @@ func TestABoardReaderGetsEachInitiativesBarAsSlateTuiSplitsIt(t *testing.T) {
 			t.Errorf("asked %s, want the initiatives board", r.URL)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"read_ts": "2026-11-08T02:00:00Z", "zone": "UTC", "days": [], "tiers": [],
+		_, _ = w.Write([]byte(`{"read_ts": "2026-11-08T02:00:00Z", "zone": "UTC", "days": [], "bands": [], "tiers": [],
 		  "totals": {"issue_count": 0, "open_count": 0, "states": {}, "closes": {"by_day": []}, "initiative_count": 0},
 		  "initiatives": [
 		    {"number": 9, "name": "Second", "issue_count": 12, "open_count": 9,

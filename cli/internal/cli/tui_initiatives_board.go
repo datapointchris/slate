@@ -28,9 +28,9 @@ const (
 
 // The counts the scopes open at, and how far + and - move each.
 const (
-	defaultBoardPerTier = 5
+	defaultBoardPerBand = 5
 	defaultBoardFirst   = 20
-	boardPerTierStep    = 1
+	boardPerBandStep    = 1
 	boardFirstStep      = 5
 )
 
@@ -38,16 +38,16 @@ const (
 type boardScopeKind int
 
 const (
-	scopePerTier boardScopeKind = iota
+	scopePerBand boardScopeKind = iota
 	scopeFirstInList
 	scopeEveryInitiative
 )
 
 // boardScope is the kind showing and each counted kind's own count. Scopes cut in the
-// client because the API's totals and tiers need every initiative whatever shows.
+// client because the API's totals and bands need every initiative whatever shows.
 type boardScope struct {
 	kind    boardScopeKind
-	perTier int
+	perBand int
 	first   int
 }
 
@@ -58,7 +58,7 @@ func (s boardScope) label() string {
 	case scopeEveryInitiative:
 		return "all"
 	}
-	return "first " + strconv.Itoa(s.perTier) + " of each tier"
+	return "first " + strconv.Itoa(s.perBand) + " of each band"
 }
 
 // moved is the scope with its count moved by steps, which stops at one step.
@@ -66,8 +66,8 @@ func (s boardScope) moved(steps int) boardScope {
 	switch s.kind {
 	case scopeFirstInList:
 		s.first = max(s.first+steps*boardFirstStep, boardFirstStep)
-	case scopePerTier:
-		s.perTier = max(s.perTier+steps*boardPerTierStep, boardPerTierStep)
+	case scopePerBand:
+		s.perBand = max(s.perBand+steps*boardPerBandStep, boardPerBandStep)
 	}
 	return s
 }
@@ -80,7 +80,7 @@ type boardSort struct {
 }
 
 var boardSorts = []boardSort{
-	{label: "priority"},
+	{label: "score"},
 	{label: "latest close", compare: func(a, b *api.BoardInitiative) int {
 		return latestFirst(a.Closes.LastClosedTS, b.Closes.LastClosedTS)
 	}},
@@ -134,17 +134,17 @@ type cursorRowReads struct {
 	worklogs map[int][]api.Worklog
 }
 
-// The groupings v cycles, in the order it cycles them. The board opens on tier
+// The groupings v cycles, in the order it cycles them. The board opens on band
 // unless it is told another.
 const (
-	groupingTier       = "tier"
+	groupingBand       = "band"
 	groupingRepo       = "repo"
 	groupingPursuit    = "pursuit"
 	groupingTag        = "tag"
 	groupingInitiative = "initiative"
 )
 
-var initiativeGroupings = []string{groupingTier, groupingRepo, groupingPursuit, groupingTag, groupingInitiative}
+var initiativeGroupings = []string{groupingBand, groupingRepo, groupingPursuit, groupingTag, groupingInitiative}
 
 // initiativesBoard is the initiatives tab. Its reads run off the program's goroutine and
 // touch only their sources, the cursor and readFailure. The keys and Frame run on it.
@@ -175,11 +175,11 @@ type initiativesBoard struct {
 	readFailure error
 }
 
-// newInitiativesBoard opens at the grouping it is given, or by tier where it is empty. Its keys
+// newInitiativesBoard opens at the grouping it is given, or by band where it is empty. Its keys
 // write through writer, which the queue tab holds too.
 func newInitiativesBoard(client *api.Client, writer *rankAndPinWriter, status string, scope boardScope, grouping string) *initiativesBoard {
 	zone := issueZone()
-	b := &initiativesBoard{client: client, writer: writer, scope: scope, opensAt: cmp.Or(grouping, groupingTier), described: map[int]bool{}}
+	b := &initiativesBoard{client: client, writer: writer, scope: scope, opensAt: cmp.Or(grouping, groupingBand), described: map[int]bool{}}
 	b.reading.Store(&boardReading{status: status})
 	b.markdown = markdown.New(b.colorRecordNumbers)
 	b.initiatives = gotermboard.NewSource("initiatives", boardReadEvery, func(ctx context.Context) (api.InitiativeBoard, string, error) {
@@ -391,82 +391,83 @@ func (b *initiativesBoard) readOnce(ctx context.Context) error {
 	return nil
 }
 
-// boardTier is one tier the board draws: the pinned initiatives, or one priority's others.
-type boardTier struct {
+// boardBand is one band the board draws: the pinned initiatives, or the others whose effective
+// score is in one band.
+type boardBand struct {
 	api.BoardRollup
 	pinned      bool
-	priority    int
+	band        string
 	pinnedApart bool
 }
 
-// boardTiers is the tiers in the order the queue takes them, the pinned first. An API
-// older than the pinned rollup leaves each pinned initiative in its priority's tier.
-func boardTiers(read api.InitiativeBoard) []boardTier {
+// boardBands is the bands fastest payback first, the pinned ahead of them. An API older than
+// the pinned rollup leaves each pinned initiative in its score's band.
+func boardBands(read api.InitiativeBoard) []boardBand {
 	apart := read.Pinned != nil
-	tiers := make([]boardTier, 0, len(read.Tiers)+1)
+	bands := make([]boardBand, 0, len(read.Bands)+1)
 	if apart {
-		tiers = append(tiers, boardTier{BoardRollup: *read.Pinned, pinned: true, pinnedApart: true})
+		bands = append(bands, boardBand{BoardRollup: *read.Pinned, pinned: true, pinnedApart: true})
 	}
-	for _, tier := range read.Tiers {
-		tiers = append(tiers, boardTier{BoardRollup: tier.BoardRollup, priority: tier.Priority, pinnedApart: apart})
+	for _, band := range read.Bands {
+		bands = append(bands, boardBand{BoardRollup: band.BoardRollup, band: band.Band, pinnedApart: apart})
 	}
-	return tiers
+	return bands
 }
 
-func (t boardTier) holds(initiative api.BoardInitiative) bool {
+func (t boardBand) holds(initiative api.BoardInitiative) bool {
 	pinned := t.pinnedApart && initiative.PinnedTS != nil
-	return pinned == t.pinned && (t.pinned || initiative.Priority == t.priority)
+	return pinned == t.pinned && (t.pinned || bandCell(initiative.EffectiveBand, nil) == t.band)
 }
 
-func (t boardTier) name() string {
+func (t boardBand) name() string {
 	if t.pinned {
 		return "pinned"
 	}
-	return priorityName(t.priority)
+	return t.band
 }
 
-func (t boardTier) key() string {
+func (t boardBand) key() string {
 	if t.pinned {
-		return "tier:pinned"
+		return "band:pinned"
 	}
-	return "tier:" + strconv.Itoa(t.priority)
+	return "band:" + t.band
 }
 
-func (t boardTier) code() string {
+func (t boardBand) code() string {
 	if t.pinned {
 		return gotermboard.MarkCode
 	}
-	return tierCode(t.priority)
+	return bandCode(t.band)
 }
 
-// tierAt is the place in tiers of the one an initiative draws in.
-func tierAt(tiers []boardTier, initiative api.BoardInitiative) int {
-	return slices.IndexFunc(tiers, func(tier boardTier) bool { return tier.holds(initiative) })
+// bandAt is the place in bands of the one an initiative draws in.
+func bandAt(bands []boardBand, initiative api.BoardInitiative) int {
+	return slices.IndexFunc(bands, func(band boardBand) bool { return band.holds(initiative) })
 }
 
 // orderedAndShown is the initiatives in the order the sort leaves them, and the numbers
-// the scope shows. Grouped by tier, the sort orders each tier. Every other grouping draws
-// no tiers, so the sort orders the whole list, and each group keeps that order.
+// the scope shows. Grouped by band, the sort orders each band. Every other grouping draws
+// no bands, so the sort orders the whole list, and each group keeps that order.
 func (b *initiativesBoard) orderedAndShown(read api.InitiativeBoard, grouping string) ([]api.BoardInitiative, map[int]bool) {
 	ordered := slices.Clone(read.Initiatives)
-	tiers := boardTiers(read)
+	bands := boardBands(read)
 	if compare := boardSorts[b.sort].compare; compare != nil {
-		byTier := cmp.Or(grouping, groupingTier) == groupingTier
+		byBand := cmp.Or(grouping, groupingBand) == groupingBand
 		slices.SortStableFunc(ordered, func(x, y api.BoardInitiative) int {
-			if !byTier {
+			if !byBand {
 				return compare(&x, &y)
 			}
-			return cmp.Or(cmp.Compare(tierAt(tiers, x), tierAt(tiers, y)), compare(&x, &y))
+			return cmp.Or(cmp.Compare(bandAt(bands, x), bandAt(bands, y)), compare(&x, &y))
 		})
 	}
 	shown := make(map[int]bool, len(ordered))
 	seen := map[int]int{}
 	for at, initiative := range ordered {
 		switch b.scope.kind {
-		case scopePerTier:
-			tier := tierAt(tiers, initiative)
-			shown[initiative.Number] = seen[tier] < b.scope.perTier
-			seen[tier]++
+		case scopePerBand:
+			band := bandAt(bands, initiative)
+			shown[initiative.Number] = seen[band] < b.scope.perBand
+			seen[band]++
 		case scopeFirstInList:
 			shown[initiative.Number] = at < b.scope.first
 		case scopeEveryInitiative:
@@ -480,11 +481,11 @@ func (b *initiativesBoard) orderedAndShown(read api.InitiativeBoard, grouping st
 	return ordered, shown
 }
 
-// openingKey is the first initiative showing: in the tiers' order where the board is
-// grouped by tier, and in the sort's order otherwise.
+// openingKey is the first initiative showing: in the bands' order where the board is
+// grouped by band, and in the sort's order otherwise.
 func (b *initiativesBoard) openingKey(read api.InitiativeBoard, grouping string) string {
 	ordered, shown := b.orderedAndShown(read, grouping)
-	if cmp.Or(grouping, groupingTier) != groupingTier {
+	if cmp.Or(grouping, groupingBand) != groupingBand {
 		for _, initiative := range ordered {
 			if shown[initiative.Number] {
 				return initiativeKey(initiative.Number)
@@ -492,7 +493,7 @@ func (b *initiativesBoard) openingKey(read api.InitiativeBoard, grouping string)
 		}
 		return ""
 	}
-	for _, tier := range boardTiers(read) {
+	for _, tier := range boardBands(read) {
 		for _, initiative := range ordered {
 			if tier.holds(initiative) && shown[initiative.Number] {
 				return initiativeKey(initiative.Number)
@@ -520,7 +521,7 @@ func (b *initiativesBoard) Actions() []gotermboard.Action {
 	}
 	hasCount := func(*gotermboard.Model) bool { return b.scope.kind != scopeEveryInitiative }
 	return []gotermboard.Action{
-		{Keys: []string{"1"}, Label: "show the first of each priority tier", Footer: "1/2/3 scope", Run: scoped(scopePerTier)},
+		{Keys: []string{"1"}, Label: "show the first of each band", Footer: "1/2/3 scope", Run: scoped(scopePerBand)},
 		{Keys: []string{"2"}, Label: "show the first in list order", Run: scoped(scopeFirstInList)},
 		{Keys: []string{"3"}, Label: "show every initiative", Run: scoped(scopeEveryInitiative)},
 		{Keys: []string{"+", "="}, Label: "show more of them", Footer: "+/- count", Run: counted(1), Applies: hasCount},

@@ -20,6 +20,7 @@ from slate.schemas.record_check import LastCheck
 from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
+from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.write_effects import Written
 
 # An issue answers to its UUID or its number, and the API resolves either. `str`
@@ -132,17 +133,17 @@ class Blocker(RecordSummary):
     through_initiative: int | None = None
 
 
-class Issue(InPursuits):
+class Issue(InPursuits, ScoreStanding):
     """An issue travels with everything a list row needs, so no client fans out.
 
-    `effective_priority` is the priority the ready queue sorts by: the most
-    urgent of the issue's own, its open parent's, its active initiative's, and
-    anything it blocks. `is_ready` says whether an agent could take it
+    `effective_priority` is the most urgent of the issue's own priority, its
+    open parent's, its active initiative's, and anything it blocks. The queue
+    sorts by the score instead, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
     now, whatever its type; the queue gives a decision its own step.
     `autofix` is the issue's own setting, and `is_autofixable` is false when it,
     its initiative's or an unclosed parent's is false. `claim` is the issue's
-    unended claim, live or expired, and null when nobody holds it. `rank` is its
-    record's place among every record's. `initiative_waits_on` is each record an
+    unended claim, live or expired, and null when nobody holds it. `rank` orders
+    it among its initiative's issues. `initiative_waits_on` is each record an
     unclosed issue waits on through its initiative, open or closed, as
     `depends_on` holds every dependency. `blocked_by` is each open record holding
     it back now, whatever the cause, and is empty exactly when `is_blocked` is

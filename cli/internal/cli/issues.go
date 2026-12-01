@@ -56,12 +56,11 @@ func newIssuesCommand() *cobra.Command {
 			"none of its children is still open, and it is not shelved in a someday\n" +
 			"initiative. A merge edge holds only the merge, so it leaves the issue ready. A\n" +
 			"someday issue that work outside someday depends on is not shelved.\n" +
-			"`slate next` lists the ready issues in the order to take them: priority\n" +
-			"first, each initiative's issues together, then rank. `issues reorder` moves an\n" +
-			"issue. An issue sorts by the most urgent of its own priority, its\n" +
-			"parent's, its initiative's, and that of anything it blocks. Its own priority\n" +
-			"can raise it, never lower it. `slate dependencies` adds and draws what an\n" +
-			"issue waits on.\n" +
+			"`slate next` lists the ready issues in the order to take them: by the score\n" +
+			"an upkeep pass placed, with each initiative's issues together in its slot in\n" +
+			"rank order. `issues reorder` moves an issue among its initiative's issues. An\n" +
+			"issue that blocks other work sorts just ahead of the most valuable of it.\n" +
+			"`slate dependencies` adds and draws what an issue waits on.\n" +
 			"\n" +
 			"Working an issue starts with a claim and ends with a close. Before the first\n" +
 			"edit, `slate claims hold <issue>` takes it, or `slate claims hold --next`\n" +
@@ -129,7 +128,7 @@ type issueFilterFlags struct {
 	pursuit     string
 	initiative  string
 	parent      string
-	priority    string
+	band        string
 	closedBy    string
 	search      string
 	ref         string
@@ -149,8 +148,8 @@ func (v *issueFilterFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.pursuit, "pursuit", "", "Only issues whose initiative is in this pursuit, by number or exact name (see: slate pursuits list)")
 	f.StringVar(&v.initiative, "initiative", "", "Only issues in this initiative, by number, name or id")
 	f.StringVar(&v.parent, "parent", "", "Only the children of this issue")
-	f.StringVar(&v.priority, "priority", "", "Only issues whose own priority is this: "+priorityChoices())
-	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
+	f.StringVar(&v.band, "band", "", "Only issues whose effective score is in this band: "+strings.Join(api.Bands, ", "))
+	withFlagValues(cmd, "band", api.Bands...)
 	f.StringVar(&v.closedBy, "closed-by", "", "Only issues whose closer starts with this, such as claude-code/")
 	f.StringVar(&v.search, "search", "", "Only issues whose title or description holds every one of these words, or whose number one names")
 	f.StringVar(&v.ref, "ref", "", refFilterHelp)
@@ -169,6 +168,9 @@ func (v *issueFilterFlags) filter(cmd *cobra.Command) (api.IssueFilter, error) {
 	if err := validateIssueType(f, "type", v.issueType); err != nil {
 		return api.IssueFilter{}, err
 	}
+	if f.Changed("band") && !slices.Contains(api.Bands, v.band) {
+		return api.IssueFilter{}, goclikit.UsageError(fmt.Errorf("unknown band %q — one of: %s", v.band, strings.Join(api.Bands, ", ")))
+	}
 	repo, err := repoFlagValue(cmd, v.repo)
 	if err != nil {
 		return api.IssueFilter{}, err
@@ -182,16 +184,10 @@ func (v *issueFilterFlags) filter(cmd *cobra.Command) (api.IssueFilter, error) {
 		Pursuit:    v.pursuit,
 		Initiative: v.initiative,
 		Parent:     v.parent,
+		Band:       v.band,
 		ClosedBy:   v.closedBy,
 		Search:     v.search,
 		Ref:        v.ref,
-	}
-	if f.Changed("priority") {
-		priority, err := parsePriority(v.priority)
-		if err != nil {
-			return api.IssueFilter{}, goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-		}
-		filter.Priority = &priority
 	}
 	if f.Changed("blocked") {
 		filter.Blocked = &v.blocked
@@ -211,6 +207,20 @@ func honoredAutofixable(want *bool, issues []api.Issue) error {
 	for _, issue := range issues {
 		if issue.IsAutofixable == nil || *issue.IsAutofixable != *want {
 			return fmt.Errorf("the API ignored --autofixable: #%d came back without a matching is_autofixable, so it predates the filter", issue.Number)
+		}
+	}
+	return nil
+}
+
+// honoredBand refuses a reply an API that predates the filter answered
+// unfiltered, which would list every band under the one asked for.
+func honoredBand(want string, issues []api.Issue) error {
+	if want == "" {
+		return nil
+	}
+	for _, issue := range issues {
+		if issue.EffectiveBand != want {
+			return fmt.Errorf("the API ignored --band: #%d came back in band %q, so it predates the filter", issue.Number, issue.EffectiveBand)
 		}
 	}
 	return nil
@@ -241,6 +251,12 @@ func priorityChoices() string {
 	return strings.Join(api.IssuePriorityNames, ", ") + " (or 0-4)"
 }
 
+// priorityHelp is --priority's help on a write. The placed score orders the
+// work, so a priority moves nothing in slate next.
+func priorityHelp() string {
+	return "One of: " + priorityChoices() + "; kept on the record, and orders nothing: the placed score orders the work, and a pin puts it first"
+}
+
 func priorityName(value int) string {
 	if value < 0 || value >= len(api.IssuePriorityNames) {
 		return strconv.Itoa(value)
@@ -269,9 +285,9 @@ func newIssuesListCommand() *cobra.Command {
 			"`slate search <words>` finds a record of any kind.\n" +
 			"\n" +
 			"Open work comes first in the order `slate next` takes it, then closed work,\n" +
-			"latest first. The priority column is the one the queue sorts by, and a * marks\n" +
-			"one inherited from what the issue blocks, its parent, or its initiative.\n" +
-			"--priority filters on an issue's own.\n" +
+			"latest first. The BAND column is how soon the issue pays back its cost at its\n" +
+			"effective score now, and a * marks the score of its initiative, its parent, or\n" +
+			"the work waiting on it. --band keeps one band: " + strings.Join(api.Bands, ", ") + ".\n" +
 			"\n" +
 			"--since/--until bound when an issue closed. Pair them with --status\n" +
 			"completed to read a week's finished work.\n" +
@@ -286,7 +302,7 @@ func newIssuesListCommand() *cobra.Command {
 			"  slate issues list --type decision\n" +
 			"  slate issues list --status incoming\n" +
 			"  slate issues list --blocked\n" +
-			"  slate issues list --label needs-design --priority high\n" +
+			"  slate issues list --label needs-design --band week\n" +
 			"  slate issues list --status completed --since 2026-10-01 --json\n" +
 			"  slate issues list --status completed --since 7d\n" +
 			"  slate issues list --status completed --closed-by claude-code/\n" +
@@ -313,6 +329,9 @@ func newIssuesListCommand() *cobra.Command {
 			if err := honoredAutofixable(filter.Autofixable, issues); err != nil {
 				return err
 			}
+			if err := honoredBand(filter.Band, issues); err != nil {
+				return err
+			}
 			if err := honoredGroupings(groupingFilter{filter.Tag, filter.Pursuit, filter.Ref}, issues, issueGrouped); err != nil {
 				return err
 			}
@@ -323,7 +342,7 @@ func newIssuesListCommand() *cobra.Command {
 				return encodeJSON(cmd.OutOrStdout(), issues)
 			}
 			printIssuesTable(cmd.OutOrStdout(), issues, time.Now())
-			noteInheritedPriority(cmd, issues)
+			noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(issues, isScoreInherited))
 			return nil
 		},
 	}
@@ -393,10 +412,10 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 		return
 	}
 	p := gotermstyle.PaletteFor(out)
-	header := []string{"#", "PRIORITY", "TYPE", "STATUS", "REPO"}
+	header := []string{"#", "BAND", "TYPE", "STATUS", "REPO"}
 	rows := make([][]string, len(issues))
 	for i, issue := range issues {
-		rows[i] = []string{strconv.Itoa(issue.Number), priorityCell(issue), issue.Type, issue.Status, orDash(strValue(issue.Repo))}
+		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(issue.EffectiveBand, issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(strValue(issue.Repo))}
 	}
 	widths := make([]int, len(header))
 	for c := range header {
@@ -414,7 +433,7 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	_, _ = fmt.Fprintln(out, strings.Join(append(line, p.Bold("TITLE")), "  "))
 	plain := func(text string) string { return text }
 	for i, issue := range issues {
-		colors := []func(string) string{p.Cyan, tierColor(p, issue.EffectivePriority), plain, plain, plain}
+		colors := []func(string) string{p.Cyan, bandColor(p, issue.EffectiveBand), plain, plain, plain}
 		line = line[:0]
 		for c, cell := range rows[i] {
 			line = append(line, paint(colors[c], cell, widths[c]))
@@ -427,25 +446,8 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	}
 }
 
-// priorityCell shows the priority the queue sorts by, starred when inherited.
-func priorityCell(issue api.Issue) string {
-	name := priorityName(issue.EffectivePriority)
-	if isPriorityInherited(issue) {
-		return name + "*"
-	}
-	return name
-}
-
-func isPriorityInherited(issue api.Issue) bool {
-	return issue.EffectivePriority != issue.Priority
-}
-
-// noteInheritedPriority explains the table's * on stderr, when a row carries one.
-func noteInheritedPriority(cmd *cobra.Command, issues []api.Issue) {
-	if !slices.ContainsFunc(issues, isPriorityInherited) {
-		return
-	}
-	_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "\n* priority inherited from what the issue blocks, its parent, or its initiative")
+func isScoreInherited(issue api.Issue) bool {
+	return issue.ScoreInheritedFrom != nil
 }
 
 func orDash(s string) string {
@@ -589,11 +591,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 	if issue.DuplicateOf != nil {
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
-	priority := priorityName(issue.EffectivePriority)
-	if issue.EffectivePriority != issue.Priority {
-		priority += " (inherited; its own is " + priorityName(issue.Priority) + ")"
-	}
-	field("priority", withPin(priority, issue.PinnedTS, issue.PinnedBy))
+	field("band", withPin(scoreLine(issue.ScoreStanding), issue.PinnedTS, issue.PinnedBy))
 	field("repo", orDash(strValue(issue.Repo)))
 	if issue.Initiative != nil {
 		field("initiative", fmt.Sprintf("%d %s", issue.Initiative.Number, issue.Initiative.Name))

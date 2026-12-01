@@ -56,8 +56,8 @@ def test_holding_the_queue_takes_each_issue_once_then_none(client):
     held = [ok(client.post(f'{CLAIMS}/next', json={'holder': f'agent-{n}'})) for n in range(4)]
     assert [answer['claim']['record']['title'] if answer['claim'] else None for answer in held] == [
         'Ready bug with high priority',
-        'Ready chore with low priority',
         'Ready task without priority',
+        'Ready chore with low priority',
         None,
     ]
     assert [warning['code'] for warning in held[-1]['warnings']] == ['nothing_ready']

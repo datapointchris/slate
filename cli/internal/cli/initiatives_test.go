@@ -81,7 +81,7 @@ func TestASplitPaneKeepsTheInitiativeNameAndDropsTheRepos(t *testing.T) {
 // next, two closed, and its tokens.
 const initiativeProgressAnswer = `[{
   "initiative": {"id": "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5c", "number": 2072, "name": "Move the work to slate", "status": "active",
-    "priority": 2, "created_ts": "2026-10-01T00:00:00Z", "issue_count": 9, "open_count": 7, "completed_count": 1, "canceled_count": 1},
+    "priority": 2, "effective_band": "week", "created_ts": "2026-10-01T00:00:00Z", "issue_count": 9, "open_count": 7, "completed_count": 1, "canceled_count": 1},
   "states": {"completed": 1, "canceled": 1, "running": 1, "waiting": 1, "ready": 1, "blocked": 1, "incoming": 1, "deferred": 1,
     "shelved": 0, "open_children": 1},
   "running": [{"number": 2096, "title": "Drop the old order columns", "status": "open",
@@ -93,7 +93,7 @@ const initiativeProgressAnswer = `[{
   "blocked": [{"number": 2078, "title": "Run slate on k3s", "status": "open",
     "depends_on": [{"number": 2096, "status": "open"}, {"number": 2081, "status": "completed"}],
     "blocked_by": [{"number": 2096, "kind": "issue", "status": "open"}]}],
-  "next": [{"kind": "issue", "number": 1789, "title": "Show initiative progress", "step": "build", "priority": 2,
+  "next": [{"kind": "issue", "number": 1789, "title": "Show initiative progress", "step": "build", "priority": 2, "band": "month",
     "record": {"number": 1789, "title": "Show initiative progress", "status": "open", "priority": 2, "effective_priority": 2}}],
   "closed": [{"number": 1310, "title": "List every kind in next", "status": "completed", "closed_ts": "2026-11-01T12:00:00Z"},
     {"number": 2001, "title": "Keep a second order", "status": "canceled", "closed_ts": "2026-10-30T12:00:00Z"}],
@@ -126,12 +126,12 @@ func TestInitiativesProgressPrintsEveryPartAndItsJSONCarriesThem(t *testing.T) {
 		t.Fatalf("slate initiatives progress 2072: %v", err)
 	}
 	for _, want := range []string{
-		"#2072  high  Move the work to slate",
+		"#2072  week  Move the work to slate",
 		strings.Repeat("▰", 4) + strings.Repeat("▱", 26) + "  1/8 done",
 		"1 done · 1 running · 1 waiting · 1 blocked · 1 ready · 1 incoming · 1 deferred · 1 with open children · 1 canceled · 9 issues",
 		"Running · 1", "#2096  Drop the old order columns", "claimed by claude-code/s1 until", "; blocked by #2099\n",
 		"Waiting · 1", "waiting on a review since",
-		"Next · 1", "#1789  build  high  Show initiative progress",
+		"Next · 1", "#1789  build  month  Show initiative progress",
 		"Blocked · 1", "#2078  Run slate on k3s", "waits on #2096\n",
 		"Closed since", "#1310  completed  2026-11-01", "#2001  canceled ",
 		"3 worklogs · 2 sessions · 12 messages · 4 commits · 1 pull request · 1 landing",

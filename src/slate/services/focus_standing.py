@@ -46,7 +46,7 @@ from slate import models
 from slate import schemas
 from slate.services.focuses import focus_in_force
 from slate.services.focuses import focus_view
-from slate.services.initiative_board import last_touched
+from slate.services.initiative_touches import last_touched
 from slate.services.record_pursuits import issue_pursuits
 from slate.services.record_pursuits import pursuits_of
 from slate.services.time_window import TimeWindow

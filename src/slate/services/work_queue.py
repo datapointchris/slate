@@ -15,7 +15,7 @@ not planned, so a step it will not run is never offered. An initiative at `build
 its own, because its issues are, and neither is one with no step left to offer unless it is held.
 One offered `design` or `preflight` is a row beside its open issues, so a step never holds work back. A someday
 initiative is set aside, so neither it nor its shelved issues are rows. The order is the slots
-`services/issue_readiness.py` derives, so an initiative's work runs together.
+`services/issue_readiness.py` derives, so an initiative's work runs together, and the order reads each slot's placed score.
 
 A live claim says someone is working the record, so a held record is listed under its holder rather
 than at its place in the queue. Held rows are whatever the record is, ready or not.
@@ -63,6 +63,7 @@ from slate.schemas.queue import QueueRowBase
 from slate.schemas.queue import Step
 from slate.schemas.ready_filter import ReadyFilter
 from slate.schemas.ready_filter import RecordGroupings
+from slate.schemas.record_scores import Band
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
@@ -93,6 +94,8 @@ from slate.services.plan_overlaps import shared_paths
 from slate.services.plan_rounds import plan_rounds
 from slate.services.record_groupings import narrowed_to_groupings
 from slate.services.record_lookup import resolve_initiative
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
 from slate.services.record_work import record_work
 from slate.services.vocabulary import validate_lookup
 
@@ -130,6 +133,9 @@ def initiative_row_step(
 
 class QueueRowFields(TypedDict):
     step: Step
+    score: float | None
+    band: Band
+    score_inherited_from: int | None
     priority: int
     pinned: bool
     placed_by: PlacedBy
@@ -137,40 +143,58 @@ class QueueRowFields(TypedDict):
 
 
 class QueueSpot(NamedTuple):
-    """Where a record sits in the queue, the step taking it means, and what put it there."""
+    """Where a record sits in the queue, the step taking it means, what put it there, and the band of its score now."""
 
     key: QueueKey
     step: Step
     priority: int
     placed_by: PlacedBy
+    band: Band
+    score_inherited_from: int | None
     raised_by: int | None = None
 
     def row_fields(self) -> QueueRowFields:
         """What every queue read's row carries from its spot."""
         return QueueRowFields(
-            step=self.step, priority=self.priority, pinned=self.key.pin == PINNED, placed_by=self.placed_by, raised_by=self.raised_by
+            step=self.step,
+            score=self.key.score,
+            band=self.band,
+            score_inherited_from=self.score_inherited_from,
+            priority=self.priority,
+            pinned=self.key.pin == PINNED,
+            placed_by=self.placed_by,
+            raised_by=self.raised_by,
         )
 
 
-def issue_spot(readiness: IssueReadiness, issue: models.Issue) -> QueueSpot:
-    """An issue sits at its effective priority where readiness placed it, else alone at its own."""
+def scored_as(scores: Scores, number: int) -> tuple[Band, int | None]:
+    """The band of a record's effective score, and the record it took that score from, where not its own."""
+    scoring = scores.of(number)
+    return ('unscored', None) if scoring is None else (scoring.effective_band, scoring.inherited_from)
+
+
+def issue_spot(readiness: IssueReadiness, issue: models.Issue, scores: Scores) -> QueueSpot:
+    """An issue sits where readiness placed it, else alone at its own placed score."""
+    band, inherited_from = scored_as(scores, issue.number)
     return QueueSpot(
         key=readiness.sort_key(issue),
         step=issue_step(issue.type),
         priority=readiness.effective_priority.get(issue.id, issue.priority),
         placed_by=readiness.issue_placed_by(issue),
+        band=band,
+        score_inherited_from=inherited_from,
         raised_by=readiness.raised_by.get(issue.id),
     )
 
 
-def record_spot(readiness: IssueReadiness, number: int, priority: int, rank: float, step: Step) -> QueueSpot:
-    """An initiative or an idea sits at its own priority, in the slot readiness holds for it."""
-    key = readiness.record_sort_key(number, priority, rank)
-    return QueueSpot(key=key, step=step, priority=priority, placed_by=slot_placed_by(key))
+def record_spot(readiness: IssueReadiness, number: int, priority: int, placed_score: float | None, step: Step, scores: Scores) -> QueueSpot:
+    """An initiative or an idea sits at its own placed score, in the slot readiness holds for it."""
+    key = readiness.record_sort_key(number, placed_score)
+    return QueueSpot(key, step, priority, slot_placed_by(key), *scored_as(scores, number))
 
 
-def idea_spot(readiness: IssueReadiness, idea: models.Idea) -> QueueSpot:
-    return record_spot(readiness, idea.number, idea.priority, idea.rank, 'discuss')
+def idea_spot(readiness: IssueReadiness, idea: models.Idea, scores: Scores) -> QueueSpot:
+    return record_spot(readiness, idea.number, idea.priority, idea.placed_score, 'discuss', scores)
 
 
 @dataclass
@@ -277,6 +301,8 @@ def queued_issues(
     if filters.type is not None:
         validate_lookup(session, models.IssueType, filters.type, 'issue type')
         query = query.where(models.Issue.type == filters.type)
+    if filters.free is not None:
+        query = query.where(models.Issue.initiative_id.is_(None) if filters.free else models.Issue.initiative_id.is_not(None))
     if step == 'decide':
         query = query.where(models.Issue.type == 'decision')
     elif step == 'build':
@@ -318,13 +344,16 @@ def queue_as_measured(
     filters: schemas.QueueFilter,
     limit: int | None,
     plans_hold: bool = True,
+    scores: Scores | None = None,
 ) -> schemas.Queue:
     """The queue from readiness already measured at `now`, so a read that needs readiness for more shares its pass and its order.
 
     `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so nothing moves under it.
+    A read that scored already passes its `scores`, so the tracker is scored once.
     """
     held = live_claims_on_every_record(session, now)
     placement: QueuePlacement[Row] = QueuePlacement(held, held_plans(session, held) if plans_hold and filters.for_record is None else {})
+    scores = scores if scores is not None else score_all(session, now, zone)
 
     work = record_work(session, filters.for_record) if filters.for_record is not None else None
     reads_other_kinds = not reads_only_issues(filters)
@@ -340,8 +369,8 @@ def queue_as_measured(
             number: readiness.merge_held_by.get(issue_id, ()) for number, issue_id in readiness.unclosed_issue_by_number.items()
         }
         rounds = plan_rounds(work.unblocks, merge_held_by) if work is not None else {}
-        for issue, view in zip(issues, issue_views(session, issues, zone, readiness), strict=True):
-            spot = issue_spot(readiness, issue)
+        for issue, view in zip(issues, issue_views(session, issues, zone, readiness, scores), strict=True):
+            spot = issue_spot(readiness, issue, scores)
             issue_row = IssueRow(
                 **spot.row_fields(),
                 number=issue.number,
@@ -353,11 +382,11 @@ def queue_as_measured(
             placement.place(spot, issue_row)
 
     if reads_other_kinds and filters.step not in ('discuss', 'decide') and (work is None or work.kind == Kind.INITIATIVE):
-        for initiative_view in open_initiatives(session, initiative, filters):
+        for initiative_view in open_initiatives(session, initiative, filters, scores):
             step = initiative_row_step(initiative_view.number, initiative_view, initiative_view.open_count, readiness, held)
             if step is None or not wanted(filters, step):
                 continue
-            spot = record_spot(readiness, initiative_view.number, initiative_view.priority, initiative_view.rank, step)
+            spot = record_spot(readiness, initiative_view.number, initiative_view.priority, initiative_view.placed_score, step, scores)
             initiative_row = InitiativeRow(
                 **spot.row_fields(), number=initiative_view.number, title=initiative_view.name, record=initiative_view
             )
@@ -365,8 +394,8 @@ def queue_as_measured(
 
     if reads_other_kinds and initiative is None and wanted(filters, 'discuss'):
         ideas = open_ideas(session, filters, None if work is None else work.number)
-        for idea, idea_view in zip(ideas, idea_views(session, ideas), strict=True):
-            spot = idea_spot(readiness, idea)
+        for idea, idea_view in zip(ideas, idea_views(session, ideas, scores), strict=True):
+            spot = idea_spot(readiness, idea, scores)
             placement.place(spot, IdeaRow(**spot.row_fields(), number=idea_view.number, title=idea_view.title, record=idea_view))
 
     name_overlaps(session, placement, held)
@@ -394,8 +423,10 @@ def open_initiative_rows(
     return [(row[0], IssueCounts.of(row)) for row in session.execute(query).all()]
 
 
-def open_initiatives(session: Session, only: models.Initiative | None, groupings: RecordGroupings) -> list[schemas.Initiative]:
-    return initiative_views(session, open_initiative_rows(session, only, groupings))
+def open_initiatives(
+    session: Session, only: models.Initiative | None, groupings: RecordGroupings, scores: Scores
+) -> list[schemas.Initiative]:
+    return initiative_views(session, open_initiative_rows(session, only, groupings), scores)
 
 
 def open_ideas(session: Session, groupings: RecordGroupings, only: int | None = None, *options: ORMOption) -> Sequence[models.Idea]:

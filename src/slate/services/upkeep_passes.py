@@ -721,11 +721,11 @@ def open_record_numbers(session: Session) -> set[int]:
 def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.datetime) -> list[dict[str, Any]]:
     """Each unscored slot a change touched, then up to `asked` more, head of today's order first.
 
-    A change to an issue inside an active initiative touches the initiative's slot.
+    A change to an unpinned issue inside an active initiative touches the initiative's slot.
     """
     records = scorable_records(session)
     unscored = unscored_slots(records, weights_in_force(session).unit)
-    slots = {records[number].initiative or number for number in touched if number in records}
+    slots = {records[number].slot for number in touched if number in records}
     changed = [number for number in unscored if number in slots]
     listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
     if asked:

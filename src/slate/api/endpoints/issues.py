@@ -31,6 +31,8 @@ from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.schemas.ready_filter import AUTOFIXABLE_FILTER
+from slate.schemas.record_scores import BAND_FILTER
+from slate.schemas.record_scores import Band
 from slate.services.claims import end_with_record
 from slate.services.issue_filters import apply_label_filter
 from slate.services.issue_filters import apply_repo_filter
@@ -60,6 +62,8 @@ from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
 from slate.services.record_pins import unpin_record
 from slate.services.record_refs import link_refs
+from slate.services.record_scores import effective_band
+from slate.services.record_scores import score_all
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
@@ -236,7 +240,8 @@ def read_many(
     label: str | None = Query(None, description='A label slug'),
     initiative: str | None = Query(None, description='An initiative, by any reference GET /initiatives/{id} accepts'),
     parent: str | None = Query(None, description='A parent issue number or UUID: its children'),
-    priority: int | None = Query(None, ge=0, le=4, description="The issue's own priority"),
+    priority: int | None = Query(None, ge=0, le=4, description="The issue's own priority, which orders nothing"),
+    band: Annotated[Band | None, Query(description=BAND_FILTER)] = None,
     closed_by: str | None = Query(None, description="Issues whose closer starts with this, such as 'claude-code/'"),
     search: str | None = Query(
         None, description='Words that must each appear in the title or description, in any order. `N` or `#N` also matches issue N'
@@ -247,10 +252,12 @@ def read_many(
 ):
     """List issues, unclosed work first in queue order, closed work after it.
 
-    Completed and canceled issues accumulate without bound, so the default leaves
-    them out. The window narrows on `closed_ts`, the one date that records an
-    issue finishing rather than being edited. Blocked is derived on every read,
-    so it narrows after the query and before the limit.
+    Queue order sorts by placed score, so an unscored issue lists after every
+    scored one. Completed and canceled issues accumulate without bound, so the
+    default leaves them out. The window narrows on `closed_ts`, the one date that
+    records an issue finishing rather than being edited. Blocked and the band are
+    derived on every read, so each narrows after the query and before the limit.
+    A closed issue has no score, so it reads `unscored`.
 
     `closed_by` matches a prefix because an actor's prefix is its kind, so
     `claude-code/` reads every attended session's closes.
@@ -287,13 +294,16 @@ def read_many(
 
     today, now = calendar_now(zone)
     readiness = measure_readiness(session, today, now)
+    scores = score_all(session, now, zone)
     issues = sorted(session.scalars(query).all(), key=list_order(readiness))
     if blocked is not None:
         issues = [issue for issue in issues if (issue.id in readiness.blocked) == blocked]
+    if band is not None:
+        issues = [issue for issue in issues if effective_band(scores, issue.number) == band]
     issues = autofixable_filtered(issues, readiness, autofixable)
     if limit is not None:
         issues = issues[:limit]
-    return issue_views(session, issues, zone, readiness)
+    return issue_views(session, issues, zone, readiness, scores)
 
 
 def refuse_all_but_an_incoming_filing(issue: schemas.IssueCreate) -> None:
@@ -490,11 +500,11 @@ def delete(issue: IssueFromPath, session: DbSession, caller: CurrentCaller, effe
 
 @router.post('/{id}/rank', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
 def rank(issue: IssueFromPath, move: schemas.RecordRankMove, session: DbSession, zone: RequestZone, effects: Effects):
-    """Place this issue directly before or after a record of any kind in the queue.
+    """Place this issue directly before or after another issue in the queue.
 
-    Inside an initiative it moves among that initiative's issues. Outside one it
-    moves among the records of its priority. A move that would land anywhere
-    but beside the record named is refused, naming why.
+    Inside an initiative it moves among that initiative's issues. One standing
+    alone is a slot, which its placed score places, so its move is refused. A
+    move that would land anywhere but beside the record named is refused, naming why.
     """
     move_in_queue(session, zone, issue.record, move)
     session.commit()
@@ -503,7 +513,7 @@ def rank(issue: IssueFromPath, move: schemas.RecordRankMove, session: DbSession,
 
 @router.post('/{id}/pin', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
 def pin(issue: IssueFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, zone: RequestZone, effects: Effects):
-    """Hold this issue ahead of every priority in the queue, a person's choice alone, until unpinned or closed."""
+    """Hold this issue ahead of every score in the queue, a person's choice alone, until unpinned or closed."""
     if issue.is_closed:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT, detail=f'#{issue.number} is {issue.status}, so the queue has no place to pin.'
@@ -520,7 +530,7 @@ def pin(issue: IssueFromPath, request: schemas.RecordPin, session: DbSession, ca
 
 @router.delete('/{id}/pin', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
 def unpin(issue: IssueFromPath, session: DbSession, zone: RequestZone, effects: Effects):
-    """Return this issue to the place its priority and rank give it."""
+    """Return this issue to the place its initiative or its placed score gives it."""
     unpin_record(issue.record, effects)
     session.commit()
     return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))

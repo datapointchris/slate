@@ -11,14 +11,13 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Sequence
 
-from sqlalchemy import ColumnElement
+from sqlalchemy import Double
 from sqlalchemy import Select
-from sqlalchemy import case
 from sqlalchemy import literal
+from sqlalchemy import null
 from sqlalchemy import select
 from sqlalchemy import union_all
 from sqlalchemy.orm import Session
-from sqlalchemy.sql.elements import SQLCoreOperations
 
 from slate import models
 from slate import schemas
@@ -28,11 +27,13 @@ from slate.schemas.idea import IdeaStateFilter
 from slate.schemas.ready_filter import RecordGroupings
 from slate.services.claim_views import unended_claim_views
 from slate.services.initiative_views import counted_initiatives
-from slate.services.issue_readiness import NO_PRIORITY_URGENCY
 from slate.services.record_groupings import narrowed_to_groupings
 from slate.services.record_parts import record_parts
 from slate.services.record_pursuits import pursuits_of
 from slate.services.record_refs import refs_of
+from slate.services.record_scores import Scores
+from slate.services.record_scores import score_all
+from slate.services.record_scores import score_standing
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import own_tags
 from slate.services.row_limit import apply_row_limit
@@ -44,7 +45,13 @@ REDIRECT = 'redirect'
 FOLD_TARGETS = (Kind.IDEA, Kind.INITIATIVE, Kind.ISSUE)
 
 
-def idea_views(session: Session, ideas: Sequence[models.Idea]) -> list[schemas.Idea]:
+def idea_views(session: Session, ideas: Sequence[models.Idea], scores: Scores | None = None) -> list[schemas.Idea]:
+    """Each open idea with its claim and its score.
+
+    A read with no zone of its own scores in UTC, which decides only the day a focus ends.
+    """
+    if scores is None:
+        scores = score_all(session, dt.datetime.now(dt.UTC), 'UTC')
     claims = unended_claim_views(session, [idea.number for idea in ideas], dt.datetime.now(dt.UTC))
     tags = own_tags(session, [idea.number for idea in ideas])
     pursuits = pursuits_of(session, [idea.number for idea in ideas])
@@ -67,55 +74,49 @@ def idea_views(session: Session, ideas: Sequence[models.Idea]) -> list[schemas.I
             pursuits=pursuits.get(idea.number, []),
             refs=refs.get(idea.number, []),
             claim=claims.get(idea.number),
+            **dict(score_standing(scores, idea.number, idea.placed_score)),
         )
         for idea in ideas
     ]
 
 
-def idea_view(session: Session, idea: models.Idea) -> schemas.Idea:
-    return idea_views(session, [idea])[0]
-
-
-def urgency(priority: SQLCoreOperations[int]) -> ColumnElement[int]:
-    """Priority 0 is no priority, so it sorts after low."""
-    return case((priority == 0, NO_PRIORITY_URGENCY), else_=priority)
+def idea_view(session: Session, idea: models.Idea, scores: Scores | None = None) -> schemas.Idea:
+    return idea_views(session, [idea], scores)[0]
 
 
 def promoted_in_place(model: type[models.Initiative | models.Issue], kind: Kind) -> Select:
-    """Each record of `kind` that was promoted in place from an idea, with its urgency.
+    """Each record of `kind` that was promoted in place from an idea, with its placed score.
 
     A pair's initiative is marked promoted when it was created, and never was an idea, so the
     initiative a `promoted` redirect leads to is left out.
     """
     pairs = select(models.RecordRedirect.to_number).where(models.RecordRedirect.reason == PROMOTED)
     return (
-        select(model.number, literal(kind.value).label('source'), urgency(model.priority).label('urgency'))
+        select(model.number, literal(kind.value).label('source'), models.Record.placed_score)
         .join(models.Record, models.Record.number == model.number)
         .where(models.Record.promoted_ts.is_not(None), model.number.not_in(pairs))
     )
 
 
 def retired_into(kind: Kind) -> Select:
-    """Each number retired from an idea whose redirect leads to a record of `kind`, with its urgency as an idea."""
+    """Each number retired from an idea whose redirect leads to a record of `kind`. A retired number has no placed score."""
     target = models.KIND_MODELS[kind]
     return (
-        select(
-            models.RecordRedirect.number, literal(REDIRECT).label('source'), urgency(models.RecordRedirect.former_priority).label('urgency')
-        )
+        select(models.RecordRedirect.number, literal(REDIRECT).label('source'), null().cast(Double).label('placed_score'))
         .join(target, target.number == models.RecordRedirect.to_number)
         .where(models.RecordRedirect.former_kind == Kind.IDEA)
     )
 
 
 def listed_ideas(session: Session, groupings: RecordGroupings, state: IdeaStateFilter, limit: int | None) -> list[schemas.Idea]:
-    """The ideas in `state`, most urgent first, then by number, the first `limit` of them.
+    """The ideas in `state`, the highest placed score first and unscored last, then by number, the first `limit` of them.
 
     A tag, a pursuit or a ref narrows an open idea or a promoted record by its own. A retired
     number's rows moved to its redirect's target, so it narrows by the target's.
     """
     sources = []
     if state in ('open', 'all'):
-        idea = select(models.Idea.number, literal(Kind.IDEA.value).label('source'), urgency(models.Idea.priority).label('urgency'))
+        idea = select(models.Idea.number, literal(Kind.IDEA.value).label('source'), models.Idea.placed_score.label('placed_score'))
         sources.append(narrowed_to_groupings(idea, Kind.IDEA, groupings, session))
     if state in ('ended', 'all'):
         sources += [
@@ -124,17 +125,18 @@ def listed_ideas(session: Session, groupings: RecordGroupings, state: IdeaStateF
             *(narrowed_to_groupings(retired_into(kind), kind, groupings, session) for kind in FOLD_TARGETS),
         ]
     items = union_all(*sources).subquery()
-    query = select(items.c.number, items.c.source).order_by(items.c.urgency, items.c.number)
+    query = select(items.c.number, items.c.source).order_by(items.c.placed_score.desc().nulls_last(), items.c.number)
     listed = session.execute(apply_row_limit(query, limit)).all()
     by_source: dict[str, list[int]] = {}
     for number, source in listed:
         by_source.setdefault(source, []).append(number)
     views: dict[int, schemas.Idea] = {}
+    scored = score_all(session, dt.datetime.now(dt.UTC), 'UTC') if {Kind.IDEA.value, Kind.INITIATIVE.value} & by_source.keys() else None
     if open_numbers := by_source.get(Kind.IDEA.value):
         ideas = session.scalars(select(models.Idea).where(models.Idea.number.in_(open_numbers))).all()
-        views |= {view.number: view for view in idea_views(session, ideas)}
+        views |= {view.number: view for view in idea_views(session, ideas, scored)}
     if numbers := by_source.get(Kind.INITIATIVE.value):
-        views |= {view.number: view for view in promoted_initiative_views(session, numbers)}
+        views |= {view.number: view for view in promoted_initiative_views(session, numbers, scored)}
     if numbers := by_source.get(Kind.ISSUE.value):
         views |= {view.number: view for view in promoted_issue_views(session, numbers)}
     if numbers := by_source.get(REDIRECT):
@@ -147,7 +149,7 @@ def promotion_moments(session: Session, numbers: list[int]) -> dict[int, dt.date
     return {number: promoted_ts for number, promoted_ts in session.execute(query) if promoted_ts is not None}
 
 
-def promoted_initiative_views(session: Session, numbers: list[int]) -> list[schemas.Idea]:
+def promoted_initiative_views(session: Session, numbers: list[int], scores: Scores | None = None) -> list[schemas.Idea]:
     """Each initiative that was promoted in place from an idea, read as the idea it was."""
     initiatives = session.scalars(select(models.Initiative).where(models.Initiative.number.in_(numbers))).all()
     promoted = promotion_moments(session, numbers)
@@ -178,7 +180,7 @@ def promoted_initiative_views(session: Session, numbers: list[int]) -> list[sche
             ),
             claim=initiative.claim,
         )
-        for initiative in counted_initiatives(session, initiatives)
+        for initiative in counted_initiatives(session, initiatives, scores)
     ]
 
 
@@ -240,8 +242,8 @@ def retired_idea_views(session: Session, numbers: list[int]) -> list[schemas.Ide
     ]
 
 
-def idea_detail(session: Session, idea: models.Idea) -> schemas.IdeaDetail:
+def idea_detail(session: Session, idea: models.Idea, scores: Scores | None = None) -> schemas.IdeaDetail:
     return schemas.IdeaDetail(
-        **idea_view(session, idea).model_dump(),
+        **idea_view(session, idea, scores).model_dump(),
         **record_parts(session, idea.number, dt.datetime.now(dt.UTC)).model_dump(),
     )

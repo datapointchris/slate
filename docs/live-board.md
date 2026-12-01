@@ -33,7 +33,7 @@ a person reads rather than waiting on a screen that never draws.
 
 A number and a name are what a person scans for, so they lead, the name in bold, and a name wraps
 under itself rather than being cut. Columns let the eye run down one figure across every initiative,
-and a tier's totals line up over the rows they sum. Repos are read when acting on a row rather
+and a band's totals line up over the rows they sum. Repos are read when acting on a row rather
 than when scanning, so they stay dim in the first column and end in `+N`, because a repo cut in
 half names nothing. The side panel lists them all, and the filter matches every one.
 
@@ -62,14 +62,14 @@ as running work is yellow on the bar. So who is on what reads down the screen wi
 cursor, and the side panel adds when the claim expires and what it waits on. The board read
 carries each initiative's claim and each issue's holder, so the rows need no second read.
 
-`s` cycles the order within a group between priority, latest close, most open, newest and
+`s` cycles the order within a group between score, latest close, most open, newest and
 claimed. Claimed puts the initiatives that someone holds first, then those with the most claimed
-issues, which are the running and waiting ones. Grouped by tier, the sort orders each tier apart,
-so claimed work still reads against the priority it sits at. Every other grouping draws no tiers,
+issues, which are the running and waiting ones. Grouped by band, the sort orders each band apart,
+so claimed work still reads against the band it sits in. Every other grouping draws no bands,
 so the sort orders the whole list. Grouped by initiative and sorted by claimed, every held
 initiative leads the board.
 
-- *Rejected:* a claimed grouping on `v`. The claimed sort under a grouping with no tiers already
+- *Rejected:* a claimed grouping on `v`. The claimed sort under a grouping with no bands already
   puts the held work first.
 
 ## A bar has one cell per issue
@@ -82,14 +82,14 @@ blocked issue in 60 rounds away. So one cell per issue keeps size and every stat
 at the cost of a long bar. A bar wider than its row wraps at its column and keeps every
 cell. Canceled issues stay off it, and the panel counts them.
 
-The total and tier rows hold hundreds of issues, so theirs are scaled to a fixed width. A
+The total and band rows hold hundreds of issues, so theirs are scaled to a fixed width. A
 kind holding any issue keeps at least one cell, and they add a 14-day spark line of closes.
 
 ## The client cuts the scope, because the totals need every initiative
 
-`1` shows the first 5 of each priority tier, `2` the first 20 in list order, and `3` all of
+`1` shows the first 5 of each band, `2` the first 20 in list order, and `3` all of
 them. `+` and `-` change the count. `GET /initiatives/board` has no limit, because its
-totals and tiers roll up every initiative whatever shows. So a frame always holds all of
+totals and bands roll up every initiative whatever shows. So a frame always holds all of
 them, and those past the scope are marked to draw only while a filter is typed. That is what
 lets `/` find an initiative the scope cut.
 
@@ -136,22 +136,23 @@ row already reads, and draw in braille through gotermboard's `chart` package.
 ```text
 slate · queue   60 open · 1 claimed · first 50   read 1s ago
 
-   #     KIND        STEP       PRI    INITIATIVE  REPO       TITLE
-▌  3148  initiative  shape      low    —           —          Every change to the watering schedule runs beside the old…  pinned
-   1482  initiative  design     high   —           gates, +2  Lock every gate in the garden
-   1192  issue       decide     high*  1482        gates      Decide whether the side gate takes a key or a code
-   1193  issue       build      high*  1482        gates      Fit the padlock on the back gate
-   1963  initiative  design     high   —           shed       Sort the shed into labeled bins
+   #     KIND        STEP       BAND      INITIATIVE  REPO       TITLE
+▌  3148  initiative  shape      unscored  —           —          Every change to the watering schedule runs beside the old…  pinned
+   1482  initiative  design     week      —           gates, +2  Lock every gate in the garden
+   1192  issue       decide     week*     1482        gates      Decide whether the side gate takes a key or a code
+   1193  issue       build      week*     1482        gates      Fit the padlock on the back gate
+   1963  initiative  design     month     —           shed       Sort the shed into labeled bins
  ▾ claimed · 1
-   4271  initiative  preflight  high   —           journal    The garden keeps its own journal  held by cda42040 · waiting on…
+   4271  initiative  preflight  unscored  —           journal    The garden keeps its own journal  held by cda42040 · waiting on…
 ```
 
 The panel on issue 1192 splits its place into what set it, as Slurm's `sprio` splits a job's
 priority into its factors:
 
 ```text
-1192 · issue · decide · high
-placed by  initiative 1482 Lock every gate in the garden · its own priority is none
+1192 · issue · decide · week*
+score      placed at 2.50 · its band reads the score of 1482 Lock every gate in the garden
+placed by  initiative 1482 Lock every gate in the garden, among whose issues its rank sets it
 pin        none
 rank       183
 
@@ -170,8 +171,9 @@ as the initiatives tab's do. The claimed work sits apart under `claimed`, each r
 holder's session and what its claim waits on.
 
 **`placed by` reads the row's `placed_by`, one hop back, and names the record behind it.** That
-record is the row's initiative, or the parent or waiter that `raised_by` names. A `*` beside a
-priority marks one the row inherits, where `priority` differs from `own_priority`. `pin`, `rank`
+record is the row's initiative, or the parent or waiter that `raised_by` names. `score` is the
+placed score the row sorts at, and a `*` beside a band marks one read from the record that
+`score_inherited_from` names. `pin`, `rank`
 and the description come from the cursor's record, read by number with `GET /records/{number}`
 once the cursor rests there. Each record's read is kept, so moving back draws at once.
 
@@ -187,16 +189,17 @@ rather than beside the pin and the rank.
 queued row `moves.ahead` and `moves.behind`. Each names the record that the rank write ranks the
 row beside, and the rows the move passes, or else the write's own refusal. `board_moves` in
 `services/queue_moves.py` works each out with `placement`, the function the rank write runs, so
-the tab offers only what the write does. A move steps past the place above or below, with every
-row sorting in it: an initiative with its issues, or an issue with the rows sorting just ahead of
-it. Nothing is placed beside a raised row, so a move reaching one is placed beside the issue that
+the tab offers only what the write does. Only an issue moves, among its initiative's issues,
+because a placed score places every slot, so a slot's row answers the write's refusal both ways.
+An issue's move steps past the place above or below, with the rows sorting just ahead of it.
+Nothing is placed beside a raised row, so a move reaching one is placed beside the issue that
 row waits on. A raised row moves only among the rows sorting at its step under the same waiter's
 place. Each row also carries `slot`, the record whose slot holds its place, however many hops
 back `placed_by` stops.
 
 Where the API would refuse the move, the footer gives its reason, and nothing is written. A move
-asks first where its `beside` record, or a row it passes, sits past the scope, and names each. An
-idea reorders through `RankIdea`, the write `slate ideas reorder` runs. `P` pins or unpins the
+asks first where its `beside` record, or a row it passes, sits past the scope, and names each. `P`
+pins or unpins the
 row's own record. It reads the record's own pin from the cursor's record, because a row's
 `pinned` may come from its initiative or its waiter. A record read before the last write on
 either writing tab ended counts as unread, as does one whose own pin its board row contradicts.
@@ -242,10 +245,10 @@ read, and the burn-up says the API answers none.
 ```text
 slate · ideas   21:32:57   3 open · newest first   pursuit all  tag all   read 0s ago
 
-   3 ideas  PRIORITY  CREATED     PURSUIT          TAG             REFS  TITLE
-▌ ▸4164     none      2026-11-22  —                —                  ·  Dated reminders
-  ▸4089     high      2026-11-21  Grow the garden  outdoors, food     1  Compost the kitchen scraps and a very long tit…
-  ▸3700     medium    2026-11-18  —                —                  ·  A shelf for the library books
+   3 ideas  BAND      CREATED     PURSUIT          TAG             REFS  TITLE
+▌ ▸4164     unscored  2026-11-22  —                —                  ·  Dated reminders
+  ▸4089     week      2026-11-21  Grow the garden  outdoors, food     1  Compost the kitchen scraps and a very long tit…
+  ▸3700     quarter   2026-11-18  —                —                  ·  A shelf for the library books
 ```
 
 An idea is work that nobody has taken on, so the tab answers two questions: what was thought of
@@ -266,7 +269,7 @@ key narrows at once.
   narrowing's rows until its own read landed.
 
 A title is cut at the screen's edge, and `f` shows a cut one whole under its row. `enter` opens
-the idea's read: its title, priority and days, its pursuits and tags, its refs oldest first, and
+the idea's read: its title, band, score and days, its pursuits and tags, its refs oldest first, and
 its description rendered. `/` matches the description too. `--json` prints what
 `cli/internal/cli/tui-ideas.schema.json` describes. A row carries the fields that
 `slate ideas list --json` gives the same idea, and `ref_count`, the count that the row draws.
@@ -490,21 +493,24 @@ prints what `cli/internal/cli/tui-worklogs.schema.json` describes: each group's 
 names that `slate worklogs list --json` gives them, the cursor's worklog, then its record's tokens
 and estimate under the names that `slate totals --json` gives them.
 
-## `v` groups the same initiatives by tier, repo, pursuit, tag or alone
+## `v` groups the same initiatives by band, repo, pursuit, tag or alone
 
-Tier is the default, because priority is the order in which the queue takes them. A pin outranks
-every priority, so pinned initiatives draw as a `pinned` tier ahead of `urgent`, and each
-priority's tier counts only its unpinned ones. The board read rolls the pinned up apart, so
-`pinned · 1` sums no count in the client. Repo draws a group
+Band is the default, because the score is the order in which the queue takes them. A band is how
+soon an initiative pays back its cost at its effective score now, fastest first. A pin outranks
+every score, so pinned initiatives draw as a `pinned` band ahead of `week`, and each band counts
+only its unpinned ones. The board read rolls the pinned up apart, so `pinned · 1` sums no count
+in the client. Inside a band, initiatives keep the list order, which is their placed score. A
+band moves as scores move and a placed score only at an upkeep pass, so an initiative can draw in
+a faster band below a slower one's until the next pass places it. Repo draws a group
 per repo the issues name, the most open first and `no repo` last. Under it sits each initiative
 with an issue there, cut to its issues there, so its bar and counts are that repo's share. An
 initiative spanning three repos draws three times, and one with no issues sits under `no repo`.
-Initiative drops the tier headings and leaves the list order. The scope still decides which
+Initiative drops the band headings and leaves the list order. The scope still decides which
 initiatives show. `--grouping` opens the tab at any of them, so `--once` draws what `v` would
 show.
 
 The board read carries each repo's rollup and each initiative's cut by repo, counted by the same
-code as its tiers. So the repo grouping needs no second read, and the client derives no count.
+code as its bands. So the repo grouping needs no second read, and the client derives no count.
 A CLI released ahead of its API says the API answers no counts by repo where the groups would be.
 
 **An initiative drawn more than once carries its group in every key under it.** The cursor
@@ -576,8 +582,8 @@ row is on, so a jump to an initiative, an issue, an idea or a pursuit comes from
 documents and queue tabs declare no kind, and each of their rows names its record, of whatever
 kind.
 
-**A jump to an initiative draws it, whatever the scope.** The per-tier scope draws the first few of
-each tier, and the rest sit in a group that draws only under a filter, where gotermboard's seek
+**A jump to an initiative draws it, whatever the scope.** The per-band scope draws the first few of
+each band, and the rest sit in a group that draws only under a filter, where gotermboard's seek
 finds no line. So the sought initiative, or the one holding the sought issue, counts as shown until
 the reader leaves the tab.
 
@@ -606,18 +612,18 @@ the worklogs tab.
 ## Keys that write run what the slate verb runs, one at a time
 
 `M` moves an issue to the initiative typed, as `slate issues edit --initiative` does. `P` pins
-the row, or unpins it where it is pinned, as `pin` and `unpin` do. `<` and `>` move the row
-ahead of the row drawn above it or behind the row drawn below, as `reorder --before` and
-`--after` do. An answer's warnings follow what the footer says it did, and a refusal shows in
+the row, or unpins it where it is pinned, as `pin` and `unpin` do. `<` and `>` move an issue
+ahead of the issue drawn above it or behind the one drawn below, as `slate issues reorder
+--before` and `--after` do. An initiative's or an idea's row takes neither, because its placed
+score places it. An answer's warnings follow what the footer says it did, and a refusal shows in
 the API's own words.
 
 One write runs at a time across the initiatives and queue tabs, because both hold one writer,
 `rankAndPinWriter`. A key that writes on either tab while a write runs names the write under way
 and writes nothing. The footer of the tab that started a write names it, and every tab holding
 the writer reads everything again when it ends, refused or not. A write that timed out or lost its connection may have landed, so the
-footer says its outcome is unknown rather than that it failed. An initiative moves only while
-sorted by priority, because otherwise the rows beside it are not its neighbors in the queue. The
-API refuses a move across a priority or the pin, and the footer gives its reason.
+footer says its outcome is unknown rather than that it failed. The API refuses a move out of an
+issue's initiative or across the pin, and the footer gives its reason.
 
 A write acts at once on the row under the cursor. It asks first where the screen does not show
 everything it changes:

@@ -23,11 +23,12 @@ import (
 )
 
 // queueStandIn stands in for slate's queue board, focus, record, rank and pin routes, and the
-// initiatives board. The queue holds pinned initiative 3148, high initiative 1482 with its issues
-// 1192 and 1193 inside it, high initiative 1963 and high idea 4100, then 54 ideas at no priority,
-// 5050 among them past the first 50. Initiative 4271 is claimed and waits on a read of its plan.
-// Each queued row carries the moves the API would answer for it, and a pin written to a record
-// shows on its row and its read.
+// initiatives board. The queue holds pinned initiative 3148, initiative 1482 placed at 2.5 with
+// its issues 1192 and 1193 inside it, initiative 1963 and idea 4100 placed at 1.2, then unscored
+// initiative 5000 with its 53 issues, 5050 among them past the first 50. Initiative 4271 is
+// claimed and waits on a read of its plan. Each queued row carries the moves the API would answer
+// for it: a slot refuses every move, and an issue moves among its initiative's issues. A pin
+// written to a record shows on its row and its read.
 type queueStandIn struct {
 	mu         sync.Mutex
 	boardReads int
@@ -44,36 +45,44 @@ const (
 
 func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 	safe := api.PursuitSummary{Number: 2990, Name: "Keep the garden safe"}
-	gates := &api.InitiativeSummary{Number: 1482, Name: "Lock every gate in the garden", Status: "active", Priority: 2}
+	gates := &api.InitiativeSummary{Number: 1482, Name: "Lock every gate in the garden", Status: "active"}
+	beds := &api.InitiativeSummary{Number: 5000, Name: "Plant the beds", Status: "active"}
 	slot := func(number int) *int { return &number }
 	beside := func(number int, passes ...int) api.QueueMove { return api.QueueMove{Beside: &number, Passes: passes} }
 	refused := func(why string) api.QueueMove { return api.QueueMove{Passes: []int{}, Refused: why} }
 	moves := func(ahead, behind api.QueueMove) *api.QueueRowMoves {
 		return &api.QueueRowMoves{Ahead: ahead, Behind: behind}
 	}
-	acrossThePin := refused("#3148 is pinned and #1482 is not, so a move cannot place one beside the other.")
-	acrossAPriority := refused("A move orders records only within one priority.")
-	queue := []api.QueueBoardRow{
-		{Kind: "initiative", Number: 3148, Title: "Every change to the watering schedule runs beside the old one first", Step: "shape", Priority: 4, OwnPriority: 4, PlacedBy: "own", Slot: slot(3148), Moves: moves(refused("#3148 is first in the queue."), acrossThePin)},
-		{Kind: "initiative", Number: 1482, Title: gates.Name, Step: "design", Priority: 2, OwnPriority: 2, PlacedBy: "own", Repos: []string{"gates", "shed", "fence"}, Pursuits: []api.PursuitSummary{safe}, OpenCount: new(2), Slot: slot(1482), Moves: moves(acrossThePin, beside(1963, 1963))},
-		{Kind: "issue", Number: 1192, Title: "Decide whether the side gate takes a key or a code", Step: "decide", Priority: 2, PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(refused(queueStandInInside), beside(1193, 1193))},
-		{Kind: "issue", Number: 1193, Title: "Fit the padlock on the back gate", Step: "build", Priority: 2, PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(beside(1192, 1192), refused("#1193 moves only among initiative #1482's issues."))},
-		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", Priority: 2, OwnPriority: 2, PlacedBy: "own", Repos: []string{"shed"}, Slot: slot(1963), Moves: moves(beside(1482, 1193, 1192, 1482), beside(4100, 4100))},
-		{Kind: "idea", Number: 4100, Title: "Compost the kitchen scraps", Step: "discuss", Priority: 2, OwnPriority: 2, PlacedBy: "own", Slot: slot(4100), Moves: moves(beside(1963, 1963), acrossAPriority)},
+	slotMoves := func(number int) *api.QueueRowMoves {
+		why := refused(fmt.Sprintf("#%d is a slot of its own, and its placed score places it among the slots, so no move does.", number))
+		return moves(why, why)
 	}
-	for number := 5001; number <= 5054; number++ {
-		title := "An idea for later " + strconv.Itoa(number)
+	scored := func(score float64, band string, from *int) api.QueueScore {
+		return api.QueueScore{Score: &score, Band: band, ScoreInheritedFrom: from}
+	}
+	unscored := api.QueueScore{Band: "unscored"}
+	queue := []api.QueueBoardRow{
+		{Kind: "initiative", Number: 3148, Title: "Every change to the watering schedule runs beside the old one first", Step: "shape", QueueScore: unscored, PlacedBy: "own", Slot: slot(3148), Moves: slotMoves(3148)},
+		{Kind: "initiative", Number: 1482, Title: gates.Name, Step: "design", QueueScore: scored(2.5, "week", nil), PlacedBy: "own", Repos: []string{"gates", "shed", "fence"}, Pursuits: []api.PursuitSummary{safe}, OpenCount: new(2), Slot: slot(1482), Moves: slotMoves(1482)},
+		{Kind: "issue", Number: 1192, Title: "Decide whether the side gate takes a key or a code", Step: "decide", QueueScore: scored(2.5, "week", slot(1482)), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(refused(queueStandInInside), beside(1193, 1193))},
+		{Kind: "issue", Number: 1193, Title: "Fit the padlock on the back gate", Step: "build", QueueScore: scored(2.5, "week", slot(1482)), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(beside(1192, 1192), refused("#1193 moves only among initiative #1482's issues."))},
+		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", QueueScore: scored(1.2, "month", nil), PlacedBy: "own", Repos: []string{"shed"}, Slot: slot(1963), Moves: slotMoves(1963)},
+		{Kind: "idea", Number: 4100, Title: "Compost the kitchen scraps", Step: "discuss", QueueScore: scored(1.2, "month", nil), PlacedBy: "own", Slot: slot(4100), Moves: slotMoves(4100)},
+		{Kind: "initiative", Number: 5000, Title: beds.Name, Step: "build", QueueScore: unscored, PlacedBy: "own", OpenCount: new(53), Slot: slot(5000), Moves: slotMoves(5000)},
+	}
+	for number := 5001; number <= 5053; number++ {
+		title := "Plant bed " + strconv.Itoa(number)
 		if number == queueStandInPast {
 			title = "Paint the fence"
 		}
 		ahead, behind := beside(number-1, number-1), beside(number+1, number+1)
 		switch number {
 		case 5001:
-			ahead = acrossAPriority
-		case 5054:
-			behind = refused("#5054 is last in the queue.")
+			ahead = refused("#5001 is first among initiative #5000's issues.")
+		case 5053:
+			behind = refused("#5053 is last in the queue.")
 		}
-		queue = append(queue, api.QueueBoardRow{Kind: "idea", Number: number, Title: title, Step: "discuss", PlacedBy: "own", Slot: slot(number), Moves: moves(ahead, behind)})
+		queue = append(queue, api.QueueBoardRow{Kind: "issue", Number: number, Title: title, Step: "build", QueueScore: unscored, PlacedBy: "initiative", Initiative: beds, Slot: slot(5000), Moves: moves(ahead, behind)})
 	}
 	for at := range queue {
 		if pinned[queue[at].Number] {
@@ -82,7 +91,7 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 	}
 	waited := time.Now().Add(-time.Hour)
 	claimed := []api.QueueBoardRow{{
-		Kind: "initiative", Number: 4271, Title: "The garden keeps its own journal", Step: "preflight", Priority: 2, OwnPriority: 2, PlacedBy: "own",
+		Kind: "initiative", Number: 4271, Title: "The garden keeps its own journal", Step: "preflight", QueueScore: unscored, PlacedBy: "own",
 		Holder: new(queueStandInHolder), ExpiresTS: new(waited.Add(24 * time.Hour)), Waiting: &api.ClaimWait{WaitingOn: "the user reading its work plan", StartedTS: waited},
 		Repos: []string{"journal"}, Slot: slot(4271),
 	}}
@@ -128,7 +137,7 @@ func (s *queueStandIn) serve(w http.ResponseWriter, r *http.Request) {
 			"number": number, "rank": 183, "pinned_ts": pinnedTS, "description": fmt.Sprintf("The whole of record %d.", number),
 		}}
 	case path == "/api/v1/initiatives/board":
-		answer = sevenHighAndTwoLow()
+		answer = sevenInAWeekAndTwoInAQuarter()
 	case path == "/api/v1/initiatives/progress":
 		answer = []any{}
 	default:
@@ -195,7 +204,8 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 
 	panel := atRecord(1192)
 	for _, want := range []string{
-		"1192 · issue · decide · high placed by initiative 1482 Lock every gate in the garden · its own priority is none pin none rank 183",
+		"1192 · issue · decide · week* score placed at 2.50 · its band reads the score of 1482 Lock every gate in the garden " +
+			"placed by initiative 1482 Lock every gate in the garden, among whose issues its rank sets it pin none rank 183",
 		"standing Keep the garden safe factor 0.88", "The whole of record 1192.",
 	} {
 		if !strings.Contains(panel, want) {
@@ -230,8 +240,8 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	press(model, ">")
 	atRecord(4100)
 	press(model, "<")
-	if _, writes := stand.counts(); !slices.Equal(writes, []string{`/api/v1/issues/1192/rank {"after":"1193"}`, `/api/v1/ideas/4100/rank {"before":"1963"}`}) {
-		t.Errorf("> on 1192 and < on 4100 should each rank the record beside the one the board names, wrote %q", writes)
+	if _, writes := stand.counts(); !slices.Equal(writes, []string{`/api/v1/issues/1192/rank {"after":"1193"}`}) {
+		t.Errorf("> on 1192 should rank it beside the issue the board names, and < on slot 4100 write nothing, wrote %q", writes)
 	}
 
 	for _, key := range strings.Split("/Paint", "") {
@@ -240,12 +250,12 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	press(model, "enter")
 	atRecord(queueStandInPast)
 	press(model, "<")
-	if screen = model.View().Content; !strings.Contains(screen, "5049 An idea for later 5049 is hidden by the scope") {
+	if screen = model.View().Content; !strings.Contains(screen, "5049 Plant bed 5049 is hidden by the scope") {
 		t.Errorf("< past a row hidden by the scope should ask first, naming it:\n%s", screen)
 	}
 	press(model, "esc")
 	press(model, "esc")
-	if _, writes := stand.counts(); len(writes) != 2 {
+	if _, writes := stand.counts(); len(writes) != 1 {
 		t.Errorf("the move past a hidden row should write nothing until answered, wrote %q", writes)
 	}
 
@@ -261,13 +271,13 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	model.MoveCursorTo(queueRowKey(4100))
 	model.Update(tea.WindowSizeMsg{Width: 220, Height: 80})
 	press(model, "P")
-	if _, writes := stand.counts(); len(writes) != 3 {
+	if _, writes := stand.counts(); len(writes) != 2 {
 		t.Errorf("P back on 4100 should write nothing until 4100 is read again, wrote %q", writes)
 	}
 	board.records.Refresh(ctx)
 	model.Rebuild()
 	press(model, "P")
-	if _, writes := stand.counts(); len(writes) != 4 || writes[3] != "DELETE /api/v1/ideas/4100/pin" {
+	if _, writes := stand.counts(); len(writes) != 3 || writes[2] != "DELETE /api/v1/ideas/4100/pin" {
 		t.Errorf("P on 4100 once read again should unpin it, wrote %q", writes)
 	}
 
@@ -281,7 +291,7 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	}
 	atRecord(1192)
 	press(model, ">")
-	if _, writes := stand.counts(); len(writes) != 4 {
+	if _, writes := stand.counts(); len(writes) != 3 {
 		t.Errorf("a move on the queue tab should wait on the pin the initiatives tab started, wrote %q", writes)
 	}
 

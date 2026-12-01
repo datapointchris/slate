@@ -145,11 +145,11 @@ func (w *rankAndPinWriter) pin(m *gotermboard.Model, record placedRecord, pinned
 }
 
 // reorder moves the record directly ahead of the neighbor, or behind it, through what `slate
-// issues reorder` and the other kinds' verbs of that name run.
+// issues reorder` runs.
 func (w *rankAndPinWriter) reorder(m *gotermboard.Model, record placedRecord, ahead bool, neighbor queueNeighbor, reasons []string) tea.Cmd {
 	writes, writable := queuePlaceWrites[record.kind]
-	if !writable {
-		m.Say(fmt.Sprintf("no reorder reaches %d, whose kind is %s", record.number, record.kind))
+	if !writable || writes.rank == nil {
+		m.Say(fmt.Sprintf("%d is a %s, which its placed score places, so no reorder moves it", record.number, record.kind))
 		return nil
 	}
 	side, move := "behind", func(ref string) api.RankMove { return api.RankMove{After: ref} }

@@ -36,16 +36,16 @@ func TestIssueDecodes_ADeferralDayAndItsEdges(t *testing.T) {
 	}
 }
 
-// Priority 0 is a value someone filters for — the unprioritized pile — so a
-// pointer carries it rather than a zero that reads as "no filter".
-func TestListIssues_SendsAZeroPriorityAndAnEmptyRepo(t *testing.T) {
+// An empty repo asks for the issues on no repo, so it travels rather than
+// reading as no filter.
+func TestListIssues_SendsTheBandAndAnEmptyRepo(t *testing.T) {
 	client, query := recordQuery(t, `[]`)
-	filter := IssueFilter{Repo: strptr(""), Priority: intptr(0)}
+	filter := IssueFilter{Repo: strptr(""), Band: "week"}
 	if _, err := client.ListIssues(context.Background(), filter, Window{}, "", nil); err != nil {
 		t.Fatalf("ListIssues: %v", err)
 	}
-	if *query != "priority=0&repo=" {
-		t.Errorf("query = %q, want priority=0&repo=", *query)
+	if *query != "band=week&repo=" {
+		t.Errorf("query = %q, want band=week&repo=", *query)
 	}
 }
 

@@ -8,6 +8,7 @@ from slate import models
 from slate.config import get_settings
 from tests.conftest import TEST_PERSON
 from tests.session_database import get_test_runner_settings
+from tests.util import place_scores
 from tests.util import show_status_and_response
 
 
@@ -39,16 +40,17 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
     settings.checks.head_rows = 2
     client.app.dependency_overrides[get_settings] = lambda: settings
 
-    # The queue's head is the two urgent issues, so every priority-4 record sits past it.
+    # The queue's head is the two issues placed highest, so every record left unscored sits past it.
+    # An incoming filing lists oldest first, so the urgent one filed second waits behind the low one.
     seeded = {
         'incoming low': issue(client, 'incoming low', status='incoming', priority=4),
         'incoming urgent': issue(client, 'incoming urgent', status='incoming', priority=1),
         'incoming checked 8 days ago': issue(client, 'incoming checked 8 days ago', status='incoming', priority=4),
         'incoming checked a day ago': issue(client, 'incoming checked a day ago', status='incoming', priority=4),
-        'head checked 8 days ago': issue(client, 'head checked 8 days ago', priority=1),
-        'head checked 2 days ago': issue(client, 'head checked 2 days ago', priority=1),
-        'never checked, high': issue(client, 'never checked, high', priority=2),
-        'never checked, low': issue(client, 'never checked, low', priority=4),
+        'head checked 8 days ago': issue(client, 'head checked 8 days ago'),
+        'head checked 2 days ago': issue(client, 'head checked 2 days ago'),
+        'never checked, high': issue(client, 'never checked, high'),
+        'never checked, low': issue(client, 'never checked, low'),
         'requested first': issue(client, 'requested first', priority=4),
         'requested second': issue(client, 'requested second', priority=4),
         'tail checked 31 days ago': issue(client, 'tail checked 31 days ago', priority=4),
@@ -57,7 +59,7 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         'claimed': issue(client, 'claimed', priority=4),
         'completed': issue(client, 'completed', priority=4),
     }
-    initiative = ok(client.post('/initiatives', json={'name': 'never checked initiative', 'summary': 'It ships.', 'priority': 3}), 201)
+    initiative = ok(client.post('/initiatives', json={'name': 'never checked initiative', 'summary': 'It ships.'}), 201)
     ok(client.post('/ideas', json={'title': 'an idea nobody took on'}), status.HTTP_201_CREATED)
     for title, days in (
         ('incoming checked 8 days ago', 8),
@@ -70,6 +72,16 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         ('tail checked 8 days ago', 8),
     ):
         checked_days_ago(session, seeded[title], days)
+    place_scores(
+        session,
+        {
+            seeded['head checked 8 days ago']: 5.0,
+            seeded['head checked 2 days ago']: 5.0,
+            seeded['never checked, high']: 3.0,
+            initiative['initiative']['number']: 2.0,
+            seeded['never checked, low']: 1.0,
+        },
+    )
     for title in ('requested first', 'requested second'):
         ok(client.put(f'/records/{seeded[title]}/check-request', json={'reason': 'its paths moved'}))
     ok(client.post('/claims', json={'record': seeded['claimed'], 'holder': 'claude-code/peer'}))
@@ -78,8 +90,8 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
     due = ok(client.get('/checks/due'))
 
     assert [(row['title'], row['due_because']) for row in due] == [
-        ('incoming urgent', 'incoming'),
         ('incoming low', 'incoming'),
+        ('incoming urgent', 'incoming'),
         ('incoming checked 8 days ago', 'incoming'),
         ('requested first', 'requested'),
         ('requested second', 'requested'),
@@ -92,8 +104,8 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
     ]
     assert due[6]['kind'] == 'initiative' and due[6]['number'] == initiative['initiative']['number']
     assert [row['title'] for row in ok(client.get('/checks/due?limit=3'))] == [
-        'incoming urgent',
         'incoming low',
+        'incoming urgent',
         'incoming checked 8 days ago',
     ]
 

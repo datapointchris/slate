@@ -20,7 +20,8 @@ the decision table that `docs/weights.md` gives:
 - every cost: never below a tenth of its p90, which is all a record has left once it spends past its median
 
 An initiative is one slot. Its cost is what its root issues have left, each open issue in it whose
-parent is not. An issue inside it takes its score unless the issue's own is higher. A blocker takes
+parent is not. An unpinned issue inside it takes its score, and a pinned one is a slot of its own,
+as `holding_slot` in `services/issue_readiness.py` decides. A blocker takes
 the most valuable score among what waits on it at any depth, along the edges that `issue_waiters`
 in `services/issue_readiness.py` gives.
 """
@@ -35,6 +36,7 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from typing import NamedTuple
 from typing import get_args
 from uuid import UUID
 
@@ -59,6 +61,7 @@ from slate.services.focus_standing import pursuits_listed
 from slate.services.focus_standing import pursuits_reached
 from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
+from slate.services.issue_readiness import holding_slot
 from slate.services.issue_readiness import issue_waiters
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
@@ -187,6 +190,12 @@ class OpenRecord:
     initiative: int | None = None
     issue_id: UUID | None = None
     parent_id: UUID | None = None
+    pinned: bool = False
+
+    @property
+    def slot(self) -> int:
+        """The slot that holds the record: an issue's active initiative's, unless it is pinned, else its own."""
+        return holding_slot(self.number, self.initiative, self.pinned)
 
 
 @dataclass
@@ -224,6 +233,7 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
                 models.Record.benefit_unit,
                 models.Record.placed_score,
                 models.Record.placed_ts,
+                models.Record.pinned_ts,
             ).where(models.Record.kind.in_([Kind.ISSUE, Kind.INITIATIVE, Kind.IDEA]))
         )
     }
@@ -231,7 +241,16 @@ def scorable_records(session: Session) -> dict[int, OpenRecord]:
     def record(number: int, kind: Kind, created_ts: dt.datetime, **more) -> OpenRecord:
         row = judged[number]
         return OpenRecord(
-            number, kind, created_ts, row.benefit_per_week, row.benefit_reason, row.benefit_unit, row.placed_score, row.placed_ts, **more
+            number,
+            kind,
+            created_ts,
+            row.benefit_per_week,
+            row.benefit_reason,
+            row.benefit_unit,
+            row.placed_score,
+            row.placed_ts,
+            pinned=row.pinned_ts is not None,
+            **more,
         )
 
     found = {row.number: record(row.number, Kind.INITIATIVE, row.created_ts) for row in initiatives.values() if row.status == 'active'}
@@ -256,12 +275,8 @@ def judged_in(record: OpenRecord, unit: str) -> bool:
 
 
 def unscored_slots(records: Mapping[int, OpenRecord], unit: str) -> list[int]:
-    """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue in no active initiative."""
-    return sorted(
-        number
-        for number, record in records.items()
-        if not judged_in(record, unit) and (record.kind != Kind.ISSUE or record.initiative is None)
-    )
+    """Each slot with no benefit judged in `unit`: an active initiative, an idea, or an issue that holds its own slot."""
+    return sorted(number for number, record in records.items() if not judged_in(record, unit) and record.slot == number)
 
 
 def focus_factors(session: Session, now: dt.datetime, zone: str) -> dict[int, float] | None:
@@ -342,7 +357,10 @@ def read_score_inputs(session: Session, now: dt.datetime, zone: str) -> ScoreInp
 
 @dataclass(frozen=True)
 class RecordScoring:
-    """One open record's own score, where judged, and where the order would place it."""
+    """One open record's own score, where judged, and where the order would place it.
+
+    `effective_band` is the band of the score `effective` took, and `unscored` where it took none.
+    """
 
     record: OpenRecord
     own: Scored | None
@@ -351,6 +369,7 @@ class RecordScoring:
     spent: float
     effective: float | None
     inherited_from: int | None
+    effective_band: Band = 'unscored'
 
 
 def record_focus_factor(inputs: ScoreInputs, number: int) -> float:
@@ -396,46 +415,57 @@ class Scores:
     def unscored_slots(self) -> list[int]:
         return unscored_slots(self.inputs.records, self.inputs.weights.unit)
 
+    def of(self, number: int) -> RecordScoring | None:
+        """An open record's scoring, or None for a closed or shelved record, which has no score."""
+        return self.by_number.get(number)
+
+
+class Effective(NamedTuple):
+    """Where the order would place a record: the score, its band, and the record whose score it took, where not its own."""
+
+    value: float | None
+    band: Band
+    through: int | None
+
+
+UNSCORED_EFFECTIVE = Effective(None, 'unscored', None)
+
 
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     inputs = read_score_inputs(session, now, zone)
     owned = {number: own_score(inputs, record, now) for number, record in inputs.records.items()}
 
-    def value(number: int | None) -> float | None:
-        if number is None or number not in owned or owned[number][0] is None:
-            return None
-        scored = owned[number][0]
-        return None if scored is None else scored.value
+    def own_effective(number: int | None) -> Effective:
+        scored = owned[number][0] if number is not None and number in owned else None
+        return UNSCORED_EFFECTIVE if scored is None else Effective(scored.value, scored.band, None)
 
-    def slot_value(record: OpenRecord) -> tuple[float | None, int | None]:
-        own, through = value(record.number), None
-        if record.kind == Kind.ISSUE and (initiative := value(record.initiative)) is not None and (own is None or initiative > own):
-            own, through = initiative, record.initiative
-        return own, through
+    def slot_effective(record: OpenRecord) -> Effective:
+        held = own_effective(record.slot)
+        return held if record.slot == record.number or held.value is None else held._replace(through=record.slot)
 
-    effective: dict[int, tuple[float | None, int | None]] = {}
+    effective: dict[int, Effective] = {}
     walking: set[int] = set()
 
-    def place(number: int) -> tuple[float | None, int | None]:
+    def place(number: int) -> Effective:
         if number in effective:
             return effective[number]
         if number in walking:
-            return None, None
+            return UNSCORED_EFFECTIVE
         walking.add(number)
-        best, through = slot_value(inputs.records[number])
+        best = slot_effective(inputs.records[number])
         for waiter in inputs.waiters.get(number, []):
-            raised, _ = place(waiter)
-            if raised is not None and (best is None or raised > best):
-                best, through = raised, waiter
+            raised = place(waiter)
+            if raised.value is not None and (best.value is None or raised.value > best.value):
+                best = raised._replace(through=waiter)
         walking.discard(number)
-        effective[number] = (best, through)
-        return best, through
+        effective[number] = best
+        return best
 
     by_number = {}
     for number, record in inputs.records.items():
-        best, through = place(number)
+        best = place(number)
         scored, factor, age = owned[number]
-        by_number[number] = RecordScoring(record, scored, factor, age, inputs.spent.get(number, 0.0), best, through)
+        by_number[number] = RecordScoring(record, scored, factor, age, inputs.spent.get(number, 0.0), best.value, best.through, best.band)
     return Scores(inputs, by_number)
 
 
@@ -476,6 +506,7 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
         unit=weights.unit,
         score=None if scored is None else scored.value,
         effective_score=scoring.effective,
+        effective_band=scoring.effective_band,
         inherited_from=scoring.inherited_from,
         band='unscored' if scored is None else scored.band,
         rate=None if scored is None else scored.rate,
@@ -489,8 +520,23 @@ def score_view(scores: Scores, number: int) -> schemas.RecordScore | None:
     )
 
 
-def record_score(session: Session, number: int, now: dt.datetime, zone: str) -> schemas.RecordScore | None:
-    return score_view(score_all(session, now, zone), number)
+def effective_band(scores: Scores, number: int) -> Band:
+    """The band of a record's effective score, and `unscored` for a closed or shelved record, which has none."""
+    scoring = scores.of(number)
+    return 'unscored' if scoring is None else scoring.effective_band
+
+
+def score_standing(scores: Scores, number: int, placed_score: float | None) -> schemas.ScoreStanding:
+    """The score fields a record's read carries. A closed or shelved record keeps its placed score and has no effective one."""
+    scoring = scores.of(number)
+    if scoring is None:
+        return schemas.ScoreStanding(placed_score=placed_score)
+    return schemas.ScoreStanding(
+        placed_score=placed_score,
+        effective_score=scoring.effective,
+        effective_band=scoring.effective_band,
+        score_inherited_from=scoring.inherited_from,
+    )
 
 
 @dataclass(frozen=True)

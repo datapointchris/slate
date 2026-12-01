@@ -40,7 +40,7 @@ var queueColumns = []gotermboard.Column{
 	{Title: "#"},
 	{Title: "KIND"},
 	{Title: "STEP"},
-	{Title: "PRI"},
+	{Title: "BAND"},
 	{Title: "INITIATIVE"},
 	{Title: "REPO", Max: 16},
 	{Title: "TITLE", Max: queueTitleShown},
@@ -364,7 +364,7 @@ func (b *queueBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 	queued := gotermboard.Group{Key: "queue", Heading: true, Still: true}
 	past := gotermboard.Group{
 		Key: "queue:past-the-scope", Heading: true, FilterOnly: true,
-		Span: gotermboard.Line{gotermboard.C(fmt.Sprintf("past the %s · %d", b.scope.label(), len(read.Queue)-shown), tierTone)},
+		Span: gotermboard.Line{gotermboard.C(fmt.Sprintf("past the %s · %d", b.scope.label(), len(read.Queue)-shown), groupTone)},
 	}
 	for at, row := range read.Queue {
 		drawn := b.queueRow(read, row, now)
@@ -385,7 +385,7 @@ func (b *queueBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 	if len(read.Claimed) > 0 {
 		claimed := gotermboard.Group{
 			Key: "claimed", Heading: true,
-			Span: gotermboard.Line{gotermboard.C(fmt.Sprintf("claimed · %d", len(read.Claimed)), tierTone)},
+			Span: gotermboard.Line{gotermboard.C(fmt.Sprintf("claimed · %d", len(read.Claimed)), groupTone)},
 		}
 		for _, row := range read.Claimed {
 			drawn := b.queueRow(read, row, now)
@@ -403,7 +403,7 @@ func (b *queueBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 // queueNotice says why the table holds no row, where the rows would be.
 func queueNotice(said gotermboard.Cell) gotermboard.Group {
 	return gotermboard.Group{
-		Key: "queue", Title: gotermboard.Line{gotermboard.C("queue", tierTone)},
+		Key: "queue", Title: gotermboard.Line{gotermboard.C("queue", groupTone)},
 		Heading: true, Still: true, Below: []gotermboard.Line{{said}},
 	}
 }
@@ -449,7 +449,7 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 			gotermboard.C(strconv.Itoa(row.Number), gotermboard.Cyan),
 			gotermboard.C(row.Kind, ""),
 			gotermboard.C(row.Step, ""),
-			gotermboard.C(queuePriority(row), tierCode(row.Priority)),
+			gotermboard.C(bandCell(row.Band, row.ScoreInheritedFrom), bandCode(row.Band)),
 			initiative,
 			gotermboard.C(queueRepos(row.Repos), dimCode),
 			gotermboard.C(row.Title, ""),
@@ -459,14 +459,6 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 		ReaderTitle: fmt.Sprintf("%s %d", row.Kind, row.Number),
 		Document:    func(width int) []gotermboard.Line { return b.queuePanel(read, row, width, now) },
 	}
-}
-
-// queuePriority names the row's sorting priority, starred where it is not the record's own.
-func queuePriority(row api.QueueBoardRow) string {
-	if row.Priority != row.OwnPriority {
-		return priorityName(row.Priority) + "*"
-	}
-	return priorityName(row.Priority)
 }
 
 // queueRepos is the first repo, then how many more, so a cut never halves a repo's name.
@@ -505,14 +497,15 @@ func shortHolder(holder string) string {
 	return holder
 }
 
-// queuePanel is why the row sits where it does, as Slurm's sprio splits a job's priority: what
-// placed it, its own pin and its rank. Its pursuits' factors follow under their own heading,
+// queuePanel is why the row sits where it does, as Slurm's sprio splits a job's priority: the
+// score it sorts at, what placed it, its own pin and its rank. Its pursuits' factors follow under their own heading,
 // because the factor places nothing. Then its claim, each held issue whose paths meet its own,
 // and its description, read by number.
 func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, width int, now time.Time) []gotermboard.Line {
 	record, recordRead := b.heldRecord(row)
 	lines := []gotermboard.Line{
-		heading(fmt.Sprintf("%d · %s · %s · %s", row.Number, row.Kind, row.Step, priorityName(row.Priority))),
+		heading(fmt.Sprintf("%d · %s · %s · %s", row.Number, row.Kind, row.Step, bandCell(row.Band, row.ScoreInheritedFrom))),
+		{gotermboard.C("score      ", dimCode), gotermboard.C(queueScoreSentence(read, row), "")},
 		{gotermboard.C("placed by  ", dimCode), gotermboard.C(placedBySentence(read, row), "")},
 		{gotermboard.C("pin        ", dimCode), gotermboard.C(pinSentence(read, row, record, recordRead, now), "")},
 		{gotermboard.C("rank       ", dimCode), gotermboard.C(rankSentence(record, recordRead), "")},
@@ -567,21 +560,32 @@ func recordName(read api.QueueBoard, number int) string {
 	return strconv.Itoa(number)
 }
 
-// placedBySentence names what set the row's place, one hop back, with the record it names, and
-// the record's own priority where that is not what placed it.
+// queueScoreSentence is the placed score the row sorts at, and whose score its band reads where
+// that is another record's.
+func queueScoreSentence(read api.QueueBoard, row api.QueueBoardRow) string {
+	score := "unscored, after every scored slot, oldest first"
+	if row.Score != nil {
+		score = "placed at " + strconv.FormatFloat(*row.Score, 'f', 2, 64)
+	}
+	if row.ScoreInheritedFrom != nil {
+		score += " · its band reads the score of " + recordName(read, *row.ScoreInheritedFrom)
+	}
+	return score
+}
+
+// placedBySentence names what set the row's place, one hop back, with the record it names.
 func placedBySentence(read api.QueueBoard, row api.QueueBoardRow) string {
-	own := "its own priority is " + priorityName(row.OwnPriority)
 	switch {
 	case row.PlacedBy == api.PlacedByOwn:
-		return "its own priority and rank"
+		return "its own placed score"
 	case row.PlacedBy == api.PlacedByPin:
 		return "its own pin"
 	case row.PlacedBy == api.PlacedByInitiative && row.Initiative != nil:
-		return fmt.Sprintf("initiative %s · %s", recordName(read, row.Initiative.Number), own)
+		return "initiative " + recordName(read, row.Initiative.Number) + ", among whose issues its rank sets it"
 	case row.PlacedBy == api.PlacedByParent && row.RaisedBy != nil:
-		return fmt.Sprintf("its parent %s · %s", recordName(read, *row.RaisedBy), own)
+		return "its parent " + recordName(read, *row.RaisedBy)
 	case row.PlacedBy == api.PlacedByWaiter && row.RaisedBy != nil:
-		return fmt.Sprintf("%s, which waits on it · %s", recordName(read, *row.RaisedBy), own)
+		return recordName(read, *row.RaisedBy) + ", which waits on it"
 	}
 	return orDash(row.PlacedBy)
 }
@@ -604,7 +608,7 @@ func pinSentence(read api.QueueBoard, row api.QueueBoardRow, record queueRecord,
 	return "none of its own"
 }
 
-// rankSentence is the record's rank, which orders it within its priority and its slot.
+// rankSentence is the record's rank, which orders an issue among its initiative's issues.
 func rankSentence(record queueRecord, recordRead bool) string {
 	switch {
 	case !recordRead:

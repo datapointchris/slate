@@ -340,7 +340,7 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     assert (waiting['changes'], waiting['filings'], waiting['unscored'], waiting['rescorings']) == (0, 0, 2, 0)
     backfill = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'unscored': 1}, headers=under(AGENT_SESSION)))['brief']
     assert backfill['changes'] == []
-    assert [(slot['number'], slot['listed_because']) for slot in backfill['unscored']] == [(urgent, 'asked')]
+    assert [(slot['number'], slot['listed_because']) for slot in backfill['unscored']] == [(again, 'asked')]
 
     undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
     assert sorted((field['field'], field['outcome']) for field in undone['fields']) == [
@@ -350,3 +350,34 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     ]
     score = ok(committed_api.client.get(f'/records/{retry}'))['score']
     assert (score['band'], score['placed_score'] is not None) == ('unscored', True)
+
+
+def test_the_order_follows_benefit_over_cost_and_moves_only_past_the_threshold(committed_api):
+    """No estimate costs each slot 1, so benefit alone sets its rate. A finish places a slot again once its log2 score moves past 1."""
+    person = committed_api.call_as(PERSON)
+    slow = file(person, 'Compress the nightly backup', repo='sync')
+    fast = file(person, 'Resume a dropped upload', repo='sync')
+    unjudged = file(person, 'Rename the sync log', repo='sync')
+
+    def judge(number: int, benefit: float) -> None:
+        ok(person.put(f'/records/{number}/benefit', json={'benefit_per_week': benefit, 'benefit_reason': 'Syncs finish sooner'}))
+
+    def placed() -> list[dict]:
+        finished(committed_api, opened(committed_api)['upkeep_pass']['id'])
+        return [row for row in ok(person.get('/queue'))['queue'] if row['number'] in (slow, fast, unjudged)]
+
+    judge(slow, 4.0)
+    judge(fast, 6.0)
+    assert [row['number'] for row in placed()] == [fast, slow, unjudged]
+
+    judge(slow, 7.0)
+    order = placed()
+    assert [row['number'] for row in order] == [fast, slow, unjudged]
+    assert [round(row['score'], 3) for row in order[:2]] == [2.585, 2.0]
+    live = ok(person.get(f'/records/{slow}'))['score']
+    assert (round(live['placed_score'], 3), round(live['effective_score'], 3)) == (2.0, 2.807)
+
+    judge(slow, 16.0)
+    order = placed()
+    assert [(row['number'], row['band']) for row in order] == [(slow, 'week'), (fast, 'week'), (unjudged, 'unscored')]
+    assert order[2]['score'] is None

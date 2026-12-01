@@ -43,17 +43,19 @@ func boardFromServer(t *testing.T, read api.InitiativeBoard, scope boardScope) *
 	return board
 }
 
-// sevenHighAndTwoLow is a board of nine initiatives numbered in list order.
-func sevenHighAndTwoLow() api.InitiativeBoard {
-	read := api.InitiativeBoard{ReadTS: time.Now(), Tiers: []api.BoardTier{{Priority: 2}, {Priority: 4}, {Priority: 0}}}
+// sevenInAWeekAndTwoInAQuarter is a board of nine initiatives numbered in list order.
+func sevenInAWeekAndTwoInAQuarter() api.InitiativeBoard {
+	read := api.InitiativeBoard{ReadTS: time.Now(), Bands: []api.BoardBand{{Band: "week"}, {Band: "quarter"}, {Band: "unscored"}}}
 	read.Totals.InitiativeCount = 9
-	read.Tiers[0].InitiativeCount, read.Tiers[1].InitiativeCount = 7, 2
+	read.Bands[0].InitiativeCount, read.Bands[1].InitiativeCount = 7, 2
 	for number := 1; number <= 9; number++ {
-		priority := 2
+		band := "week"
 		if number > 7 {
-			priority = 4
+			band = "quarter"
 		}
-		read.Initiatives = append(read.Initiatives, api.BoardInitiative{Number: number, Name: "initiative " + strconv.Itoa(number), Status: "active", Priority: priority})
+		initiative := api.BoardInitiative{Number: number, Name: "initiative " + strconv.Itoa(number), Status: "active"}
+		initiative.EffectiveBand = band
+		read.Initiatives = append(read.Initiatives, initiative)
 	}
 	return read
 }
@@ -62,29 +64,29 @@ func TestAScopeCutsTheBoardInTheClient(t *testing.T) {
 	for _, test := range []struct {
 		scope  boardScope
 		shown  []int
-		tier   string
+		band   string
 		hidden string
 	}{
-		{boardScope{kind: scopePerTier, perTier: 5}, []int{1, 2, 3, 4, 5, 8, 9}, "high · 5 of 7", "none ·"},
-		{boardScope{kind: scopeFirstInList, first: 3}, []int{1, 2, 3}, "high · 3 of 7", "low ·"},
-		{boardScope{kind: scopeEveryInitiative}, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, "high · 7", "none ·"},
+		{boardScope{kind: scopePerBand, perBand: 5}, []int{1, 2, 3, 4, 5, 8, 9}, "week · 5 of 7", "unscored ·"},
+		{boardScope{kind: scopeFirstInList, first: 3}, []int{1, 2, 3}, "week · 3 of 7", "quarter ·"},
+		{boardScope{kind: scopeEveryInitiative}, []int{1, 2, 3, 4, 5, 6, 7, 8, 9}, "week · 7", "unscored ·"},
 	} {
-		board := boardFromServer(t, sevenHighAndTwoLow(), test.scope)
+		board := boardFromServer(t, sevenInAWeekAndTwoInAQuarter(), test.scope)
 		if got := board.Snapshot(time.Now()).Shown; !slices.Equal(got, test.shown) {
 			t.Errorf("%s shows %v, want %v", test.scope.label(), got, test.shown)
 		}
 		screen := gotermboard.Once(board, gotermstyle.NewPalette(false), 120, 40)
-		if !strings.Contains(screen, test.tier) || !strings.Contains(screen, "TOTAL · 9") {
-			t.Errorf("%s should label its tier %q under the whole total:\n%s", test.scope.label(), test.tier, screen)
+		if !strings.Contains(screen, test.band) || !strings.Contains(screen, "TOTAL · 9") {
+			t.Errorf("%s should label its band %q under the whole total:\n%s", test.scope.label(), test.band, screen)
 		}
 		if strings.Contains(screen, test.hidden) {
-			t.Errorf("%s draws a tier showing nothing, %q:\n%s", test.scope.label(), test.hidden, screen)
+			t.Errorf("%s draws a band showing nothing, %q:\n%s", test.scope.label(), test.hidden, screen)
 		}
 	}
 }
 
 func TestTheClaimedSortPutsHeldInitiativesFirstThenTheMostClaimedIssues(t *testing.T) {
-	read := sevenHighAndTwoLow()
+	read := sevenInAWeekAndTwoInAQuarter()
 	read.Initiatives[3].Claim = &api.Claim{Holder: "someone", State: api.ClaimStateLive}
 	read.Initiatives[5].Claim = &api.Claim{Holder: "someone else", State: "expired"}
 	read.Initiatives[1].States.Running = 1
@@ -93,9 +95,9 @@ func TestTheClaimedSortPutsHeldInitiativesFirstThenTheMostClaimedIssues(t *testi
 	read.Initiatives[8].States.Waiting = 1
 	board := &initiativesBoard{sort: slices.Index(boardSortLabels(), "claimed")}
 	for grouping, want := range map[string][]int{
-		// Each tier sorts apart, so the held low 8 stays under every high initiative.
-		groupingTier: {4, 5, 2, 1, 3, 6, 7, 8, 9},
-		// A grouping with no tiers sorts the whole list, so every held initiative leads.
+		// Each band sorts apart, so the held quarter 8 stays under every week initiative.
+		groupingBand: {4, 5, 2, 1, 3, 6, 7, 8, 9},
+		// A grouping with no bands sorts the whole list, so every held initiative leads.
 		groupingRepo: {4, 8, 5, 2, 9, 1, 3, 6, 7},
 	} {
 		ordered, _ := board.orderedAndShown(read, grouping)
@@ -109,21 +111,21 @@ func TestTheClaimedSortPutsHeldInitiativesFirstThenTheMostClaimedIssues(t *testi
 	}
 }
 
-func TestAPinnedInitiativeDrawsInItsOwnTierAheadOfEveryPriority(t *testing.T) {
-	read := sevenHighAndTwoLow()
+func TestAPinnedInitiativeDrawsInItsOwnBandAheadOfEveryScore(t *testing.T) {
+	read := sevenInAWeekAndTwoInAQuarter()
 	pinnedTS := time.Now()
 	read.Initiatives = append([]api.BoardInitiative{read.Initiatives[8]}, read.Initiatives[:8]...)
 	read.Initiatives[0].PinnedTS = &pinnedTS
 	read.Pinned = &api.BoardRollup{InitiativeCount: 1}
-	read.Tiers[1].InitiativeCount = 1
-	board := boardFromServer(t, read, boardScope{kind: scopePerTier, perTier: 5})
+	read.Bands[1].InitiativeCount = 1
+	board := boardFromServer(t, read, boardScope{kind: scopePerBand, perBand: 5})
 	screen := gotermboard.Once(board, gotermstyle.NewPalette(false), 120, 40)
 	order := []int{
 		strings.Index(screen, "pinned · 1"), strings.Index(screen, "initiative 9"),
-		strings.Index(screen, "high · 5 of 7"), strings.Index(screen, "low · 1"), strings.Index(screen, "initiative 8"),
+		strings.Index(screen, "week · 5 of 7"), strings.Index(screen, "quarter · 1"), strings.Index(screen, "initiative 8"),
 	}
 	if slices.Contains(order, -1) || !slices.IsSorted(order) {
-		t.Errorf("the pinned low initiative should draw under pinned, ahead of high, and leave low with the other:\n%s", screen)
+		t.Errorf("the pinned quarter initiative should draw under pinned, ahead of week, and leave quarter with the other:\n%s", screen)
 	}
 }
 
@@ -173,25 +175,8 @@ func TestABarHasOneCellPerIssueAndLeavesTheCanceledOff(t *testing.T) {
 	for _, width := range scaled {
 		total += width
 	}
-	if total != tierBarCells || slices.Contains(scaled, 0) {
-		t.Errorf("a scaled bar takes %v cells, want %d in all with none of the kinds lost", scaled, tierBarCells)
-	}
-}
-
-func TestUnderTheRepoGroupingAReorderNamesTheInitiativesItPassesThatTheGroupDoesNotDraw(t *testing.T) {
-	read := sevenHighAndTwoLow()
-	apiRepo, cliRepo := "api", "cli"
-	cut := func(repo *string) []api.BoardRepoCounts { return []api.BoardRepoCounts{{Repo: repo}} }
-	for at := range read.Initiatives {
-		read.Initiatives[at].ByRepo = cut(nil)
-	}
-	read.Initiatives[2].ByRepo, read.Initiatives[3].ByRepo, read.Initiatives[4].ByRepo = cut(&apiRepo), cut(&cliRepo), cut(&apiRepo)
-	read.Repos = []api.BoardRepoRollup{{Repo: &apiRepo}, {Repo: &cliRepo}, {}}
-	board := boardFromServer(t, read, boardScope{kind: scopeEveryInitiative})
-	board.Frame(time.Now(), groupingRepo)
-	step := board.places[initiativeKey(3)+placedUnder("api")].below
-	if step == nil || step.to.number != 5 || len(step.passes) != 1 || step.passes[0].number != 4 {
-		t.Fatalf("initiative 3 under api moves behind %+v, want behind 5 naming 4, which only cli draws", step)
+	if total != rollupBarCells || slices.Contains(scaled, 0) {
+		t.Errorf("a scaled bar takes %v cells, want %d in all with none of the kinds lost", scaled, rollupBarCells)
 	}
 }
 
@@ -206,7 +191,7 @@ func TestTUIWithNoTerminalRefusesAsAUsageError(t *testing.T) {
 }
 
 func TestPursuitGroupsDrawTheirMembersWithNoKeyRepeatedAndNoneHiddenByTheScope(t *testing.T) {
-	read := sevenHighAndTwoLow()
+	read := sevenInAWeekAndTwoInAQuarter()
 	warehouse, security, neglected := api.PursuitSummary{Number: 100, Name: "Data Warehouse"}, api.PursuitSummary{Number: 101, Name: "Fleet Security"}, api.PursuitSummary{Number: 102, Name: "Neglected Way"}
 	read.Initiatives[0].Pursuits = []api.PursuitSummary{warehouse, security}
 	read.Initiatives[0].Issues = []api.BoardIssue{{Number: 50, Title: "Rotate the keys", State: "ready"}}
@@ -217,7 +202,7 @@ func TestPursuitGroupsDrawTheirMembersWithNoKeyRepeatedAndNoneHiddenByTheScope(t
 		return rollup
 	}
 	read.Pursuits = []api.BoardPursuitRollup{holding(&neglected, 7), holding(&warehouse, 1), holding(&security, 1), holding(nil, 2, 3, 4, 5, 6, 8, 9)}
-	board := boardFromServer(t, read, boardScope{kind: scopePerTier, perTier: 5})
+	board := boardFromServer(t, read, boardScope{kind: scopePerBand, perBand: 5})
 	frame := board.Frame(time.Now(), groupingPursuit)
 
 	seen, under := map[string]bool{}, map[string]int{}

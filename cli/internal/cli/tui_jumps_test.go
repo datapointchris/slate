@@ -19,7 +19,7 @@ import (
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
-// jumpAPI stands in for slate's API under every tab. At active it reads sevenHighAndTwoLow, with
+// jumpAPI stands in for slate's API under every tab. At active it reads sevenInAWeekAndTwoInAQuarter, with
 // initiative 1 in pursuit 3010 and holding issue 50, whose live worklog 50.1 holds one session
 // and links one pull request. Every status adds completed initiative 20, which holds the one
 // document, its retro. Idea 4100 is in pursuit 3010, and idea 4000 in none. No focus is in force,
@@ -41,12 +41,14 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		s.statuses = append(s.statuses, status)
 		s.mu.Unlock()
-		read := sevenHighAndTwoLow()
+		read := sevenInAWeekAndTwoInAQuarter()
 		read.Initiatives[0].Pursuits = []api.PursuitSummary{garden}
 		read.Initiatives[0].Issues = []api.BoardIssue{{Number: 50, Title: "Rotate the keys", State: "ready"}}
 		if status == everyInitiativeStatus {
-			read.Initiatives = append(read.Initiatives, api.BoardInitiative{Number: 20, Name: "initiative 20", Status: "completed", Priority: 2})
-			read.Tiers[0].InitiativeCount++
+			completed := api.BoardInitiative{Number: 20, Name: "initiative 20", Status: "completed"}
+			completed.EffectiveBand = "unscored"
+			read.Initiatives = append(read.Initiatives, completed)
+			read.Bands[len(read.Bands)-1].InitiativeCount++
 			read.Totals.InitiativeCount++
 		}
 		answer = read
@@ -119,7 +121,7 @@ func openJumpTabs(t *testing.T, stand *jumpAPI, view string) *gotermboard.Tabs {
 	t.Cleanup(server.Close)
 	client := api.New(server.URL, server.Client())
 	writer := newRankAndPinWriter(client)
-	initiatives := newInitiativesBoard(client, writer, "", boardScope{kind: scopePerTier, perTier: defaultBoardPerTier}, "")
+	initiatives := newInitiativesBoard(client, writer, "", boardScope{kind: scopePerBand, perBand: defaultBoardPerBand}, "")
 	initiatives.CursorOn(issueKey(50))
 	initiatives.cursorRow.Refresh(context.Background())
 	tabs, err := openTabs(tuiTabList(tabInputs{client: client, writer: writer, initiatives: func() *initiativesBoard { return initiatives }}), view)

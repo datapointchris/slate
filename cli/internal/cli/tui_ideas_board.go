@@ -24,11 +24,11 @@ const ideasSchemaVersion = 2
 // noneMark stands in a cell for a pursuit or tag the idea has none of.
 const noneMark = "—"
 
-// ideaColumns hold the number, priority, created day, pursuits, tags and refs count, then the
+// ideaColumns hold the number, band, created day, pursuits, tags and refs count, then the
 // title, which the screen's edge cuts and f shows whole under the row.
 var ideaColumns = []gotermboard.Column{
 	{Title: ""},
-	{Title: "PRIORITY"},
+	{Title: "BAND"},
 	{Title: "CREATED"},
 	{Title: "PURSUIT", Max: 28},
 	{Title: "TAG", Max: 20},
@@ -240,7 +240,7 @@ func (b *ideasBoard) Frame(now time.Time, _ string) gotermboard.Frame {
 	}
 	group := gotermboard.Group{
 		Key:     "ideas",
-		Title:   gotermboard.Line{gotermboard.C(title, tierTone)},
+		Title:   gotermboard.Line{gotermboard.C(title, groupTone)},
 		Heading: true,
 		Still:   true,
 	}
@@ -305,7 +305,7 @@ func (b *ideasBoard) ideaRow(idea api.Idea) gotermboard.Row {
 		Entities: recordAndPursuits(entityKindIdea, idea.Number, idea.Pursuits),
 		Cells: []gotermboard.Cell{
 			gotermboard.C(strconv.Itoa(idea.Number), gotermboard.Cyan),
-			gotermboard.C(priorityName(idea.Priority), tierCode(idea.Priority)),
+			gotermboard.C(bandCell(idea.EffectiveBand, nil), bandCode(idea.EffectiveBand)),
 			gotermboard.C(idea.CreatedTS.Local().Format(time.DateOnly), dimCode),
 			gotermboard.C(pursuitNames(idea.Pursuits), ""),
 			gotermboard.C(cmp.Or(strings.Join(idea.Tags, ", "), noneMark), ""),
@@ -326,7 +326,7 @@ func (b *ideasBoard) ideaRead(idea api.Idea) gotermboard.Document {
 		width = min(width, readingWidth)
 		lines := slices.Concat(b.markdown.Lines("# "+idea.Title, width), []gotermboard.Line{
 			{
-				gotermboard.C("priority ", dimCode), gotermboard.C(priorityName(idea.Priority), tierCode(idea.Priority)),
+				gotermboard.C("band     ", dimCode), gotermboard.C(scoreLine(idea.ScoreStanding), bandCode(idea.EffectiveBand)),
 				gotermboard.C("   created ", dimCode), gotermboard.C(idea.CreatedTS.Local().Format(time.DateOnly), ""),
 				gotermboard.C("   updated ", dimCode), gotermboard.C(idea.UpdatedTS.Local().Format(time.DateOnly), ""),
 			},
@@ -370,6 +370,7 @@ type ideaSnapshotRow struct {
 	Title       string               `json:"title"`
 	Description *string              `json:"description"`
 	Priority    int                  `json:"priority"`
+	Band        string               `json:"effective_band"`
 	CreatedTS   time.Time            `json:"created_ts"`
 	UpdatedTS   time.Time            `json:"updated_ts"`
 	Pursuits    []api.PursuitSummary `json:"pursuits"`
@@ -386,7 +387,7 @@ func (b *ideasBoard) Snapshot(now time.Time) ideasSnapshot {
 	rows := make([]ideaSnapshotRow, 0, len(narrowed))
 	for _, idea := range narrowed {
 		rows = append(rows, ideaSnapshotRow{
-			Number: idea.Number, Title: idea.Title, Description: idea.Description, Priority: idea.Priority,
+			Number: idea.Number, Title: idea.Title, Description: idea.Description, Priority: idea.Priority, Band: idea.EffectiveBand,
 			CreatedTS: idea.CreatedTS, UpdatedTS: idea.UpdatedTS,
 			Pursuits: listed(idea.Pursuits), Tags: listed(idea.Tags), Refs: listed(idea.Refs), RefCount: len(idea.Refs),
 			Became: idea.Became,

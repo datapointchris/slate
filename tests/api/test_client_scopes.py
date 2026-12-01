@@ -194,7 +194,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'priority': 2, 'initiative': '{initiative}', 'acceptance': 'It answers 200', 'paths': ['src/slate']},
         status.HTTP_200_OK,
     ),
-    (PLAN, 'POST', f'{API_PREFIX}/issues/{{id}}/rank'): ('/issues/{issue}/rank', {'after': '{neighbor}'}, status.HTTP_200_OK),
+    (PLAN, 'POST', f'{API_PREFIX}/issues/{{id}}/rank'): ('/issues/{step}/rank', {'after': '{next_step}'}, status.HTTP_200_OK),
     (PLAN, 'POST', f'{API_PREFIX}/issues/{{id}}/dependencies'): (
         '/issues/{issue}/dependencies',
         {'depends_on': '{neighbor}'},
@@ -220,11 +220,6 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'status': 'dropped', 'status_reason': 'merged into another'},
         status.HTTP_200_OK,
     ),
-    (PLAN, 'POST', f'{API_PREFIX}/initiatives/{{id:path}}/rank'): (
-        '/initiatives/{initiative}/rank',
-        {'before': '{idea}'},
-        status.HTTP_200_OK,
-    ),
     (PLAN, 'POST', f'{API_PREFIX}/records/{{ref:path}}/dependencies'): (
         '/records/{initiative}/dependencies',
         {'depends_on': '{issue}'},
@@ -235,7 +230,6 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         None,
         status.HTTP_200_OK,
     ),
-    (PLAN, 'POST', f'{API_PREFIX}/ideas/{{id}}/rank'): ('/ideas/{idea}/rank', {'after': '{issue}'}, status.HTTP_200_OK),
     (IDEAS, 'POST', f'{API_PREFIX}/ideas'): ('/ideas', {'title': 'kept from a capture', 'refs': [CAPTURE_REF]}, status.HTTP_201_CREATED),
     (REFS, 'POST', f'{API_PREFIX}/issues/{{id}}/refs'): (
         '/issues/{issue}/refs',
@@ -286,8 +280,9 @@ def scoped(scope: str) -> ScopedClient:
 def as_caller(txn_api):
     """Seed the rows each scoped route reads.
 
-    They are two issues of one priority, an initiative, an idea, a tag, a pursuit, the service's
-    claim on the neighbor, its worklog, a session, a plan and a focus in force. `caller(identity)` sets who the token says is
+    They are two free issues, an initiative, an idea, a tag, a pursuit, the service's claim on the
+    neighbor, its worklog, a session, a plan, a focus in force, and two steps inside an initiative
+    of their own, which an issue move reorders. `caller(identity)` sets who the token says is
     calling and returns the client, and `url(template)` fills a template with the seeded rows. The
     initiative is named, as the CLI names one.
     """
@@ -311,6 +306,9 @@ def as_caller(txn_api):
     session.add(models.DocumentVersion(document=plan, version=1, body='1. Fix it', written_by=PERSON.subject))
     session.add(models.Focus(statement='The scheduler first', until_date=dt.date(2099, 12, 31), set_by=PERSON.subject))
     successor = models.Initiative(name='scheduler-successor', summary='The scheduler runs on its own.')
+    ordered = models.Initiative(name='scheduler-steps', summary='Its issues run in the order their ranks set.')
+    step = models.Issue(title='scheduler step 1', initiative=ordered, rank=4.0)
+    next_step = models.Issue(title='scheduler step 2', initiative=ordered, rank=5.0)
     epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
     upkeep = models.UpkeepPass(
         opened_by=SERVICE,
@@ -321,7 +319,7 @@ def as_caller(txn_api):
         to_xact_id=0,
         to_row_id=epoch.after_row_id,
     )
-    session.add_all([successor, upkeep])
+    session.add_all([successor, upkeep, ordered, step, next_step])
     session.flush()
     finding = models.UpkeepFinding(
         key='duplicate:scheduler',
@@ -348,6 +346,8 @@ def as_caller(txn_api):
             pursuit=pursuit.name,
             worklog=f'{issue.number}.1',
             successor=successor.name,
+            step=step.number,
+            next_step=next_step.number,
             upkeep=upkeep.id,
             finding=finding.id,
         )
@@ -412,7 +412,6 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         (OBSERVE, 'POST', '/worklogs/{worklog}/links'),
         (OBSERVE, 'PATCH', '/worklogs/{worklog}'),
         (IDEAS, 'POST', '/ideas/{idea}/promote'),
-        (IDEAS, 'POST', '/ideas/{idea}/rank'),
         (IDEAS, 'POST', '/ideas/{idea}/refs'),
         (IDEAS, 'DELETE', '/ideas/{idea}'),
         (REFS, 'POST', '/issues'),
@@ -456,7 +455,6 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'observe-link',
         'observe-edit',
         'ideas-promote',
-        'ideas-rank',
         'ideas-link',
         'ideas-delete',
         'refs-issue-create',

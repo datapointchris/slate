@@ -7,6 +7,7 @@ from fastapi import status
 from slate import schemas
 from tests.conftest import TEST_PERSON
 from tests.session_database import insert_test_data_transactional
+from tests.util import place_scores
 from tests.util import show_status_and_response
 
 from .crud_test import ApiCrudTester
@@ -147,11 +148,16 @@ class TestList:
     def test_an_unknown_status_is_a_422(self, client):
         refused(client.get(ISSUES, params={'status': 'done'}), 422)
 
-    def test_order_is_priority_then_rank_with_no_priority_last(self, client):
+    def test_order_is_placed_score_then_age_with_the_unscored_last(self, seeded):
+        client, session = seeded
+        place_scores(
+            session,
+            {issue(client, 'Ready chore with low priority')['number']: 2.0, issue(client, 'Decision waiting on a person')['number']: 1.0},
+        )
         assert titles(ok(client.get(ISSUES))) == [
-            'Ready bug with high priority',
-            'Decision waiting on a person',
             'Ready chore with low priority',
+            'Decision waiting on a person',
+            'Ready bug with high priority',
             'Ready task without priority',
             'Filed by a hook as incoming',
         ]
@@ -193,8 +199,8 @@ class TestReadyQueue:
     def test_building_leaves_out_decisions_and_incoming(self, client):
         assert titles(ready(client)) == [
             'Ready bug with high priority',
-            'Ready chore with low priority',
             'Ready task without priority',
+            'Ready chore with low priority',
         ]
 
     def test_a_blocker_inherits_the_priority_of_what_it_gates(self, client):
@@ -254,6 +260,15 @@ class TestReadyQueue:
         everything = {bug['title'], task['title'], child['title'], unset['title'], 'Ready chore with low priority'}
         assert set(titles(ready(client))) == everything
         assert issue(client, task['title'])['is_autofixable'] is False
+
+    def test_free_keeps_the_issues_in_no_initiative_in_score_order_beside_autofixable(self, seeded):
+        client, session = seeded
+        worth_more = create(client, title='Autofixable and worth more', autofix=True)
+        create(client, title='Autofixable inside a plan', autofix=True, initiative='Ship the issue tracker')
+        place_scores(session, {worth_more['number']: 2.0})
+        assert titles(ready(client, free=True, autofixable=True)) == ['Autofixable and worth more', 'Ready chore with low priority']
+        assert 'Autofixable inside a plan' not in titles(ready(client, free=True))
+        assert 'Autofixable inside a plan' in titles(ready(client, free=False))
 
     def test_a_child_without_priority_takes_its_parent(self, client):
         bug = issue(client, 'Ready bug with high priority')
@@ -431,24 +446,22 @@ class TestEdges:
 
 class TestRank:
     def test_moving_before_places_it_directly_ahead(self, client):
-        bug = issue(client, 'Ready bug with high priority')
-        later = create(client, title='Filed later at high', priority=2)
-        ok(client.post(f'{ISSUES}/{later["number"]}/rank', json={'before': bug['number']}))
-        assert titles(ok(client.get(ISSUES)))[:2] == ['Filed later at high', 'Ready bug with high priority']
+        first = create(client, title='First step', initiative='Ship the issue tracker')
+        later = create(client, title='Filed later', initiative='Ship the issue tracker')
+        ok(client.post(f'{ISSUES}/{later["number"]}/rank', json={'before': first['number']}))
+        assert titles(ok(client.get(ISSUES, params={'initiative': 'Ship the issue tracker'}))) == ['Filed later', 'First step']
 
     def test_moving_after_lands_between_the_neighbors(self, client):
-        bug = issue(client, 'Ready bug with high priority')
-        create(client, title='Middle', priority=2)
-        last = create(client, title='Last', priority=2)
-        ok(client.post(f'{ISSUES}/{last["number"]}/rank', json={'after': bug['number']}))
-        assert titles(ok(client.get(ISSUES)))[:3] == ['Ready bug with high priority', 'Last', 'Middle']
+        first = create(client, title='First step', initiative='Ship the issue tracker')
+        create(client, title='Middle', initiative='Ship the issue tracker')
+        last = create(client, title='Last', initiative='Ship the issue tracker')
+        ok(client.post(f'{ISSUES}/{last["number"]}/rank', json={'after': first['number']}))
+        assert titles(ok(client.get(ISSUES, params={'initiative': 'Ship the issue tracker'}))) == ['First step', 'Last', 'Middle']
 
-    def test_a_neighbor_of_another_priority_is_refused_naming_both(self, client):
-        task = issue(client, 'Ready task without priority')
+    def test_an_issue_moves_only_among_its_initiatives_issues(self, client):
+        step = create(client, title='A step', initiative='Ship the issue tracker')
         bug = issue(client, 'Ready bug with high priority')
-        detail = refused(client.post(f'{ISSUES}/{task["number"]}/rank', json={'before': bug['number']}), 409)
-        assert 'no priority' in detail
-        assert 'high priority' in detail
+        refused(client.post(f'{ISSUES}/{step["number"]}/rank', json={'before': bug['number']}), 409)
 
     def test_one_neighbor_exactly(self, client):
         bug = issue(client, 'Ready bug with high priority')

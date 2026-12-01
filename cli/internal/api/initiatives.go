@@ -10,9 +10,9 @@ import (
 // InitiativeStatuses is what an initiative's --status accepts.
 var InitiativeStatuses = []string{"active", "someday", "completed", "dropped", "all"}
 
-// InitiativeSorts is what an initiative list's --sort accepts. priority is the
+// InitiativeSorts is what an initiative list's --sort accepts. score is the
 // order to work them in, and the API's default.
-var InitiativeSorts = []string{"priority", "open", "newest"}
+var InitiativeSorts = []string{"score", "open", "newest"}
 
 // InitiativeStatusesClosed are the statuses whose initiative the API refuses
 // to file a new issue into until it is reopened.
@@ -44,15 +44,16 @@ type InitiativeSteps struct {
 // open or closed. Refs are each key or URL it names as what it came from,
 // oldest first.
 type Initiative struct {
-	ID            string      `json:"id"`
-	Number        int         `json:"number"`
-	Name          string      `json:"name"`
-	Summary       string      `json:"summary"`
-	Description   *string     `json:"description"`
-	Status        string      `json:"status"`
-	StatusReason  *string     `json:"status_reason"`
-	Priority      int         `json:"priority"`
-	Rank          float64     `json:"rank"`
+	ID           string  `json:"id"`
+	Number       int     `json:"number"`
+	Name         string  `json:"name"`
+	Summary      string  `json:"summary"`
+	Description  *string `json:"description"`
+	Status       string  `json:"status"`
+	StatusReason *string `json:"status_reason"`
+	Priority     int     `json:"priority"`
+	Rank         float64 `json:"rank"`
+	ScoreStanding
 	PinnedTS      *time.Time  `json:"pinned_ts"`
 	PinnedBy      *string     `json:"pinned_by"`
 	PinnedSession *string     `json:"pinned_session"`
@@ -84,8 +85,8 @@ type InitiativeDetail struct {
 	RecordParts
 }
 
-// InitiativeCreateInput is the body for POST /initiatives. The initiative ranks
-// last, and RankInitiative moves it. Refs are linked as the caller.
+// InitiativeCreateInput is the body for POST /initiatives. The initiative stands
+// unscored until a benefit is judged. Refs are linked as the caller.
 type InitiativeCreateInput struct {
 	Name        string   `json:"name"`
 	Summary     string   `json:"summary"`
@@ -253,14 +254,4 @@ func (c *Client) ListInitiativesProgress(ctx context.Context, refs []string, win
 		return nil, err
 	}
 	return progress, nil
-}
-
-// RankInitiative places an initiative, with its issues, directly before or
-// after another record of its priority.
-func (c *Client) RankInitiative(ctx context.Context, ref string, move RankMove, zone DayZone) (InitiativeWritten, error) {
-	var written InitiativeWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(initiativePath(ref)+"/rank", zoneQuery(zone)), move, &written); err != nil {
-		return InitiativeWritten{}, err
-	}
-	return written, nil
 }
