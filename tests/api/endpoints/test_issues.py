@@ -466,7 +466,8 @@ def test_an_older_clis_priority_is_refused_on_issue_and_idea_writes_and_the_issu
         client.post('/ideas', json={'title': 'Filed with a tier', 'priority': 2}),
         client.patch(f'/ideas/{idea["number"]}', json={'priority': 2}),
     ):
-        assert refused(response, status.HTTP_422_UNPROCESSABLE_CONTENT) == 'priority: Extra inputs are not permitted'
+        answer = ok(response, status.HTTP_422_UNPROCESSABLE_CONTENT)
+        assert (answer['code'], answer['field']) == ('unknown_field', 'priority')
     assert 'band' in refused(client.get(ISSUES, params={'priority': 1}), status.HTTP_422_UNPROCESSABLE_CONTENT)
 
 
