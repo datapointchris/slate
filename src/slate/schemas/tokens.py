@@ -1,4 +1,4 @@
-"""The amounts by kind that every read of cost carries, the tokens by kind the usage report sends, and a preflight's token estimate."""
+"""Amounts by kind for every read of cost, tokens by kind for the usage report, and a preflight's token estimate."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ type AmountsByKind = dict[str, float]
 
 
 class TokenEstimate(BaseModel):
-    """The tokens by kind a preflight expected a piece of work to spend, in the kinds `TokensByKind` counts.
+    """A preflight's estimate of a piece of work's tokens, in the kinds that `TokensByKind` counts.
 
     A kind left null was not estimated, which differs from an estimate of zero.
     """

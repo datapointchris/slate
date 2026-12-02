@@ -82,8 +82,8 @@ type Worklog struct {
 	// Follows names the worklog that `claims advance` or `claims adopt` ended
 	// to open this one, nil where none did.
 	Follows *string `json:"follows"`
-	// Estimate is what a preflight expected the record's work to spend,
-	// nil where it estimates no kind. No write sets it.
+	// Estimate is a preflight's estimate of the record's work by kind, nil
+	// where it estimates no kind. No write sets it.
 	Estimate  *TokenEstimate `json:"estimate"`
 	StartedTS time.Time      `json:"started_ts"`
 	EndedTS   *time.Time     `json:"ended_ts"`

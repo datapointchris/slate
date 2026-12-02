@@ -28,7 +28,7 @@ class MessageTokensReport(RecordModel):
 
 
 class SessionUsageReport(RecordModel):
-    """Every message the session has spent tokens on so far, as a CLI before cli/v0.84.0 sends it.
+    """Each message that has spent the session's tokens so far, in the shape that a CLI before cli/v0.84.0 sends.
 
     It replaces whatever the session reported before.
     """

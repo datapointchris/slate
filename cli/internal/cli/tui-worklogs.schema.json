@@ -85,7 +85,7 @@
       "additionalProperties": {"type": "number", "minimum": 0}
     },
     "estimate": {
-      "description": "The tokens by kind a preflight once expected a piece of work to spend, kept as written, null for a kind not estimated.",
+      "description": "A preflight's estimate of a piece of work's tokens by kind, null for a kind not estimated.",
       "type": "object",
       "additionalProperties": false,
       "required": ["uncached_input", "cache_write", "cache_read", "output"],
@@ -195,7 +195,7 @@
           "type": ["string", "null"]
         },
         "estimate": {
-          "description": "The tokens by kind a preflight once expected its record's work to spend, kept as written, since no write sets it. Null where it estimates no kind.",
+          "description": "A preflight's estimate of its record's work by kind, which no write sets. Null where it estimates no kind.",
           "oneOf": [{"type": "null"}, {"$ref": "#/definitions/estimate"}]
         },
         "started_ts": {"type": "string", "format": "date-time"},

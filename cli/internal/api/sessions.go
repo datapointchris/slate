@@ -15,8 +15,8 @@ var TokenKinds = []string{"uncached_input", "cache_write", "cache_read", "output
 // "cache_read" or "hours". The weights in force weigh each into one cost.
 type Amounts map[string]float64
 
-// TokenEstimate is the tokens by kind a preflight expected a piece of work to
-// spend. No write sets one. A nil kind was not estimated, which differs from an
+// TokenEstimate is a preflight's estimate of a piece of work's tokens by kind.
+// No write sets one. A nil kind was not estimated, which differs from an
 // estimate of zero.
 type TokenEstimate struct {
 	UncachedInput *int `json:"uncached_input"`
