@@ -40,24 +40,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 108,
-      "cache_write": 104136,
-      "cache_read": 6454600,
-      "output": 50163
-    },
     "spans": [
       {
         "session": "13cb8a46-1923-4bbb-bc8c-050458aa2a7a",
         "directory": "Neutral directory 1",
         "started_ts": "2026-11-24T20:45:43.766563Z",
-        "ended_ts": "2026-11-24T21:05:59.731949Z",
-        "tokens": {
-          "uncached_input": 108,
-          "cache_write": 104136,
-          "cache_read": 6454600,
-          "output": 50163
-        }
+        "ended_ts": "2026-11-24T21:05:59.731949Z"
       }
     ],
     "links": [
@@ -121,24 +109,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 72,
-      "cache_write": 103247,
-      "cache_read": 4695801,
-      "output": 46874
-    },
     "spans": [
       {
         "session": "9601d9ae-d65f-48b2-a4a8-5a089a4ba580",
         "directory": "Neutral directory 1",
         "started_ts": "2026-11-24T19:47:14.962357Z",
-        "ended_ts": "2026-11-24T20:04:14.772736Z",
-        "tokens": {
-          "uncached_input": 72,
-          "cache_write": 103247,
-          "cache_read": 4695801,
-          "output": 46874
-        }
+        "ended_ts": "2026-11-24T20:04:14.772736Z"
       }
     ],
     "links": [],
@@ -185,24 +161,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 56,
-      "cache_write": 80771,
-      "cache_read": 4868678,
-      "output": 48358
-    },
     "spans": [
       {
         "session": "cda42040-8d12-4c30-9d5f-f1d9325ef5af",
         "directory": "Neutral directory 4",
         "started_ts": "2026-11-24T15:07:18.046159Z",
-        "ended_ts": "2026-11-24T15:39:49.188663Z",
-        "tokens": {
-          "uncached_input": 56,
-          "cache_write": 80771,
-          "cache_read": 4868678,
-          "output": 48358
-        }
+        "ended_ts": "2026-11-24T15:39:49.188663Z"
       }
     ],
     "links": [
@@ -258,24 +222,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 106,
-      "cache_write": 136838,
-      "cache_read": 7350646,
-      "output": 71383
-    },
     "spans": [
       {
         "session": "b4b8ea3b-09d0-4bf9-9cef-a2689345f212",
         "directory": "Neutral directory 5",
         "started_ts": "2026-11-22T23:01:20.455962Z",
-        "ended_ts": "2026-11-22T23:42:28.845753Z",
-        "tokens": {
-          "uncached_input": 106,
-          "cache_write": 136838,
-          "cache_read": 7350646,
-          "output": 71383
-        }
+        "ended_ts": "2026-11-22T23:42:28.845753Z"
       }
     ],
     "links": [
@@ -331,24 +283,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 14,
-      "cache_write": 13606,
-      "cache_read": 1818755,
-      "output": 7060
-    },
     "spans": [
       {
         "session": "5a718745-da69-4d7c-8566-12070de03227",
         "directory": "Neutral directory 6",
         "started_ts": "2026-11-18T03:23:23.356386Z",
-        "ended_ts": "2026-11-18T03:25:19.115354Z",
-        "tokens": {
-          "uncached_input": 14,
-          "cache_write": 13606,
-          "cache_read": 1818755,
-          "output": 7060
-        }
+        "ended_ts": "2026-11-18T03:25:19.115354Z"
       }
     ],
     "links": [],
@@ -395,14 +335,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": null,
     "spans": [
       {
         "session": "90e9bde8-ab22-4d33-bb8b-097e13d4e4b1",
         "directory": "Neutral directory 6",
         "started_ts": "2026-11-16T17:10:14.964076Z",
-        "ended_ts": "2026-11-16T17:10:16.566397Z",
-        "tokens": null
+        "ended_ts": "2026-11-16T17:10:16.566397Z"
       }
     ],
     "links": [],
@@ -449,24 +387,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 2,
-      "cache_write": 279,
-      "cache_read": 263834,
-      "output": 450
-    },
     "spans": [
       {
         "session": "c2aa6ccf-8ca5-4241-ac5a-4b45df75a768",
         "directory": "Neutral directory 4",
         "started_ts": "2026-11-15T20:18:34.750651Z",
-        "ended_ts": "2026-11-15T20:18:40.874432Z",
-        "tokens": {
-          "uncached_input": 2,
-          "cache_write": 279,
-          "cache_read": 263834,
-          "output": 450
-        }
+        "ended_ts": "2026-11-15T20:18:40.874432Z"
       }
     ],
     "links": [],
@@ -513,24 +439,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 36,
-      "cache_write": 39273,
-      "cache_read": 3537312,
-      "output": 24532
-    },
     "spans": [
       {
         "session": "90e9bde8-ab22-4d33-bb8b-097e13d4e4b1",
         "directory": "Neutral directory 6",
         "started_ts": "2026-11-15T07:25:07.348097Z",
-        "ended_ts": "2026-11-15T07:37:37.97392Z",
-        "tokens": {
-          "uncached_input": 36,
-          "cache_write": 39273,
-          "cache_read": 3537312,
-          "output": 24532
-        }
+        "ended_ts": "2026-11-15T07:37:37.97392Z"
       }
     ],
     "links": [
@@ -586,24 +500,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": {
-      "uncached_input": 12,
-      "cache_write": 21624,
-      "cache_read": 892285,
-      "output": 18263
-    },
     "spans": [
       {
         "session": "1a4e34f0-3a98-4a90-a10a-136a392708ea",
         "directory": "Neutral directory 4",
         "started_ts": "2026-11-14T15:26:45.651077Z",
-        "ended_ts": "2026-11-14T15:39:07.946588Z",
-        "tokens": {
-          "uncached_input": 12,
-          "cache_write": 21624,
-          "cache_read": 892285,
-          "output": 18263
-        }
+        "ended_ts": "2026-11-14T15:39:07.946588Z"
       }
     ],
     "links": [],
@@ -648,14 +550,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": null,
     "spans": [
       {
         "session": "3591e380-40d5-4a8d-a52a-114e9bfb7a20",
         "directory": "Neutral directory 7",
         "started_ts": "2026-11-25T02:19:07.138132Z",
-        "ended_ts": null,
-        "tokens": null
+        "ended_ts": null
       }
     ],
     "links": [],
@@ -700,14 +600,12 @@
       "waiting": null
     },
     "waits": [],
-    "tokens": null,
     "spans": [
       {
         "session": "953247c6-ba16-4a62-9e6e-5cebacafb80c",
         "directory": "Neutral directory 8",
         "started_ts": "2026-11-25T02:19:05.567381Z",
-        "ended_ts": null,
-        "tokens": null
+        "ended_ts": null
       }
     ],
     "links": [],

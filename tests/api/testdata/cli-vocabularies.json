@@ -50,13 +50,6 @@
     "start",
     "merge"
   ],
-  "priority_names": [
-    "none",
-    "urgent",
-    "high",
-    "medium",
-    "low"
-  ],
   "bands": [
     "week",
     "month",
@@ -158,7 +151,6 @@
   ],
   "promote_shared_fields": [
     "description",
-    "priority",
     "tags"
   ],
   "idea_endings": [

@@ -19,7 +19,7 @@ from .crud_test import ApiCrudTester
 
 INITIATIVES = '/initiatives'
 
-NEW_INITIATIVE = schemas.InitiativeCreate(name='Move dev items into issues', summary='Every dev item is an issue.', priority=1)
+NEW_INITIATIVE = schemas.InitiativeCreate(name='Move dev items into issues', summary='Every dev item is an issue.')
 
 
 @pytest.fixture
@@ -68,14 +68,14 @@ def test_a_sort_reorders_the_active_initiatives(client, sort, expected):
 
 def test_someday_initiatives_sit_between_the_active_and_the_finished(client):
     ok(
-        client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Urgent idea', 'status': 'someday', 'priority': 1}),
+        client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Urgent idea', 'status': 'someday'}),
         status.HTTP_201_CREATED,
     )
     assert names(ok(client.get(INITIATIVES, params={'status': 'all'})))[-2:] == ['Urgent idea', 'Finished migration']
 
 
 def test_an_initiative_answers_to_its_name(client):
-    assert ok(client.get(f'{INITIATIVES}/Ship the issue tracker'))['priority'] == 2
+    assert ok(client.get(f'{INITIATIVES}/Ship the issue tracker'))['name'] == 'Ship the issue tracker'
 
 
 def test_an_initiative_answers_to_its_number(client):
@@ -91,7 +91,7 @@ def test_a_name_holding_a_slash_addresses_its_initiative(client):
     ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'library/consumer pair'}), status.HTTP_201_CREATED)
     path = f'{INITIATIVES}/library%2Fconsumer%20pair'
     assert ok(client.get(path))['name'] == 'library/consumer pair'
-    assert wrote(client.patch(path, json={'priority': 3}), 'initiative')['priority'] == 3
+    assert wrote(client.patch(path, json={'autofix': True}), 'initiative')['autofix'] is True
     assert client.delete(path).status_code == status.HTTP_200_OK
     assert client.get(path).status_code == status.HTTP_404_NOT_FOUND
 
@@ -137,15 +137,6 @@ def test_only_one_active_initiative_holds_a_name(client):
     response = client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Ship the issue tracker'})
     assert response.status_code == status.HTTP_409_CONFLICT, show_status_and_response(response)
     ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Finished migration'}), status.HTTP_201_CREATED)
-
-
-def test_a_closed_initiative_stops_lending_its_priority(client):
-    created = wrote(
-        client.post('/issues', json={'title': 'inherits', 'initiative': 'Ship the issue tracker'}), 'issue', status.HTTP_201_CREATED
-    )
-    assert created['effective_priority'] == 2
-    ok(client.patch(f'{INITIATIVES}/Ship the issue tracker', json={'status': 'completed'}))
-    assert ok(client.get(f'/issues/{created["number"]}'))['effective_priority'] == 0
 
 
 def test_deleting_an_initiative_keeps_its_issues(client):
@@ -237,7 +228,7 @@ def test_reopening_an_issue_that_what_its_initiative_waits_on_depends_on_is_refu
 def test_progress_counts_each_issue_in_one_state_and_lists_what_runs_waits_is_blocked_comes_next_and_closed(client):
     """The running issue and the incoming issue each depend on an open one, and neither counts as blocked."""
     initiative = wrote(
-        client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Progress', 'priority': 2}), 'initiative', status.HTTP_201_CREATED
+        client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Progress'}), 'initiative', status.HTTP_201_CREATED
     )['number']
     check_step(client, initiative, 'preflight')
 
@@ -258,9 +249,9 @@ def test_progress_counts_each_issue_in_one_state_and_lists_what_runs_waits_is_bl
     ok(client.post('/claims', json={'record': waiting, 'holder': 'claude-code/s2'}))
     ok(client.post(f'/claims/{waiting}/wait', json={'holder': 'claude-code/s2', 'waiting_on': 'a review'}))
     entered = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{running}.1'))['spans'][0]['started_ts'])
-    tokens = {'uncached_input': 1, 'cache_write': 10, 'cache_read': 100, 'output': 5}
-    message = {'key': 'm1', 'written_ts': (entered + dt.timedelta(seconds=1)).isoformat(), 'model': 'claude-opus-5-5', 'tokens': tokens}
-    ok(client.put('/sessions/s1/usage', json={'messages': [message]}))
+    amounts = {'uncached_input': 1, 'cache_write': 10, 'cache_read': 100, 'output': 5}
+    moment = {'key': 'm1', 'spent_ts': (entered + dt.timedelta(seconds=1)).isoformat(), 'model': 'claude-opus-5-5', 'amounts': amounts}
+    ok(client.put('/sessions/s1/amounts', json={'moments': [moment]}))
 
     (progress,) = ok(client.get(f'{INITIATIVES}/progress', params={'initiative': 'Progress'}))
     assert progress['initiative']['number'] == initiative
@@ -283,7 +274,7 @@ def test_progress_counts_each_issue_in_one_state_and_lists_what_runs_waits_is_bl
     assert numbers(progress['closed']) == [canceled, completed]
     assert incoming not in numbers(progress['blocked'])
     totals = progress['totals']
-    assert (totals['scope']['record']['number'], totals['worklog_count'], totals['tokens']) == (initiative, 3, tokens)
+    assert (totals['scope']['record']['number'], totals['worklog_count'], totals['amounts']) == (initiative, 3, amounts)
 
     later = (dt.datetime.now(dt.UTC) + dt.timedelta(minutes=1)).isoformat()
     (windowed,) = ok(client.get(f'{INITIATIVES}/progress', params={'initiative': initiative, 'since': later}))
@@ -345,7 +336,7 @@ def test_the_board_counts_each_issue_in_one_state_rolls_them_up_and_counts_only_
             client.post(INITIATIVES, json={'summary': 'It is done.', 'name': name, **fields}), 'initiative', status.HTTP_201_CREATED
         )['number']
 
-    urgent, low, someday = created('Urgent board', priority=1), created('Low board', priority=4), created('Later', status='someday')
+    urgent, low, someday = created('Urgent board'), created('Low board'), created('Later', status='someday')
     empty = created('Empty board')
 
     def filed(initiative: int, title: str, **fields) -> int:
@@ -392,18 +383,14 @@ def test_the_board_counts_each_issue_in_one_state_rolls_them_up_and_counts_only_
     assert numbers(row['issues'])[:3] == [blocker, blocked, running]
     assert set(numbers(row['issues'])[3:]) == {completed, older, canceled, untimed}
     assert next(issue for issue in row['issues'] if issue['number'] == running)['holder'] == 'claude-code/s1'
-    assert next(issue for issue in row['issues'] if issue['number'] == blocker)['effective_priority'] == 1
 
     closes = row['closes']
     assert (closes['last_24h'], closes['last_7d'], closes['last_30d'], sum(closes['by_day'])) == (1, 1, 2, 2)
     assert closes['by_day'][-1] == closes['by_day'][board['days'].index(older_day.isoformat())] == 1
     assert closes['last_closed_ts'] is not None
 
-    tiers = {tier['priority']: tier for tier in board['tiers']}
-    assert [tier['priority'] for tier in board['tiers']] == [1, 2, 3, 4, 0]
-    assert (tiers[1]['initiative_count'], tiers[1]['issue_count'], tiers[1]['closes']['last_30d']) == (1, 7, 2)
-    assert (board['pinned']['initiative_count'], board['pinned']['issue_count'], tiers[4]['initiative_count']) == (1, 1, 0)
-    groups = [board['pinned'], *board['tiers']]
+    assert (board['pinned']['initiative_count'], board['pinned']['issue_count']) == (1, 1)
+    groups = [board['pinned'], *board['bands']]
     assert sum(group['initiative_count'] for group in groups) == board['totals']['initiative_count'] == len(listed)
     assert sum(group['issue_count'] for group in groups) == board['totals']['issue_count']
 

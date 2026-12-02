@@ -722,8 +722,8 @@ func sessionRow(issue int, placement string, worklog api.Worklog, session worked
 	if session.directory != "" {
 		lines = append(lines, dimLine(session.directory))
 	}
-	if session.tokens != nil {
-		lines = append(lines, plainLine(kindsThenCounts(mapped(session.tokens.ByKind(), groupedDigits))))
+	if session.amounts != nil {
+		lines = append(lines, plainLine(kindsThenAmounts(session.amounts, amountDigits)))
 	}
 	return gotermboard.Row{
 		Key:      fmt.Sprintf("session:%d%s:%s:%s", issue, placement, worklog.Name, session.id),

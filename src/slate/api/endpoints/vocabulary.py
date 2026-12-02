@@ -12,7 +12,6 @@ from slate.models.initiative import INITIATIVE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.issue import ISSUE_TYPES
 from slate.models.pursuit import PURSUIT_STATUSES
-from slate.models.record import PRIORITIES
 from slate.models.record_check import CHECK_VERDICTS
 from slate.schemas.idea import IDEA_ENDINGS
 from slate.schemas.queue import QUEUE_STEPS
@@ -39,7 +38,6 @@ def read(session: DbSession):
     return schemas.Vocabulary(
         issue_statuses=in_declared_order(issue_statuses, ISSUE_STATUSES),
         issue_types=in_declared_order(issue_types, ISSUE_TYPES),
-        priorities=[schemas.PriorityName(value=value, name=name) for value, name in PRIORITIES.items()],
         initiative_statuses=in_declared_order(initiative_statuses, INITIATIVE_STATUSES),
         pursuit_statuses=in_declared_order(pursuit_statuses, PURSUIT_STATUSES),
         document_kinds=in_declared_order(document_kinds, DOCUMENT_KINDS),

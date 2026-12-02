@@ -63,16 +63,15 @@ def test_a_session_in_two_worklogs_reports_once_each_worklog_sums_its_span_and_r
     reported = ok(client.put('/sessions/s1/amounts', json=report))
     assert reported['warnings'] == []
 
-    tokens = {name: ok(client.get(f'/worklogs/{name}'))['tokens'] for name in (f'{bug}.1', f'{chore}.1')}
-    assert tokens == {
+    spent = {name: ok(client.get(f'/worklogs/{name}'))['amounts'] for name in (f'{bug}.1', f'{chore}.1')}
+    assert spent == {
         f'{bug}.1': {'uncached_input': 2, 'cache_write': 400, 'cache_read': 31_000, 'output': 90},
         f'{chore}.1': {'uncached_input': 5, 'cache_write': 9_600, 'cache_read': 33_000, 'output': 375},
     }
     held = reported['session']
     assert held['message_count'] == 4
-    assert held['tokens_outside_worklogs'] == {'uncached_input': 3, 'cache_write': 30_000, 'cache_read': 0, 'output': 120}
+    assert held['amounts_outside_worklogs'] == {'uncached_input': 3, 'cache_write': 30_000, 'cache_read': 0, 'output': 120}
     assert held['amounts'] == {'cache_read': 64_000, 'cache_write': 40_000, 'output': 585, 'uncached_input': 10}
-    assert held['tokens'] == {'uncached_input': 10, 'cache_write': 40_000, 'cache_read': 64_000, 'output': 585}
 
     again = ok(client.put('/sessions/s1/amounts', json=report))
     assert warned(again) == ['usage_unchanged']
@@ -91,7 +90,7 @@ def test_a_session_report_keeps_the_first_holder_and_never_shrinks(client):
     subagent = {**moment('msg_d', now - dt.timedelta(seconds=30), 1, 30, 300, 9), 'subagent': 'a1'}
     child = ok(client.put('/sessions/child/amounts', json={'moments': [*parent, own, subagent]}))
     assert warned(child) == ['moments_held_by_another_session']
-    assert (child['session']['message_count'], child['session']['tokens']) == (
+    assert (child['session']['message_count'], child['session']['amounts']) == (
         2,
         {'uncached_input': 3, 'cache_write': 60, 'cache_read': 600, 'output': 16},
     )
@@ -104,19 +103,6 @@ def test_a_session_report_keeps_the_first_holder_and_never_shrinks(client):
     for short in ([], [own], [subagent]):
         answer = ok(client.put('/sessions/child/amounts', json={'moments': short}))
         assert (warned(answer), answer['session']) == (['usage_stale'], held)
-
-
-def test_a_usage_write_reaches_cost_amounts_through_the_trigger(client):
-    """A CLI released before amounts sends tokens to the usage route, which writes `message_tokens`."""
-    now = dt.datetime.now(dt.UTC)
-    first = {'key': 'msg_1', 'written_ts': (now - dt.timedelta(minutes=2)).isoformat(), 'tokens': {'cache_read': 900, 'output': 40}}
-    second = {'key': 'msg_2', 'written_ts': (now - dt.timedelta(minutes=1)).isoformat(), 'tokens': {'cache_write': 50, 'output': 8}}
-    both = ok(client.put('/sessions/old-cli/usage', json={'messages': [first, second]}))['session']
-    assert (both['message_count'], both['amounts']) == (2, {'cache_read': 900, 'cache_write': 50, 'output': 48, 'uncached_input': 0})
-
-    grown = {**second, 'tokens': {'cache_write': 50, 'output': 12}}
-    one = ok(client.put('/sessions/old-cli/usage', json={'messages': [grown]}))['session']
-    assert (one['message_count'], one['amounts']) == (1, {'cache_read': 0, 'cache_write': 50, 'output': 12, 'uncached_input': 0})
 
 
 def test_a_kind_no_weights_declare_is_kept_at_weight_0_and_weights_show_lists_it(client):

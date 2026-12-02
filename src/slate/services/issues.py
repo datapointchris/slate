@@ -84,7 +84,6 @@ def new_issue(
         paths=issue.paths,
         type=issue.type,
         status=issue.status,
-        priority=issue.priority,
         deferred_until_date=issue.deferred_until_date,
         autofix=issue.autofix,
         **in_place_of(from_idea),

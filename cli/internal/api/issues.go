@@ -35,10 +35,6 @@ const IssueTypeDecision = "decision"
 // API's issue_types table, so a type added there is added here too.
 var IssueTypes = []string{"bug", "feature", "task", "chore", IssueTypeDecision}
 
-// IssuePriorityNames is Linear's scale, indexed by value. 0 is the absence of a
-// priority and sorts after every level.
-var IssuePriorityNames = []string{"none", "urgent", "high", "medium", "low"}
-
 // IssueSummary is enough of another issue to print it beside this one.
 type IssueSummary struct {
 	ID     string `json:"id"`
@@ -60,15 +56,13 @@ func (s IssueDependencySummary) HoldsOnlyMerge() bool {
 	return s.Holds == HoldsMerge
 }
 
-// InitiativeSummary is the initiative an issue belongs to, with the priority it
-// lends to issues that have none of their own.
+// InitiativeSummary is the initiative an issue belongs to.
 type InitiativeSummary struct {
-	ID       string `json:"id"`
-	Number   int    `json:"number"`
-	Name     string `json:"name"`
-	Status   string `json:"status"`
-	Priority int    `json:"priority"`
-	Autofix  bool   `json:"autofix"`
+	ID      string `json:"id"`
+	Number  int    `json:"number"`
+	Name    string `json:"name"`
+	Status  string `json:"status"`
+	Autofix bool   `json:"autofix"`
 }
 
 // Issue mirrors the API's issue read. Every list row carries what a table or an
@@ -84,11 +78,6 @@ type Issue struct {
 	Type         string  `json:"type"`
 	Status       string  `json:"status"`
 	StatusReason *string `json:"status_reason"`
-	Priority     int     `json:"priority"`
-	// EffectivePriority is the issue's own, else its parent's or its active
-	// initiative's, raised to the most urgent of anything it blocks. It orders
-	// nothing: the queue sorts by score.
-	EffectivePriority int `json:"effective_priority"`
 	ScoreStanding
 	Rank          float64    `json:"rank"`
 	PinnedTS      *time.Time `json:"pinned_ts"`
@@ -175,7 +164,6 @@ type IssueCreateInput struct {
 	Repo              *string  `json:"repo,omitempty"`
 	Type              *string  `json:"type,omitempty"`
 	Status            *string  `json:"status,omitempty"`
-	Priority          *int     `json:"priority,omitempty"`
 	DeferredUntilDate *string  `json:"deferred_until_date,omitempty"`
 	Autofix           *bool    `json:"autofix,omitempty"`
 	Initiative        *string  `json:"initiative,omitempty"`
@@ -204,7 +192,6 @@ type IssueUpdateInput struct {
 	Type              *string   `json:"type,omitempty"`
 	Status            *string   `json:"status,omitempty"`
 	StatusReason      *string   `json:"status_reason,omitempty"`
-	Priority          *int      `json:"priority,omitempty"`
 	DeferredUntilDate *string   `json:"deferred_until_date,omitempty"`
 	Autofix           *bool     `json:"autofix,omitempty"`
 	Initiative        *string   `json:"initiative,omitempty"`
@@ -329,8 +316,8 @@ func setZone(query url.Values, zone DayZone) {
 	}
 }
 
-// ListIssues returns issues in queue order: unclosed first by effective
-// priority and rank, then closed ones latest first. An empty Status takes the
+// ListIssues returns issues in queue order: unclosed first by placed score
+// and rank, then closed ones latest first. An empty Status takes the
 // API's default, every issue not yet completed or canceled. The window
 // narrows on when an issue closed.
 func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Window, zone DayZone, limit *int) ([]Issue, error) {

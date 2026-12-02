@@ -40,12 +40,6 @@ type BoardRollup struct {
 	InitiativeCount int `json:"initiative_count"`
 }
 
-// BoardTier is the rollup of the initiatives at one priority, which orders nothing.
-type BoardTier struct {
-	BoardRollup
-	Priority int `json:"priority"`
-}
-
 // BoardBand is the rollup of the initiatives whose effective score is in one band.
 type BoardBand struct {
 	BoardRollup
@@ -98,15 +92,13 @@ type BoardTagRollup struct {
 
 // BoardIssue is one issue on the board.
 type BoardIssue struct {
-	Number            int        `json:"number"`
-	Title             string     `json:"title"`
-	State             string     `json:"state"`
-	Type              string     `json:"type"`
-	Priority          int        `json:"priority"`
-	EffectivePriority int        `json:"effective_priority"`
-	Repo              *string    `json:"repo"`
-	Holder            *string    `json:"holder"`
-	ClosedTS          *time.Time `json:"closed_ts"`
+	Number   int        `json:"number"`
+	Title    string     `json:"title"`
+	State    string     `json:"state"`
+	Type     string     `json:"type"`
+	Repo     *string    `json:"repo"`
+	Holder   *string    `json:"holder"`
+	ClosedTS *time.Time `json:"closed_ts"`
 	ScoreStanding
 }
 
@@ -119,10 +111,9 @@ type BoardIssue struct {
 // issues closed, and nil from an API older than it.
 type BoardInitiative struct {
 	BoardCounts
-	Number   int    `json:"number"`
-	Name     string `json:"name"`
-	Status   string `json:"status"`
-	Priority int    `json:"priority"`
+	Number int    `json:"number"`
+	Name   string `json:"name"`
+	Status string `json:"status"`
 	// Tags and Pursuits are the initiative's own, and nil from an API older
 	// than either.
 	Tags []string `json:"tags"`
@@ -145,7 +136,7 @@ type BoardInitiative struct {
 // pinned, and is nil from an API older than it. Bands holds every band of an
 // effective score, the fastest payback first, whether or not an initiative is
 // in it, each without the pinned ones where Pinned is set, and is nil from an
-// API older than it. Tiers rolls them up by priority the same way. Repos rolls up each repo the initiatives' cuts
+// API older than it. Repos rolls up each repo the initiatives' cuts
 // name, most open first and no repo last, and is nil from an API older than
 // it. Pursuits holds every active pursuit and each other one a counted
 // initiative is in, and Tags every tag, each the fewest closes in 30 days first
@@ -158,7 +149,6 @@ type InitiativeBoard struct {
 	Totals      BoardRollup          `json:"totals"`
 	Pinned      *BoardRollup         `json:"pinned"`
 	Bands       []BoardBand          `json:"bands"`
-	Tiers       []BoardTier          `json:"tiers"`
 	Repos       []BoardRepoRollup    `json:"repos"`
 	Pursuits    []BoardPursuitRollup `json:"pursuits"`
 	Tags        []BoardTagRollup     `json:"tags"`

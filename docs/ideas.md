@@ -48,10 +48,11 @@ inserts the new kind's row under the same `id`. A number that another kind
 holds answers 409.
 
 Each field that the request omits takes the idea's own: its title as the
-initiative's name or the issue's title, its description, its priority, its
-tags. An initiative needs a `summary`, which an idea lacks. An issue goes
-through every check that `POST /issues` runs, and starts `open`. A field of the
-other kind answers 422 naming it.
+initiative's name or the issue's title, its description, its tags. The new row
+keeps the idea's stored priority tier, which no read serves. An initiative
+needs a `summary`, which an idea lacks. An issue goes through every check that
+`POST /issues` runs, and starts `open`. A field of the other kind answers 422
+naming it.
 
 An issue takes its initiative's pursuits and holds none of its own. So a
 promotion to an issue drops each of the idea's pursuits, with a
@@ -106,7 +107,7 @@ compares two numbers to infer it.
 | Field | Open idea | Promoted in place | Folded, or a promoted pair |
 | --- | --- | --- | --- |
 | `id`, `number` | the `ideas` row | the kind row, which kept the idea's `id` | the redirect's `former_id` and `number` |
-| `title`, `priority` | the `ideas` row | the initiative's `name` or the issue's `title`, and its priority | `former_title`, `former_priority` |
+| `title` | the `ideas` row | the initiative's `name` or the issue's `title` | `former_title` |
 | `rank`, pin, `flow_id` | `records` | `records` | null, none, `former_flow_id` |
 | `created_ts` | the `ideas` row | the kind row, which kept the idea's | `former_created_ts` |
 | `updated_ts` | the `ideas` row | an issue's own, or an initiative's `promoted_ts` | `redirected_ts` |

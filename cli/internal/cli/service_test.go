@@ -514,7 +514,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		`"opened_by":"` + serviceClientID + `","started_ts":"2026-10-19T00:00:00Z","state":"live","stage":"started"}`
 	wroteWorklog := `{"worklog":` + worklog + `,"side_effects":[],"warnings":[]}`
 	const fixtureSession = "0f6e2a4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b"
-	agentSession := `{"id":"` + fixtureSession + `","first_seen_ts":"2026-11-02T10:00:00Z","message_count":5,"tokens":{},"tokens_outside_worklogs":null,"spans":[]}`
+	agentSession := `{"id":"` + fixtureSession + `","first_seen_ts":"2026-11-02T10:00:00Z","message_count":5,"amounts":{},"amounts_outside_worklogs":null,"spans":[]}`
 	reportedSession := `{"session":` + agentSession + `,"side_effects":[],"warnings":[]}`
 	pursuit := `{"number":2950,"name":"Data Warehouse","status":"active","ideas":[],"initiatives":[]}`
 	plan := filepath.Join(t.TempDir(), "plan.md")
@@ -604,7 +604,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			wroteWorklog,
 			map[string]string{"/api/v1/worklogs/current": worklog},
 		},
-		{[]string{"worklogs", "edit", "412.1", "--step", "preflight", "--estimate-output", "900000"}, wroteWorklog, nil},
+		{[]string{"worklogs", "edit", "412.1", "--step", "preflight"}, wroteWorklog, nil},
 		{[]string{"worklogs", "finish", "412.1"}, wroteWorklog, nil},
 		{[]string{"sessions", "show", fixtureSession, "--json"}, agentSession, nil},
 		{[]string{"sessions", "report", "--transcript", "../transcript/testdata/project/" + fixtureSession + ".jsonl"}, reportedSession, nil},
@@ -614,7 +614,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "accept", "412"}, incomingIssue, nil},
 		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--description", "It gives up after one retry"}, openIssue, nil},
-		{[]string{"issues", "edit", "412", "--priority", "none", "--initiative", "Practical help guides"}, openIssue, nil},
+		{[]string{"issues", "edit", "412", "--initiative", "Practical help guides"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
 		{
@@ -623,7 +623,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			map[string]string{"/api/v1/records/412/benefit": judged(412)},
 		},
 		{
-			[]string{"issues", "edit", "412", "--priority", "high", benefit, reason},
+			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", benefit, reason},
 			`{"issue":` + openIssue + `}`,
 			map[string]string{"/api/v1/records/412/benefit": judged(412)},
 		},
@@ -684,8 +684,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{}`,
 			map[string]string{"/api/v1/initiatives": `[]`},
 		},
-		{[]string{"initiatives", "create", "--name", "Practical help guides", "--summary", "A person finds the guide they need", "--priority", "high"}, `{}`, nil},
-		{[]string{"initiatives", "edit", "Practical help guides", "--priority", "high"}, `{}`, nil},
+		{[]string{"initiatives", "create", "--name", "Practical help guides", "--summary", "A person finds the guide they need"}, `{}`, nil},
+		{[]string{"initiatives", "edit", "Practical help guides", "--summary", "A person finds the guide they need"}, `{}`, nil},
 		{
 			[]string{"initiatives", "edit", "Practical help guides", "--pursuit", "Data Warehouse"},
 			`{"initiative":{"number":398,"pursuits":[{"number":2950,"name":"Data Warehouse"}]}}`,
@@ -697,7 +697,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			map[string]string{"/api/v1/records/398/benefit": judged(398)},
 		},
 		{
-			[]string{"initiatives", "edit", "398", "--priority", "high", benefit, reason},
+			[]string{"initiatives", "edit", "398", "--summary", "A person finds the guide they need", benefit, reason},
 			`{"initiative":{"number":398}}`,
 			map[string]string{"/api/v1/records/398/benefit": judged(398)},
 		},
@@ -816,7 +816,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"pursuits", "reopen", "Data Warehouse"}, `{}`},
 		{[]string{"pursuits", "complete", "Data Warehouse"}, `{}`},
 		{[]string{"pursuits", "drop", "Data Warehouse", "--reason", "Folded into another"}, `{}`},
-		{[]string{"ideas", "edit", "1860", "--priority", "urgent"}, idea},
+		{[]string{"ideas", "edit", "1860", "--title", "Run review rounds weekly"}, idea},
 		{[]string{"ideas", "promote", "1860", "--summary", "Review rounds run on a schedule"}, idea},
 		{[]string{"ideas", "fold", "1860", "--into", "1501"}, idea},
 		{[]string{"upkeep", "undo", "12"}, `{}`},

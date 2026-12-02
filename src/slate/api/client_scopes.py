@@ -110,8 +110,8 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     WORKLOGS_OBSERVE: frozenset({('POST', f'{API_PREFIX}/worklogs/{{name}}/join')}),
     # Reporting what an agent session spent, for a job whose agent reports its own usage. A
     # report names a session and carries no actor, so where it changes the session, the audit row
-    # names the client. The usage route takes the token report that CLIs released before amounts send.
-    'slate.sessions.write': frozenset({('PUT', f'{API_PREFIX}/sessions/{{id}}/amounts'), ('PUT', f'{API_PREFIX}/sessions/{{id}}/usage')}),
+    # names the client.
+    'slate.sessions.write': frozenset({('PUT', f'{API_PREFIX}/sessions/{{id}}/amounts')}),
     # Commenting on a record or a line of its document, for a job saying what its agent did, such
     # as the fix that merged before it closes the issue. A scoped client's comment is written as
     # its own client id.

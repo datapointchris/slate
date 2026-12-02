@@ -74,7 +74,6 @@
     "description": "Neutral description 1.",
     "status": "completed",
     "status_reason": null,
-    "priority": 4,
     "rank": 2288.0,
     "pinned_ts": null,
     "pinned_by": null,

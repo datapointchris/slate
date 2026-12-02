@@ -93,9 +93,9 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/focus/usage":
 		answer = api.FocusUsage{}
 	case "/api/v1/queue/board":
-		first := &api.InitiativeSummary{Number: 1, Name: "initiative 1", Status: "active", Priority: 2}
+		first := &api.InitiativeSummary{Number: 1, Name: "initiative 1", Status: "active"}
 		answer = api.QueueBoard{ReadTS: day, Claimed: []api.QueueBoardRow{}, Queue: []api.QueueBoardRow{{
-			Kind: api.RecordKindIssue, Number: 50, Title: "Rotate the keys", Step: "build", Priority: 2, PlacedBy: "initiative",
+			Kind: api.RecordKindIssue, Number: 50, Title: "Rotate the keys", Step: "build", PlacedBy: "initiative",
 			Initiative: first, Pursuits: []api.PursuitSummary{garden}, Slot: new(1),
 		}}}
 	case "/api/v1/records/50":

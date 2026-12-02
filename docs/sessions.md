@@ -130,18 +130,15 @@ The session's row is locked while a report replaces its moments. Two reports
 of one session, such as a turn's and the session's last, then apply one after
 the other, and whichever read less changes nothing.
 
-`PUT /sessions/{id}/usage` takes the same report from a CLI released before
-amounts, as `messages` that each carry `written_ts` and `tokens`. It writes
-`message_tokens`, and a trigger copies each row into one moment and its four
-kinds, so both routes feed the same reads. The trigger leaves alone a
-key that another session holds. `slate sessions report` sends to `/usage` only
-where the API answers `/amounts` as no route.
+`message_tokens` holds each message as its four token counts, as a route
+before amounts wrote it. No route writes it any more. A trigger still copies
+any row written there into one moment and its four kinds, leaving alone a key
+that another session holds. The table goes in a later release.
 
 The write takes amounts, never a transcript, so any agent reports its own the
 same way. `GET /sessions/{id}` reads the session back: its moment count as
 `message_count`, and its amounts in all, in each span, and outside every
-worklog. Beside each sum of amounts, `tokens` carries the four token kinds among
-them. A worklog's read sums its spans', and `slate worklogs show` prints that
+worklog. A worklog's read sums its spans', and `slate worklogs show` prints that
 line. A sum over no reported moment is null, never zero, so a span nobody
 reported for never reads as having spent nothing. The part outside every
 worklog is a sum once the session has reported any moment, and zero when every

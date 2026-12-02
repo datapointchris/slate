@@ -51,10 +51,10 @@ def rows(client) -> list[tuple[str, str]]:
 
 def test_every_kind_sorts_by_its_placed_score_with_the_unscored_last_and_held_work_apart(client, session):
     idea = ok(client.post('/ideas', json={'title': 'Schedule review rounds'}), status.HTTP_201_CREATED)['idea']['number']
-    plan = initiative(client, 'Plan the importer', priority=4)
+    plan = initiative(client, 'Plan the importer')
     decision = issue(client, 'Pick a storage format', type='decision')
-    parser = issue(client, 'Write the parser', priority=1)
-    issue(client, 'Rename the config keys', priority=1)
+    parser = issue(client, 'Write the parser')
+    issue(client, 'Rename the config keys')
     held = issue(client, 'Fix the flaky test')
     hold(client, held, 'agent-a')
     place_scores(session, {plan: 3.0, idea: 2.0, decision: 1.5, parser: -1.0, held: 9.0})
@@ -67,7 +67,7 @@ def test_every_kind_sorts_by_its_placed_score_with_the_unscored_last_and_held_wo
         ('Write the parser', 'build', -1.0),
         ('Rename the config keys', 'build', None),
     ]
-    assert [(row['priority'], row['band']) for row in queue[3:]] == [(1, 'unscored'), (1, 'unscored')]
+    assert [row['band'] for row in queue[3:]] == ['unscored', 'unscored']
     assert [(row['title'], row['holder']) for row in ok(client.get(QUEUE))['claimed']] == [('Fix the flaky test', 'agent-a')]
 
 
@@ -80,7 +80,7 @@ def test_each_initiatives_issues_run_together_where_its_placed_score_puts_them(c
     for step in (1, 2):
         issue(client, f'Import stage {step}', initiative=importer)
         issue(client, f'Export stage {step}', initiative=exporter)
-    outage = issue(client, 'Patch the outage', priority=1)
+    outage = issue(client, 'Patch the outage')
     place_scores(session, {importer: 2.0, exporter: 1.0, outage: 1.5})
 
     importer_first = ['Import stage 1', 'Import stage 2', 'Patch the outage', 'Export stage 1', 'Export stage 2']
@@ -92,10 +92,10 @@ def test_each_initiatives_issues_run_together_where_its_placed_score_puts_them(c
 
 
 def test_an_initiative_lists_at_the_step_after_its_furthest_checked_one_beside_its_issues_at_build(client):
-    shaped = initiative(client, 'Ship the importer', priority=1)
-    designed = initiative(client, 'Ship the exporter', priority=2)
-    preflighted = initiative(client, 'Ship the syncer', priority=3)
-    unstepped = initiative(client, 'Ship the parser', priority=4)
+    shaped = initiative(client, 'Ship the importer')
+    designed = initiative(client, 'Ship the exporter')
+    preflighted = initiative(client, 'Ship the syncer')
+    unstepped = initiative(client, 'Ship the parser')
     issue(client, 'Write the exporter', initiative=designed)
     issue(client, 'Write the parser', initiative=unstepped)
     check_step(client, shaped, 'shape')
@@ -114,27 +114,27 @@ def test_an_initiative_lists_at_the_step_after_its_furthest_checked_one_beside_i
     assert [row['title'] for row in ok(client.get(QUEUE, params={'step': 'design'}))['queue']] == ['Ship the importer']
 
 
-def test_a_decision_the_work_waits_on_is_decided_at_that_works_score_and_priority(client, session):
+def test_a_decision_the_work_waits_on_is_decided_at_that_works_score(client, session):
     decision = issue(client, 'Choose the wire format', type='decision')
-    place_scores(session, {issue(client, 'Ship the sync', priority=2, depends_on=[decision]): 2.5})
-    assert [(row['title'], row['step'], row['score'], row['priority']) for row in ok(client.get(QUEUE))['queue']] == [
-        ('Choose the wire format', 'decide', 2.5, 2)
+    place_scores(session, {issue(client, 'Ship the sync', depends_on=[decision]): 2.5})
+    assert [(row['title'], row['step'], row['score']) for row in ok(client.get(QUEUE))['queue']] == [
+        ('Choose the wire format', 'decide', 2.5)
     ]
 
 
 def test_a_records_work_holds_everything_it_transitively_waits_on_with_what_each_unblocks(client):
     """A coordinator taking this plan to done reads it whole, across initiatives, ready or not."""
-    plan = initiative(client, 'Ship the importer', priority=2)
-    other = initiative(client, 'Ship the exporter', priority=3)
+    plan = initiative(client, 'Ship the importer')
+    other = initiative(client, 'Ship the exporter')
     for planned in (plan, other):
         check_step(client, planned, 'preflight')
     first = issue(client, 'Import stage 1', initiative=plan)
     second = issue(client, 'Import stage 2', initiative=plan)
     outside = issue(client, 'Shared parser', initiative=other)
-    deeper = issue(client, 'Parser grammar', priority=4)
+    deeper = issue(client, 'Parser grammar')
     child = issue(client, 'Grammar test corpus', parent=deeper)
     finished = issue(client, 'Finished work')
-    unrelated = issue(client, 'Patch the outage', priority=1)
+    unrelated = issue(client, 'Patch the outage')
     for waiter, waited_on in ((first, outside), (outside, deeper), (second, first), (second, finished)):
         ok(client.post(f'/issues/{waiter}/dependencies', json={'depends_on': waited_on}), status.HTTP_201_CREATED)
     ok(client.patch(f'/issues/{finished}', json={'status': 'completed'}))
@@ -151,12 +151,12 @@ def test_a_records_work_holds_everything_it_transitively_waits_on_with_what_each
 
 
 def test_a_claim_on_an_initiative_takes_its_whole_plan_out_of_the_queue_for_everyone_but_its_holder(client):
-    plan = initiative(client, 'Ship the importer', priority=2)
+    plan = initiative(client, 'Ship the importer')
     blocked = issue(client, 'Write the importer', initiative=plan)
     ready = issue(client, 'Document the importer', initiative=plan)
     question = issue(client, 'Pick the format', initiative=plan, type='decision')
-    dependency = issue(client, 'Shared parser', priority=4)
-    free = issue(client, 'Patch the outage', priority=4)
+    dependency = issue(client, 'Shared parser')
+    free = issue(client, 'Patch the outage')
     ok(client.post(f'/issues/{blocked}/dependencies', json={'depends_on': dependency}), status.HTTP_201_CREATED)
     hold(client, plan, 'coordinator')
 
@@ -182,15 +182,15 @@ def test_the_board_lists_the_queues_rows_in_its_order_in_the_same_queries_howeve
     def filed(prefix: str) -> dict[str, int]:
         coordinator, repo = f'{prefix.lower()}-coordinator', f'{prefix.lower()}-app'
         ok(client.post('/ideas', json={'title': f'{prefix} idea'}), status.HTTP_201_CREATED)
-        plan = initiative(client, f'{prefix} plan', priority=2, pursuits=[pursuit['number']])
+        plan = initiative(client, f'{prefix} plan', pursuits=[pursuit['number']])
         built = issue(client, f'{prefix} build', initiative=plan, repo=repo, paths=['src'])
-        held_plan = initiative(client, f'{prefix} held plan', priority=3)
+        held_plan = initiative(client, f'{prefix} held plan')
         check_step(client, held_plan, 'preflight')
         planned = issue(client, f'{prefix} planned', initiative=held_plan)
         hold(client, held_plan, coordinator)
         ok(client.post(f'/claims/{held_plan}/wait', json={'holder': coordinator, 'waiting_on': 'a read of its plan'}))
-        hold(client, issue(client, f'{prefix} held', priority=1, repo=repo, paths=['src/api']), f'{prefix.lower()}-worker')
-        issue(client, f'{prefix} decision', type='decision', priority=4)
+        hold(client, issue(client, f'{prefix} held', repo=repo, paths=['src/api']), f'{prefix.lower()}-worker')
+        issue(client, f'{prefix} decision', type='decision')
         return {'plan': plan, 'built': built, 'held_plan': held_plan, 'planned': planned}
 
     def queries_to_read() -> int:
@@ -250,23 +250,23 @@ def test_each_row_names_what_placed_it_one_hop_back(client, session):
     def depends(waiter: int, waited_on: int) -> None:
         ok(client.post(f'/issues/{waiter}/dependencies', json={'depends_on': waited_on}), status.HTTP_201_CREATED)
 
-    alone = issue(client, 'Patch the outage', priority=3)
-    pinned = issue(client, 'Water the plants', priority=4)
+    alone = issue(client, 'Patch the outage')
+    pinned = issue(client, 'Water the plants')
     pin(client, 'issues', pinned)
-    plan = initiative(client, 'Ship the importer', priority=3)
+    plan = initiative(client, 'Ship the importer')
     check_step(client, plan, 'preflight')
     inside = issue(client, 'Import stage 1', initiative=plan)
-    parent = issue(client, 'Split the export', priority=2)
+    parent = issue(client, 'Split the export')
     child = issue(client, 'Export the rows', parent=parent)
-    gated = issue(client, 'Ship the sync', priority=2)
-    blocker = issue(client, 'Fix the build', priority=4)
+    gated = issue(client, 'Ship the sync')
+    blocker = issue(client, 'Fix the build')
     depends(gated, blocker)
-    pinned_plan = initiative(client, 'Ship the exporter', priority=4)
+    pinned_plan = initiative(client, 'Ship the exporter')
     check_step(client, pinned_plan, 'preflight')
     pin(client, 'initiatives', pinned_plan)
     pulled = issue(client, 'Export stage 1', initiative=pinned_plan)
     kept = issue(client, 'Export stage 2', initiative=pinned_plan)
-    urgent = issue(client, 'Ship the export today', priority=1)
+    urgent = issue(client, 'Ship the export today')
     pin(client, 'issues', urgent)
     depends(urgent, pulled)
     place_scores(session, {alone: 1.0, plan: 1.0, parent: 2.0, gated: 2.0, pinned_plan: 1.0, urgent: 5.0})
@@ -348,14 +348,14 @@ def test_an_issue_filed_and_claimed_after_readiness_was_measured_lists_under_its
     _, session = txn_api_logged_in
     today, now = calendar_now('UTC')
     measured_before = measure_readiness(session, today, now)
-    late = issue(client, 'Filed mid-read', priority=2)
+    late = issue(client, 'Filed mid-read')
     hold(client, late, 'agent-a')
     for module in (work_queue, queue_board):
         monkeypatch.setattr(module, 'measure_readiness', lambda *_: measured_before)
 
     for read in (QUEUE, BOARD):
         (row,) = ok(client.get(read))['claimed']
-        assert (row['number'], row['holder'], row['priority'], row['placed_by']) == (late, 'agent-a', 2, 'own')
+        assert (row['number'], row['holder'], row['placed_by']) == (late, 'agent-a', 'own')
 
 
 def test_a_ready_issue_names_each_held_issue_and_each_other_ready_issue_changing_the_same_code(client):
@@ -403,10 +403,10 @@ def test_a_pin_leads_every_score_and_an_initiative_brings_its_issues(client, ses
 
 
 def test_a_blocker_of_a_pinned_issue_sorts_just_ahead_of_it(client):
-    gated = issue(client, 'Ship it', priority=4)
-    blocker = issue(client, 'Fix the build', priority=4)
+    gated = issue(client, 'Ship it')
+    blocker = issue(client, 'Fix the build')
     ok(client.post(f'/issues/{gated}/dependencies', json={'depends_on': blocker}), status.HTTP_201_CREATED)
-    issue(client, 'Patch the outage', priority=1)
+    issue(client, 'Patch the outage')
 
     pin(client, 'issues', gated)
 
@@ -451,9 +451,9 @@ def test_a_slot_never_moves_by_hand_and_a_pin_on_what_the_queue_cannot_hold_is_r
 
 def test_an_initiative_skips_each_step_it_does_not_plan_and_once_none_is_left_lists_only_under_its_holder(client):
     """A coordinator holding an initiative that plans no retro still sees it in `claimed` once its last issue closes."""
-    initiative(client, 'Ship the importer', priority=1, not_planned_steps=['shape'])
-    lean = initiative(client, 'Ship the exporter', priority=2, not_planned_steps=['design'])
-    finished = initiative(client, 'Ship the syncer', priority=3, not_planned_steps=['retro'])
+    initiative(client, 'Ship the importer', not_planned_steps=['shape'])
+    lean = initiative(client, 'Ship the exporter', not_planned_steps=['design'])
+    finished = initiative(client, 'Ship the syncer', not_planned_steps=['retro'])
     check_step(client, lean, 'shape')
     check_step(client, finished, 'preflight')
     issue(client, 'Write the exporter', initiative=lean)

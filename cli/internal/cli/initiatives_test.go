@@ -78,10 +78,10 @@ func TestASplitPaneKeepsTheInitiativeNameAndDropsTheRepos(t *testing.T) {
 
 // initiativeProgressAnswer is the progress the API answers for #2072: an issue
 // running though an issue it depends on is open, one waiting, one blocked, one
-// next, two closed, and its tokens.
+// next, two closed, and what it spent.
 const initiativeProgressAnswer = `[{
   "initiative": {"id": "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5c", "number": 2072, "name": "Move the work to slate", "status": "active",
-    "priority": 2, "effective_band": "week", "created_ts": "2026-10-01T00:00:00Z", "issue_count": 9, "open_count": 7, "completed_count": 1, "canceled_count": 1},
+    "effective_band": "week", "created_ts": "2026-10-01T00:00:00Z", "issue_count": 9, "open_count": 7, "completed_count": 1, "canceled_count": 1},
   "states": {"completed": 1, "canceled": 1, "running": 1, "waiting": 1, "ready": 1, "blocked": 1, "incoming": 1, "deferred": 1,
     "shelved": 0, "open_children": 1},
   "running": [{"number": 2096, "title": "Drop the old order columns", "status": "open",
@@ -93,16 +93,16 @@ const initiativeProgressAnswer = `[{
   "blocked": [{"number": 2078, "title": "Run slate on k3s", "status": "open",
     "depends_on": [{"number": 2096, "status": "open"}, {"number": 2081, "status": "completed"}],
     "blocked_by": [{"number": 2096, "kind": "issue", "status": "open"}]}],
-  "next": [{"kind": "issue", "number": 1789, "title": "Show initiative progress", "step": "build", "priority": 2, "band": "month",
-    "record": {"number": 1789, "title": "Show initiative progress", "status": "open", "priority": 2, "effective_priority": 2}}],
+  "next": [{"kind": "issue", "number": 1789, "title": "Show initiative progress", "step": "build", "band": "month",
+    "record": {"number": 1789, "title": "Show initiative progress", "status": "open"}}],
   "closed": [{"number": 1310, "title": "List every kind in next", "status": "completed", "closed_ts": "2026-11-01T12:00:00Z"},
     {"number": 2001, "title": "Keep a second order", "status": "canceled", "closed_ts": "2026-10-30T12:00:00Z"}],
   "closed_since": "2026-10-26T00:00:00Z",
   "closed_until": null,
   "totals": {"scope": {"record": {"number": 2072, "kind": "initiative", "title": "Move the work to slate"}},
     "worklog_count": 3, "session_count": 2, "link_counts": {"commit": 4, "pull_request": 1, "landing": 1}, "message_count": 12,
-    "tokens": {"uncached_input": 1200, "cache_write": 34000, "cache_read": 980000, "output": 5600},
-    "tokens_outside_worklogs": null, "tokens_by_model": []}
+    "amounts": {"uncached_input": 1200, "cache_write": 34000, "cache_read": 980000, "output": 5600},
+    "amounts_outside_worklogs": null, "tokens_by_model": []}
 }]`
 
 // `slate initiatives progress 2072` prints every part of the view in one read,

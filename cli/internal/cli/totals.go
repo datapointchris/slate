@@ -24,10 +24,10 @@ func newTotalsCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:        "totals [<number> | <worklog>]",
 		SuggestFor: []string{"summary", "usage", "stats"},
-		Short:      "Total the sessions, commits, pull requests, landings and tokens of a record, worklog, repo or window",
+		Short:      "Total the sessions, commits, pull requests, landings and spend of a record, worklog, repo or window",
 		Long: "Prints how many worklogs, sessions, commits, pull requests, landings and\n" +
-			"messages a scope holds, and its tokens by kind, in all, by model and by the\n" +
-			"step of the worklog that held them.\n" +
+			"messages a scope holds, and what it spent by kind, in all, by model and by\n" +
+			"the step of the worklog that held it.\n" +
 			"\n" +
 			"A number totals that record and everything under it. An issue reaches the\n" +
 			"issues under it. An initiative reaches every issue in it and every issue\n" +
@@ -35,10 +35,10 @@ func newTotalsCommand() *cobra.Command {
 			"totals that worklog. --repo totals the worklogs of that repo's issues. Named\n" +
 			"together, they narrow together.\n" +
 			"\n" +
-			"With none of them, the totals reach every worklog and every token spent\n" +
+			"With none of them, the totals reach every worklog and everything spent\n" +
 			"outside one. --since and --until narrow every figure to what happened inside\n" +
-			"the window, so a window's edge splits a session's tokens by when each message\n" +
-			"was written.",
+			"the window, so a window's edge splits a session's spend by when each moment\n" +
+			"was spent.",
 		Example: "  slate totals 412\n" +
 			"  slate totals --since 7d\n" +
 			"  slate totals --repo slate --since 2026-10-26 --until 2026-11-02\n" +
@@ -91,19 +91,16 @@ func printTotals(out io.Writer, totals api.WorkTotals, now time.Time) {
 	_, _ = fmt.Fprintf(out, "  sessions:  %s\n", groupedDigits(totals.SessionCount))
 	_, _ = fmt.Fprintf(out, "  links:     %s\n", linkCountsLine(totals.LinkCounts))
 	_, _ = fmt.Fprintf(out, "  messages:  %s\n", groupedDigits(totals.MessageCount))
-	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(totals.Amounts, totals.Tokens))
+	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(totals.Amounts))
 	if scope.Record == nil && scope.Worklog == nil && scope.Repo == nil {
-		_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(totals.AmountsOutsideWorklogs, totals.TokensOutsideWorklogs))
-	}
-	if totals.Estimate != nil {
-		printSpentBesideEstimate(out, totals.Tokens, *totals.Estimate)
+		_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(totals.AmountsOutsideWorklogs))
 	}
 	if len(totals.TokensByModel) > 0 {
 		_, _ = fmt.Fprintf(out, "\nBy model (%d):\n", len(totals.TokensByModel))
 		tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 		for _, model := range totals.TokensByModel {
 			_, _ = fmt.Fprintf(tw, "  %s\t%s %s\t%s\n", orDash(strValue(model.Model)),
-				groupedDigits(model.MessageCount), plural(model.MessageCount, "message", "messages"), spentLine(model.Amounts, &model.Tokens))
+				groupedDigits(model.MessageCount), plural(model.MessageCount, "message", "messages"), spentLine(model.Amounts))
 		}
 		_ = tw.Flush()
 	}
@@ -126,25 +123,7 @@ func printByStep(out io.Writer, steps []api.StepTotals) {
 			groupedDigits(step.WorklogCount), plural(step.WorklogCount, "worklog", "worklogs"),
 			groupedDigits(step.SessionCount), plural(step.SessionCount, "session", "sessions"),
 			groupedDigits(step.MessageCount), plural(step.MessageCount, "message", "messages"),
-			spentLine(step.Amounts, step.Tokens))
-	}
-	_ = tw.Flush()
-}
-
-// printSpentBesideEstimate sets each kind the scope spent beside what the
-// record's latest preflight estimated, a dash where nothing was reported or
-// the kind was not estimated.
-func printSpentBesideEstimate(out io.Writer, spent *api.Tokens, estimate api.PreflightEstimate) {
-	estimated := estimate.Tokens.ByKind()
-	_, _ = fmt.Fprintf(out, "\nSpent beside the estimate of preflight %s:\n", estimate.Worklog)
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "  KIND\tSPENT\tESTIMATED")
-	for at, kind := range api.TokenKinds {
-		spentOfKind := "—"
-		if spent != nil {
-			spentOfKind = groupedDigits(spent.ByKind()[at])
-		}
-		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\n", tokenKindWord(kind), spentOfKind, countOrDash(estimated[at]))
+			spentLine(step.Amounts))
 	}
 	_ = tw.Flush()
 }

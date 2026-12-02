@@ -15,59 +15,44 @@ type TotalsScope struct {
 	Until   *time.Time     `json:"until"`
 }
 
-// ModelTokens is one model's messages and their tokens by kind, so a reader
-// can price each kind at that model's rate.
+// ModelTokens is one model's messages and what they spent by kind, so a
+// reader can price each kind at that model's rate.
 type ModelTokens struct {
 	Model        *string `json:"model"`
 	MessageCount int     `json:"message_count"`
-	Tokens       Tokens  `json:"tokens"`
 	Amounts      Amounts `json:"amounts"`
 }
 
 // StepTotals is the worklogs at one step that a scope reaches, with their
-// sessions, messages and tokens by kind. Step is nil for the worklogs that
-// name no step. A session that worked in two steps counts in both. Tokens is
-// nil while no message that these worklogs held was reported.
+// sessions, messages and amounts by kind. Step is nil for the worklogs that
+// name no step. A session that worked in two steps counts in both. Amounts is
+// nil while no moment that these worklogs held was reported.
 type StepTotals struct {
 	Step         *string `json:"step"`
 	WorklogCount int     `json:"worklog_count"`
 	SessionCount int     `json:"session_count"`
 	MessageCount int     `json:"message_count"`
-	Tokens       *Tokens `json:"tokens"`
 	Amounts      Amounts `json:"amounts"`
 }
 
-// WorkTotals is the worklogs, sessions, links, messages and tokens by kind
-// over one scope, each derived by the API on every read. Amounts holds every
-// kind spent, and Tokens the token kinds among them. LinkCounts holds
-// every link kind, zero where the scope linked none. Tokens is nil while no
-// message it covers was reported. TokensOutsideWorklogs is the part of Tokens
-// that no worklog held, which only a scope naming no record, worklog or repo
-// reaches, so it is nil on every other scope. ByStep splits the messages that
-// a worklog held by that worklog's step, so its tokens and
-// TokensOutsideWorklogs sum to Tokens. Estimate is what the scope's record
-// expected to spend, nil where it names no record or no preflight worklog on
-// the record holds one, and nothing but the record narrows it.
+// WorkTotals is the worklogs, sessions, links, messages and amounts by kind
+// over one scope, each derived by the API on every read. LinkCounts holds
+// every link kind, zero where the scope linked none. Amounts is nil while no
+// moment it covers was reported. AmountsOutsideWorklogs is the part of
+// Amounts that no worklog held, which only a scope naming no record, worklog
+// or repo reaches, so it is nil on every other scope. ByStep splits the
+// moments that a worklog held by that worklog's step, so its amounts and
+// AmountsOutsideWorklogs sum to Amounts.
 type WorkTotals struct {
-	Scope                  TotalsScope        `json:"scope"`
-	WorklogCount           int                `json:"worklog_count"`
-	SessionCount           int                `json:"session_count"`
-	LinkCounts             map[string]int     `json:"link_counts"`
-	MessageCount           int                `json:"message_count"`
-	Tokens                 *Tokens            `json:"tokens"`
-	TokensOutsideWorklogs  *Tokens            `json:"tokens_outside_worklogs"`
-	Amounts                Amounts            `json:"amounts"`
-	AmountsOutsideWorklogs Amounts            `json:"amounts_outside_worklogs"`
-	TokensByModel          []ModelTokens      `json:"tokens_by_model"`
-	ByStep                 []StepTotals       `json:"by_step"`
-	Estimate               *PreflightEstimate `json:"estimate"`
-}
-
-// PreflightEstimate is the estimate a record's latest preflight worklog
-// holding one set, and that worklog's name.
-type PreflightEstimate struct {
-	Worklog string        `json:"worklog"`
-	Tokens  TokenEstimate `json:"tokens"`
+	Scope                  TotalsScope    `json:"scope"`
+	WorklogCount           int            `json:"worklog_count"`
+	SessionCount           int            `json:"session_count"`
+	LinkCounts             map[string]int `json:"link_counts"`
+	MessageCount           int            `json:"message_count"`
+	Amounts                Amounts        `json:"amounts"`
+	AmountsOutsideWorklogs Amounts        `json:"amounts_outside_worklogs"`
+	TokensByModel          []ModelTokens  `json:"tokens_by_model"`
+	ByStep                 []StepTotals   `json:"by_step"`
 }
 
 // TotalsFilter narrows the worklogs a totals read reaches. Record and Worklog

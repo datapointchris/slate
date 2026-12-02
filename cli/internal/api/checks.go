@@ -79,7 +79,6 @@ type DueCheck struct {
 	Kind             string          `json:"kind"`
 	Title            string          `json:"title"`
 	Status           string          `json:"status"`
-	Priority         int             `json:"priority"`
 	Repo             *string         `json:"repo"`
 	DueBecause       string          `json:"due_because"`
 	LastCheck        *LastCheck      `json:"last_check"`

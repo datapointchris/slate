@@ -30,7 +30,6 @@ from slate.services.initiative_board import CloseCalendar
 from slate.services.initiative_board import board_issue
 from slate.services.initiative_board import close_moments
 from slate.services.initiative_board import counts_of
-from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.record_scores import Scores
 from slate.services.record_scores import effective_band
@@ -70,7 +69,6 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
         models.Issue.title,
         models.Issue.status,
         models.Issue.type,
-        models.Issue.priority,
         models.Issue.placed_score,
         models.Issue.repo,
         models.Issue.created_ts,
@@ -92,19 +90,18 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
         weeks=weeks,
         totals=schemas.RepoRollup(**rollup(every)),
         repos=[
-            schemas.BoardRepo(repo=repo, ready=ready_issues(in_repo[repo], readiness, scores), **rollup(in_repo[repo]))
+            schemas.BoardRepo(repo=repo, ready=ready_issues(in_repo[repo], scores), **rollup(in_repo[repo]))
             for repo in sorted(in_repo, key=lambda repo: (repo is None, repo or ''))
         ],
     )
 
 
-def ready_issues(issues: Issues, readiness: IssueReadiness, scores: Scores) -> list[schemas.ReadyIssue]:
+def ready_issues(issues: Issues, scores: Scores) -> list[schemas.ReadyIssue]:
     waiting = sorted((issue for issue, row in issues if row.state == 'ready'), key=lambda issue: (issue.created_ts, issue.number))
     return [
         schemas.ReadyIssue(
             number=issue.number,
             title=issue.title,
-            effective_priority=readiness.effective_priority.get(issue.id, issue.priority),
             effective_band=effective_band(scores, issue.number),
             created_ts=issue.created_ts,
         )

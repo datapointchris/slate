@@ -152,7 +152,7 @@ func newPursuitsCommand() *cobra.Command {
 			"is measured rather than from time spent. --measure names the command that reads\n" +
 			"where it stands. Ideas and initiatives join pursuits with --pursuit, and an\n" +
 			"issue reads its initiative's. A pursuit holds no work, so `slate next` never\n" +
-			"lists one and no claim holds one, and it lends no priority. Effort spread\n" +
+			"lists one and no claim holds one. Effort spread\n" +
 			"thin moves none of them, so `slate pursuits list` counts the active ones.",
 		Example: "  slate pursuits list                                         the active ones, with what is in each\n" +
 			"  slate pursuits create --name \"Data Warehouse\" --summary \"All data flows through the warehouse\" --measure \"warehouse-coverage --json\"\n" +

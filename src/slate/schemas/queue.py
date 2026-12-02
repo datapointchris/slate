@@ -71,7 +71,6 @@ class QueueRowBase(BaseModel):
     band of the record's effective score now, as `GET /records/{number}` reads it, and
     `score_inherited_from` names the record whose score it took, where that is not its own. A band
     moves as scores move, and the row's place moves only when an upkeep pass places its slot again.
-    `priority` is an issue's effective priority, else the record's own, and orders nothing.
 
     `holder` is who holds a claimed row, and null in the queue. `held_through` is the initiative
     whose live claim holds it, and null where the row's own claim does or nothing does. A row with
@@ -94,7 +93,6 @@ class QueueRowBase(BaseModel):
     score: float | None = None
     band: Band = 'unscored'
     score_inherited_from: int | None = None
-    priority: int
     pinned: bool = False
     placed_by: PlacedBy
     raised_by: int | None = None
@@ -165,10 +163,9 @@ class QueueRowMoves(BaseModel):
 class QueueBoardRow(QueueRowBase):
     """One row of the queue with only what a board draws of it, and no record body.
 
-    `own_priority` is the record's own, beside its effective `priority`. `initiative` is an
-    issue's initiative, as an issue's read names it, and `pursuits` that initiative's for an issue, else the record's own.
-    `repos` is an issue's repo, or each repo an initiative's issues name. `open_count` is an
-    initiative's unclosed issues. `expires_ts` and `waiting` are those of the claim holding a
+    `initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that
+    initiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an
+    initiative's issues name. `open_count` is an initiative's unclosed issues. `expires_ts` and `waiting` are those of the claim holding a
     claimed row, which is the initiative's where `held_through` is set. `slot` is the record whose
     slot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,
     however many hops back. `moves` says where a move ahead or behind takes a queued row, and is
@@ -176,7 +173,6 @@ class QueueBoardRow(QueueRowBase):
     """
 
     kind: Literal['issue', 'initiative', 'idea']
-    own_priority: int
     slot: int
     moves: QueueRowMoves | None = None
     initiative: InitiativeSummary | None = None

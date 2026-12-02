@@ -238,12 +238,7 @@ def link_to_worklog(worklog: WorklogFromPath, request: schemas.WorklogLinkAdd, s
 
 @router.patch('/{name}', response_model=schemas.WorklogWritten, status_code=status.HTTP_200_OK)
 def update(worklog: WorklogFromPath, request: schemas.WorklogUpdate, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Set the step of its record's life the worklog performed, and its estimate by kind.
-
-    Only the fields the body names change, and within `estimate` only the kinds it names. `step:
-    null` clears the step, and `estimate: null` every kind. An estimate left on a worklog whose step
-    is not `preflight` warns, because no total reads it there.
-    """
+    """Set the step of its record's life the worklog performed. `step: null` clears it."""
     refuse_anothers_worklog(caller, worklog)
     edit(worklog, request, effects)
     return written(session, worklog, dt.datetime.now(dt.UTC), effects)

@@ -13,7 +13,6 @@ from slate.schemas.claim import Claim
 from slate.schemas.not_null import NotNull
 from slate.schemas.pursuit import InPursuits
 from slate.schemas.record import Actor
-from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
 from slate.schemas.record import SummaryText
@@ -45,7 +44,6 @@ class InitiativeSummary(RecordModel):
     number: int
     name: str
     status: str
-    priority: int
     autofix: bool
 
 
@@ -76,7 +74,6 @@ class InitiativeCreate(InitiativeWrite):
     description: str | None = None
     status: str = 'active'
     status_reason: str | None = None
-    priority: Priority = 0
     autofix: bool = False
     tags: list[str] = []
     pursuits: list[int] = []
@@ -95,7 +92,6 @@ class InitiativeUpdate(InitiativeWrite):
     description: str | None = None
     status: NotNull[str] = None
     status_reason: str | None = None
-    priority: NotNull[Priority] = None
     autofix: NotNull[bool] = None
     tags: NotNull[list[str]] = None
     pursuits: NotNull[list[int]] = None
@@ -138,7 +134,6 @@ class Initiative(InPursuits, InitiativeSteps, ScoreStanding):
     description: str | None = None
     status: str
     status_reason: str | None = None
-    priority: int
     rank: float
     pinned_ts: dt.datetime | None = None
     pinned_by: str | None = None

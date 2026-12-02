@@ -2,7 +2,7 @@
 
 A record's own tags are its rows in `record_tags`. An issue reads as carrying its own tags plus its
 initiative's, whatever the initiative's status, because a category stays true of finished work.
-That set is derived on every read, as its effective priority is, so tagging an initiative or moving
+That set is derived on every read, as its readiness is, so tagging an initiative or moving
 an issue into one changes what the issue reads with nothing stored on the issue.
 """
 

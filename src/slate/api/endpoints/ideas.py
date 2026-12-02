@@ -1,4 +1,4 @@
-"""Ideas: work nobody has taken on, with its priority and refs.
+"""Ideas: work nobody has taken on, with its score and refs.
 
 A promotion turns an idea into an initiative or an issue, and a fold ends it into the work that covers it.
 """
@@ -105,7 +105,7 @@ def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, 
     """Record an idea last in the queue with its refs, warning about each open record whose title reads like it."""
     tags = resolve_tags(session, idea.tags)
     pursuits = resolve_pursuits(session, idea.pursuits)
-    db_obj = models.Idea(title=idea.title, description=idea.description, priority=idea.priority)
+    db_obj = models.Idea(title=idea.title, description=idea.description)
     session.add(db_obj)
     session.flush()
     name_record(db_obj.number)
@@ -202,12 +202,12 @@ def promote(
 
 
 def create_fields(request: schemas.IdeaPromote, kind: PromotedKind, promoted: PromotedIdea) -> dict[str, object]:
-    """The fields of `kind`'s create: each the request sent, else the idea's description and priority.
+    """The fields of `kind`'s create: each the request sent, else the idea's description.
 
     A field left unsent stays out, so the create's default applies, and its tags and pursuits keep what the record holds.
     """
     sent = request.model_dump(include=set(FIELDS_OF_KIND[kind] | SHARED_FIELDS), exclude_unset=True, exclude_none=True)
-    return {'description': promoted.description, 'priority': promoted.priority, **sent}
+    return {'description': promoted.description, **sent}
 
 
 def promote_to_initiative(

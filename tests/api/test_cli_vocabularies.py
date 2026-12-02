@@ -17,7 +17,6 @@ from slate.models.issue import DEPENDENCY_HOLDS
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.issue import ISSUE_TYPES
 from slate.models.pursuit import PURSUIT_STATUSES
-from slate.models.record import PRIORITIES
 from slate.models.record import Kind
 from slate.models.worklog import OPTIONAL_STEPS
 from slate.models.worklog import REVIEWED_STEPS
@@ -55,7 +54,6 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'issue_create_statuses': list(CREATE_STATUSES),
         'issue_types': ISSUE_TYPES,
         'dependency_holds': DEPENDENCY_HOLDS,
-        'priority_names': [PRIORITIES[value] for value in sorted(PRIORITIES)],
         'bands': list(BANDS),
         'initiative_statuses': [*INITIATIVE_STATUSES, initiatives.ALL_STATUSES],
         'initiative_sorts': list(get_args(InitiativeSort)),

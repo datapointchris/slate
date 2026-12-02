@@ -441,8 +441,6 @@ tokens             uncached   cache  cache  output
 this worklog            523  763.0k  58.5M  352.0k
 its estimate              —       —      —    2.4M
 240 all its work      12.9k   15.9M   1.2B    5.3M
-240 estimate              —       —      —    2.4M
-240's estimate is the one preflight 240.2 set
 ```
 
 A worklog is one go at one record, and the tab answers what is under way now, what lost its
@@ -467,14 +465,13 @@ ago then leads the list, however long ago it started, where a list by start woul
 
 **The panel is the worklog whole.** It holds the claim and each wait of its holder, the open
 one in yellow, each session's span, and each link with its repo and when it was linked. The `wrote` line names each document version the worklog wrote. Then a table of tokens
-by kind: the worklog's own, its own estimate where it holds one, and its record's total and
-estimate. Each kind's title takes two lines, its key's first word over the rest, so the table fits
-a panel a third of a 200-column screen wide. Only a preflight worklog holds an estimate. A
-worklog with no reported tokens says `none reported`.
+by kind: the worklog's own, the estimate a preflight once set on it where it holds one, and its
+record's total. Each kind's title takes two lines, its key's first word over the rest, so the
+table fits a panel a third of a 200-column screen wide. A worklog with no reported amounts says
+`none reported`.
 
 **The record's figures come from `GET /totals?record=`**, the read `slate totals` prints. It
-answers the record's tokens over all its work and the estimate the latest preflight set, and
-names that worklog. It reads once the cursor lands on a worklog, and again every
+answers the record's amounts over all its work. It reads once the cursor lands on a worklog, and again every
 `boardTextReadEvery` while the cursor stays. Each record's read is kept, so moving back draws at
 once. A failed read says so in the panel, and `--once` and `--json` exit on it, as on a failed
 list.
@@ -490,8 +487,8 @@ request it links. So `t` there lands on the record's tab, and asks first where t
 pull request. A jump to a worklog that none of the bounded reads holds reads it by name, with
 `GET /worklogs/{name}`, and draws it under its state until a later jump seeks another. `--json`
 prints what `cli/internal/cli/tui-worklogs.schema.json` describes: each group's worklogs under the
-names that `slate worklogs list --json` gives them, the cursor's worklog, then its record's tokens
-and estimate under the names that `slate totals --json` gives them.
+names that `slate worklogs list --json` gives them, the cursor's worklog, then its record's amounts
+under the name that `slate totals --json` gives them.
 
 ## `v` groups the same initiatives by band, repo, pursuit, tag or alone
 

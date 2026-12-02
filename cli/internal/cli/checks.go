@@ -274,12 +274,12 @@ func printChecks(out io.Writer, checks []api.RecordCheck, now time.Time) {
 
 func printDueChecks(out io.Writer, due []api.DueCheck, now time.Time) {
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tDUE\tPRIORITY\tLAST CHECK\tTITLE")
+	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tDUE\tLAST CHECK\tTITLE")
 	for _, row := range due {
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\t%s\n",
-			row.Number, row.Kind, row.DueBecause, priorityName(row.Priority), lastCheckCell(row.LastCheck, now), row.Title)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n",
+			row.Number, row.Kind, row.DueBecause, lastCheckCell(row.LastCheck, now), row.Title)
 		for _, match := range row.LikelyDuplicates {
-			_, _ = fmt.Fprintf(tw, "\t\t\t\t\t  reads like %s\n", recordSummaryLine(match))
+			_, _ = fmt.Fprintf(tw, "\t\t\t\t  reads like %s\n", recordSummaryLine(match))
 		}
 	}
 	_ = tw.Flush()

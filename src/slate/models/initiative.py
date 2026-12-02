@@ -28,7 +28,7 @@ if TYPE_CHECKING:
     from slate.models.issue import Issue
 
 # `someday` holds ideas not yet taken on: its issues wait until the initiative is
-# active, except one that work outside someday depends on, and it lends no priority.
+# active, except one that work outside someday depends on, and it holds no slot in the queue.
 INITIATIVE_STATUSES = ['active', 'someday', 'completed', 'dropped']
 TERMINAL_INITIATIVE_STATUSES = ['completed', 'dropped']
 
@@ -39,13 +39,12 @@ class InitiativeStatus(Base):
 
 
 class Initiative(NumberedRecord, Base):
-    """A bounded outcome that groups issues, and the priority they inherit.
+    """A bounded outcome that groups issues, and the slot they share in the queue.
 
     An initiative has a definition of done. Work with no end is a label instead,
     because an initiative that can never finish holds its issues' place in the
-    queue forever. Only an active initiative lends its priority and keeps its
-    issues together in the queue, so closing one releases the issues still open
-    inside it.
+    queue forever. Only an active initiative keeps its issues together in the
+    queue, so closing one releases the issues still open inside it.
     """
 
     RECORD_KIND = Kind.INITIATIVE
@@ -59,6 +58,7 @@ class Initiative(NumberedRecord, Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(Text, ForeignKey('initiative_statuses.name'), nullable=False, server_default='active')
     status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The tier the record carried before the score ordered work, on the scale PRIORITY_TIERS in record.py names. No read serves it.
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     # False keeps every issue in it from an unattended fix, so a step of one
     # design is never landed alone. An initiative starts false and is opened to

@@ -327,7 +327,7 @@ def update(initiative: InitiativeFromPath, update: schemas.InitiativeUpdate, ses
 
 @router.delete('/{id:path}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
 def delete(initiative: InitiativeFromPath, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Delete the initiative's record, and the initiative and its claims with it. Its issues stay, and stop inheriting its priority.
+    """Delete the initiative's record, and the initiative and its claims with it. Its issues stay, each its own slot.
 
     The answer names each claim it took and each issue it left in no initiative.
     """

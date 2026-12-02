@@ -230,7 +230,6 @@ type RecordListed struct {
 	Kind        string    `json:"kind"`
 	Title       string    `json:"title"`
 	Status      *string   `json:"status"`
-	Priority    int       `json:"priority"`
 	PlacedScore *float64  `json:"placed_score"`
 	CreatedTS   time.Time `json:"created_ts"`
 }

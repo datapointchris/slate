@@ -54,9 +54,8 @@ class Kind(enum.StrEnum):
     PURSUIT = 'pursuit'
 
 
-# Linear's scale, shared by every kind. 0 is the absence of a priority and sorts after every
-# level, so the smallest non-zero value is the most urgent.
-PRIORITIES = {0: 'none', 1: 'urgent', 2: 'high', 3: 'medium', 4: 'low'}
+# The scale of the `priority` column every kind keeps as history, Linear's: 0 is no tier, and 1 the most urgent.
+PRIORITY_TIERS = {0: 'none', 1: 'urgent', 2: 'high', 3: 'medium', 4: 'low'}
 
 
 class RecordKind(Base):

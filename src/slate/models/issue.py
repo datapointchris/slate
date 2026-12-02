@@ -65,7 +65,7 @@ class Issue(NumberedRecord, Base):
     `id` is the key and `number` is the handle a person or an agent types. The
     number is its row in `records`, so a bare number names one record of any kind.
 
-    `services/issue_readiness.py` derives its effective priority and its place
+    `services/issue_readiness.py` derives its readiness and its place
     in the queue, and `services/fractional_rank.py` moves its record's rank.
 
     Who is working it is its claim, a row in `claims` on its number.
@@ -91,6 +91,7 @@ class Issue(NumberedRecord, Base):
     status: Mapped[str] = mapped_column(Text, ForeignKey('issue_statuses.name'), nullable=False, server_default='open')
     # Why the issue was canceled. Completed work says what it shipped in a comment.
     status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The tier the record carried before the score ordered work, on the scale PRIORITY_TIERS in record.py names. No read serves it.
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     # A calendar day. The issue stays out of the ready queue until the day
     # arrives in the reader's zone, and does not count as blocked meanwhile.

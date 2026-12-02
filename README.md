@@ -168,7 +168,7 @@ newest written first, and opens a document's latest version with its line commen
 Its pursuits tab is each pursuit's standing against the focus, and charts each
 pursuit's usage by day beside its share. Its worklogs tab lists the live, the expired
 and the newest ended worklogs, and unfolds each into its sessions and links beside its
-tokens and its record's estimate. From the board you pin work, move an issue within its initiative, open a Claude session
+tokens and its record's. From the board you pin work, move an issue within its initiative, open a Claude session
 on a row, and open a pull request an issue's worklogs hold in `prs`.
 `docs/live-board.md` says why it has that shape.
 
@@ -183,14 +183,14 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each lane's forecast, each planning step's recommendation and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each lane's forecast, each planning step's recommendation and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
 | `slate.checks.request` | marking an issue or initiative to be checked next, and withdrawing the mark |
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
-| `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's priority, initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
+| `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
 | `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
 | `slate.pins.carry` | filing an incoming issue pinned for the person who chose it first, naming that person and the ref that carried their choice, such as a capture marked now. It pins nothing else |
 | `slate.ideas.write` | filing an idea with its refs |
@@ -211,7 +211,7 @@ A `--ref` given while filing rides the scope that files the record.
 
 An issue update from a service passes only where one scope it holds admits
 the whole body. A client holding `slate.records.plan` and
-`slate.records.recheck` sends a priority and a description in two updates, and
+`slate.records.recheck` sends an initiative and a description in two updates, and
 one update carrying both is refused, naming why each scope refuses it.
 
 Each command asks the grant for the scopes that its own routes need, and no

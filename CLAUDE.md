@@ -96,9 +96,9 @@ A new command takes a noun unless no one noun owns what it reads.
 
 ## Reads derive, writes are audited
 
-- **Every `is_*` flag on an issue, and its effective priority, is derived on
-  every read** in `services/issue_readiness.py`. A client filters on those
-  fields and never re-derives them.
+- **Every `is_*` flag on an issue is derived on every read** in
+  `services/issue_readiness.py`. A client filters on those fields and never
+  re-derives them.
 - **Every write is audited in `audit_trail`** by a row trigger on each table,
   so no write path does anything for it. A new table's migration writes no
   trigger: once a migration run reaches head, `declare_audit_trail` writes each

@@ -83,7 +83,6 @@ def initiative_view(
         description=initiative.description,
         status=initiative.status,
         status_reason=initiative.status_reason,
-        priority=initiative.priority,
         rank=initiative.rank,
         pinned_ts=initiative.pinned_ts,
         pinned_by=initiative.pinned_by,

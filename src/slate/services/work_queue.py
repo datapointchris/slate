@@ -136,7 +136,6 @@ class QueueRowFields(TypedDict):
     score: float | None
     band: Band
     score_inherited_from: int | None
-    priority: int
     pinned: bool
     placed_by: PlacedBy
     raised_by: int | None
@@ -147,7 +146,6 @@ class QueueSpot(NamedTuple):
 
     key: QueueKey
     step: Step
-    priority: int
     placed_by: PlacedBy
     band: Band
     score_inherited_from: int | None
@@ -160,7 +158,6 @@ class QueueSpot(NamedTuple):
             score=self.key.score,
             band=self.band,
             score_inherited_from=self.score_inherited_from,
-            priority=self.priority,
             pinned=self.key.pin == PINNED,
             placed_by=self.placed_by,
             raised_by=self.raised_by,
@@ -179,7 +176,6 @@ def issue_spot(readiness: IssueReadiness, issue: models.Issue, scores: Scores) -
     return QueueSpot(
         key=readiness.sort_key(issue),
         step=issue_step(issue.type),
-        priority=readiness.effective_priority.get(issue.id, issue.priority),
         placed_by=readiness.issue_placed_by(issue),
         band=band,
         score_inherited_from=inherited_from,
@@ -187,14 +183,14 @@ def issue_spot(readiness: IssueReadiness, issue: models.Issue, scores: Scores) -
     )
 
 
-def record_spot(readiness: IssueReadiness, number: int, priority: int, placed_score: float | None, step: Step, scores: Scores) -> QueueSpot:
+def record_spot(readiness: IssueReadiness, number: int, placed_score: float | None, step: Step, scores: Scores) -> QueueSpot:
     """An initiative or an idea sits at its own placed score, in the slot readiness holds for it."""
     key = readiness.record_sort_key(number, placed_score)
-    return QueueSpot(key, step, priority, slot_placed_by(key), *scored_as(scores, number))
+    return QueueSpot(key, step, slot_placed_by(key), *scored_as(scores, number))
 
 
 def idea_spot(readiness: IssueReadiness, idea: models.Idea, scores: Scores) -> QueueSpot:
-    return record_spot(readiness, idea.number, idea.priority, idea.placed_score, 'discuss', scores)
+    return record_spot(readiness, idea.number, idea.placed_score, 'discuss', scores)
 
 
 @dataclass
@@ -386,7 +382,7 @@ def queue_as_measured(
             step = initiative_row_step(initiative_view.number, initiative_view, initiative_view.open_count, readiness, held)
             if step is None or not wanted(filters, step):
                 continue
-            spot = record_spot(readiness, initiative_view.number, initiative_view.priority, initiative_view.placed_score, step, scores)
+            spot = record_spot(readiness, initiative_view.number, initiative_view.placed_score, step, scores)
             initiative_row = InitiativeRow(
                 **spot.row_fields(), number=initiative_view.number, title=initiative_view.name, record=initiative_view
             )

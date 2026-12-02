@@ -31,7 +31,6 @@
     "description": "Neutral description 1.",
     "status": "active",
     "status_reason": null,
-    "priority": 4,
     "rank": 4137.0,
     "pinned_ts": null,
     "pinned_by": null,

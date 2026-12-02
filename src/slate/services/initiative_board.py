@@ -32,7 +32,6 @@ from sqlalchemy.orm import load_only
 
 from slate import models
 from slate import schemas
-from slate.models.record import PRIORITIES
 from slate.schemas.record_scores import BANDS
 from slate.services.claim_views import claim_view
 from slate.services.claim_views import live_claims_on_every_record
@@ -41,7 +40,6 @@ from slate.services.initiative_touches import last_touched
 from slate.services.initiatives import listed_initiatives
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
-from slate.services.issue_readiness import urgency
 from slate.services.issue_views import calendar_now
 from slate.services.issue_views import list_order
 from slate.services.record_pursuits import pursuits_of
@@ -178,8 +176,6 @@ def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: Issu
         title=issue.title,
         state=issue_state(issue, claim, readiness),
         type=issue.type,
-        priority=issue.priority,
-        effective_priority=readiness.effective_priority.get(issue.id, issue.priority),
         repo=issue.repo,
         holder=claim.holder if claim is not None else None,
         closed_ts=issue.closed_ts,
@@ -204,7 +200,6 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
                 models.Issue.title,
                 models.Issue.status,
                 models.Issue.type,
-                models.Issue.priority,
                 models.Issue.repo,
                 models.Issue.closed_ts,
                 models.Issue.initiative_id,
@@ -247,10 +242,6 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
         pinned=schemas.BoardRollup(**rollup_of([row for row in rows if row.pinned_ts is not None], calendar)),
         bands=[
             schemas.BoardBand(band=band, **rollup_of([row for row in unpinned if row.effective_band == band], calendar)) for band in BANDS
-        ],
-        tiers=[
-            schemas.BoardTier(priority=priority, **rollup_of([row for row in unpinned if row.priority == priority], calendar))
-            for priority in sorted(PRIORITIES, key=urgency)
         ],
         repos=repo_rollups(rows, calendar),
         pursuits=pursuit_rollups(session, rows, elsewhere, calendar),
@@ -392,7 +383,6 @@ def board_initiative(
         number=initiative.number,
         name=initiative.name,
         status=initiative.status,
-        priority=initiative.priority,
         tags=tags,
         pursuits=pursuits,
         repos=sorted({issue.repo for issue in issues if issue.repo is not None and issue.state != 'canceled'}),

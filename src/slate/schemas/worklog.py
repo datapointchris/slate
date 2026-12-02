@@ -20,7 +20,6 @@ from slate.schemas.record import RecordRef
 from slate.schemas.record import RecordSummary
 from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokenEstimate
-from slate.schemas.tokens import TokensByKind
 from slate.schemas.write_effects import Written
 
 # The same three a claim reads as. `live` is under way. `expired` is under a claim that ran out,
@@ -54,17 +53,16 @@ class CheckedStep(RecordModel):
 
 
 class WorklogSpan(RecordModel):
-    """One session's time in the worklog, and the tokens it spent there.
+    """One session's time in the worklog, and what it spent there.
 
     `ended_ts` is null while the session is still in it. `amounts` is each kind it spent there, and
-    `tokens` the token kinds among them. Both are null while no moment the session reported landed in it.
+    is null while no moment the session reported landed in it.
     """
 
     session: str
     directory: str | None = None
     started_ts: dt.datetime
     ended_ts: dt.datetime | None = None
-    tokens: TokensByKind | None = None
     amounts: AmountsByKind | None = None
 
 
@@ -80,16 +78,16 @@ class WorklogLink(RecordModel):
 class Worklog(RecordModel):
     """One go at one record, named `<record>.<sequence>`.
 
-    `state`, `stage`, `held_until` and `tokens` are derived on every read. `held_until` is when it
+    `state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it
     stopped being under way: its end, else where its claim ran out or ended, and null while live.
     `claim` is the claim it is worked under, and `waits` every stretch that claim's holder began
     waiting while the claim was on it. `follows` names the worklog that `claims advance` or
     `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
     session last reported them, and is null while none of its spans holds a reported moment.
-    `tokens` is the token kinds among them.
     `document_versions` is every version a session wrote while in it, oldest first. `step` is the
     step of its record's life it performed, null where it names none. `estimate` is the tokens by
-    kind its record's work is expected to spend, null where no kind is estimated. `flow_id` is its
+    kind a preflight once expected its record's work to spend, kept as written and null where no
+    kind was estimated. slate's own estimate of the record replaced it, so no write sets it. `flow_id` is its
     record's flow, whatever flow the session that opened it worked under. `former_names` is each
     name it held before a fold moved it to another record, oldest first, and each still reads it.
     """
@@ -113,7 +111,6 @@ class Worklog(RecordModel):
     stage: WorklogStage
     claim: Claim | None = None
     waits: list[ClaimWait] = []
-    tokens: TokensByKind | None = None
     amounts: AmountsByKind | None = None
     spans: list[WorklogSpan] = []
     links: list[WorklogLink] = []
@@ -155,16 +152,11 @@ class WorklogLinkAdd(RecordModel):
 
 
 class WorklogUpdate(RecordModel):
-    """`step: null` clears it. A field it does not name is refused, as `WorklogStart` refuses one.
-
-    `estimate` sets each kind it names and keeps the rest, so one kind is set alone. A kind named
-    null clears that kind, and `estimate: null` clears every kind.
-    """
+    """`step: null` clears it. A field it does not name is refused, as `WorklogStart` refuses one."""
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
 
     step: StepName | None = None
-    estimate: TokenEstimate | None = None
 
 
 class WorklogWritten(Written):

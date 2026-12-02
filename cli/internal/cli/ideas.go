@@ -224,7 +224,6 @@ func newIdeasCreateCommand() *cobra.Command {
 	var (
 		title       string
 		description string
-		priority    string
 		tags        []string
 		pursuits    []string
 		refs        []string
@@ -249,13 +248,6 @@ func newIdeasCreateCommand() *cobra.Command {
 			}
 			f := cmd.Flags()
 			in := api.IdeaCreateInput{Title: title, Description: valuedStrFlag(f, "description", &description), Tags: tags, Refs: refs}
-			if f.Changed("priority") {
-				value, err := parsePriority(priority)
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &value
-			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
@@ -281,7 +273,6 @@ func newIdeasCreateCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "What the idea is, in a line (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The idea in full")
-	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp()+" (default none)")
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
@@ -293,7 +284,6 @@ func newIdeasEditCommand() *cobra.Command {
 	var (
 		title       string
 		description string
-		priority    string
 		tags        []string
 		pursuits    []string
 		benefit     benefitFlags
@@ -301,7 +291,7 @@ func newIdeasEditCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "edit <idea> [flags]",
-		Short: "Change an idea's title, description, priority, tags, pursuits or benefit",
+		Short: "Change an idea's title, description, tags, pursuits or benefit",
 		Long: "Update only the fields whose flags you pass. --description \"\" clears it.\n" +
 			"--tag and --pursuit each replace the whole set, and --tag \"\" or\n" +
 			"--pursuit \"\" removes every one.\n" +
@@ -325,13 +315,6 @@ func newIdeasEditCommand() *cobra.Command {
 				return goclikit.UsageError(errors.New("--title cannot be emptied — every idea carries one"))
 			}
 			in := api.IdeaUpdateInput{Title: valuedStrFlag(f, "title", &title), Description: valuedStrFlag(f, "description", &description)}
-			if f.Changed("priority") {
-				value, err := parsePriority(priority)
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &value
-			}
 			tagSet, err := tagsEdited(f, tags)
 			if err != nil {
 				return err
@@ -343,7 +326,7 @@ func newIdeasEditCommand() *cobra.Command {
 			}
 			switch edits := in != (api.IdeaUpdateInput{}) || len(clear) > 0 || f.Changed("pursuit"); {
 			case !edits && judgment == nil:
-				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--priority/--tag/--pursuit/--benefit-per-week"))
+				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--tag/--pursuit/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
@@ -380,7 +363,6 @@ func newIdeasEditCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "New title")
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
-	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp())
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
@@ -392,7 +374,6 @@ func newIdeasEditCommand() *cobra.Command {
 // JSON name that api.PromoteFieldsOfKind and api.PromoteSharedFields use.
 var promoteFieldOfFlag = map[string]string{
 	"description": "description",
-	"priority":    "priority",
 	"tag":         "tags",
 	"summary":     "summary",
 	"name":        "name",
@@ -437,7 +418,6 @@ func newIdeasPromoteCommand() *cobra.Command {
 	var (
 		to          string
 		description string
-		priority    string
 		tags        []string
 		summary     string
 		name        string
@@ -462,7 +442,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 			"worklog end as promoted, printed under the line, because promotion closes the\n" +
 			"shape step. A flag of the other kind is refused before any request.\n" +
 			"\n" +
-			"--description, --priority and --tag apply to both kinds, and each left out\n" +
+			"--description and --tag apply to both kinds, and each left out\n" +
 			"keeps the idea's own. --tag \"\" promotes it with none.\n" +
 			"\n" +
 			"An initiative needs --summary, because an idea has none. --name defaults to\n" +
@@ -492,13 +472,6 @@ func newIdeasPromoteCommand() *cobra.Command {
 				return err
 			}
 			in := api.IdeaPromoteInput{Description: valuedStrFlag(f, "description", &description)}
-			if f.Changed("priority") {
-				value, err := parsePriority(priority)
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &value
-			}
 			tagSet, err := tagsEdited(f, tags)
 			if err != nil {
 				return err
@@ -570,7 +543,6 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&to, "to", api.PromotedToInitiative, "What the idea becomes: "+strings.Join(api.PromoteKinds, " or "))
 	withFlagValues(cmd, "to", api.PromoteKinds...)
 	f.StringVar(&description, "description", "", "The description it carries (default the idea's)")
-	f.StringVar(&priority, "priority", "", priorityHelp()+" (default the idea's)")
 	f.StringArrayVar(&tags, "tag", nil, "Tag it carries (repeatable; default the idea's, empty for none)")
 	f.StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required for an initiative)")
 	f.StringVar(&name, "name", "", "The initiative's name (default the idea's title)")

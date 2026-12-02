@@ -47,10 +47,13 @@ class PromotedIdea:
 
 
 def in_place_of(promoted: PromotedIdea | None) -> dict[str, object]:
-    """What a kind row's constructor takes to sit in the idea's place: its record, `id` and `created_ts`. Nothing for a new record."""
+    """What a kind row's constructor takes to sit in the idea's place: its record, `id`, `created_ts` and kept priority.
+
+    The priority orders nothing and no read serves it. It goes with the idea as the tier it carried. Nothing for a new record.
+    """
     if promoted is None:
         return {}
-    return {'record': promoted.record, 'id': promoted.id, 'created_ts': promoted.created_ts}
+    return {'record': promoted.record, 'id': promoted.id, 'created_ts': promoted.created_ts, 'priority': promoted.priority}
 
 
 def idea_number(session: Session, ref: str) -> int:

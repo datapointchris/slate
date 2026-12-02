@@ -53,8 +53,6 @@
     "type": "task",
     "status": "open",
     "status_reason": null,
-    "priority": 0,
-    "effective_priority": 0,
     "rank": 4157.0,
     "pinned_ts": null,
     "pinned_by": null,

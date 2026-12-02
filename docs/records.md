@@ -220,7 +220,7 @@ the tag's name. A rename writes the tag's row alone, because a membership names
 the tag by its id.
 
 An issue reads as carrying its own tags plus its initiative's, derived on every
-read as its effective priority is. Its read holds both: `tags` is its own,
+read as its readiness is. Its read holds both: `tags` is its own,
 which its writes set, and `effective_tags` is the union, which a `tag` filter
 matches. So tagging an initiative reaches every issue in it, and moving an
 issue between initiatives changes what it reads with nothing stored on the

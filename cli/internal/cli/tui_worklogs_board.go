@@ -579,7 +579,7 @@ func worklogSessionRow(worklog api.Worklog, session workedSession, refs []goterm
 	if session.directory != "" {
 		lines = append(lines, dimLine(session.directory))
 	}
-	lines = append(lines, plainLine(shortTokensOrNone(session.tokens)))
+	lines = append(lines, plainLine(shortAmountsOrNone(session.amounts)))
 	return gotermboard.Row{
 		Key:      worklogSessionKey(worklog.Name, session.id),
 		Entities: refs,
@@ -710,11 +710,15 @@ type tokenRow struct {
 
 func shortCount(count int) string { return shortTokenCount(float64(count)) }
 
-func spentRow(label string, tokens *api.Tokens) tokenRow {
-	if tokens == nil {
+func spentRow(label string, amounts api.Amounts) tokenRow {
+	if amounts == nil {
 		return tokenRow{label: label, said: gotermboard.C("none reported", dimCode)}
 	}
-	return tokenRow{label: label, kinds: mapped(tokens.ByKind(), shortCount)}
+	kinds := make([]string, len(api.TokenKinds))
+	for at, kind := range api.TokenKinds {
+		kinds[at] = shortTokenCount(amounts[kind])
+	}
+	return tokenRow{label: label, kinds: kinds}
 }
 
 // estimatedRow is an estimate's counts, with a dash for a kind not estimated.
@@ -727,12 +731,11 @@ func estimatedRow(label string, estimate api.TokenEstimate) tokenRow {
 	})}
 }
 
-// tokenLines is a table of tokens by kind: the worklog's own, its own estimate where it holds
-// one, and its record's total and estimate as GET /totals answers them, then the preflight
-// worklog that set that estimate.
+// tokenLines is a table of tokens by kind: the worklog's own, the estimate a preflight once
+// set on it where it holds one, and its record's total as GET /totals answers it.
 func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	number := strconv.Itoa(worklog.RecordNumber)
-	rows := []tokenRow{spentRow("this worklog", worklog.Tokens)}
+	rows := []tokenRow{spentRow("this worklog", worklog.Amounts)}
 	if worklog.Estimate != nil {
 		rows = append(rows, estimatedRow("its estimate", *worklog.Estimate))
 	}
@@ -744,13 +747,7 @@ func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	var notes []gotermboard.Line
 	switch {
 	case read:
-		rows = append(rows, spentRow(number+" all its work", totals.Tokens))
-		if preflight := totals.Estimate; preflight != nil {
-			rows = append(rows, estimatedRow(number+" estimate", preflight.Tokens))
-			notes = append(notes, dimLine(fmt.Sprintf("%s's estimate is the one preflight %s set", number, preflight.Worklog)))
-		} else {
-			rows = append(rows, tokenRow{label: number + " estimate", said: gotermboard.C("none until a preflight sets one", dimCode)})
-		}
+		rows = append(rows, spentRow(number+" all its work", totals.Amounts))
 		if fault != nil {
 			notes = append(notes, dimLine("The last totals read failed, so these are earlier: "+fault.fault))
 		}
@@ -794,13 +791,13 @@ func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	return append(lines, notes...)
 }
 
-// shortTokensOrNone names each kind's count short, never a total across them, and says none
-// reported where no message was.
-func shortTokensOrNone(tokens *api.Tokens) string {
-	if tokens == nil {
+// shortAmountsOrNone names each kind's amount short, never a total across them, and says none
+// reported where no moment was.
+func shortAmountsOrNone(amounts api.Amounts) string {
+	if amounts == nil {
 		return "none reported"
 	}
-	return kindsThenCounts(mapped(tokens.ByKind(), shortCount))
+	return kindsThenAmounts(amounts, shortTokenCount)
 }
 
 // worklogsSnapshot is what --json prints, as tui-worklogs.schema.json describes it.
@@ -816,13 +813,11 @@ type worklogsSnapshot struct {
 	Reads              []gotermboard.Status `json:"reads"`
 }
 
-// cursorRecordTotals is what the panel draws of the cursor's worklog's record. Tokens, Amounts
-// and Estimate are `slate totals --json`'s, and Record is that answer's scope.record.
+// cursorRecordTotals is what the panel draws of the cursor's worklog's record. Amounts is
+// `slate totals --json`'s, and Record is that answer's scope.record.
 type cursorRecordTotals struct {
-	Record   api.RecordSummary      `json:"record"`
-	Tokens   *api.Tokens            `json:"tokens"`
-	Amounts  api.Amounts            `json:"amounts"`
-	Estimate *api.PreflightEstimate `json:"estimate"`
+	Record  api.RecordSummary `json:"record"`
+	Amounts api.Amounts       `json:"amounts"`
 }
 
 // Snapshot is what --json prints of the tab.
@@ -836,7 +831,7 @@ func (b *worklogsBoard) Snapshot(now time.Time) worklogsSnapshot {
 	if cursor := b.cursor.Load(); cursor != nil {
 		snapshot.CursorWorklog = &cursor.name
 		if totals, read := b.totals.Value()[cursor.record]; read && totals.Scope.Record != nil {
-			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Tokens: totals.Tokens, Amounts: totals.Amounts, Estimate: totals.Estimate}
+			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Amounts: totals.Amounts}
 		}
 	}
 	return snapshot

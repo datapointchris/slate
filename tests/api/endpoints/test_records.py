@@ -112,9 +112,9 @@ def test_a_search_reads_every_kind_closed_ones_included_and_unclosed_first(clien
     initiative = ok(client.post('/initiatives', json={'summary': 'It is done.', 'name': 'Quarry ideas'}), status.HTTP_201_CREATED)[
         'initiative'
     ]['number']
-    closed = ok(client.post('/issues', json={'title': 'Old quarry', 'priority': 1}), status.HTTP_201_CREATED)['issue']['number']
+    closed = ok(client.post('/issues', json={'title': 'Old quarry'}), status.HTTP_201_CREATED)['issue']['number']
     ok(client.patch(f'/issues/{closed}', json={'status': 'completed'}))
-    urgent = ok(client.post('/issues', json={'title': 'A', 'description': 'quarry it', 'priority': 1}), status.HTTP_201_CREATED)
+    urgent = ok(client.post('/issues', json={'title': 'A', 'description': 'quarry it'}), status.HTTP_201_CREATED)
     urgent = urgent['issue']['number']
 
     found = [(row['kind'], row['number']) for row in ok(client.get('/records', params={'search': 'QUARRY'}))]

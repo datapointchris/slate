@@ -2,7 +2,7 @@
 
 A pursuit is read from what is measured rather than from time spent, and `measure` names the
 command that reads where it stands. It closes when it is met or dropped, which sets it apart from
-a tag, a category with no end. It holds no work and lends no priority, so the queue never lists
+a tag, a category with no end. It holds no work and no slot, so the queue never lists
 one and a claim never holds one. Ideas and initiatives join pursuits many to many through
 `record_pursuits`, which hangs off `records` by the member's number and off `pursuits` by its id.
 An issue reads its initiative's pursuits, derived on every read.

@@ -1,7 +1,5 @@
 from slate.schemas.agent_session import AgentSession
-from slate.schemas.agent_session import MessageTokensReport
 from slate.schemas.agent_session import SessionSpan
-from slate.schemas.agent_session import SessionUsageReport
 from slate.schemas.agent_session import SessionWritten
 from slate.schemas.change_feed import ChangesRead
 from slate.schemas.claim import Claim
@@ -82,7 +80,6 @@ from slate.schemas.initiative_board import BoardRepoCounts
 from slate.schemas.initiative_board import BoardRepoRollup
 from slate.schemas.initiative_board import BoardRollup
 from slate.schemas.initiative_board import BoardTagRollup
-from slate.schemas.initiative_board import BoardTier
 from slate.schemas.initiative_board import BoardUntouched
 from slate.schemas.initiative_board import InitiativeBoard
 from slate.schemas.initiative_board import InitiativeBoardText
@@ -165,7 +162,6 @@ from slate.schemas.tag import TagUpdate
 from slate.schemas.tag import TagWritten
 from slate.schemas.tokens import AmountsByKind
 from slate.schemas.tokens import TokenEstimate
-from slate.schemas.tokens import TokensByKind
 from slate.schemas.upkeep import ChangedRecord
 from slate.schemas.upkeep import HeldField
 from slate.schemas.upkeep import HeldRecord
@@ -187,7 +183,6 @@ from slate.schemas.upkeep import UpkeepPending
 from slate.schemas.upkeep import UpkeepRun
 from slate.schemas.upkeep import UpkeepSummary
 from slate.schemas.upkeep import UpkeepWrite
-from slate.schemas.vocabulary import PriorityName
 from slate.schemas.vocabulary import Vocabulary
 from slate.schemas.weights import CostDeclaration
 from slate.schemas.weights import ScoreWeights
@@ -198,7 +193,6 @@ from slate.schemas.weights import WeightsInForce
 from slate.schemas.weights import WeightsSet
 from slate.schemas.weights import WeightsWritten
 from slate.schemas.work_totals import ModelTokens
-from slate.schemas.work_totals import PreflightEstimate
 from slate.schemas.work_totals import StepTotals
 from slate.schemas.work_totals import TotalsScope
 from slate.schemas.work_totals import WorkTotals
@@ -239,7 +233,6 @@ __all__ = [
     'BoardRollup',
     'BoardTagRollup',
     'BoardBand',
-    'BoardTier',
     'BoardUntouched',
     'BurnupStep',
     'CheckCite',
@@ -326,13 +319,10 @@ __all__ = [
     'IssueSummary',
     'IssueUpdate',
     'IssueWritten',
-    'MessageTokensReport',
     'ModelTokens',
     'PathOverlap',
     'PlacedBy',
     'PlacedComment',
-    'PreflightEstimate',
-    'PriorityName',
     'Queue',
     'QueueBoard',
     'QueueBoardRow',
@@ -359,7 +349,6 @@ __all__ = [
     'RepoBoard',
     'RepoRollup',
     'SessionSpan',
-    'SessionUsageReport',
     'SessionWritten',
     'StepTotals',
     'Tag',
@@ -368,7 +357,6 @@ __all__ = [
     'TagUpdate',
     'TagWritten',
     'TokenEstimate',
-    'TokensByKind',
     'TotalsScope',
     'UnattributedUsage',
     'Vocabulary',

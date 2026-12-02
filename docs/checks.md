@@ -77,7 +77,6 @@ README's settings table gives each default.
 
 The head is read more often because it is the work about to be taken. The head is the queue's
 first rows as `slate next` lists them, ideas included, so an idea takes a row and is never due.
-The priority on a row is an issue's effective priority, which orders nothing.
 
 These are never due:
 

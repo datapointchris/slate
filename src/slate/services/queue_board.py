@@ -48,7 +48,6 @@ ISSUE_COLUMNS = (
         models.Issue.number,
         models.Issue.title,
         models.Issue.type,
-        models.Issue.priority,
         models.Issue.rank,
         models.Issue.placed_score,
         models.Issue.initiative_id,
@@ -59,14 +58,11 @@ ISSUE_COLUMNS = (
         models.Initiative.number,
         models.Initiative.name,
         models.Initiative.status,
-        models.Initiative.priority,
         models.Initiative.autofix,
     ),
 )
-INITIATIVE_COLUMNS = load_only(
-    models.Initiative.number, models.Initiative.name, models.Initiative.priority, models.Initiative.rank, models.Initiative.placed_score
-)
-IDEA_COLUMNS = load_only(models.Idea.number, models.Idea.title, models.Idea.priority, models.Idea.rank, models.Idea.placed_score)
+INITIATIVE_COLUMNS = load_only(models.Initiative.number, models.Initiative.name, models.Initiative.rank, models.Initiative.placed_score)
+IDEA_COLUMNS = load_only(models.Idea.number, models.Idea.title, models.Idea.rank, models.Idea.placed_score)
 
 
 def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
@@ -110,7 +106,6 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 kind='issue',
                 number=issue.number,
                 title=issue.title,
-                own_priority=issue.priority,
                 initiative=None if issue.initiative is None else schemas.InitiativeSummary.model_validate(issue.initiative),
                 repos=[] if issue.repo is None else [issue.repo],
                 pursuits=pursuits_of_issue[issue.number],
@@ -130,7 +125,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
         step = initiative_row_step(initiative.number, steps[initiative.number], counts.open_count, readiness, held)
         if step is None:
             continue
-        spot = record_spot(readiness, initiative.number, initiative.priority, initiative.placed_score, step, scores)
+        spot = record_spot(readiness, initiative.number, initiative.placed_score, step, scores)
         place(
             spot,
             schemas.QueueBoardRow(
@@ -139,7 +134,6 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 kind='initiative',
                 number=initiative.number,
                 title=initiative.name,
-                own_priority=initiative.priority,
                 repos=sorted(counts.repos or []),
                 pursuits=pursuits.get(initiative.number, []),
                 open_count=counts.open_count,
@@ -157,7 +151,6 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 kind='idea',
                 number=idea.number,
                 title=idea.title,
-                own_priority=idea.priority,
                 pursuits=pursuits.get(idea.number, []),
             ),
             slot_standing(idea.number, spot.key),

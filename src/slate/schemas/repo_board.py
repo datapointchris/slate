@@ -3,7 +3,6 @@
 import datetime as dt
 
 from slate.schemas.initiative_board import BoardCounts
-from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record_scores import Band
 
@@ -13,7 +12,6 @@ class ReadyIssue(RecordModel):
 
     number: int
     title: str
-    effective_priority: Priority
     effective_band: Band = 'unscored'
     created_ts: dt.datetime
 

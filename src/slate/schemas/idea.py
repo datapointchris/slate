@@ -18,7 +18,6 @@ from slate.schemas.issue import IssueRef
 from slate.schemas.not_null import NotNull
 from slate.schemas.pursuit import InPursuits
 from slate.schemas.record import Actor
-from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordRef as RecordNumber
 from slate.schemas.record import SummaryText
@@ -39,7 +38,6 @@ class IdeaCreate(RecordModel):
 
     title: Title
     description: str | None = None
-    priority: Priority = 0
     tags: list[str] = []
     pursuits: list[int] = []
     refs: list[RefText] = []
@@ -50,7 +48,6 @@ class IdeaUpdate(RecordModel):
 
     title: NotNull[Title] = None
     description: str | None = None
-    priority: NotNull[Priority] = None
     tags: NotNull[list[str]] = None
     pursuits: NotNull[list[int]] = None
 
@@ -71,7 +68,7 @@ FIELDS_OF_KIND: dict[PromotedKind, frozenset[str]] = {
     'issue': frozenset({'repo', 'paths', 'type', 'acceptance', 'initiative', 'parent'}),
 }
 # The fields a promotion to either kind takes.
-SHARED_FIELDS = frozenset({'description', 'priority', 'tags'})
+SHARED_FIELDS = frozenset({'description', 'tags'})
 
 
 class IdeaFold(RecordModel):
@@ -92,7 +89,7 @@ class IdeaPromote(RecordModel):
     """A promotion: `kind`, an initiative by default or an issue, and the fields of that kind.
 
     An initiative needs `summary`, because an idea has none. A field left out keeps what the record
-    holds: the idea's title as the name, its description, its priority, its tags and its pursuits.
+    holds: the idea's title as the name, its description, its tags and its pursuits.
     An idea marks no step it will not run, so `not_planned_steps` left out plans every step. An issue
     starts open. The API refuses an unknown field, or one of the other kind, rather than dropping it,
     so a client sending one learns it was not applied.
@@ -102,7 +99,6 @@ class IdeaPromote(RecordModel):
 
     kind: PromotedKind = 'initiative'
     description: str | None = None
-    priority: Priority | None = None
     tags: list[str] | None = None
     summary: SummaryText | None = None
     name: Title | None = None
@@ -149,7 +145,7 @@ class Idea(InPursuits, ScoreStanding):
     An open idea reads from its own rows, and `became` is null. A promoted record reads as the idea
     it was, from its own kind row and record, with `became` naming itself. `updated_ts` is an
     issue's, and an initiative's promotion, because an initiative keeps none. A retired number
-    reads from its redirect: its `title`, `priority`, `flow_id` and `created_ts` from when it was an
+    reads from its redirect: its `title`, `flow_id` and `created_ts` from when it was an
     idea, `updated_ts` from when it ended, no `rank`, and no tags, pursuits, refs or claim, because
     those moved to the record `became` names.
 
@@ -162,7 +158,6 @@ class Idea(InPursuits, ScoreStanding):
     number: int
     title: str
     description: str | None = None
-    priority: int
     rank: float | None = None
     pinned_ts: dt.datetime | None = None
     pinned_by: str | None = None

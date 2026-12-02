@@ -44,15 +44,14 @@ const (
 // WorklogLinkKinds is every kind `worklogs link` sends.
 var WorklogLinkKinds = []string{WorklogLinkCommit, WorklogLinkPullRequest, WorklogLinkLanding}
 
-// WorklogSpan is one agent session's time in a worklog, and the tokens it
-// spent there. EndedTS is nil while the session is still in it, and Tokens
-// while no message the session reported landed in it.
+// WorklogSpan is one agent session's time in a worklog, and what it spent
+// there. EndedTS is nil while the session is still in it, and Amounts while no
+// moment the session reported landed in it.
 type WorklogSpan struct {
 	Session   string     `json:"session"`
 	Directory *string    `json:"directory"`
 	StartedTS time.Time  `json:"started_ts"`
 	EndedTS   *time.Time `json:"ended_ts"`
-	Tokens    *Tokens    `json:"tokens"`
 	Amounts   Amounts    `json:"amounts"`
 }
 
@@ -67,11 +66,10 @@ type WorklogLink struct {
 }
 
 // Worklog is one go at one record, named <record>.<sequence>. State, Stage
-// and Tokens are derived by the API on every read. Claim is the claim it is
+// and Amounts are derived by the API on every read. Claim is the claim it is
 // worked under, and Waits every stretch that claim's holder began waiting
-// while the claim was on it. Tokens
-// sums its spans', as each session last reported them, and is nil while none
-// of its spans holds a reported message.
+// while the claim was on it. Amounts sums its spans', as each session last
+// reported them, and is nil while none of its spans holds a reported moment.
 type Worklog struct {
 	Name string `json:"name"`
 	// FormerNames is each name a fold moved it away from, oldest first.
@@ -84,7 +82,8 @@ type Worklog struct {
 	// Follows names the worklog that `claims advance` or `claims adopt` ended
 	// to open this one, nil where none did.
 	Follows *string `json:"follows"`
-	// Estimate is nil where it estimates no kind.
+	// Estimate is what a preflight once expected the record's work to spend,
+	// nil where it estimates no kind. No write sets it.
 	Estimate  *TokenEstimate `json:"estimate"`
 	StartedTS time.Time      `json:"started_ts"`
 	EndedTS   *time.Time     `json:"ended_ts"`
@@ -99,7 +98,6 @@ type Worklog struct {
 	Stage     string        `json:"stage"`
 	Claim     *Claim        `json:"claim"`
 	Waits     []ClaimWait   `json:"waits"`
-	Tokens    *Tokens       `json:"tokens"`
 	Amounts   Amounts       `json:"amounts"`
 	Spans     []WorklogSpan `json:"spans"`
 	Links     []WorklogLink `json:"links"`
@@ -231,15 +229,12 @@ func (c *Client) LinkWorklog(ctx context.Context, name string, in WorklogLinkInp
 }
 
 // WorklogEdit names what a worklog edit changes, and nothing it leaves nil is
-// sent. A Step of "" clears the step. Estimate holds each kind to change by
-// its API key, such as "output", and a nil count clears that kind.
+// sent. A Step of "" clears the step.
 type WorklogEdit struct {
-	Step     *string
-	Estimate map[string]*int
+	Step *string
 }
 
-// EditWorklog sets the step of its record's life the worklog performed, and
-// the kinds of its estimate the edit names.
+// EditWorklog sets the step of its record's life the worklog performed.
 func (c *Client) EditWorklog(ctx context.Context, name string, edit WorklogEdit) (WorklogWritten, error) {
 	body := map[string]any{}
 	if edit.Step != nil {
@@ -247,9 +242,6 @@ func (c *Client) EditWorklog(ctx context.Context, name string, edit WorklogEdit)
 		if *edit.Step == "" {
 			body["step"] = nil
 		}
-	}
-	if len(edit.Estimate) > 0 {
-		body["estimate"] = edit.Estimate
 	}
 	var written WorklogWritten
 	if err := c.send(ctx, http.MethodPatch, worklogPath(name, ""), body, &written); err != nil {

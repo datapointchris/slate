@@ -1,9 +1,8 @@
-"""Sum what sessions spent by kind, and the token counts each read carries beside the amounts.
+"""Sum what sessions spent by kind.
 
 `cost_moments` holds one row per reported moment, and `cost_amounts` one per moment and kind. A read
 narrows the moments to its scope by their session, span and time, and sums each kind over their
-amounts. The token kinds among them also go out as `tokens`, so a reader that decodes tokens
-reads the counts it read before amounts existed. A sum over no reported moment is None, never zero.
+amounts. A sum over no reported moment is None, never zero.
 """
 
 from __future__ import annotations
@@ -17,7 +16,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
-from slate import schemas
 
 AMOUNT_SUM = func.sum(models.CostAmount.amount).label('amount')
 # Joins a query on `cost_moments` to each moment's amounts.
@@ -39,15 +37,6 @@ def added(parts: Iterable[Mapping[str, float] | None]) -> dict[str, float] | Non
 def amounts_of(rows: Iterable) -> dict[str, float]:
     """Each kind's amount over rows carrying `kind` and `amount`, by kind name."""
     return added([{row.kind: row.amount} for row in rows]) or {}
-
-
-def tokens_in(amounts: Mapping[str, float]) -> schemas.TokensByKind:
-    """The token kinds among the amounts, as whole counts. A kind not spent counts 0."""
-    return schemas.TokensByKind(**{kind: round(amounts.get(kind, 0.0)) for kind in schemas.TokensByKind.model_fields})
-
-
-def tokens_or_none(amounts: Mapping[str, float] | None) -> schemas.TokensByKind | None:
-    return None if amounts is None else tokens_in(amounts)
 
 
 def weighted_cost(amounts: Mapping[str, float], weights: Mapping[str, float]) -> float:

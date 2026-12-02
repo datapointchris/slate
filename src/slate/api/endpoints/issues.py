@@ -244,7 +244,6 @@ def read_many(
     label: str | None = Query(None, description='A label slug'),
     initiative: str | None = Query(None, description='An initiative, by any reference GET /initiatives/{id} accepts'),
     parent: str | None = Query(None, description='A parent issue number or UUID: its children'),
-    priority: int | None = Query(None, ge=0, le=4, description="The issue's own priority, which orders nothing"),
     band: Annotated[Band | None, Query(description=BAND_FILTER)] = None,
     closed_by: str | None = Query(None, description="Issues whose closer starts with this, such as 'claude-code/'"),
     search: str | None = Query(
@@ -285,8 +284,6 @@ def read_many(
         query = query.where(models.Issue.parent_id == narrowed_to.id)
     if narrowed_to is not None:
         name_record(narrowed_to.number)
-    if priority is not None:
-        query = query.where(models.Issue.priority == priority)
     if closed_by:
         query = query.where(models.Issue.closed_by.startswith(closed_by, autoescape=True))
     for word in (search or '').split():
@@ -395,11 +392,11 @@ CLOSING_STATUSES = frozenset(CLOSED_ISSUE_STATUSES)
 UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 
 # What a scoped client's update may carry, by each scope that reaches `ISSUE_UPDATE`.
-# slate.issues.close completes an issue whose fix merged, slate.records.plan re-tiers an issue, moves
-# it between initiatives, tags it or specifies it, and slate.records.recheck accepts, closes or
+# slate.issues.close completes an issue whose fix merged, slate.records.plan moves an issue between
+# initiatives, tags it or specifies it, and slate.records.recheck accepts, closes or
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = frozenset({'priority', 'initiative', 'acceptance', 'paths', 'tags'})
+SCOPED_PLAN_FIELDS = frozenset({'initiative', 'acceptance', 'paths', 'tags'})
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,

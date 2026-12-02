@@ -4,7 +4,6 @@ from uuid import UUID
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
-from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import model_validator
 
@@ -14,8 +13,6 @@ from slate.models.issue import DependencyHolds
 # A record named by its number, as `42` or `#42`. A CLI forwards what was typed, so a number
 # arrives as a string as often as an int.
 RecordRef = int | str
-
-Priority = Annotated[int, Field(ge=0, le=4, description='0 none, 1 urgent, 2 high, 3 medium, 4 low')]
 
 # Who acted, as the client names them: `claude-code/<session>`, `worker/<name>`, `user@host`.
 Actor = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -56,12 +53,11 @@ class RecordSummary(RecordModel):
 
 
 class RecordListed(RecordSummary):
-    """A record of any kind in a list across kinds, with the priority and the placed score every kind carries.
+    """A record of any kind in a list across kinds, with the placed score every kind carries.
 
-    The list sorts by `placed_score`, which is null where no upkeep pass placed the record, and `priority` orders nothing.
+    The list sorts by `placed_score`, which is null where no upkeep pass placed the record.
     """
 
-    priority: int
     placed_score: float | None = None
     created_ts: dt.datetime
 

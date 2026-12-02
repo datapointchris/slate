@@ -45,6 +45,7 @@ class RecordRedirect(Base):
     # The kind row's id, so a lookup by the idea's UUID follows the redirect too.
     former_id: Mapped[UUID] = mapped_column(Uuid, nullable=False, unique=True)
     former_title: Mapped[str] = mapped_column(Text, nullable=False)
+    # The folded record's tier, on PRIORITY_TIERS' scale in models/record.py. No read serves it.
     former_priority: Mapped[int] = mapped_column(SmallInteger, nullable=False)
     former_flow_id: Mapped[str | None] = mapped_column(Text, nullable=True)
     former_created_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)

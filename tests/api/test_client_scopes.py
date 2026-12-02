@@ -146,11 +146,6 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'finished_by': SERVICE},
         status.HTTP_200_OK,
     ),
-    (SESSIONS, 'PUT', f'{API_PREFIX}/sessions/{{id}}/usage'): (
-        f'/sessions/{RUN_POD_SESSION}/usage',
-        {'messages': [{'key': 'msg_1', 'written_ts': '2026-11-02T12:00:00Z', 'tokens': {'cache_read': 900, 'output': 40}}]},
-        status.HTTP_200_OK,
-    ),
     (SESSIONS, 'PUT', f'{API_PREFIX}/sessions/{{id}}/amounts'): (
         f'/sessions/{RUN_POD_SESSION}/amounts',
         {'moments': [{'key': 'msg_1', 'spent_ts': '2026-11-02T12:00:00Z', 'amounts': {'cache_read': 900, 'output': 40}}]},
@@ -202,7 +197,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     ),
     (PLAN, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): (
         '/issues/{issue}',
-        {'priority': 2, 'initiative': '{initiative}', 'acceptance': 'It answers 200', 'paths': ['src/slate']},
+        {'initiative': '{initiative}', 'acceptance': 'It answers 200', 'paths': ['src/slate']},
         status.HTTP_200_OK,
     ),
     (PLAN, 'POST', f'{API_PREFIX}/issues/{{id}}/rank'): ('/issues/{step}/rank', {'after': '{next_step}'}, status.HTTP_200_OK),
@@ -489,10 +484,10 @@ def test_a_scoped_client_is_refused_off_its_scopes(as_caller, scope, method, url
     ('scopes', 'body', 'refused'),
     [
         ({CLOSE}, {'status': 'completed', 'title': 'renamed'}, 'title'),
-        ({CLOSE}, {'priority': 0}, 'priority'),
+        ({CLOSE}, {'acceptance': 'It answers 200'}, 'acceptance'),
         ({CLOSE}, {'status': 'incoming'}, 'status'),
-        ({PLAN, CLOSE, RECHECK}, {'priority': 2, 'description': 'rewritten'}, None),
-        ({PLAN, CLOSE}, {'status': 'completed', 'priority': 2}, None),
+        ({PLAN, CLOSE, RECHECK}, {'acceptance': 'It answers 200', 'description': 'rewritten'}, None),
+        ({PLAN, CLOSE}, {'status': 'completed', 'acceptance': 'It answers 200'}, None),
     ],
     ids=[
         'close-an-edit-beside-a-close',
@@ -688,7 +683,7 @@ def test_the_audit_trail_names_who_made_each_edit(as_caller):
     assert edited.status_code == status.HTTP_200_OK, show_status_and_response(edited)
 
     service = as_caller.caller(ScopedClient(client_id=SERVICE, scopes=frozenset({PLAN, CLAIM})))
-    planned = service.patch(as_caller.url('/issues/{issue}'), json={'priority': 2})
+    planned = service.patch(as_caller.url('/issues/{issue}'), json={'acceptance': 'It answers 200'})
     assert planned.status_code == status.HTTP_200_OK, show_status_and_response(planned)
     claimed = service.post('/claims', json={'record': as_caller.url('{issue}'), 'holder': SERVICE, 'minutes': 60})
     assert claimed.status_code == status.HTTP_200_OK, show_status_and_response(claimed)
@@ -701,7 +696,7 @@ def test_the_audit_trail_names_who_made_each_edit(as_caller):
     ).all()
     retitle, plan = trail
     assert (retitle.actor, retitle.changes['title']) == (PERSON.subject, {'old': 'scheduler issue', 'new': 'retitled'})
-    assert (plan.actor, plan.changes['priority']['new']) == (SERVICE, 2)
+    assert (plan.actor, plan.changes['acceptance']['new']) == (SERVICE, 'It answers 200')
     held = as_caller.session.scalars(
         select(models.RecordChange).where(
             models.RecordChange.table_name == 'claims', models.RecordChange.record_id == str(claimed.json()['claim']['id'])

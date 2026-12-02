@@ -234,37 +234,6 @@ func validateIssueType(f *pflag.FlagSet, name, value string) error {
 	return goclikit.UsageError(fmt.Errorf("unknown type %q — one of: %s", value, strings.Join(api.IssueTypes, ", ")))
 }
 
-// parsePriority reads a priority by name or by value, so `--priority high` and
-// `--priority 2` are the same filter.
-func parsePriority(raw string) (int, error) {
-	if n, err := strconv.Atoi(raw); err == nil && n >= 0 && n < len(api.IssuePriorityNames) {
-		return n, nil
-	}
-	for value, name := range api.IssuePriorityNames {
-		if strings.EqualFold(strings.TrimSpace(raw), name) {
-			return value, nil
-		}
-	}
-	return 0, fmt.Errorf("unknown priority %q — one of: %s", raw, priorityChoices())
-}
-
-func priorityChoices() string {
-	return strings.Join(api.IssuePriorityNames, ", ") + " (or 0-4)"
-}
-
-// priorityHelp is --priority's help on a write. The placed score orders the
-// work, so a priority moves nothing in slate next.
-func priorityHelp() string {
-	return "One of: " + priorityChoices() + "; kept on the record, and orders nothing: the placed score orders the work, and a pin puts it first"
-}
-
-func priorityName(value int) string {
-	if value < 0 || value >= len(api.IssuePriorityNames) {
-		return strconv.Itoa(value)
-	}
-	return api.IssuePriorityNames[value]
-}
-
 // issueZone is the calendar a deferral day is read in, which is this machine's.
 func issueZone() api.DayZone { return api.DayZone(LocalZoneName()) }
 

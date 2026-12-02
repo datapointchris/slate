@@ -187,14 +187,14 @@ func stepPoints(steps []api.BurnupStep, value func(api.BurnupStep) int) []chart.
 	return points
 }
 
-// tokenLines names each kind's count, and never a total across them.
+// tokenLines names each kind's amount, and never a total across them.
 func tokenLines(totals api.WorkTotals) []gotermboard.Line {
 	var lines []gotermboard.Line
-	if tokens := totals.Tokens; tokens == nil {
+	if amounts := totals.Amounts; amounts == nil {
 		lines = append(lines, dimLine("None reported."))
 	} else {
-		for at, count := range tokens.ByKind() {
-			lines = append(lines, plainLine(tokenKindWord(api.TokenKinds[at])+" "+groupedDigits(count)))
+		for _, kind := range spentKinds(amounts) {
+			lines = append(lines, plainLine(tokenKindWord(kind)+" "+amountDigits(amounts[kind])))
 		}
 	}
 	return append(lines, plainLine(fmt.Sprintf("%d %s · %d %s",

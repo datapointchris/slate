@@ -14,8 +14,8 @@ import (
 func TestNextForAPlanShowsEveryRowAndWhatEachUnblocks(t *testing.T) {
 	rows := make([]string, defaultNextLimit+2)
 	for i := range rows {
-		rows[i] = fmt.Sprintf(`{"kind": "issue", "number": %d, "title": "Stage %d", "step": "build", "priority": 2, "unblocks": [2242], "placed_by": "waiter", "raised_by": 1544,
-		  "record": {"number": %d, "title": "Stage %d", "status": "open", "priority": 2, "effective_priority": 2}}`, 3000+i, i, 3000+i, i)
+		rows[i] = fmt.Sprintf(`{"kind": "issue", "number": %d, "title": "Stage %d", "step": "build", "unblocks": [2242], "placed_by": "waiter", "raised_by": 1544,
+		  "record": {"number": %d, "title": "Stage %d", "status": "open"}}`, 3000+i, i, 3000+i, i)
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/queue" || r.URL.Query().Get("for_record") != "1544" {

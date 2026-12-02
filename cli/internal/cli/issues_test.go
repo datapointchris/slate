@@ -82,7 +82,7 @@ func parsedEdit(t *testing.T, args ...string) (*issueEditFlags, *cobra.Command) 
 // --label goes out as an empty list, because the API answers a null labels
 // with 422.
 func TestIssueEdit_EmptyValuesClearEachFieldItsOwnWay(t *testing.T) {
-	v, cmd := parsedEdit(t, "--deferred-until", "", "--initiative", "", "--label", "", "--priority", "none")
+	v, cmd := parsedEdit(t, "--deferred-until", "", "--initiative", "", "--label", "")
 	in, clear, err := v.update(cmd)
 	if err != nil {
 		t.Fatalf("update: %v", err)
@@ -92,9 +92,6 @@ func TestIssueEdit_EmptyValuesClearEachFieldItsOwnWay(t *testing.T) {
 	}
 	if in.Labels == nil || len(*in.Labels) != 0 {
 		t.Errorf("labels = %v, want an empty list", in.Labels)
-	}
-	if in.Priority == nil || *in.Priority != 0 {
-		t.Errorf("priority = %v, want 0 for none", in.Priority)
 	}
 	if in.DeferredUntilDate != nil || in.Initiative != nil {
 		t.Errorf("a cleared field also went in the body: %+v", in)

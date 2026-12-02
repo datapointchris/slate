@@ -42,10 +42,6 @@ hidden because it is blocked.
 `placed_by` names what set each unclosed issue's place, one hop back: the
 waiter or parent that raised it, else its initiative's slot, else its own pin,
 else its own placed score.
-
-Each unclosed issue's effective priority is still derived, for the readers of
-the priority field, and orders nothing. It is the most urgent of its own, its
-active initiative's, and that of everything waiting on it.
 """
 
 from __future__ import annotations
@@ -72,10 +68,6 @@ from slate.services.initiative_waits import HoldingWait
 from slate.services.initiative_waits import holding_waits
 from slate.services.open_records import is_open
 
-# The urgency of "no priority": after every real level, which run 1 (urgent)
-# to 4 (low).
-NO_PRIORITY_URGENCY = 5
-
 # A slot's own record sorts ahead of whatever the slot holds.
 AHEAD_OF_ITS_ISSUES = float('-inf')
 
@@ -86,14 +78,6 @@ UNPINNED = 1
 # A scored slot sorts ahead of every unscored one, whatever its score.
 SCORED = 0
 UNSCORED = 1
-
-
-def urgency(priority: int) -> int:
-    return priority or NO_PRIORITY_URGENCY
-
-
-def priority_of(urgency_value: int) -> int:
-    return 0 if urgency_value == NO_PRIORITY_URGENCY else urgency_value
 
 
 def pin_term(pinned_ts: dt.datetime | None) -> int:
@@ -152,7 +136,6 @@ def just_ahead_of(waiter: QueueKey, rank: float, number: int) -> QueueKey:
 
 class ActiveInitiative(NamedTuple):
     number: int
-    urgency: int
     key: QueueKey
 
 
@@ -165,7 +148,6 @@ class Blocking(NamedTuple):
 
 @dataclass(frozen=True)
 class IssueReadiness:
-    effective_priority: dict[UUID, int]
     blocked: frozenset[UUID]
     # A record an issue waits on both directly and through its initiative is listed once, as a dependency.
     blocked_by: dict[UUID, tuple[Blocking, ...]]
@@ -253,7 +235,6 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         models.Issue.id,
         models.Issue.number,
         models.Issue.status,
-        models.Issue.priority,
         models.Issue.initiative_id,
         models.Issue.parent_id,
         models.Issue.deferred_until_date,
@@ -265,12 +246,11 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     query = select(*columns).join(models.Record, models.Record.number == models.Issue.number)
     rows = {row.id: row for row in session.execute(query).all()}
     active_initiatives = {
-        row.id: ActiveInitiative(row.number, urgency(row.priority), slot_key(row.placed_score, row.number, pin_term(row.pinned_ts)))
+        row.id: ActiveInitiative(row.number, slot_key(row.placed_score, row.number, pin_term(row.pinned_ts)))
         for row in session.execute(
             select(
                 models.Initiative.id,
                 models.Initiative.number,
-                models.Initiative.priority,
                 models.Record.pinned_ts,
                 models.Record.placed_score,
             )
@@ -373,23 +353,6 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         for issue_id in unclosed
     }
 
-    inherited: dict[UUID, int] = {}
-
-    def inherit(issue_id: UUID) -> int:
-        if issue_id in inherited:
-            return inherited[issue_id]
-        # Seeded before the walk, so a loop written around the write check ends.
-        inherited[issue_id] = NO_PRIORITY_URGENCY
-        row = rows[issue_id]
-        initiative = active_initiatives.get(row.initiative_id)
-        found = min(urgency(row.priority), NO_PRIORITY_URGENCY if initiative is None else initiative.urgency)
-        inherited[issue_id] = min([found, *(inherit(waiter_id) for waiter_id in waiting_on.get(issue_id, []))])
-        return inherited[issue_id]
-
-    effective_priority = {
-        issue_id: priority_of(inherit(issue_id)) if issue_id in unclosed else row.priority for issue_id, row in rows.items()
-    }
-
     deferred = {
         issue_id for issue_id in unclosed if rows[issue_id].deferred_until_date is not None and rows[issue_id].deferred_until_date > today
     }
@@ -438,7 +401,6 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     autofixable = {issue_id for issue_id in rows if not withheld(issue_id)}
 
     return IssueReadiness(
-        effective_priority=effective_priority,
         blocked=frozenset(blocked),
         blocked_by=blocked_by,
         merge_held_by=merge_held_by,

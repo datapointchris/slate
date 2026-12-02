@@ -12,11 +12,8 @@ worklog held, so that total counts the time sessions spent outside every worklog
 
 A window narrows each figure to what happened inside it: an amount by when it was spent, a link by
 when it was linked, and a session or worklog by whether its time overlapped the window. Each amount
-has one moment, so a window's edge splits a span's amounts exactly. The token kinds among the
-amounts also go out as tokens, which `message_count` counts the moments of.
-
-A total naming a record carries the estimate its latest preflight set, which nothing narrows, so a
-reader sets the spend beside what the record expected.
+has one moment, so a window's edge splits a span's amounts exactly, and `message_count` counts
+the moments.
 """
 
 from __future__ import annotations
@@ -39,22 +36,17 @@ from sqlalchemy.sql.elements import SQLCoreOperations
 
 from slate import models
 from slate import schemas
-from slate.models.worklog import PREFLIGHT
 from slate.models.worklog import WORKLOG_LINK_KINDS
 from slate.models.worklog import WORKLOG_STEPS
-from slate.models.worklog import estimate_column
 from slate.models.worklog import with_worklog_claim
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_of
-from slate.services.cost_amounts import tokens_in
-from slate.services.cost_amounts import tokens_or_none
 from slate.services.record_reach import within_reach
 from slate.services.record_summaries import record_summaries
 from slate.services.time_window import TimeWindow
 from slate.services.time_window import apply_time_window
-from slate.services.worklog_views import worklog_estimate
 
 
 def reached_by_repo(repo: str) -> ColumnElement[bool]:
@@ -220,9 +212,7 @@ def model_tokens(groups: Sequence[SpentGroup]) -> list[schemas.ModelTokens]:
     rows = []
     for model, parts in sorted(by_model.items(), key=lambda item: (item[0] is None, item[0] or '')):
         amounts = added(part.amounts for part in parts) or {}
-        rows.append(
-            schemas.ModelTokens(model=model, message_count=sum(part.moments for part in parts), tokens=tokens_in(amounts), amounts=amounts)
-        )
+        rows.append(schemas.ModelTokens(model=model, message_count=sum(part.moments for part in parts), amounts=amounts))
     return rows
 
 
@@ -250,30 +240,10 @@ def step_totals(groups: Sequence[SpentGroup], worklogs: dict[str | None, int], s
                 worklog_count=worklogs.get(step, 0),
                 session_count=sessions.get(step, 0),
                 message_count=sum(group.moments for group in held.get(step, [])),
-                tokens=tokens_or_none(amounts),
                 amounts=amounts,
             )
         )
     return rows
-
-
-def preflight_estimate(session: Session, record: models.Record) -> schemas.PreflightEstimate | None:
-    """The estimate of the latest preflight worklog on the record itself that holds one.
-
-    A preflight estimates its own record's work, so a worklog on a record the record reaches, such
-    as an issue's preflight inside an initiative, estimates other work and is not read.
-    """
-    holds_one = or_(*(getattr(models.Worklog, estimate_column(kind)).is_not(None) for kind in schemas.TokenEstimate.model_fields))
-    worklog = session.scalars(
-        select(models.Worklog)
-        .where(models.Worklog.record_number == record.number, models.Worklog.step == PREFLIGHT, holds_one)
-        .order_by(models.Worklog.sequence.desc())
-        .limit(1)
-    ).first()
-    estimate = worklog_estimate(worklog) if worklog is not None else None
-    if worklog is None or estimate is None:
-        return None
-    return schemas.PreflightEstimate(worklog=worklog.name, tokens=estimate)
 
 
 def work_totals(
@@ -312,11 +282,8 @@ def work_totals(
         session_count=sessions,
         link_counts=link_counts(session, worklog_ids, window),
         message_count=sum(group.moments for group in groups),
-        tokens=tokens_or_none(amounts),
-        tokens_outside_worklogs=tokens_or_none(outside),
         amounts=amounts,
         amounts_outside_worklogs=outside,
         tokens_by_model=model_tokens(groups),
         by_step=step_totals(groups, worklogs, sessions_by_step),
-        estimate=preflight_estimate(session, record) if record is not None else None,
     )

@@ -9,9 +9,9 @@ import (
 // `slate next --json` prints the rows it decoded, so a row's record has to
 // come back out under `record` as the API sent it.
 func TestQueueRow_DecodesTheRecordItsKindNamesAndEncodesItBack(t *testing.T) {
-	sent := `{"queue":[{"kind":"issue","number":412,"title":"t","step":"build","priority":2,"holder":null,"overlaps":[],` +
+	sent := `{"queue":[{"kind":"issue","number":412,"title":"t","step":"build","holder":null,"overlaps":[],` +
 		`"record":{"number":412,"title":"t","paths":["src/api"]}}],` +
-		`"claimed":[{"kind":"idea","number":7,"title":"i","step":"discuss","priority":0,"holder":"agent-a","overlaps":[],` +
+		`"claimed":[{"kind":"idea","number":7,"title":"i","step":"discuss","holder":"agent-a","overlaps":[],` +
 		`"record":{"number":7,"title":"i"}}]}`
 	var queue Queue
 	if err := json.Unmarshal([]byte(sent), &queue); err != nil {
