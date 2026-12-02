@@ -103,7 +103,7 @@ func limitFlag(cmd *cobra.Command) *int {
 	if !cmd.Flags().Changed("limit") {
 		return nil
 	}
-	declared, ok := cmd.Flags().Lookup("limit").Value.(limitValue)
+	declared, ok := declaredValue(cmd.Flags().Lookup("limit")).(limitValue)
 	if !ok {
 		panic("--limit was declared outside addLimitFlag/addCapFlag: TestEveryLimitFlagIsDeclaredByTheFactory pins this")
 	}

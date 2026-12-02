@@ -105,6 +105,23 @@ func TestAWordTypedWithHelpIsRefusedAtEveryGroup(t *testing.T) {
 	}
 }
 
+// pflag keeps the last of two values, so a repeated single-value flag would
+// drop the first without a word.
+func TestASingleValueFlagGivenTwiceIsAUsageError(t *testing.T) {
+	for _, c := range []struct {
+		args  []string
+		first string
+	}{
+		{[]string{"issues", "edit", "1", "--repo", "api", "--repo", "web"}, `"api" came first`},
+		{[]string{"issues", "list", "--limit", "5", "-n", "6"}, `"5" came first`},
+	} {
+		err := runLine(t, c.args...)
+		if exitCodeFor(err) != 2 || !strings.Contains(err.Error(), c.first) {
+			t.Errorf("%v answered %v, want exit 2 naming %s", c.args, err, c.first)
+		}
+	}
+}
+
 // runTree drives the real tree through run, as runLine does, and returns the
 // exit code Execute would.
 func runTree(t *testing.T, args ...string) int {

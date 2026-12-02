@@ -127,7 +127,7 @@ func TestEveryLimitFlagIsDeclaredByTheFactory(t *testing.T) {
 			if flag.Shorthand != "n" {
 				t.Errorf("%s --limit shorthand = %q, want n", path, flag.Shorthand)
 			}
-			if _, ok := flag.Value.(limitValue); !ok {
+			if _, ok := declaredValue(flag).(limitValue); !ok {
 				t.Errorf("%s --limit is a %T, want limitValue — declare it with addLimitFlag or addCapFlag", path, flag.Value)
 			}
 		})

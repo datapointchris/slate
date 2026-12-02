@@ -224,6 +224,7 @@ func NewRootCommand() *cobra.Command {
 		newConfigCommand(),
 		newUpdateCommand(),
 	)...)
+	refuseRepeatedSingleValueFlags(root)
 	return root
 }
 
