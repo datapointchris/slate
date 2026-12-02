@@ -102,6 +102,8 @@ from slate.schemas.issue import IssueLabelWritten
 from slate.schemas.issue import IssueSummary
 from slate.schemas.issue import IssueUpdate
 from slate.schemas.issue import IssueWritten
+from slate.schemas.placed_score_days import PlacedScoreDays
+from slate.schemas.placed_score_days import RecordPlacedScores
 from slate.schemas.pursuit import Pursuit
 from slate.schemas.pursuit import PursuitCreate
 from slate.schemas.pursuit import PursuitDetail
@@ -149,6 +151,9 @@ from slate.schemas.repo_board import BoardRepo
 from slate.schemas.repo_board import ReadyIssue
 from slate.schemas.repo_board import RepoBoard
 from slate.schemas.repo_board import RepoRollup
+from slate.schemas.shared_paths import SharedPaths
+from slate.schemas.shared_paths import SharedPathsPair
+from slate.schemas.shared_paths import SharedPathsPlan
 from slate.schemas.step_recommendations import DepthHistory
 from slate.schemas.step_recommendations import InitiativeStepRecommendations
 from slate.schemas.step_recommendations import IssueSteps
@@ -329,6 +334,11 @@ __all__ = [
     'MessageTokensReport',
     'ModelTokens',
     'PathOverlap',
+    'PlacedScoreDays',
+    'RecordPlacedScores',
+    'SharedPaths',
+    'SharedPathsPair',
+    'SharedPathsPlan',
     'PlacedBy',
     'PlacedComment',
     'PreflightEstimate',

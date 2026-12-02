@@ -1,0 +1,78 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:tui:rounds:v1",
+  "title": "One plan's open issues by the round each can start in, as the rounds tab of slate tui draws it",
+  "description": "What `slate tui --view rounds --json` prints: the plan --for names, else the first plan of the plans tab's cut, which --pursuit narrows, read through `GET /queue?for_record=` and grouped as `slate next --for --rounds` groups it. Round 1 waits on nothing open, and each later round only on rounds before it. A claimed issue stays in its round. This read writes nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "taken_at", "tab", "plan", "rounds", "reads"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "taken_at": {"type": "string", "format": "date-time"},
+    "tab": {"const": "rounds"},
+    "plan": {
+      "description": "The initiative whose rounds are drawn; null where no plan is named and the cut holds none.",
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["number", "title"],
+          "properties": {
+            "number": {"type": "integer"},
+            "title": {"description": "Its name, empty where neither read carried it.", "type": "string"}
+          }
+        }
+      ]
+    },
+    "rounds": {
+      "description": "Each round in order, the first able to start now.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["round", "issues"],
+        "properties": {
+          "round": {"type": "integer", "minimum": 1},
+          "issues": {
+            "description": "The round's issues in queue order, the claimed after the rest.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["number", "title", "repo", "initiative", "holder", "after", "merges_after"],
+              "properties": {
+                "number": {"type": "integer"},
+                "title": {"type": "string"},
+                "repo": {"type": ["string", "null"]},
+                "initiative": {"description": "Its initiative, which may be another plan's where the plan waits on it; null for an issue in none.", "type": ["integer", "null"]},
+                "holder": {"description": "Who holds its claim; null where none does.", "type": ["string", "null"]},
+                "after": {"description": "The plan's issues it waits on to start.", "type": "array", "items": {"type": "integer"}},
+                "merges_after": {"description": "The issues it waits on to merge. A merge edge holds no start, so it moves no round.", "type": "array", "items": {"type": "integer"}}
+              }
+            }
+          }
+        }
+      }
+    },
+    "reads": {
+      "description": "Each source the tab reads, as its last read left it: the rounds, then the plans h and l step through.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "every"],
+        "properties": {
+          "name": {"type": "string"},
+          "every": {"type": "string"},
+          "read_at": {"type": "string", "format": "date-time"},
+          "took": {"type": "string"},
+          "tried_at": {"type": "string", "format": "date-time"},
+          "fault": {"type": "string"},
+          "note": {"type": "string"},
+          "reading": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

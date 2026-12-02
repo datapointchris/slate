@@ -160,7 +160,10 @@ cd cli && go build -o slate . && ./slate --help
 `slate tui` opens a live board of the initiatives, with the total, each band
 of score and each initiative's progress on one set of columns. Its queue tab lists every
 kind of open work in the order `slate next` takes it, the claimed work apart, and says
-what set each row's place. Its repos tab puts each
+what set each row's place, with a spark of each slot's placed score by day. Its plans
+tab counts the paths each pair of plans shares, its rounds tab groups one plan's
+issues by the round each can start in, and its forecast tab dates each lane's slots,
+naming why an undated one has no date. Its repos tab puts each
 repo on the same columns, with its closes per week and how long its ready issues
 have waited. Its ideas tab lists every open idea, newest first, narrowed
 by pursuit or tag. Its documents tab groups every document under its record, the
@@ -183,7 +186,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each lane's forecast, each planning step's recommendation and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas and pursuits, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's tokens, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's recommendation and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |

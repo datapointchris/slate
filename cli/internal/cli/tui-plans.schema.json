@@ -1,0 +1,100 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:slate:tui:plans:v1",
+  "title": "Which plans in a cut of the active initiatives change the same files, as the plans tab of slate tui draws it",
+  "description": "What `slate tui --view plans --json` prints: the cut as `GET /initiatives/shared-paths` answers it, and the plan the column stands on. The default cut is every claimed active initiative, then the unclaimed ones that come next in the queue's order of initiatives, and --pursuit cuts one pursuit's active initiatives. This read writes nothing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "taken_at", "tab", "column", "shared_paths", "reads"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "taken_at": {"type": "string", "format": "date-time"},
+    "tab": {"const": "plans"},
+    "column": {
+      "description": "The initiative whose cell on each row enter opens; null where the cut holds none.",
+      "type": ["integer", "null"]
+    },
+    "shared_paths": {
+      "description": "The cut as `GET /initiatives/shared-paths` answers it, under its names.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pursuit", "next_in_order", "plans", "pairs"],
+      "properties": {
+        "pursuit": {
+          "description": "The pursuit the cut is narrowed to; null for the default cut.",
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["number", "name"],
+              "properties": {"number": {"type": "integer"}, "name": {"type": "string"}}
+            }
+          ]
+        },
+        "next_in_order": {
+          "description": "How many unclaimed initiatives the default cut takes after the claimed; null under a pursuit.",
+          "type": ["integer", "null"]
+        },
+        "plans": {
+          "description": "The initiatives of the cut, the claimed first, each part in the queue's order.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["number", "name", "holder", "issues_naming_paths", "paths"],
+            "properties": {
+              "number": {"type": "integer"},
+              "name": {"type": "string"},
+              "holder": {"description": "The live claim's holder; null where no claim holds it.", "type": ["string", "null"]},
+              "issues_naming_paths": {"description": "Its open issues that name a repo and at least one path.", "type": "integer"},
+              "paths": {"description": "The distinct `<repo>:<path>` those issues name.", "type": "integer"}
+            }
+          }
+        },
+        "pairs": {
+          "description": "Each pair of the cut whose open issues share a path; a pair sharing none is left out.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["initiatives", "paths"],
+            "properties": {
+              "initiatives": {
+                "description": "The two initiatives, the lower number first.",
+                "type": "array",
+                "items": {"type": "integer"},
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "paths": {
+                "description": "Each `<repo>:<path>` that the two plans' open issues meet in either direction, sorted.",
+                "type": "array",
+                "items": {"type": "string"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "reads": {
+      "description": "Each source the tab reads, as its last read left it: the shared paths, then the pursuits u cycles.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "every"],
+        "properties": {
+          "name": {"type": "string"},
+          "every": {"type": "string"},
+          "read_at": {"type": "string", "format": "date-time"},
+          "took": {"type": "string"},
+          "tried_at": {"type": "string", "format": "date-time"},
+          "fault": {"type": "string"},
+          "note": {"type": "string"},
+          "reading": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}

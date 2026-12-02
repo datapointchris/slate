@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -41,6 +42,9 @@ type tabInputs struct {
 	client      *api.Client
 	writer      *rankAndPinWriter
 	initiatives func() *initiativesBoard
+	// pursuit narrows the cut of the plans and rounds tabs, and plan names the rounds tab's initiative.
+	pursuit string
+	plan    int
 }
 
 // tuiTabs is every tab, in the order Tab cycles them.
@@ -64,6 +68,27 @@ func tuiTabs() []tuiTab {
 			board: func(in tabInputs) gotermboard.Board { return newQueueBoard(in.client, in.writer) },
 			print: func(cmd *cobra.Command, asJSON bool, in tabInputs) error {
 				return readAndPrintTab(cmd, asJSON, newQueueBoard(in.client, in.writer))
+			},
+		},
+		{
+			name:  tabPlans,
+			board: func(in tabInputs) gotermboard.Board { return newPlansBoard(in.client, in.pursuit) },
+			print: func(cmd *cobra.Command, asJSON bool, in tabInputs) error {
+				return readAndPrintTab(cmd, asJSON, newPlansBoard(in.client, in.pursuit))
+			},
+		},
+		{
+			name:  tabRounds,
+			board: func(in tabInputs) gotermboard.Board { return newRoundsBoard(in.client, in.plan, in.pursuit) },
+			print: func(cmd *cobra.Command, asJSON bool, in tabInputs) error {
+				return readAndPrintTab(cmd, asJSON, newRoundsBoard(in.client, in.plan, in.pursuit))
+			},
+		},
+		{
+			name:  tabForecast,
+			board: func(in tabInputs) gotermboard.Board { return newForecastBoard(in.client) },
+			print: func(cmd *cobra.Command, asJSON bool, in tabInputs) error {
+				return readAndPrintTab(cmd, asJSON, newForecastBoard(in.client))
 			},
 		},
 		{
@@ -121,12 +146,13 @@ func onTerminal() bool {
 func newTUICommand() *cobra.Command {
 	var (
 		view, initiativeStatus, grouping string
+		pursuit, forPlan                 string
 		once, asJSON                     bool
 		perBand, firstInList             int
 	)
 	cmd := &cobra.Command{
 		Use:   "tui",
-		Short: "A live board of the initiatives, the queue, the repos, the ideas, the documents, the pursuits and the worklogs, in a program with a tab per view",
+		Short: "A live board of the initiatives, the queue, the plans that share files, a plan's rounds, the forecast, the repos, the ideas, the documents, the pursuits and the worklogs, in a program with a tab per view",
 		Long: "One program with a tab per view, reading the API at its own pace. It draws its\n" +
 			"last good read with that read's age, so a rollout leaves the board drawn. Tab\n" +
 			"cycles the tabs once there is more than one.\n\n" +
@@ -161,8 +187,9 @@ func newTUICommand() *cobra.Command {
 			"in the checkout the repo registry names for its repo: in a new window inside\n" +
 			"tmux, and otherwise in this terminal until it ends.\n\n" +
 			"queue is every kind of open work in the order `slate next` takes it, with its\n" +
-			"step, band, initiative, repos and title. A * marks the score of its initiative,\n" +
-			"its parent or the work waiting on it, and pinned a row that a pin placed. " +
+			"step, band, a spark of its slot's placed score by day, initiative, repos and title.\n" +
+			"A * marks the score of its initiative, its parent or the work waiting on it, and\n" +
+			"pinned a row that a pin placed. " +
 			fmt.Sprintf("1 shows the first %d rows, 2 the first %d and 3\n", queueFirstFew, queueFirstMany) +
 			"all of them, each cut from one read of the whole queue. The claimed work sits\n" +
 			"apart below, each row naming its holder and what its claim waits on. The panel\n" +
@@ -176,6 +203,28 @@ func newTUICommand() *cobra.Command {
 			"a row hidden by the scope. The queue and initiatives tabs share one writer, so one\n" +
 			"write runs at a time across both. tui-queue.schema.json in slate's\n" +
 			"cli/internal/cli holds the shape --json prints of it.\n\n" +
+			"plans is a matrix of a cut of the active initiatives: the claimed, then the\n" +
+			"unclaimed next in the order, as many as the strip says, or with --pursuit and u\n" +
+			"one pursuit's. --pursuit opens on this tab. Each cell counts the distinct paths\n" +
+			"that the open issues of two plans share, ready or blocked. Two paths meet where\n" +
+			"one equals the other or sits under it. h and l move the column, and enter lists\n" +
+			"the paths of the row's cell on it, then every plan the row shares paths with.\n" +
+			"Where the matrix is wider than the screen, it draws the plan columns that fit\n" +
+			"around the column, and the line under the strip names the range. r opens the\n" +
+			"row's rounds. tui-plans.schema.json in slate's cli/internal/cli holds the shape\n" +
+			"--json prints of it.\n\n" +
+			"rounds is one plan's open issues by round, as `slate next --for --rounds` groups\n" +
+			"them: round 1 waits on nothing open, and each later round only on rounds before\n" +
+			"it. --for names the plan and opens on this tab. Without it, the first plan of the\n" +
+			"plans tab's cut opens, and --pursuit cuts those plans here too. h and l step\n" +
+			"through that cut, and enter opens an issue's paths and description.\n" +
+			"tui-rounds.schema.json in slate's cli/internal/cli holds the shape --json prints\n" +
+			"of it.\n\n" +
+			"forecast is each lane's slots in the order, as `slate forecast` reads them: the\n" +
+			"cost each has left and the cost ahead of it, its p50 and p85 finish, and a spark\n" +
+			"of its placed score by day. An undated slot says why in its date cells, and\n" +
+			"enter says it whole. tui-forecast.schema.json in slate's cli/internal/cli holds\n" +
+			"the shape --json prints of it.\n\n" +
 			"repos is every repo the issues name on the same columns, then how long its oldest\n" +
 			"ready issue has waited and its closes in each recent week. Repos with nothing\n" +
 			"open and no close in those weeks fold under quiet. The panel draws a repo's\n" +
@@ -227,6 +276,10 @@ func newTUICommand() *cobra.Command {
 			"at a grouping, as v leaves it. With no terminal and neither flag it refuses.",
 		Example: "  slate tui\n" +
 			"  slate tui --view repos\n" +
+			"  slate tui --view plans --pursuit Standardization --once\n" +
+			"  slate tui --view rounds --for 42 --once\n" +
+			"  slate tui --view forecast --json | jq '.forecast.lanes[] | {lane, undated: [.slots[] | select(.undated) | .number]}'\n" +
+			"  slate tui --view plans --json | jq '.shared_paths.pairs[] | {initiatives, paths}'\n" +
 			"  slate tui --per-band 3\n" +
 			"  slate tui --status someday\n" +
 			"  COLUMNS=188 LINES=88 slate tui --once > frame.txt\n" +
@@ -251,6 +304,18 @@ func newTUICommand() *cobra.Command {
 			if cmd.Flags().Changed("status") && !slices.Contains(api.InitiativeStatuses, initiativeStatus) {
 				return goclikit.UsageError(fmt.Errorf("unknown status %q — one of: %s", initiativeStatus, strings.Join(api.InitiativeStatuses, ", ")))
 			}
+			var plan int
+			if cmd.Flags().Changed("for") {
+				number, err := strconv.Atoi(strings.TrimPrefix(forPlan, "#"))
+				if err != nil || number < 1 {
+					return goclikit.UsageError(fmt.Errorf("--for %q: an initiative's number, such as 42 or #42", forPlan))
+				}
+				plan = number
+			}
+			opening, err := viewForPlanFlags(view, cmd.Flags().Changed("for"), cmd.Flags().Changed("pursuit"))
+			if err != nil {
+				return goclikit.UsageError(err)
+			}
 			if once && asJSON {
 				return goclikit.UsageError(errors.New("--once prints a frame and --json a snapshot, so give one of them"))
 			}
@@ -272,11 +337,11 @@ func newTUICommand() *cobra.Command {
 			writer := newRankAndPinWriter(client)
 			in := tabInputs{client: client, writer: writer, initiatives: func() *initiativesBoard {
 				return newInitiativesBoard(client, writer, initiativeStatus, scope, grouping)
-			}}
+			}, pursuit: pursuit, plan: plan}
 			if printing {
-				return printOpeningTab(cmd, view, asJSON, in)
+				return printOpeningTab(cmd, opening, asJSON, in)
 			}
-			tabs, err := openTabs(tuiTabList(in), view)
+			tabs, err := openTabs(tuiTabList(in), opening)
 			if err != nil {
 				return err
 			}
@@ -298,8 +363,31 @@ func newTUICommand() *cobra.Command {
 	cmd.Flags().Var(limitValue{target: &perBand}, "per-band", "Open on the first N of each band")
 	addCapFlag(cmd, &firstInList, defaultBoardFirst, "Open on the first N initiatives in list order")
 	cmd.Flags().StringVar(&initiativeStatus, "status", "", "One of: "+strings.Join(api.InitiativeStatuses, ", ")+" (default active)")
+	cmd.Flags().StringVar(&pursuit, "pursuit", "", "Cut the plans and rounds tabs to this pursuit's active initiatives, by its number or exact name, and open on plans")
+	cmd.Flags().StringVar(&forPlan, "for", "", "Open the rounds tab on this initiative's plan")
 	withFlagValues(cmd, "status", api.InitiativeStatuses...)
 	return cmd
+}
+
+// viewForPlanFlags is the tab that --for and --pursuit open where --view names none. It refuses
+// either flag where --view names a tab that reads none of it. --for names the rounds tab's plan,
+// and --pursuit cuts the plans and rounds tabs.
+func viewForPlanFlags(view string, forPlan, pursuit bool) (string, error) {
+	if forPlan && view != "" && view != tabRounds {
+		return "", fmt.Errorf("--for names the rounds tab's plan, and --view %s reads none of it", view)
+	}
+	if pursuit && view != "" && view != tabPlans && view != tabRounds {
+		return "", fmt.Errorf("--pursuit cuts the plans and rounds tabs, and --view %s reads none of it", view)
+	}
+	switch {
+	case view != "":
+		return view, nil
+	case forPlan:
+		return tabRounds, nil
+	case pursuit:
+		return tabPlans, nil
+	}
+	return view, nil
 }
 
 // tuiTabList is every tab with its live board.

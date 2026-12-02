@@ -217,6 +217,122 @@ the rows would be. `--json` prints what `cli/internal/cli/tui-queue.schema.json`
 whole board read, whatever the scope draws, each pursuit's factor, and the record of the first
 queued row.
 
+## The plans tab is a matrix of the paths that each pair of plans shares
+
+```text
+slate · plans   3 plans · 2 pairs share paths · the claimed and the next 10 in the order   pursuit all
+column 1963 Sort the shed into labeled bins
+
+           1482  1963  2210  PLAN
+     claimed · 1
+▌  ▸ 1482     ·     3     2  Lock every gate in the garden
+     next in the order · 2
+   ▸ 1963     3     ·        Sort the shed into labeled bins
+   ▸ 2210     2     ┊     ·  Mend the fence along the lane
+```
+
+**Each cell counts the distinct paths that two plans' open issues share.** The tab reads
+`GET /initiatives/shared-paths`. That route runs `plan_pairs`, as the upkeep pass's overlap check
+does. An issue counts whether it is ready or blocked. Two paths meet where one equals the other or
+sits under it, either way round. The read leaves out a pair that shares nothing, so its cell is
+blank.
+
+**The default cut is the claimed plans, then the unclaimed ones next in the order.** The claimed
+ones are running now, and the rest would start next. `NEXT_IN_ORDER` in
+`services/plan_overlaps.py` sets how many unclaimed plans the cut takes, and the read answers it
+as `next_in_order`. `--pursuit`, or `u` on the tab, cuts every active initiative in one pursuit
+instead. `u` cycles through the pursuits by name, then back to the default cut.
+
+**gotermboard's cursor moves over rows only, so the tab keeps a column of its own.** `h` and `l`
+move it across the plans, the strip names it, and its cells draw bold. `enter` on a row opens the
+paths where the row meets the column, then every plan in the cut that shares paths with the row,
+the most shared first. `r` opens the rounds tab on the row's plan. `--json` prints what
+`cli/internal/cli/tui-plans.schema.json` describes: the read whole, and the column's plan.
+
+**A row reads its number, its cells, then its name, and the matrix draws only the columns that
+fit.** gotermboard keeps a table's last column at least 24 wide and narrows the widest columns
+before it to make room. With a plan column last, it narrowed each row's number to `…`. So the
+name sits last and takes what the cells leave. `matrixWindow` draws the plan columns that fit
+beside a whole number and a name of at least `planNameFloor`, with the column near their middle.
+The line under the strip names the range drawn, and `h` and `l` move it. The tab draws no side
+panel, so the matrix keeps the whole width, and `enter` opens a row's paths in place.
+
+- *Rejected:* a row per pair. It answers which pairs collide, but hides the plan that collides
+  with many.
+
+## The rounds tab groups one plan's open issues by the round each can start in
+
+```text
+slate · rounds   plan 1482 Lock every gate in the garden   3 rounds · 3 issues · 1 held
+
+           REPO   AFTER  TITLE
+     round 1 · 1 issue
+▌  ▸ 1192  gates  —      Decide whether the side gate takes a key or a code
+     round 2 · 1 issue
+   ▸ 1193  gates  #1192  Fit the padlock on the back gate
+     round 3 · 1 issue
+   ▸ 1194  gates  #1193  Oil the hinges once the locks are on   held by cda42040 · in initiative 1482
+```
+
+**A round is a level of the plan's dependency graph.** Round 1 waits on nothing open, and each
+later round waits only on rounds before it. `slate next --for <plan> --rounds` groups the same
+way, and both read `GET /queue?for_record=` through `planRounds`. The queue lists a held issue
+under `claimed` with its round, so both read `claimed` beside `queue`. A held issue stays in its
+round and names its holder. The panel names each merge-after edge beside the issue's start edges.
+That edge holds back no start, so it moves no round.
+
+`--for` names the plan and opens on this tab where `--view` names none. Without it, the tab opens
+on the first plan of the plans tab's cut, which `--pursuit` cuts here too. `h` and `l` step
+through that cut. The tab declares one kind, `plan`, so `t` on a plans row offers it. `--json`
+prints what `cli/internal/cli/tui-rounds.schema.json` describes.
+
+## The forecast tab dates each lane's slots, with the reason beside each undated one
+
+```text
+slate · forecast   costs in sessions · up to 8 weeks of closes · 1000 runs · 104-week horizon
+
+         SLOT  TITLE                            LEFT  AHEAD  P50 FINISH  P85 FINISH  SCORE 14D
+     initiative lane · 2 slots · 14 left
+     closes 6 a week · arrivals 4 a week · 8 weeks of closes
+▌  ▸ 1  1482  Lock every gate in the garden       9      0  2026-12-15  2026-12-29  ▃▃▃▅▅▅▆▆▆▆████
+   ▸ 2  1963  Sort the shed into labeled bins     5      9  2026-12-22  2027-01-12  ▅▅▅▅▅▄▄▄▄▃▃▃▃▃
+     free lane · 1 slot · 2 left
+     closes 3 a week · arrivals 5 a week · 8 weeks of closes
+     no finish while arrivals outrun closes: 5 arriving a week, 3 closed
+   ▸ 1  2301  Replace the rain gauge              2      0  no finish   no finish   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+```
+
+The tab draws `GET /forecasts` as `slate forecast` prints it, read again each
+`forecastReadEvery`, because its dates move only as work closes. Each lane
+is a group under its rates, its weeks oldest first and its note. A slot with no date shows the
+reason's short label in each date's cell. `enter` on the slot gives the reason as a sentence, with
+what prices its cost and what sits ahead of it. `docs/forecasts.md` says how the dates are drawn.
+`--json` prints what `cli/internal/cli/tui-forecast.schema.json` describes.
+
+## A slot's spark replays its placed score by day from the audit trail
+
+The queue and forecast tabs draw a `SCORE` spark beside each row. It is the slot's placed score
+at the end of each day of the window that `scoreDaysShown` sets, scaled from the slot's own low
+to its own high. The spark
+draws a flat score as the middle glyph. It leaves a day with no score blank.
+
+**The history comes from `audit_trail` rather than a table of its own.** `GET
+/records/placed-scores?since=` reads every write to `records.placed_score` in the window. For each
+day it keeps the last value written before the day ends, in the `timezone` asked. A day before
+the record's first write in the window takes that write's old value. A record with no write in
+the window takes its score now. When a write is stamped exactly at midnight, the replay counts it
+in the day that midnight starts.
+
+**The read answers only the open ideas, initiatives and issues.** A closed record keeps its placed
+score, so a read over every record would grow with every close. `since` is required, and
+`MOST_DAYS` in `services/placed_score_days.py` caps the window. Both tabs read it each
+`placedScoresReadEvery` and draw their rows without it until it lands. An API older than the
+route reads `placed-scores` as a record's number and refuses it with a 422. Both tabs then name
+the missing read in the strip.
+
+- *Rejected:* a daily snapshot table. Only a job would fill it. Each missed run would leave a gap,
+  and the trail has none.
+
 ## The repos tab answers how fast each repo closes work and how long ready work has waited
 
 On the initiatives tab a repo is dim text beside an initiative's counts, so a cursor has nowhere
@@ -574,6 +690,7 @@ request by its link.
 | issue | initiatives, under its initiative | its row on the initiatives tab |
 | idea | ideas | its row on the ideas tab |
 | pursuit | pursuits, at the focus in force | each initiative and idea in it, its group under `v` pursuit, and its row on the pursuits tab |
+| plan | rounds | its row on the plans tab |
 | worklog | worklogs | its row and each row under it on the worklogs tab, and each pull request and session row it holds on the initiatives tab |
 | pull request | `prs tui --pr`, outside | its row under an issue, and a worklog's row and link row on the worklogs tab |
 
