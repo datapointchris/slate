@@ -1,0 +1,45 @@
+"""Which plans in a cut of the active initiatives change the same files, every open issue of each counted, ready or blocked."""
+
+from typing import Annotated
+
+from pydantic import BaseModel
+from pydantic import Field
+
+from slate.schemas.pursuit import PursuitSummary
+
+
+class SharedPathsPlan(BaseModel):
+    """One initiative in the cut, with who holds it and how much of the tree its open issues name."""
+
+    number: int
+    name: str
+    holder: Annotated[str | None, Field(description="The live claim's holder; null where no claim holds it")]
+    issues_naming_paths: Annotated[int, Field(description='Its open issues that name a repo and at least one path')]
+    paths: Annotated[int, Field(description='The distinct `<repo>:<path>` those issues name')]
+
+
+class SharedPathsPair(BaseModel):
+    """Two initiatives in the cut whose open issues change the same files."""
+
+    initiatives: Annotated[tuple[int, int], Field(description='The two initiatives, the lower number first')]
+    paths: Annotated[
+        list[str],
+        Field(description='Each `<repo>:<path>` that `meeting` finds between their open issues in either direction, sorted'),
+    ]
+
+
+class SharedPaths(BaseModel):
+    """A cut of the active initiatives, and each pair in it that shares a path.
+
+    The default cut is every claimed active initiative, then the unclaimed ones that come next in
+    the queue's order of initiatives. A pursuit's cut is every active initiative in it. Claimed
+    plans come first, and each part keeps the queue's order. The read leaves out a pair that
+    shares no path.
+    """
+
+    pursuit: Annotated[PursuitSummary | None, Field(description='The pursuit the cut is narrowed to; null for the default cut')]
+    next_in_order: Annotated[
+        int | None, Field(description='How many unclaimed initiatives the default cut takes after the claimed; null under a pursuit')
+    ]
+    plans: list[SharedPathsPlan]
+    pairs: list[SharedPathsPair]

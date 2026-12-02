@@ -6,6 +6,7 @@ from fastapi import status
 
 from slate import models
 from tests.session_database import insert_test_data_transactional
+from tests.util import place_scores
 from tests.util import show_status_and_response
 
 
@@ -136,3 +137,35 @@ def test_a_number_read_as_the_wrong_kind_names_the_kind_that_holds_it(client):
     initiative = ok(client.get('/initiatives/Ship the issue tracker'))['number']
     refused = ok(client.get(f'/issues/{initiative}'), status.HTTP_404_NOT_FOUND)
     assert refused['message'] == f'issue {initiative} not found: #{initiative} is an initiative'
+
+
+def test_placed_scores_replay_each_days_last_write_from_the_trail(client, txn_api_logged_in, app_writes_the_trail):
+    _, session = txn_api_logged_in
+
+    def filed(title: str) -> int:
+        return ok(client.post('/issues', json={'title': title}), status.HTTP_201_CREATED)['issue']['number']
+
+    moved, closed = filed('Moved by three passes'), filed('Closed since')
+    place_scores(session, {moved: 0.9, closed: 0.4})
+    ok(client.patch(f'/issues/{closed}', json={'status': 'completed'}))
+    today = dt.datetime.now(dt.UTC).date()
+
+    def noon(days_ago: int) -> dt.datetime:
+        return dt.datetime.combine(today - dt.timedelta(days=days_ago), dt.time(12), dt.UTC)
+
+    session.add_all(
+        models.RecordChange(
+            changed_ts=noon(days_ago),
+            table_name='records',
+            record_id=str(moved),
+            operation='update',
+            changes={'placed_score': {'old': old, 'new': new}},
+        )
+        for days_ago, old, new in ((3, None, 0.2), (1, 0.2, 0.5))
+    )
+    session.flush()
+
+    since = dt.datetime.combine(today - dt.timedelta(days=4), dt.time.min, dt.UTC)
+    read = ok(client.get('/records/placed-scores', params={'since': since.isoformat(), 'timezone': 'UTC'}))
+    assert read['days'] == [str(today - dt.timedelta(days=days_ago)) for days_ago in (4, 3, 2, 1, 0)]
+    assert [row for row in read['records'] if row['number'] in (moved, closed)] == [{'number': moved, 'scores': [None, 0.2, 0.2, 0.5, 0.9]}]

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -113,6 +114,9 @@ type Queue struct {
 	Claimed []QueueRow `json:"claimed"`
 }
 
+// Rows is every row the read answers: the unheld in order, then the held.
+func (q Queue) Rows() []QueueRow { return slices.Concat(q.Queue, q.Claimed) }
+
 // What set a row's place, one hop back, as the API's placed_by names it.
 const (
 	PlacedByOwn        = "own"
@@ -179,6 +183,9 @@ type QueueBoard struct {
 	Queue   []QueueBoardRow `json:"queue"`
 	Claimed []QueueBoardRow `json:"claimed"`
 }
+
+// Rows is every row the board answers: the unheld in order, then the held.
+func (q QueueBoard) Rows() []QueueBoardRow { return slices.Concat(q.Queue, q.Claimed) }
 
 // GetQueueBoard reads every open row of the queue, slim, for a board that
 // polls it. It takes no filter and no limit.

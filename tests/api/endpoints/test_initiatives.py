@@ -509,3 +509,34 @@ def test_a_step_not_planned_is_set_whole_by_each_write_never_preflight_or_build_
         client.post(f'/ideas/{idea["number"]}/promote', json={'summary': 'It is done.', 'not_planned_steps': ['shape']}), 'initiative'
     )
     assert promoted['not_planned_steps'] == ['shape']
+
+
+def test_shared_paths_count_every_open_issue_of_each_plan_with_the_claimed_plans_first(client, txn_api_logged_in):
+    _, session = txn_api_logged_in
+    pursuit = wrote(client.post('/pursuits', json={'name': 'Interaction', 'summary': 'It holds work'}), 'pursuit', status.HTTP_201_CREATED)
+
+    def plan(name: str, **fields) -> int:
+        created = client.post(INITIATIVES, json={'name': name, 'summary': 'It is done.', **fields})
+        return wrote(created, 'initiative', status.HTTP_201_CREATED)['number']
+
+    def issue(initiative: int, path: str, **fields) -> int:
+        created = client.post(
+            '/issues', json={'title': f'Change {path}', 'initiative': initiative, 'repo': 'webapp', 'paths': [path], **fields}
+        )
+        return wrote(created, 'issue', status.HTTP_201_CREATED)['number']
+
+    router, logging = plan('Rework the router', pursuits=[pursuit['number']]), plan('Log each request', pursuits=[pursuit['number']])
+    docs = plan('Write the docs')
+    # The logging plan's issue waits behind an edge, and still counts.
+    issue(logging, 'src/api/main.py', depends_on=[issue(router, 'src/api')])
+    issue(docs, 'docs')
+    ok(client.post('/claims', json={'record': docs, 'holder': 'agent-a'}))
+    place_scores(session, {logging: 2.0, router: 1.0})
+
+    cut = ok(client.get(f'{INITIATIVES}/shared-paths'))
+    assert [(row['number'], row['holder']) for row in cut['plans']][:3] == [(docs, 'agent-a'), (logging, None), (router, None)]
+    assert cut['pairs'] == [{'initiatives': sorted([router, logging]), 'paths': ['webapp:src/api', 'webapp:src/api/main.py']}]
+
+    narrowed = ok(client.get(f'{INITIATIVES}/shared-paths', params={'pursuit': 'Interaction'}))
+    assert [row['number'] for row in narrowed['plans']] == [logging, router]
+    assert (narrowed['pursuit']['name'], narrowed['next_in_order']) == ('Interaction', None)

@@ -1,10 +1,13 @@
 package cli
 
 import (
+	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -58,5 +61,45 @@ func TestForecast_EachJSONOutputMatchesItsSchema(t *testing.T) {
 			t.Fatalf("%v: %v", read.args, err)
 		}
 		validateAgainst(t, read.schema, out)
+	}
+}
+
+// When the API adds a reason for a missing date, the generated forecast schema lists it. Without
+// its words here, every date cell and slot read would print the API's raw key.
+func TestForecast_EveryUndatedReasonTheSchemaListsHasItsWords(t *testing.T) {
+	text, err := os.ReadFile("forecast.schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var schema any
+	if err := json.Unmarshal(text, &schema); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	var walk func(node any)
+	walk = func(node any) {
+		switch node := node.(type) {
+		case map[string]any:
+			if node["title"] == "Undated" {
+				options, _ := node["anyOf"].([]any)
+				for _, option := range options {
+					enum, _ := option.(map[string]any)["enum"].([]any)
+					for _, reason := range enum {
+						listed[reason.(string)] = true
+					}
+				}
+			}
+			for _, child := range node {
+				walk(child)
+			}
+		case []any:
+			for _, child := range node {
+				walk(child)
+			}
+		}
+	}
+	walk(schema)
+	if schemaKeys, ours := slices.Sorted(maps.Keys(listed)), slices.Sorted(maps.Keys(undatedReasons)); !slices.Equal(schemaKeys, ours) {
+		t.Errorf("forecast.schema.json lists undated reasons %v, and undatedReasons words %v", schemaKeys, ours)
 	}
 }

@@ -148,13 +148,20 @@ func printForecastGroups(out io.Writer, groups []api.ForecastGroup) {
 	_ = tw.Flush()
 }
 
-// undatedLabels says in a cell why a date is missing, keyed by the API's
-// undated reason.
-var undatedLabels = map[string]string{
-	"too_little_history": "too little history",
-	"no_finish":          "no finish",
-	"unpriced_ahead":     "unpriced ahead",
-	"beyond_horizon":     "beyond",
+// undatedReasons says why a date is missing, keyed by each reason forecast.schema.json lists.
+var undatedReasons = map[string]undatedReason{
+	"too_little_history": {label: "too little history", sentence: "its lane has too few whole weeks of closes to draw from"},
+	"no_finish":          {label: "no finish", sentence: "its lane's arrivals outrun its closes, so the work ahead never runs out"},
+	"unpriced_ahead":     {label: "unpriced ahead", sentence: "a slot at or ahead of it has no cost to price"},
+	undatedBeyondHorizon: {label: "beyond", sentence: "the runs that finish it take longer than the horizon"},
+}
+
+// undatedBeyondHorizon is the reason a slot whose runs outlast the horizon carries.
+const undatedBeyondHorizon = "beyond_horizon"
+
+// undatedReason is one reason for a missing date: short in a cell, and whole where a slot is read.
+type undatedReason struct {
+	label, sentence string
 }
 
 // dayOrWhy writes a forecast day, or why it has none.
@@ -163,8 +170,8 @@ func dayOrWhy(day, undated *string) string {
 		return *day
 	}
 	if undated != nil {
-		if label, ok := undatedLabels[*undated]; ok {
-			return label
+		if reason, ok := undatedReasons[*undated]; ok {
+			return reason.label
 		}
 		return *undated
 	}
