@@ -105,19 +105,6 @@ def test_a_session_report_keeps_the_first_holder_and_never_shrinks(client):
         assert (warned(answer), answer['session']) == (['usage_stale'], held)
 
 
-def test_a_usage_write_reaches_cost_amounts_through_the_trigger(client):
-    """A CLI released before amounts sends tokens to the usage route, which writes `message_tokens`."""
-    now = dt.datetime.now(dt.UTC)
-    first = {'key': 'msg_1', 'written_ts': (now - dt.timedelta(minutes=2)).isoformat(), 'tokens': {'cache_read': 900, 'output': 40}}
-    second = {'key': 'msg_2', 'written_ts': (now - dt.timedelta(minutes=1)).isoformat(), 'tokens': {'cache_write': 50, 'output': 8}}
-    both = ok(client.put('/sessions/old-cli/usage', json={'messages': [first, second]}))['session']
-    assert (both['message_count'], both['amounts']) == (2, {'cache_read': 900, 'cache_write': 50, 'output': 48, 'uncached_input': 0})
-
-    grown = {**second, 'tokens': {'cache_write': 50, 'output': 12}}
-    one = ok(client.put('/sessions/old-cli/usage', json={'messages': [grown]}))['session']
-    assert (one['message_count'], one['amounts']) == (1, {'cache_read': 0, 'cache_write': 50, 'output': 12, 'uncached_input': 0})
-
-
 def test_a_kind_no_weights_declare_is_kept_at_weight_0_and_weights_show_lists_it(client):
     hours = {'key': 'shift_1', 'spent_ts': dt.datetime.now(dt.UTC).isoformat(), 'amounts': {'hours': 1.5}}
     answer = ok(client.put('/sessions/pairing/amounts', json={'moments': [hours]}))

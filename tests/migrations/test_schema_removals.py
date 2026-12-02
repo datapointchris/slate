@@ -17,6 +17,8 @@ REMOVED_ONCE_UNREAD: dict[str, set[str]] = {
     'eccf77f525dc': {'idea_evidence'},
     # The release before declares it on the table for `alembic check` and leaves it out of its mapper.
     'f721a977feb1': {'initiatives.idea_id'},
+    # The release before reads it only in PUT /sessions/{id}/usage, which no running CLI sends.
+    'f13009c8e6d3': {'message_tokens'},
 }
 
 

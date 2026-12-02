@@ -1,9 +1,8 @@
 """Replace what a session spent from its report, each moment placed in the span it was spent in, and sum it back.
 
 `replace_amounts` takes a report of amounts by kind: one row per moment in `cost_moments`, and one
-per moment and kind in `cost_amounts`. `replace_usage` takes the token report that CLIs released
-before it send, and writes `message_tokens`, which a trigger forwards into both. Every read sums
-`cost_amounts` over the moments its scope reaches.
+per moment and kind in `cost_amounts`. Every read sums `cost_amounts` over the moments its scope
+reaches.
 
 A moment belongs to the span whose interval holds its time: from the span's start until it ended,
 or until its worklog's claim stopped holding when the span outlived the claim. A moment no span
@@ -58,16 +57,6 @@ from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
 
-# Each kind's column, by the name `TokensByKind` gives it.
-TOKEN_COLUMNS = {
-    'uncached_input': models.MessageTokens.uncached_input_tokens,
-    'cache_write': models.MessageTokens.cache_write_tokens,
-    'cache_read': models.MessageTokens.cache_read_tokens,
-    'output': models.MessageTokens.output_tokens,
-}
-
-# What a report sets on a message's row, so an upsert writes the row only when one of these changed.
-REPORTED_COLUMNS = ('written_ts', 'model', 'subagent', *(column.key for column in TOKEN_COLUMNS.values()), 'span_id')
 # What an amounts report sets on a moment's row, so an upsert writes the row only when one of these changed.
 MOMENT_COLUMNS = ('spent_ts', 'model', 'subagent', 'span_id')
 
@@ -95,81 +84,6 @@ def session_spans(session: Session, session_id: str) -> Sequence[models.WorklogS
     return session.scalars(query).all()
 
 
-def replace_usage(
-    session: Session, session_id: str, report: schemas.SessionUsageReport, now: dt.datetime, effects: WriteEffects
-) -> models.AgentSession:
-    """Make the session's messages the report's, each in the span it was spent in.
-
-    The session's row is locked first, so two reports of one session, such as a turn's and the
-    session's last, apply one after the other, and the one that read less changes nothing. A message
-    another session reported first stays that session's.
-    """
-    record_session(session, session_id, report.host)
-    agent = session.scalars(select(models.AgentSession).where(models.AgentSession.id == session_id).with_for_update()).one()
-    newest_held = (
-        select(models.MessageTokens.subagent, func.max(models.MessageTokens.written_ts))
-        .where(models.MessageTokens.session_id == session_id)
-        .group_by(models.MessageTokens.subagent)
-    )
-    held_through: dict[str | None, dt.datetime] = {subagent: newest for subagent, newest in session.execute(newest_held)}
-    read_through: dict[str | None, dt.datetime] = {}
-    for message in report.messages:
-        read_through[message.subagent] = max(message.written_ts, read_through.get(message.subagent, message.written_ts))
-    short = {
-        transcript: held for transcript, held in held_through.items() if transcript not in read_through or read_through[transcript] < held
-    }
-    if short:
-        effects.warn(WriteEffectCode.USAGE_STALE, stale_message(agent.id, short, read_through, effects))
-        return agent
-    if report.messages:
-        warn_undeclared(session, set(TOKEN_COLUMNS), effects)
-    keys = bindparam('report_keys', [message.key for message in report.messages], type_=ARRAY(Text))
-    held_elsewhere = session.execute(
-        select(models.MessageTokens.session_id, func.count().label('messages'))
-        .where(models.MessageTokens.key == any_(keys), models.MessageTokens.session_id != session_id)
-        .group_by(models.MessageTokens.session_id)
-        .order_by(models.MessageTokens.session_id)
-    ).all()
-    if held_elsewhere:
-        effects.warn(WriteEffectCode.MESSAGES_HELD_BY_ANOTHER_SESSION, held_elsewhere_message(session_id, held_elsewhere))
-    span_holding = span_placer(session_spans(session, session_id), now)
-    rows = [
-        {
-            'session_id': session_id,
-            'key': message.key,
-            'written_ts': message.written_ts,
-            'model': message.model,
-            'subagent': message.subagent,
-            **{column.key: getattr(message.tokens, kind) for kind, column in TOKEN_COLUMNS.items()},
-            'span_id': span_holding(message.written_ts),
-        }
-        for message in report.messages
-    ]
-    written = 0
-    if rows:
-        reported = insert(models.MessageTokens)
-        stored = models.MessageTokens.__table__.c
-        upsert = reported.on_conflict_do_update(
-            index_elements=['key'],
-            set_={name: reported.excluded[name] for name in REPORTED_COLUMNS},
-            where=and_(
-                stored.session_id == reported.excluded.session_id,
-                stored.output_tokens <= reported.excluded.output_tokens,
-                or_(*(stored[name].is_distinct_from(reported.excluded[name]) for name in REPORTED_COLUMNS)),
-            ),
-        ).returning(models.MessageTokens.key)
-        written = len(session.execute(upsert, rows).all())
-    kept = bindparam('kept_keys', [row['key'] for row in rows], type_=ARRAY(Text))
-    left_out = delete(models.MessageTokens).where(models.MessageTokens.session_id == session_id, models.MessageTokens.key != all_(kept))
-    deleted = len(session.execute(left_out.returning(models.MessageTokens.key)).all())
-    if written or deleted:
-        agent.usage_reported_ts = now
-        logger.info('session_usage_replaced', session_id=session_id, messages=len(rows), written=written, deleted=deleted)
-    else:
-        effects.warn(WriteEffectCode.USAGE_UNCHANGED, unchanged_message(agent, len(rows), 'messages', effects))
-    return agent
-
-
 def unchanged_message(agent: models.AgentSession, count: int, noun: str, effects: WriteEffects) -> str:
     if agent.usage_reported_ts is None:
         return f'Session {agent.id} reported nothing, and slate holds nothing for it. Nothing changed.'
@@ -190,21 +104,17 @@ def stale_message(
     return f'Session {session_id} reported less than an earlier report read, so nothing changed: {"; ".join(parts)}.'
 
 
-def held_elsewhere_message(session_id: str, held_elsewhere: Sequence) -> str:
-    holders = ', '.join(f'{row.messages} by session {row.session_id}' for row in held_elsewhere)
-    return f'Session {session_id} reported messages another session reported first, so they count there: {holders}.'
-
-
 def replace_amounts(
     session: Session, session_id: str, report: schemas.SessionAmountsReport, now: dt.datetime, effects: WriteEffects
 ) -> models.AgentSession:
     """Make the session's moments the report's, each in the span it was spent in, with the kinds the report names.
 
-    The session's row is locked first, as `replace_usage` locks it. A moment another session
-    reported first stays that session's, because its key keys one moment row. No amount shrinks, so
-    a read that caught a moment mid-write keeps the figure slate holds. A kind that a moment no longer
-    names is deleted. A kind that the weights in force leave out is kept, and warns, because it
-    counts at weight 0.
+    The session's row is locked first, so two reports of one session, such as a turn's and the
+    session's last, apply one after the other, and the one that read less changes nothing. A moment
+    another session reported first stays that session's, because its key keys one moment row. No
+    amount shrinks, so a read that caught a moment mid-write keeps the figure slate holds. A kind
+    that a moment no longer names is deleted. A kind that the weights in force leave out is kept, and
+    warns, because it counts at weight 0.
     """
     record_session(session, session_id, report.host)
     agent = session.scalars(select(models.AgentSession).where(models.AgentSession.id == session_id).with_for_update()).one()

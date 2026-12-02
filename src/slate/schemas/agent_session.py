@@ -1,47 +1,10 @@
-"""An agent session's read, with what it spent in each worklog and outside them, and the usage report that replaces it."""
+"""An agent session's read, with what it spent in each worklog and outside them."""
 
 import datetime as dt
-from collections import Counter
-from typing import Annotated
-from typing import Self
-
-from pydantic import AwareDatetime
-from pydantic import Field
-from pydantic import model_validator
 
 from slate.schemas.record import RecordModel
 from slate.schemas.tokens import AmountsByKind
-from slate.schemas.tokens import TokensByKind
-from slate.schemas.worklog import NonBlank
 from slate.schemas.write_effects import Written
-
-
-class MessageTokensReport(RecordModel):
-    key: Annotated[
-        NonBlank,
-        Field(description="The provider's message id, or where the message was read when it carries none. Unique across sessions"),
-    ]
-    written_ts: Annotated[AwareDatetime, Field(description='When the message was written; it places the message in a span')]
-    model: str | None = None
-    subagent: Annotated[str | None, Field(description="The subagent whose transcript holds it; null for the session's own")] = None
-    tokens: TokensByKind
-
-
-class SessionUsageReport(RecordModel):
-    """Each message that has spent the session's tokens so far, in the shape that a CLI before cli/v0.84.0 sends.
-
-    It replaces whatever the session reported before.
-    """
-
-    host: str | None = None
-    messages: list[MessageTokensReport]
-
-    @model_validator(mode='after')
-    def each_message_once(self) -> Self:
-        repeated = sorted(key for key, seen in Counter(message.key for message in self.messages).items() if seen > 1)
-        if repeated:
-            raise ValueError(f'each message is reported once, and these keys repeat: {", ".join(repeated)}')
-        return self
 
 
 class SessionSpan(RecordModel):
