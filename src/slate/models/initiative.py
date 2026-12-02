@@ -58,7 +58,7 @@ class Initiative(NumberedRecord, Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(Text, ForeignKey('initiative_statuses.name'), nullable=False, server_default='active')
     status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The tier the record carried before the score ordered work, on the scale PRIORITY_TIERS in record.py names. No read serves it.
+    # A tier on the scale PRIORITY_TIERS in record.py names. Nothing orders by it and no read serves it.
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     # False keeps every issue in it from an unattended fix, so a step of one
     # design is never landed alone. An initiative starts false and is opened to

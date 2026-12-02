@@ -33,7 +33,8 @@ class Refusal(enum.StrEnum):
         'pinned for the person pin_for names through the ref pin_via names'
     )
     SCOPED_CLIENT_ONLY_CLOSES = 'A service client may only close an issue not yet closed'
-    SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS = "A service client's edit may only set an issue's initiative, acceptance, paths and tags"
+    # The fields it may set follow, from `SCOPED_PLAN_FIELDS` in `endpoints/issues.py`.
+    SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS = "A service client's edit may only set an issue's"
     SCOPED_CLIENT_ONLY_RECHECKS = (
         "A service client's recheck may only accept an incoming issue, complete or cancel one not yet closed, "
         'or rewrite its description, each in an update of its own'

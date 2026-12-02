@@ -86,8 +86,8 @@ class Worklog(RecordModel):
     session last reported them, and is null while none of its spans holds a reported moment.
     `document_versions` is every version a session wrote while in it, oldest first. `step` is the
     step of its record's life it performed, null where it names none. `estimate` is the tokens by
-    kind a preflight once expected its record's work to spend, kept as written and null where no
-    kind was estimated. slate's own estimate of the record replaced it, so no write sets it. `flow_id` is its
+    kind a preflight set for its record's work, null where no kind was estimated. No write sets it,
+    because slate estimates each record itself. `flow_id` is its
     record's flow, whatever flow the session that opened it worked under. `former_names` is each
     name it held before a fold moved it to another record, oldest first, and each still reads it.
     """

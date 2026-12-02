@@ -226,19 +226,19 @@ A step the initiative marks as not planned is a fact apart from its checks.
 can. Marking one never unchecks it, and a worklog of a marked step still checks
 it. [issues.md](issues.md) covers the marks and how `next` skips them.
 
-## A worklog keeps the token estimate a preflight once set, and no write sets one
+## A worklog's read serves the token estimate a preflight set, and no write sets one
 
-A preflight worklog once held an estimate of the tokens its record's work would
+A preflight worklog may hold an estimate of the tokens its record's work would
 spend, by the kinds that [sessions.md](sessions.md) counts. Each kind is its own
 nullable column, `estimated_<kind>_tokens`, so null is no estimate of that kind,
 and differs from an estimate of zero. A worklog's read carries them as
 `estimate`, with each kind null where it was not estimated, and `estimate`
 itself null where no kind was.
 
-slate's own estimate of each record replaced it ([weights.md](weights.md)), so
-`PATCH /worklogs/{name}` takes only `step`, and `slate worklogs edit` only
-`--step`. The read still serves each estimate as written. An import keeping
-the worklogs' history then reads the same value it read before.
+slate estimates each record itself ([weights.md](weights.md)), so
+`PATCH /worklogs/{name}` takes only `step`, and `slate worklogs edit` takes only
+`--step`. The read serves each estimate as written, so an import of the
+worklogs' history keeps reading it.
 
 ## A service writes worklogs under its own client id
 

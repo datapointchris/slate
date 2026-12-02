@@ -731,8 +731,8 @@ func estimatedRow(label string, estimate api.TokenEstimate) tokenRow {
 	})}
 }
 
-// tokenLines is a table of tokens by kind: the worklog's own, the estimate a preflight once
-// set on it where it holds one, and its record's total as GET /totals answers it.
+// tokenLines is a table of amounts by kind: the worklog's own, the estimate a preflight set on
+// it where it holds one, and its record's total as GET /totals answers it.
 func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	number := strconv.Itoa(worklog.RecordNumber)
 	rows := []tokenRow{spentRow("this worklog", worklog.Amounts)}

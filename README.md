@@ -171,7 +171,7 @@ newest written first, and opens a document's latest version with its line commen
 Its pursuits tab is each pursuit's standing against the focus, and charts each
 pursuit's usage by day beside its share. Its worklogs tab lists the live, the expired
 and the newest ended worklogs, and unfolds each into its sessions and links beside its
-tokens and its record's. From the board you pin work, move an issue within its initiative, open a Claude session
+amounts by kind and its record's total. From the board you pin work, move an issue within its initiative, open a Claude session
 on a row, and open a pull request an issue's worklogs hold in `prs`.
 `docs/live-board.md` says why it has that shape.
 

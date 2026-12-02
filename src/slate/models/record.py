@@ -54,7 +54,7 @@ class Kind(enum.StrEnum):
     PURSUIT = 'pursuit'
 
 
-# Every kind keeps its `priority` column as history, on Linear's scale: 0 is no tier, and 1 the most urgent.
+# The scale of each `priority` column kept as history, Linear's: 0 is no tier, and 1 the most urgent. No read serves it.
 PRIORITY_TIERS = {0: 'none', 1: 'urgent', 2: 'high', 3: 'medium', 4: 'low'}
 
 

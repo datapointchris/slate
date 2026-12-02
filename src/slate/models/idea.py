@@ -32,7 +32,7 @@ class Idea(NumberedRecord, Base):
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The tier the record carried before the score ordered work, on the scale PRIORITY_TIERS in record.py names. No read serves it.
+    # A tier on the scale PRIORITY_TIERS in record.py names. Nothing orders by it and no read serves it.
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     created_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
     updated_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))

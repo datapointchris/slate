@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import AfterValidator
+from pydantic import ConfigDict
 from pydantic import StringConstraints
 from pydantic import model_validator
 
@@ -79,6 +80,8 @@ class IssueCreate(RecordModel):
     carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
     """
 
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
     title: str
     description: str | None = None
     acceptance: str | None = None
@@ -114,6 +117,8 @@ class IssueUpdate(RecordModel):
     email when it is left out. `duplicate_of` is accepted only alongside
     `status: canceled`, and `labels`, `paths` and `tags` each replace the issue's whole set.
     """
+
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
 
     title: NotNull[str] = None
     description: str | None = None

@@ -64,7 +64,7 @@ WORKLOG_STEPS: list[str] = list(get_args(StepName))
 BUILD: StepName = 'build'
 STEPS_BEFORE_BUILD: tuple[StepName, ...] = get_args(StepName)[: WORKLOG_STEPS.index(BUILD)]
 STEPS_AFTER_BUILD: tuple[StepName, ...] = get_args(StepName)[WORKLOG_STEPS.index(BUILD) + 1 :]
-# The step that estimated its record's work, before slate's own estimate replaced it.
+# The step that checks a designed record can run and plans its build.
 PREFLIGHT: StepName = 'preflight'
 # The steps every initiative runs, each with why it cannot be marked as one it will not run.
 ALWAYS_PLANNED_STEPS: dict[StepName, str] = {
@@ -130,8 +130,7 @@ class Worklog(Base):
     step: Mapped[str | None] = mapped_column(Text, ForeignKey('worklog_steps.name'), nullable=True)
     # The worklog that `claims advance` or `claims adopt` ended to open this one, under the same claim's work.
     follows_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('worklogs.id', ondelete='SET NULL'), nullable=True)
-    # The tokens by kind a preflight expected the work to spend, kept as written: slate's own estimate
-    # replaced it, so no write sets it. Null is no estimate of that kind, which differs from zero.
+    # A preflight's estimate by kind, which no write sets. Null is no estimate of that kind, which differs from zero.
     estimated_uncached_input_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     estimated_cache_write_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     estimated_cache_read_tokens: Mapped[int | None] = mapped_column(BigInteger, nullable=True)

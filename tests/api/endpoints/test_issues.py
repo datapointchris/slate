@@ -457,6 +457,19 @@ class TestRank:
         refused(client.post(f'{ISSUES}/{bug["number"]}/rank', json={'before': bug['number']}), 422)
 
 
+def test_an_older_clis_priority_is_refused_on_issue_and_idea_writes_and_the_issue_filter(client):
+    bug = issue(client, 'Ready bug with high priority')
+    idea = ok(client.post('/ideas', json={'title': 'An idea'}), status.HTTP_201_CREATED)['idea']
+    for response in (
+        client.post(ISSUES, json={'title': 'Filed with a tier', 'priority': 1}),
+        patch(client, bug['number'], priority=1),
+        client.post('/ideas', json={'title': 'Filed with a tier', 'priority': 2}),
+        client.patch(f'/ideas/{idea["number"]}', json={'priority': 2}),
+    ):
+        assert refused(response, status.HTTP_422_UNPROCESSABLE_CONTENT) == 'priority: Extra inputs are not permitted'
+    assert 'band' in refused(client.get(ISSUES, params={'priority': 1}), status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
 def test_the_vocabulary_lists_values_in_lifecycle_order(client):
     vocabulary = ok(client.get('/vocabulary'))
     assert vocabulary['issue_statuses'] == ['incoming', 'open', 'completed', 'canceled']

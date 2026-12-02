@@ -91,7 +91,7 @@ class Issue(NumberedRecord, Base):
     status: Mapped[str] = mapped_column(Text, ForeignKey('issue_statuses.name'), nullable=False, server_default='open')
     # Why the issue was canceled. Completed work says what it shipped in a comment.
     status_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # The tier the record carried before the score ordered work, on the scale PRIORITY_TIERS in record.py names. No read serves it.
+    # A tier on the scale PRIORITY_TIERS in record.py names. Nothing orders by it and no read serves it.
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     # A calendar day. The issue stays out of the ready queue until the day
     # arrives in the reader's zone, and does not count as blocked meanwhile.

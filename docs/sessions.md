@@ -130,10 +130,11 @@ The session's row is locked while a report replaces its moments. Two reports
 of one session, such as a turn's and the session's last, then apply one after
 the other, and whichever read less changes nothing.
 
-`message_tokens` holds each message as its four token counts, as a route
-before amounts wrote it. No route writes it any more. A trigger still copies
-any row written there into one moment and its four kinds, leaving alone a key
-that another session holds. The table goes in a later release.
+`PUT /sessions/{id}/usage` takes the same report from a CLI older than
+cli/v0.84.0, as `messages` that each carry `written_ts` and `tokens`. It writes
+`message_tokens`, and a trigger copies each row into one moment and its four
+kinds, so both routes feed the same reads. The trigger leaves alone a key that
+another session holds. `slate sessions report` sends to `/amounts` alone.
 
 The write takes amounts, never a transcript, so any agent reports its own the
 same way. `GET /sessions/{id}` reads the session back: its moment count as

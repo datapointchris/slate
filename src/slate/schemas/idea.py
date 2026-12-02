@@ -36,6 +36,8 @@ Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 class IdeaCreate(RecordModel):
     """`refs` are linked as the caller, each once."""
 
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
     title: Title
     description: str | None = None
     tags: list[str] = []
@@ -45,6 +47,8 @@ class IdeaCreate(RecordModel):
 
 class IdeaUpdate(RecordModel):
     """`tags` and `pursuits` each replace the idea's whole set."""
+
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
 
     title: NotNull[Title] = None
     description: str | None = None
