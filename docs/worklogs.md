@@ -105,9 +105,9 @@ worklog.
 
 Time a session spends outside any span belongs to the session alone. So
 anything measured over a session, such as its tokens, splits at its span
-boundaries with each moment counted once. A worklog's read sums the tokens its
+boundaries with each moment counted once. A worklog's read sums the amounts its
 sessions reported inside its spans, and [sessions.md](sessions.md) covers how
-each message reaches its span.
+each moment reaches its span.
 
 This is the single running timer that time trackers such as Toggl Track and
 Harvest use: starting one timer stops the one running.
@@ -226,28 +226,19 @@ A step the initiative marks as not planned is a fact apart from its checks.
 can. Marking one never unchecks it, and a worklog of a marked step still checks
 it. [issues.md](issues.md) covers the marks and how `next` skips them.
 
-## A preflight worklog holds the token estimate of its record's work
+## A worklog's read serves the token estimate a preflight set, and no write sets one
 
-A worklog holds an estimate of the tokens that its record's work will spend, by
-the kinds that [sessions.md](sessions.md) counts. Each kind is its own nullable
-column, `estimated_<kind>_tokens`, so null is no estimate of that kind, and
-differs from an estimate of zero. A worklog's read carries them as `estimate`,
-with each kind null where it was not estimated, and `estimate` itself null where
-no kind was.
+A preflight worklog may hold an estimate of the tokens its record's work would
+spend, by the kinds that [sessions.md](sessions.md) counts. Each kind is its own
+nullable column, `estimated_<kind>_tokens`, so null is no estimate of that kind,
+and differs from an estimate of zero. A worklog's read carries them as
+`estimate`, with each kind null where it was not estimated, and `estimate`
+itself null where no kind was.
 
-`slate worklogs edit <worklog> --estimate-output 900000` sets one kind and keeps
-the rest. `--estimate-uncached-input`, `--estimate-cache-write` and
-`--estimate-cache-read` set the other three, and an empty value clears its kind.
-The API's `PATCH` takes `estimate` with the kinds to change, a kind named null
-clears it, and `estimate: null` clears every kind.
-
-[totals.md](totals.md) reads the estimate from a worklog whose step is
-`preflight` alone. So an edit that leaves an estimate on a worklog of any other
-step goes through with an `estimate_off_preflight` warning naming the edit that
-makes it one.
-
-The estimate is a row rather than text in the plan document, because nothing
-in slate reads a document's text.
+slate estimates each record itself ([weights.md](weights.md)), so
+`PATCH /worklogs/{name}` takes only `step`, and `slate worklogs edit` takes only
+`--step`. The read serves each estimate as written, so an import of the
+worklogs' history keeps reading it.
 
 ## A service writes worklogs under its own client id
 

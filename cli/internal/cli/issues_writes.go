@@ -71,14 +71,6 @@ func issueCreateFields(ctx context.Context, client *api.Client) ([]prompt.Field,
 			Validate: prompt.OneOf(api.IssueTypes),
 		},
 		{
-			Key:      "priority",
-			Label:    "Priority",
-			Hint:     "None takes the parent's or initiative's. With neither, it sorts last.",
-			Default:  api.IssuePriorityNames[0],
-			Choices:  api.IssuePriorityNames,
-			Validate: priorityAnswer,
-		},
-		{
 			Key:      "repo",
 			Label:    "Repo",
 			Hint:     "The repo this is work on. Leave it empty for work on no repo.",
@@ -174,15 +166,6 @@ func isItemNumber(s string) bool {
 	return true
 }
 
-// priorityAnswer accepts a priority by name or value and answers with its name.
-func priorityAnswer(answer string) (string, error) {
-	value, err := parsePriority(answer)
-	if err != nil {
-		return "", err
-	}
-	return priorityName(value), nil
-}
-
 // parseDay refuses anything but a YYYY-MM-DD day, before the API sees it.
 func parseDay(flag, value string) error {
 	if _, err := time.Parse(dayLayout, value); err != nil {
@@ -210,10 +193,8 @@ func newIssuesCreateCommand() *cobra.Command {
 		Use:   "create --title <title> [flags]",
 		Short: "File an issue",
 		Long: "--title is required. --type is one of\n" +
-			strings.Join(api.IssueTypes, ", ") + " (default task).\n" +
-			"--priority is one of " + priorityChoices() + " (default none). It is kept on\n" +
-			"the issue and orders nothing: the placed score orders the work, and a pin\n" +
-			"puts it first.\n" +
+			strings.Join(api.IssueTypes, ", ") + " (default task). The placed score orders\n" +
+			"the work, and a pin puts it first.\n" +
 			"--status is " + strings.Join(createStatuses, " or ") + " (default open). --repo takes a registry name, and\n" +
 			"--initiative a number, name or id.\n" +
 			"\n" +
@@ -247,7 +228,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			"Only a service holding slate.pins.carry sends them. A person pins with\n" +
 			"`issues pin`, which signs the pin as them.\n" +
 			"\n" +
-			"The prompt asks only for the title, type, priority, repo, initiative, labels,\n" +
+			"The prompt asks only for the title, type, repo, initiative, labels,\n" +
 			"tags, description and acceptance. Every other flag is given on the command\n" +
 			"line. A new issue that depends on its own parent is refused, since neither\n" +
 			"could ever start.",
@@ -280,7 +261,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err := refuseHalfAPin(pinFor, pinVia); err != nil {
 				return err
 			}
-			answers := flagAnswers(cmd, "title", "type", "priority", "repo", "initiative", "label", "tag", "description", "acceptance")
+			answers := flagAnswers(cmd, "title", "type", "repo", "initiative", "label", "tag", "description", "acceptance")
 			missing := missingFlags(answers, "title")
 			if len(missing) > 0 && !interactive(cmd) {
 				return goclikit.UsageError(fmt.Errorf("%s required — pass it, or run from a terminal to be asked", strings.Join(missing, " and ")))
@@ -323,13 +304,6 @@ func newIssuesCreateCommand() *cobra.Command {
 					*target = ptr(answers.Get(key))
 				}
 			}
-			if answers.Has("priority") {
-				priority, err := parsePriority(answers.Get("priority"))
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &priority
-			}
 			in.Status = valuedStrFlag(f, "status", &issueStatus)
 			in.Parent = valuedStrFlag(f, "parent", &parent)
 			in.DiscoveredFrom = valuedStrFlag(f, "discovered-from", &discoveredFrom)
@@ -368,8 +342,6 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.String("title", "", "Issue title (asked for when omitted)")
 	f.String("type", "", "One of: "+strings.Join(api.IssueTypes, ", ")+" (default task)")
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.String("priority", "", priorityHelp()+" (default none)")
-	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.String("repo", "", "Repo this is work on, by registry name (omit for work on no repo)")
 	f.String("initiative", "", "Initiative this ships toward, by number, name or id")
 	f.StringArray("label", nil, "Label to carry (repeatable; see: slate labels list)")
@@ -426,7 +398,7 @@ var issueClearableFlags = map[string]string{
 }
 
 // issueRequiredFlags are the fields every issue carries, so none can be emptied.
-var issueRequiredFlags = []string{"title", "type", "priority"}
+var issueRequiredFlags = []string{"title", "type"}
 
 // editMistakenFor are the verbs other trackers name their field write with, so
 // every noun's edit is suggested when one of them is typed in its place.
@@ -439,7 +411,7 @@ const autofixSetHelp = "True opens it to an unattended fix, unless its initiativ
 
 type issueEditFlags struct {
 	title, description, acceptance, repo              string
-	issueType, priority                               string
+	issueType                                         string
 	initiative, parent, discoveredFrom, deferredUntil string
 	labels, tags, paths                               []string
 	autofix                                           bool
@@ -463,8 +435,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"--deferred-until \"\" makes it ready today. --label replaces the whole set,\n" +
 			"and --label \"\" removes every label. --tag and --path do the same for its\n" +
 			"tags and the paths it changes. Its initiative's tags stay on it either way.\n" +
-			"--title, --type and --priority cannot be emptied. --priority none drops the\n" +
-			"issue's own, so it takes its parent's or its initiative's.\n" +
+			"--title and --type cannot be emptied.\n" +
 			"--autofix=false keeps it and its children from an unattended fix.\n" +
 			"\n" +
 			benefitHelpLong + "\n" +
@@ -520,8 +491,6 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.repo, "repo", "", "Repo by registry name (empty takes it off every repo)")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.StringVar(&v.priority, "priority", "", priorityHelp())
-	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	f.StringVar(&v.initiative, "initiative", "", "Initiative by number, name or id (empty removes it)")
 	f.StringVar(&v.parent, "parent", "", "Parent issue (empty removes it)")
 	f.StringVar(&v.discoveredFrom, "discovered-from", "", "Issue whose work turned this up (empty removes it)")
@@ -570,13 +539,6 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		Parent:            valuedStrFlag(f, "parent", &v.parent),
 		DiscoveredFrom:    valuedStrFlag(f, "discovered-from", &v.discoveredFrom),
 		DeferredUntilDate: valuedStrFlag(f, "deferred-until", &v.deferredUntil),
-	}
-	if f.Changed("priority") {
-		priority, err := parsePriority(v.priority)
-		if err != nil {
-			return api.IssueUpdateInput{}, nil, goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-		}
-		in.Priority = &priority
 	}
 	if f.Changed("autofix") {
 		in.Autofix = &v.autofix

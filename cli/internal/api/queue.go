@@ -53,8 +53,7 @@ type QueueScore struct {
 	ScoreInheritedFrom *int     `json:"score_inherited_from"`
 }
 
-// QueueRow is one record in the queue, of any kind. Priority is an issue's
-// effective priority, else the record's own, and orders nothing. PlacedBy names what set its place, one hop back, as docs/issues.md
+// QueueRow is one record in the queue, of any kind. PlacedBy names what set its place, one hop back, as docs/issues.md
 // spells the API's placed_by, and is nil where an API older than this CLI
 // answered none. RaisedBy is the record that raised it, where one did.
 // Holder is set on a claimed row, and HeldThrough is the initiative
@@ -66,7 +65,6 @@ type QueueRow struct {
 	Title  string `json:"title"`
 	Step   string `json:"step"`
 	QueueScore
-	Priority      int            `json:"priority"`
 	Pinned        bool           `json:"pinned"`
 	PlacedBy      *string        `json:"placed_by"`
 	RaisedBy      *int           `json:"raised_by"`
@@ -150,8 +148,7 @@ type QueueRowMoves struct {
 }
 
 // QueueBoardRow is one row of GET /queue/board: only what a board draws of a
-// record in the queue, and no record body. OwnPriority is the record's own,
-// beside its effective Priority. Initiative is an issue's, and Pursuits that
+// record in the queue, and no record body. Initiative is an issue's, and Pursuits that
 // initiative's for an issue, else the record's own. OpenCount is set on an
 // initiative's row alone. ExpiresTS and Waiting are those of the claim holding
 // a claimed row. Slot is the record whose slot holds the row's place. Moves is
@@ -163,8 +160,6 @@ type QueueBoardRow struct {
 	Title  string `json:"title"`
 	Step   string `json:"step"`
 	QueueScore
-	Priority    int                `json:"priority"`
-	OwnPriority int                `json:"own_priority"`
 	Pinned      bool               `json:"pinned"`
 	PlacedBy    string             `json:"placed_by"`
 	RaisedBy    *int               `json:"raised_by"`
@@ -202,7 +197,7 @@ func (c *Client) GetQueueBoard(ctx context.Context, zone DayZone) (QueueBoard, e
 	return board, nil
 }
 
-// GetQueue returns every kind of open work by priority, each row with its
+// GetQueue returns every kind of open work by score, each row with its
 // step, and the held work apart.
 func (c *Client) GetQueue(ctx context.Context, filter QueueFilter, zone DayZone) (Queue, error) {
 	query := filter.query()

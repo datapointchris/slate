@@ -29,17 +29,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["number", "title", "description", "priority", "effective_band", "created_ts", "updated_ts", "pursuits", "tags", "refs", "ref_count", "became"],
+        "required": ["number", "title", "description", "effective_band", "created_ts", "updated_ts", "pursuits", "tags", "refs", "ref_count", "became"],
         "properties": {
           "number": {"type": "integer", "minimum": 1},
           "title": {"type": "string"},
           "description": {"type": ["string", "null"]},
-          "priority": {
-            "description": "0 is none, then 1 urgent, 2 high, 3 medium and 4 low. It orders nothing.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 4
-          },
           "effective_band": {
             "description": "How soon the idea pays back its cost at its effective score now, which the BAND column draws.",
             "enum": ["week", "month", "quarter", "longer", "no_benefit", "unscored"]

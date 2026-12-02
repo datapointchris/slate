@@ -145,7 +145,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "kind", "number", "title", "step", "score", "band", "score_inherited_from", "priority", "own_priority", "pinned", "placed_by", "raised_by", "holder", "held_through",
+        "kind", "number", "title", "step", "score", "band", "score_inherited_from", "pinned", "placed_by", "raised_by", "holder", "held_through",
         "initiative", "repos", "pursuits", "open_count", "overlaps", "expires_ts", "waiting", "slot", "moves"
       ],
       "properties": {
@@ -156,8 +156,6 @@
         "score": {"description": "The placed score the row sorts at: its slot's, or that of the slot of the issue that raised it. Null for an unscored slot, which sorts after every scored one, oldest first.", "type": ["number", "null"]},
         "band": {"description": "The band of the record's effective score now, which moves before the row's place does.", "enum": ["week", "month", "quarter", "longer", "no_benefit", "unscored"]},
         "score_inherited_from": {"description": "The record whose score the row's took, where that is not its own.", "type": ["integer", "null"]},
-        "priority": {"description": "An issue's effective priority, else the record's own. It orders nothing.", "type": "integer"},
-        "own_priority": {"type": "integer"},
         "pinned": {"description": "A pin holds the row's place at some hop: its own, its initiative's, or that of what waits on it.", "type": "boolean"},
         "placed_by": {
           "description": "What set the row's place, one hop back. raised_by names the parent or waiter, and initiative the initiative.",
@@ -173,13 +171,12 @@
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["id", "number", "name", "status", "priority", "autofix"],
+              "required": ["id", "number", "name", "status", "autofix"],
               "properties": {
                 "id": {"type": "string"},
                 "number": {"type": "integer"},
                 "name": {"type": "string"},
                 "status": {"type": "string"},
-                "priority": {"type": "integer"},
                 "autofix": {"type": "boolean"}
               }
             }

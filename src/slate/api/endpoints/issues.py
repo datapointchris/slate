@@ -1,4 +1,5 @@
 import datetime as dt
+from collections.abc import Sequence
 from typing import Annotated
 from typing import NamedTuple
 from uuid import UUID
@@ -8,6 +9,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Request
 from fastapi import status
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
@@ -228,7 +230,16 @@ def apply_status_transition(
     return StatusChange(closing=closing, reopened=reopened)
 
 
-@router.get('', response_model=list[schemas.Issue], status_code=status.HTTP_200_OK)
+def refuse_a_priority_filter(request: Request) -> None:
+    """Refuse the `priority` filter that an older CLI sends, rather than answer every issue as if each matched it."""
+    if 'priority' in request.query_params:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail='No issue carries a priority to filter on. Filter by `band`, the band of its effective score.',
+        )
+
+
+@router.get('', response_model=list[schemas.Issue], status_code=status.HTTP_200_OK, dependencies=[Depends(refuse_a_priority_filter)])
 def read_many(
     session: DbSession,
     zone: RequestZone,
@@ -244,7 +255,6 @@ def read_many(
     label: str | None = Query(None, description='A label slug'),
     initiative: str | None = Query(None, description='An initiative, by any reference GET /initiatives/{id} accepts'),
     parent: str | None = Query(None, description='A parent issue number or UUID: its children'),
-    priority: int | None = Query(None, ge=0, le=4, description="The issue's own priority, which orders nothing"),
     band: Annotated[Band | None, Query(description=BAND_FILTER)] = None,
     closed_by: str | None = Query(None, description="Issues whose closer starts with this, such as 'claude-code/'"),
     search: str | None = Query(
@@ -285,8 +295,6 @@ def read_many(
         query = query.where(models.Issue.parent_id == narrowed_to.id)
     if narrowed_to is not None:
         name_record(narrowed_to.number)
-    if priority is not None:
-        query = query.where(models.Issue.priority == priority)
     if closed_by:
         query = query.where(models.Issue.closed_by.startswith(closed_by, autoescape=True))
     for word in (search or '').split():
@@ -375,11 +383,20 @@ class ScopedBody(NamedTuple):
         return None
 
 
+def in_words(names: Sequence[str]) -> str:
+    """The names as a sentence lists them: `a`, `a and b`, or `a, b and c`."""
+    return names[0] if len(names) == 1 else f'{", ".join(names[:-1])} and {names[-1]}'
+
+
 class ScopedBodies(NamedTuple):
-    """The bodies one scope may send to a route whose handler narrows it, and the refusal it answers any other with."""
+    """The bodies one scope may send to a route whose handler narrows it, and the refusal it answers any other with.
+
+    Where `names` holds the fields that the refusal lists, the refusal ends on them.
+    """
 
     refusal: Refusal
     bodies: tuple[ScopedBody, ...]
+    names: tuple[str, ...] = ()
 
     def refuses(self, issue: models.Issue | None, body: dict, writes: str) -> str | None:
         """Why this scope refuses the body, from the body it may send that came nearest, or None where one admits it."""
@@ -388,24 +405,27 @@ class ScopedBodies(NamedTuple):
             if (shortfall := admitted.shortfall(issue, body, writes)) is None:
                 return None
             shortfalls.append(shortfall)
-        return f'{self.refusal}; {max(shortfalls, key=lambda each: each.nearness).reason}'
+        refusal = f'{self.refusal} {in_words(self.names)}' if self.names else str(self.refusal)
+        return f'{refusal}; {max(shortfalls, key=lambda each: each.nearness).reason}'
 
 
 CLOSING_STATUSES = frozenset(CLOSED_ISSUE_STATUSES)
 UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 
 # What a scoped client's update may carry, by each scope that reaches `ISSUE_UPDATE`.
-# slate.issues.close completes an issue whose fix merged, slate.records.plan re-tiers an issue, moves
-# it between initiatives, tags it or specifies it, and slate.records.recheck accepts, closes or
+# slate.issues.close completes an issue whose fix merged, slate.records.plan moves an issue between
+# initiatives, tags it or specifies it, and slate.records.recheck accepts, closes or
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = frozenset({'priority', 'initiative', 'acceptance', 'paths', 'tags'})
+SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'paths', 'tags')
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,
         (ScopedBody(frozenset({'status', 'closed_by'}), CLOSING_STATUSES, UNCLOSED_STATUSES),),
     ),
-    RECORDS_PLAN: ScopedBodies(Refusal.SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS, (ScopedBody(SCOPED_PLAN_FIELDS),)),
+    RECORDS_PLAN: ScopedBodies(
+        Refusal.SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS, (ScopedBody(frozenset(SCOPED_PLAN_FIELDS)),), names=SCOPED_PLAN_FIELDS
+    ),
     RECORDS_RECHECK: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_RECHECKS,
         (

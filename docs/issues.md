@@ -37,8 +37,7 @@ the order to take it. `slate next` prints it.
 `GET /issues` lists open work first in that order, then closed work, latest
 first. `band` keeps the issues whose effective score is in one band, applied
 before `limit`, and `slate issues list --band` sends it. A closed issue reads
-`unscored`. `priority` still filters on an issue's own priority, which orders
-nothing.
+`unscored`.
 
 ## `next` lists every kind of open work, each row with the step it asks for
 
@@ -90,9 +89,6 @@ as `record`. Its score fields say where it sorts:
 - `score_inherited_from`, the record whose score the band reads, where that is
   not the record's own: its initiative, its parent, or the work waiting on it.
 
-`priority` is an issue's effective priority, else the record's own, and orders
-nothing.
-
 **Each row names what set its place, one hop back, as `placed_by`:**
 
 | `placed_by` | The row sorts at |
@@ -121,8 +117,7 @@ row of `GET /queue`, in its order, with `claimed` apart by holder. Each row
 carries only what a board draws, and no `record`:
 
 - `kind`, `number`, `title`, `step`, `score`, `band`, `score_inherited_from`,
-  `priority`, `pinned`, `placed_by` and `raised_by`, as `GET /queue` spells them
-- `own_priority`, the record's own, beside its effective `priority`
+  `pinned`, `placed_by` and `raised_by`, as `GET /queue` spells them
 - an issue's `initiative`, in the same shape as on the issue's own read, and
   `repos`: an issue's repo, or each repo that an initiative's issues name
 - `pursuits`: an issue's initiative's, else the record's own
@@ -405,10 +400,6 @@ pinned     issue 51
 0.7 month  initiative 15 ── issue 41 (rank 4) ── issue 43 (rank 8)
 unscored   idea 60, then idea 61
 ```
-
-**Each issue still carries `priority` and `effective_priority`, and neither
-orders anything.** `effective_priority` is the most urgent of its own, its open
-parent's, its active initiative's, and that of any open issue it blocks.
 
 `rank` lives on `records`, as a float, the way Linear's `sortOrder` is. A new
 record goes one past the last, placed by the `records_rank_at_end` trigger, so a
@@ -746,8 +737,7 @@ closed, latest first. Each initiative and each of its issues carries
 own read does. `totals` rolls the same counts and closes up over every
 initiative, and `bands` per band of an effective score, fastest payback first.
 Every band is in `bands`, whether or not an initiative is in it, and a pinned
-initiative counts only in `pinned`. `tiers` rolls them up per priority the same
-way, and orders nothing.
+initiative counts only in `pinned`.
 
 **Each initiative's `by_repo` cuts its issues by the repo each names, and `repos`
 rolls those cuts up per repo.** Both come most open first, with no repo last.

@@ -32,7 +32,7 @@ func newInitiativesCommand() *cobra.Command {
 		Long: "Bare slate initiatives lists them, as slate initiatives list does.\n" +
 			"\n" +
 			"An initiative is an outcome that finishes. Most issues belong to none. An\n" +
-			"issue sorts no lower than its active initiative's priority. A finished\n" +
+			"active initiative's issues share its slot in the queue. A finished\n" +
 			"initiative takes no new issues and leaves the ones it holds as they are. A\n" +
 			"someday initiative is held back until it is reopened, and so are its issues,\n" +
 			"except one that work outside someday depends on. An initiative starts with\n" +
@@ -221,7 +221,6 @@ func newInitiativesCreateCommand() *cobra.Command {
 		name        string
 		summary     string
 		description string
-		priority    string
 		autofix     bool
 		tags        []string
 		pursuits    []string
@@ -254,13 +253,6 @@ func newInitiativesCreateCommand() *cobra.Command {
 			f := cmd.Flags()
 			in := api.InitiativeCreateInput{
 				Name: name, Summary: summary, Description: valuedStrFlag(f, "description", &description), Tags: tags, Refs: refs,
-			}
-			if f.Changed("priority") {
-				value, err := parsePriority(priority)
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &value
 			}
 			if f.Changed("autofix") {
 				in.Autofix = &autofix
@@ -302,8 +294,6 @@ func newInitiativesCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "Initiative name, unique among active ones (required)")
 	cmd.Flags().StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The outcome, and how you will know it is done")
-	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp()+" (default none)")
-	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	cmd.Flags().BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp+"; its issues read it too")
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp+"; its issues read it too")
@@ -319,7 +309,6 @@ func newInitiativesEditCommand() *cobra.Command {
 		name        string
 		summary     string
 		description string
-		priority    string
 		autofix     bool
 		tags        []string
 		pursuits    []string
@@ -366,13 +355,6 @@ func newInitiativesEditCommand() *cobra.Command {
 				Summary:     valuedStrFlag(f, "summary", &summary),
 				Description: valuedStrFlag(f, "description", &description),
 			}
-			if f.Changed("priority") {
-				value, err := parsePriority(priority)
-				if err != nil {
-					return goclikit.UsageError(fmt.Errorf("--priority: %w", err))
-				}
-				in.Priority = &value
-			}
 			if f.Changed("autofix") {
 				in.Autofix = &autofix
 			}
@@ -392,7 +374,7 @@ func newInitiativesEditCommand() *cobra.Command {
 			switch {
 			case !edits && judgment == nil:
 				return goclikit.UsageError(errors.New(
-					"nothing to change — pass at least one of --name/--summary/--description/--priority/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
+					"nothing to change — pass at least one of --name/--summary/--description/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
@@ -417,8 +399,6 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "New name")
 	cmd.Flags().StringVar(&summary, "summary", "", initiativeSummaryHelp)
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
-	cmd.Flags().StringVar(&priority, "priority", "", priorityHelp())
-	withFlagValues(cmd, "priority", api.IssuePriorityNames...)
 	cmd.Flags().BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
@@ -523,8 +503,8 @@ func newInitiativesShelveCommand() *cobra.Command {
 		Long: "For work planned in full but not taken on. It moves to --status someday,\n" +
 			"out of the active list, and no close is recorded. Its issues keep their\n" +
 			"state, but `slate next` leaves them out, so no agent takes them. One\n" +
-			"that work outside someday depends on stays in, at that work's priority.\n" +
-			"It lends no priority, and gives up its name, so a new initiative may take\n" +
+			"that work outside someday depends on stays in, at that work's place.\n" +
+			"It holds no slot, and gives up its name, so a new initiative may take\n" +
 			"it. `slate initiatives reopen` makes its issues ready again.",
 		Example:     "  slate initiatives shelve \"Measure everything\"",
 		Args:        cobra.ExactArgs(1),

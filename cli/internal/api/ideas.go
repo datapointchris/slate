@@ -15,7 +15,6 @@ type Idea struct {
 	Number      int      `json:"number"`
 	Title       string   `json:"title"`
 	Description *string  `json:"description"`
-	Priority    int      `json:"priority"`
 	Rank        *float64 `json:"rank"`
 	ScoreStanding
 	PinnedTS      *time.Time `json:"pinned_ts"`
@@ -78,7 +77,6 @@ type IdeaWritten struct {
 type IdeaCreateInput struct {
 	Title       string   `json:"title"`
 	Description *string  `json:"description,omitempty"`
-	Priority    *int     `json:"priority,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	Pursuits    []int    `json:"pursuits,omitempty"`
 	Refs        []string `json:"refs,omitempty"`
@@ -89,7 +87,6 @@ type IdeaCreateInput struct {
 type IdeaUpdateInput struct {
 	Title       *string   `json:"title,omitempty"`
 	Description *string   `json:"description,omitempty"`
-	Priority    *int      `json:"priority,omitempty"`
 	Tags        *[]string `json:"tags,omitempty"`
 	Pursuits    *[]int    `json:"pursuits,omitempty"`
 }
@@ -112,7 +109,7 @@ var PromoteFieldsOfKind = map[string][]string{
 
 // PromoteSharedFields are the IdeaPromoteInput fields, by JSON name, that apply
 // to either kind.
-var PromoteSharedFields = []string{"description", "priority", "tags"}
+var PromoteSharedFields = []string{"description", "tags"}
 
 // IdeaPromoteInput is what an idea becomes under its own number: Kind and the
 // fields of that kind. The API refuses a field of the other kind, and an API
@@ -122,7 +119,6 @@ var PromoteSharedFields = []string{"description", "priority", "tags"}
 type IdeaPromoteInput struct {
 	Kind        string    `json:"kind"`
 	Description *string   `json:"description,omitempty"`
-	Priority    *int      `json:"priority,omitempty"`
 	Tags        *[]string `json:"tags,omitempty"`
 
 	Summary  string  `json:"summary,omitempty"`

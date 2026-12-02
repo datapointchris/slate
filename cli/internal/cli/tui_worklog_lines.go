@@ -23,7 +23,7 @@ type workedSession struct {
 	directory string
 	started   time.Time
 	ended     *time.Time
-	tokens    *api.Tokens
+	amounts   api.Amounts
 }
 
 // sessionsIn is each session that joined the worklog, in the order each first joined. A
@@ -45,12 +45,13 @@ func sessionsIn(worklog api.Worklog) []workedSession {
 		case session.ended != nil && span.EndedTS.After(*session.ended):
 			session.ended = span.EndedTS
 		}
-		if span.Tokens != nil {
-			summed := *span.Tokens
-			if session.tokens != nil {
-				summed = session.tokens.Plus(summed)
+		if span.Amounts != nil {
+			if session.amounts == nil {
+				session.amounts = api.Amounts{}
 			}
-			session.tokens = &summed
+			for kind, amount := range span.Amounts {
+				session.amounts[kind] += amount
+			}
 		}
 	}
 	return sessions

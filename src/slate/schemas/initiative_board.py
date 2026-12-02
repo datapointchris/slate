@@ -8,7 +8,6 @@ from slate.schemas.initiative_progress import IssueState
 from slate.schemas.initiative_progress import IssueStateCounts
 from slate.schemas.pursuit import InPursuits
 from slate.schemas.pursuit import PursuitSummary
-from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import ScoreStanding
@@ -41,12 +40,6 @@ class BoardRollup(BoardCounts):
     """The counts and closes over a set of initiatives."""
 
     initiative_count: int
-
-
-class BoardTier(BoardRollup):
-    """The rollup of the initiatives at one priority, by their own priority."""
-
-    priority: Priority
 
 
 class BoardBand(BoardRollup):
@@ -102,17 +95,12 @@ class BoardTagRollup(BoardGroupingRollup):
 
 
 class BoardIssue(RecordModel, ScoreStanding):
-    """One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim.
-
-    `priority` is its own and `effective_priority` its inherited one, and neither orders anything.
-    """
+    """One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim."""
 
     number: int
     title: str
     state: IssueState
     type: str
-    priority: Priority
-    effective_priority: Priority
     repo: str | None
     holder: str | None
     closed_ts: dt.datetime | None
@@ -131,7 +119,6 @@ class BoardInitiative(BoardCounts, InPursuits, InitiativeSteps, ScoreStanding):
     number: int
     name: str
     status: str
-    priority: Priority
     tags: list[str]
     repos: list[str]
     pinned_ts: dt.datetime | None
@@ -149,8 +136,7 @@ class InitiativeBoard(RecordModel):
 
     `pinned` rolls up the initiatives a person pinned, which sort ahead of every score. `bands`
     holds every band of an effective score, the fastest payback first and `unscored` last, whether
-    or not any initiative is in it, and each counts only its unpinned initiatives. `tiers` rolls them
-    up by their own priority the same way, which orders nothing. `repos` rolls up each repo the
+    or not any initiative is in it, and each counts only its unpinned initiatives. `repos` rolls up each repo the
     initiatives' cuts name, most open first and no repo last. `pursuits` holds every active pursuit
     and each other one an initiative it counts is in, and `tags` every tag. Each puts the fewest
     closes in 30 days first, then the rest by name, and the initiatives in none last, where any
@@ -163,7 +149,6 @@ class InitiativeBoard(RecordModel):
     totals: BoardRollup
     pinned: BoardRollup
     bands: list[BoardBand]
-    tiers: list[BoardTier]
     repos: list[BoardRepoRollup]
     pursuits: list[BoardPursuitRollup]
     tags: list[BoardTagRollup]

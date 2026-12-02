@@ -53,13 +53,12 @@ INCOMING = 'incoming'
 
 @dataclass(frozen=True)
 class Candidate:
-    """An open issue or initiative. `priority` is an issue's effective priority, else the initiative's own."""
+    """An open issue or initiative."""
 
     number: int
     kind: Literal['issue', 'initiative']
     title: str
     status: str
-    priority: int
     repo: str | None
     created_ts: dt.datetime
     queue_key: QueueKey
@@ -77,7 +76,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
             models.Issue.title,
             models.Issue.type,
             models.Issue.status,
-            models.Issue.priority,
             models.Issue.repo,
             models.Issue.created_ts,
             *marks,
@@ -90,7 +88,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
             models.Initiative.number,
             models.Initiative.name,
             models.Initiative.status,
-            models.Initiative.priority,
             models.Initiative.created_ts,
             *marks,
         )
@@ -104,7 +101,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 kind='issue',
                 title=row.title,
                 status=row.status,
-                priority=readiness.effective_priority.get(row.id, row.priority),
                 repo=row.repo,
                 created_ts=row.created_ts,
                 queue_key=readiness.issue_sort_key(row.id, row.placed_score, row.number),
@@ -119,7 +115,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 kind='initiative',
                 title=row.name,
                 status=row.status,
-                priority=row.priority,
                 repo=None,
                 created_ts=row.created_ts,
                 queue_key=readiness.record_sort_key(row.number, row.placed_score),
@@ -170,7 +165,6 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
             kind=candidate.kind,
             title=candidate.title,
             status=candidate.status,
-            priority=candidate.priority,
             repo=candidate.repo,
             due_because=rung,
             last_check=checks.get(candidate.number),

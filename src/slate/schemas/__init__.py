@@ -82,7 +82,6 @@ from slate.schemas.initiative_board import BoardRepoCounts
 from slate.schemas.initiative_board import BoardRepoRollup
 from slate.schemas.initiative_board import BoardRollup
 from slate.schemas.initiative_board import BoardTagRollup
-from slate.schemas.initiative_board import BoardTier
 from slate.schemas.initiative_board import BoardUntouched
 from slate.schemas.initiative_board import InitiativeBoard
 from slate.schemas.initiative_board import InitiativeBoardText
@@ -192,7 +191,6 @@ from slate.schemas.upkeep import UpkeepPending
 from slate.schemas.upkeep import UpkeepRun
 from slate.schemas.upkeep import UpkeepSummary
 from slate.schemas.upkeep import UpkeepWrite
-from slate.schemas.vocabulary import PriorityName
 from slate.schemas.vocabulary import Vocabulary
 from slate.schemas.weights import CostDeclaration
 from slate.schemas.weights import ScoreWeights
@@ -203,7 +201,6 @@ from slate.schemas.weights import WeightsInForce
 from slate.schemas.weights import WeightsSet
 from slate.schemas.weights import WeightsWritten
 from slate.schemas.work_totals import ModelTokens
-from slate.schemas.work_totals import PreflightEstimate
 from slate.schemas.work_totals import StepTotals
 from slate.schemas.work_totals import TotalsScope
 from slate.schemas.work_totals import WorkTotals
@@ -244,7 +241,6 @@ __all__ = [
     'BoardRollup',
     'BoardTagRollup',
     'BoardBand',
-    'BoardTier',
     'BoardUntouched',
     'BurnupStep',
     'CheckCite',
@@ -341,8 +337,6 @@ __all__ = [
     'SharedPathsPlan',
     'PlacedBy',
     'PlacedComment',
-    'PreflightEstimate',
-    'PriorityName',
     'Queue',
     'QueueBoard',
     'QueueBoardRow',

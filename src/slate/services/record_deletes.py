@@ -116,7 +116,7 @@ def name_initiative_delete(
     for issue in issues:
         effects.did(
             WriteEffectCode.ISSUE_DETACHED,
-            f'#{issue} left initiative #{initiative.number} {initiative.name!r}, and no longer takes its priority.',
+            f'#{issue} left initiative #{initiative.number} {initiative.name!r}, and takes its own slot in the queue.',
             issue,
         )
     name_waits_removed(session, initiative.number, effects)

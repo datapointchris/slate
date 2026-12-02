@@ -20,7 +20,7 @@ func newDependenciesCommand() *cobra.Command {
 		Short:      "Record what an issue or an initiative waits on, and draw the trees the edges make",
 		Long: "An issue that depends on another through a start edge, the default, cannot\n" +
 			"start until that one closes, and is not ready while it is unclosed. The issue\n" +
-			"it waits on takes its priority when that is more urgent, whatever the edge holds.\n" +
+			"it waits on sorts just ahead of it when that is earlier, whatever the edge holds.\n" +
 			"\n" +
 			"With --holds merge the edge holds only the issue's merge. The issue stays\n" +
 			"ready, and its read names the hold in merge_held_by until the other closes.\n" +

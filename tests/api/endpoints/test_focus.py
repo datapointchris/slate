@@ -31,7 +31,7 @@ def an_initiative(client, name, pursuits) -> int:
 
 
 def output(key: str, written: dt.datetime, tokens: int) -> dict:
-    return {'key': key, 'written_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'tokens': {'output': tokens}}
+    return {'key': key, 'spent_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'amounts': {'output': tokens}}
 
 
 def weigh_output(client, weight: float) -> None:
@@ -57,9 +57,9 @@ def wrote(client, session, record: int, outputs: dict[dt.datetime, int]) -> None
     worklog = created(client, '/worklogs', {'record': record, 'opened_by': f'claude-code/{name}', 'session': name})['worklog']
     entered = dt.datetime.fromisoformat(worklog['spans'][0]['started_ts'])
     messages = [output(f'{name}-{index}', entered, tokens) for index, tokens in enumerate(outputs.values())]
-    ok(client.put(f'/sessions/{name}/usage', json={'messages': messages}))
+    ok(client.put(f'/sessions/{name}/amounts', json={'moments': messages}))
     for index, written in enumerate(outputs):
-        session.execute(update(models.MessageTokens).where(models.MessageTokens.key == f'{name}-{index}').values(written_ts=written))
+        session.execute(update(models.CostMoment).where(models.CostMoment.key == f'{name}-{index}').values(spent_ts=written))
 
 
 def by_pursuit(day: dict, field: str) -> dict:
@@ -96,9 +96,9 @@ def test_a_focus_fills_the_shares_it_left_unnamed_and_reads_each_pursuits_factor
     for session, record, tokens in (('s1', issue, 30), ('s2', in_a_and_b, 20), ('s3', loose, 7)):
         worklog = created(client, '/worklogs', {'record': record, 'opened_by': f'claude-code/{session}', 'session': session})['worklog']
         entered = dt.datetime.fromisoformat(worklog['spans'][0]['started_ts'])
-        ok(client.put(f'/sessions/{session}/usage', json={'messages': [output(f'm_{session}', entered, tokens)]}))
+        ok(client.put(f'/sessions/{session}/amounts', json={'moments': [output(f'm_{session}', entered, tokens)]}))
     before_the_focus = output('m_before', entered - dt.timedelta(hours=1), 100)
-    ok(client.put('/sessions/s4/usage', json={'messages': [output('m_outside', entered, 5), before_the_focus]}))
+    ok(client.put('/sessions/s4/amounts', json={'moments': [output('m_outside', entered, 5), before_the_focus]}))
 
     standing = ok(client.get('/focus'))
     assert (standing['unit'], standing['window']['since']) == ('output-equivalents', focus['focus']['started_ts'])

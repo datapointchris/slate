@@ -46,7 +46,7 @@ def test_an_idea_with_two_rows_linked_shows_both_as_refs(client):
 def test_promotion_changes_the_kind_and_keeps_every_row(client, txn_api_logged_in):
     _, session = txn_api_logged_in
     ok(client.post('/tags', json={'name': 'security', 'description': 'What an attacker reaches'}), status.HTTP_201_CREATED)
-    idea = new_idea(client, priority=2, tags=['security'], refs=['inbox:4102'])
+    idea = new_idea(client, tags=['security'], refs=['inbox:4102'])
     number = idea['number']
     ok(client.post('/claims', json={'record': number, 'holder': 'claude-code/shape', 'step': 'shape'}))
     ok(client.post('/comments', json={'record': number, 'body': 'Worth a schedule'}), status.HTTP_201_CREATED)
@@ -54,7 +54,7 @@ def test_promotion_changes_the_kind_and_keeps_every_row(client, txn_api_logged_i
 
     promoted = ok(client.post(f'{IDEAS}/{number}/promote', json={'summary': 'Rounds run on a schedule.'}))
     initiative = promoted['initiative']
-    assert (initiative['number'], initiative['id'], initiative['name'], initiative['priority']) == (number, idea['id'], idea['title'], 2)
+    assert (initiative['number'], initiative['id'], initiative['name']) == (number, idea['id'], idea['title'])
     assert [(effect['code'], effect['record']) for effect in promoted['side_effects']] == [
         ('claim_ended', number),
         ('worklog_ended', number),

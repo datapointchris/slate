@@ -1,8 +1,8 @@
-"""Read worklogs back, with each one's state, stage and tokens derived from the moment of the read.
+"""Read worklogs back, with each one's state, stage and amounts derived from the moment of the read.
 
 None is stored. `models.Worklog` decides the state. Its stage is the furthest its links reached, or
 `planned` when it wrote a plan document and linked nothing further. Its amounts sum what its
-sessions reported inside its spans, and its tokens are the token kinds among them.
+sessions reported inside its spans.
 """
 
 from __future__ import annotations
@@ -32,7 +32,6 @@ from slate.schemas.worklog import WorklogState
 from slate.services.claim_views import claim_view
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_by_span
-from slate.services.cost_amounts import tokens_or_none
 from slate.services.document_views import worklog_document_versions
 from slate.services.record_summaries import record_summaries
 from slate.services.worklog_names import worklog_names
@@ -85,7 +84,6 @@ def worklog_view(
             directory=span.directory,
             started_ts=span.started_ts,
             ended_ts=span.held_until(now),
-            tokens=tokens_or_none(span_amounts.get(span.id)),
             amounts=span_amounts.get(span.id),
         )
         for span in worklog.spans
@@ -110,7 +108,6 @@ def worklog_view(
         stage=worklog_stage(worklog, versions),
         claim=claim_view(claim, now) if claim is not None else None,
         waits=[schemas.ClaimWait.model_validate(wait) for wait in waits],
-        tokens=tokens_or_none(added(span.amounts for span in spans)),
         amounts=added(span.amounts for span in spans),
         spans=spans,
         links=[

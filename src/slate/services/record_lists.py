@@ -4,7 +4,7 @@ A word that is a number, as `N` or `#N`, also matches the record with that numbe
 record lists first. A number a fold retired matches the record it leads to. Every kind is listed
 whatever its status, because the record a reader remembers may be the one that closed. A promoted
 idea lists among the closed, since its work is its initiative's. A pursuit holds no work, so it has
-no priority and no placed score.
+no placed score.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def word_matches(
 
 def kind_query(
     kind: Kind, words: list[str], led_to: Mapping[int, int]
-) -> Select[int, str, str, str | None, int, float | None, dt.datetime, bool]:
+) -> Select[int, str, str, str | None, float | None, dt.datetime, bool]:
     """Each record of `kind` that every word matches, in any order, and whether it is closed."""
     searched: tuple[InstrumentedAttribute[Any], ...]
     number: InstrumentedAttribute[int]
@@ -59,7 +59,6 @@ def kind_query(
                 literal(kind.value),
                 title,
                 models.Issue.status,
-                models.Issue.priority,
                 models.Issue.placed_score,
                 models.Issue.created_ts,
                 ~is_open(kind),
@@ -72,7 +71,6 @@ def kind_query(
                 literal(kind.value),
                 title,
                 models.Initiative.status,
-                models.Initiative.priority,
                 models.Initiative.placed_score,
                 models.Initiative.created_ts,
                 ~is_open(kind),
@@ -85,7 +83,6 @@ def kind_query(
                 literal(kind.value),
                 title,
                 null(),
-                models.Idea.priority,
                 models.Idea.placed_score,
                 models.Idea.created_ts,
                 ~is_open(kind),
@@ -98,7 +95,6 @@ def kind_query(
                 literal(kind.value),
                 title,
                 models.Pursuit.status,
-                literal(0),
                 null().cast(Double),
                 models.Pursuit.created_ts,
                 ~is_open(kind),
@@ -116,16 +112,14 @@ def listed_records(session: Session, search: str | None, kinds: list[Kind], limi
     led_to: dict[int, int] = {retired: target for retired, target in session.execute(redirects)}
     named.extend(led_to.values())
     listed = union_all(*(kind_query(kind, words, led_to) for kind in kinds)).subquery()
-    number, kind, title, record_status, priority, placed_score, created_ts, closed = listed.c
-    query = select(number, kind, title, record_status, priority, placed_score, created_ts).order_by(
+    number, kind, title, record_status, placed_score, created_ts, closed = listed.c
+    query = select(number, kind, title, record_status, placed_score, created_ts).order_by(
         ~number.in_(named),
         closed,
         placed_score.desc().nulls_last(),
         number.desc(),
     )
     return [
-        schemas.RecordListed(
-            number=row[0], kind=row[1], title=row[2], status=row[3], priority=row[4], placed_score=row[5], created_ts=row[6]
-        )
+        schemas.RecordListed(number=row[0], kind=row[1], title=row[2], status=row[3], placed_score=row[4], created_ts=row[5])
         for row in session.execute(apply_row_limit(query, limit)).all()
     ]

@@ -309,7 +309,7 @@ def test_a_run_with_unscored_opens_a_pass_when_no_change_waits(committed_api):
     person = committed_api.call_as(PERSON)
     retry = file(person, 'Retry the upload when the network drops', repo='sync')
     again = file(person, 'Retry the upload when the network drops out', repo='sync')
-    urgent = file(person, 'Stop the sync deleting local edits', repo='sync', priority=1)
+    urgent = file(person, 'Stop the sync deleting local edits', repo='sync')
     assert ok(person.get('/upkeep/pending'))['unscored'] == 3
 
     brief = opened(committed_api)

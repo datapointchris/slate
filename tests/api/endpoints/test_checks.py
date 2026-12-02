@@ -43,21 +43,21 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
     # The queue's head is the two issues placed highest, so every record left unscored sits past it.
     # An incoming filing lists oldest first, so the urgent one filed second waits behind the low one.
     seeded = {
-        'incoming low': issue(client, 'incoming low', status='incoming', priority=4),
-        'incoming urgent': issue(client, 'incoming urgent', status='incoming', priority=1),
-        'incoming checked 8 days ago': issue(client, 'incoming checked 8 days ago', status='incoming', priority=4),
-        'incoming checked a day ago': issue(client, 'incoming checked a day ago', status='incoming', priority=4),
+        'incoming low': issue(client, 'incoming low', status='incoming'),
+        'incoming urgent': issue(client, 'incoming urgent', status='incoming'),
+        'incoming checked 8 days ago': issue(client, 'incoming checked 8 days ago', status='incoming'),
+        'incoming checked a day ago': issue(client, 'incoming checked a day ago', status='incoming'),
         'head checked 8 days ago': issue(client, 'head checked 8 days ago'),
         'head checked 2 days ago': issue(client, 'head checked 2 days ago'),
         'never checked, high': issue(client, 'never checked, high'),
         'never checked, low': issue(client, 'never checked, low'),
-        'requested first': issue(client, 'requested first', priority=4),
-        'requested second': issue(client, 'requested second', priority=4),
-        'tail checked 31 days ago': issue(client, 'tail checked 31 days ago', priority=4),
-        'tail checked 40 days ago': issue(client, 'tail checked 40 days ago', priority=4),
-        'tail checked 8 days ago': issue(client, 'tail checked 8 days ago', priority=4),
-        'claimed': issue(client, 'claimed', priority=4),
-        'completed': issue(client, 'completed', priority=4),
+        'requested first': issue(client, 'requested first'),
+        'requested second': issue(client, 'requested second'),
+        'tail checked 31 days ago': issue(client, 'tail checked 31 days ago'),
+        'tail checked 40 days ago': issue(client, 'tail checked 40 days ago'),
+        'tail checked 8 days ago': issue(client, 'tail checked 8 days ago'),
+        'claimed': issue(client, 'claimed'),
+        'completed': issue(client, 'completed'),
     }
     initiative = ok(client.post('/initiatives', json={'name': 'never checked initiative', 'summary': 'It ships.'}), 201)
     ok(client.post('/ideas', json={'title': 'an idea nobody took on'}), status.HTTP_201_CREATED)
@@ -112,7 +112,7 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
 
 def test_the_queue_and_every_read_carry_the_latest_check_and_a_check_clears_the_mark(txn_api_logged_in):
     client, _ = txn_api_logged_in
-    number = issue(client, 'Retry the export on a timeout', priority=2)
+    number = issue(client, 'Retry the export on a timeout')
     initiative = ok(client.post('/initiatives', json={'name': 'Ship the exporter', 'summary': 'It ships.'}), 201)['initiative']['number']
 
     marked = ok(client.put(f'/records/{number}/check-request', json={'reason': 'the exporter was rewritten'}))

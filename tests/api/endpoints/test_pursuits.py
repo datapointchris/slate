@@ -120,7 +120,7 @@ def test_a_finished_pursuit_hides_and_takes_no_new_work(txn_api_logged_in):
     # A placing by a stale number, such as an unattended shaping run's, is refused, and a member keeps its place.
     placed = client.post('/initiatives', json={'name': 'Late', 'summary': 'Too late', 'pursuits': [pursuit['number']]})
     assert placed.status_code == status.HTTP_409_CONFLICT, show_status_and_response(placed)
-    kept = {'pursuits': [pursuit['number']], 'priority': 1}
+    kept = {'pursuits': [pursuit['number']]}
     assert ok(client.patch(f'/initiatives/{inside["initiative"]["number"]}', json=kept))['initiative']['pursuits'] != []
 
 

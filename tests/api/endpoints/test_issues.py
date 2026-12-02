@@ -14,7 +14,7 @@ from .crud_test import ApiCrudTester
 
 ISSUES = '/issues'
 
-NEW_ISSUE = schemas.IssueCreate(title='Write the issues CLI', repo='webapp', type='feature', priority=3)
+NEW_ISSUE = schemas.IssueCreate(title='Write the issues CLI', repo='webapp', type='feature')
 
 
 @pytest.fixture
@@ -203,25 +203,13 @@ class TestReadyQueue:
             'Ready chore with low priority',
         ]
 
-    def test_a_blocker_inherits_the_priority_of_what_it_gates(self, client):
+    def test_a_blocker_takes_the_place_of_what_it_gates(self, client):
         bug = issue(client, 'Ready bug with high priority')
         chore = issue(client, 'Ready chore with low priority')
         ok(client.post(f'{ISSUES}/{bug["number"]}/dependencies', json={'depends_on': chore['number']}), status.HTTP_201_CREATED)
 
         queue = ready(client)
         assert titles(queue) == ['Ready chore with low priority', 'Ready task without priority']
-        assert queue[0]['priority'] == 4
-        assert queue[0]['effective_priority'] == 2
-
-    def test_an_initiative_raises_its_issues_and_an_own_low_priority_does_not_sink_one(self, client):
-        task = issue(client, 'Ready task without priority')
-        updated = wrote(patch(client, task['number'], initiative='Ship the issue tracker'))
-        assert updated['effective_priority'] == 2
-        assert updated['initiative']['name'] == 'Ship the issue tracker'
-
-        chore = issue(client, 'Ready chore with low priority')
-        updated = wrote(patch(client, chore['number'], initiative='Ship the issue tracker'))
-        assert (updated['priority'], updated['effective_priority']) == (4, 2)
 
     def test_a_someday_initiatives_issues_wait_until_it_is_reopened(self, client):
         task = issue(client, 'Ready task without priority')
@@ -241,7 +229,6 @@ class TestReadyQueue:
 
         queue = ready(client)
         assert queue[0]['title'] == task['title']
-        assert queue[0]['effective_priority'] == 2
 
         wrote(patch(client, bug['number'], status='completed'))
         assert task['title'] not in titles(ready(client))
@@ -270,10 +257,9 @@ class TestReadyQueue:
         assert 'Autofixable inside a plan' not in titles(ready(client, free=True))
         assert 'Autofixable inside a plan' in titles(ready(client, free=False))
 
-    def test_a_child_without_priority_takes_its_parent(self, client):
+    def test_a_parent_with_an_open_child_is_not_ready(self, client):
         bug = issue(client, 'Ready bug with high priority')
-        child = create(client, parent=bug['number'])
-        assert child['effective_priority'] == 2
+        create(client, parent=bug['number'])
         assert issue(client, bug['title'])['is_ready'] is False
 
     def test_a_deferred_issue_waits_for_its_day_in_the_readers_zone(self, client):
@@ -426,7 +412,6 @@ class TestEdges:
         assert (held['is_ready'], held['is_blocked'], held['blocked_by']) == (True, False, [])
         assert [(end['number'], end['holds']) for end in held['depends_on']] == [(chore['number'], 'merge')]
         assert [hold['number'] for hold in held['merge_held_by']] == [chore['number']]
-        assert issue(client, chore['title'])['effective_priority'] == 2
 
         wrote(patch(client, chore['number'], status='completed'))
         assert issue(client, bug['title'])['merge_held_by'] == []
@@ -472,8 +457,21 @@ class TestRank:
         refused(client.post(f'{ISSUES}/{bug["number"]}/rank', json={'before': bug['number']}), 422)
 
 
+def test_an_older_clis_priority_is_refused_on_issue_and_idea_writes_and_the_issue_filter(client):
+    bug = issue(client, 'Ready bug with high priority')
+    idea = ok(client.post('/ideas', json={'title': 'An idea'}), status.HTTP_201_CREATED)['idea']
+    for response in (
+        client.post(ISSUES, json={'title': 'Filed with a tier', 'priority': 1}),
+        patch(client, bug['number'], priority=1),
+        client.post('/ideas', json={'title': 'Filed with a tier', 'priority': 2}),
+        client.patch(f'/ideas/{idea["number"]}', json={'priority': 2}),
+    ):
+        answer = ok(response, status.HTTP_422_UNPROCESSABLE_CONTENT)
+        assert (answer['code'], answer['field']) == ('unknown_field', 'priority')
+    assert 'band' in refused(client.get(ISSUES, params={'priority': 1}), status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
 def test_the_vocabulary_lists_values_in_lifecycle_order(client):
     vocabulary = ok(client.get('/vocabulary'))
     assert vocabulary['issue_statuses'] == ['incoming', 'open', 'completed', 'canceled']
-    assert vocabulary['priorities'][0] == {'value': 0, 'name': 'none'}
     assert [label['slug'] for label in vocabulary['labels']] == ['area-api', 'area-cli', 'needs-design']

@@ -369,7 +369,6 @@ type ideaSnapshotRow struct {
 	Number      int                  `json:"number"`
 	Title       string               `json:"title"`
 	Description *string              `json:"description"`
-	Priority    int                  `json:"priority"`
 	Band        string               `json:"effective_band"`
 	CreatedTS   time.Time            `json:"created_ts"`
 	UpdatedTS   time.Time            `json:"updated_ts"`
@@ -387,7 +386,7 @@ func (b *ideasBoard) Snapshot(now time.Time) ideasSnapshot {
 	rows := make([]ideaSnapshotRow, 0, len(narrowed))
 	for _, idea := range narrowed {
 		rows = append(rows, ideaSnapshotRow{
-			Number: idea.Number, Title: idea.Title, Description: idea.Description, Priority: idea.Priority, Band: idea.EffectiveBand,
+			Number: idea.Number, Title: idea.Title, Description: idea.Description, Band: idea.EffectiveBand,
 			CreatedTS: idea.CreatedTS, UpdatedTS: idea.UpdatedTS,
 			Pursuits: listed(idea.Pursuits), Tags: listed(idea.Tags), Refs: listed(idea.Refs), RefCount: len(idea.Refs),
 			Became: idea.Became,

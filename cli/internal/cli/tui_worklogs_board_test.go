@@ -73,8 +73,7 @@ func (s *worklogsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		totals := api.WorkTotals{Scope: api.TotalsScope{Record: &api.RecordSummary{Number: number, Kind: api.RecordKindIssue, Title: "a record"}}}
 		if number == 4271 {
 			totals.Scope.Record.Kind = api.RecordKindInitiative
-			totals.Tokens = &api.Tokens{UncachedInput: 12863, CacheWrite: 15926436, CacheRead: 1177771241, Output: 5286566}
-			totals.Estimate = &api.PreflightEstimate{Worklog: "4271.1", Tokens: api.TokenEstimate{Output: new(2396329)}}
+			totals.Amounts = api.Amounts{"uncached_input": 12863, "cache_write": 15926436, "cache_read": 1177771241, "output": 5286566}
 		}
 		answer = totals
 	default:
@@ -96,9 +95,9 @@ func waitingPreflight(day time.Time) api.Worklog {
 			ID: 7, RecordNumber: 4271, Holder: "claude-code/" + session, Session: &session, StartedTS: day, ExpiresTS: day.Add(24 * time.Hour),
 			State: api.ClaimStateLive, Waiting: &waiting,
 		},
-		Waits:  []api.ClaimWait{waiting},
-		Tokens: &api.Tokens{UncachedInput: 523, CacheWrite: 763000, CacheRead: 58500000, Output: 352000},
-		Spans:  []api.WorklogSpan{{Session: session, StartedTS: day, Tokens: &api.Tokens{Output: 352000}}},
+		Waits:   []api.ClaimWait{waiting},
+		Amounts: api.Amounts{"uncached_input": 523, "cache_write": 763000, "cache_read": 58500000, "output": 352000},
+		Spans:   []api.WorklogSpan{{Session: session, StartedTS: day, Amounts: api.Amounts{"output": 352000}}},
 		Links: []api.WorklogLink{
 			{Kind: api.WorklogLinkCommit, Ref: worklogsCommit, Repo: new("docs"), LinkedTS: day, LinkedBy: "someone"},
 			{Kind: api.WorklogLinkPullRequest, Ref: worklogsPullRequest, Repo: new("repo"), LinkedTS: day, LinkedBy: "someone"},
@@ -163,7 +162,7 @@ func TestTheWorklogsTabReadsEachStateBoundedAndUnfoldsAWorklogIntoItsWork(t *tes
 		"waits on the user reading its work plan", "cda42040 ", "commit docs abc1234 ", "pull request repo owner/repo#40 ",
 		"landing repo ssh://host/owner/repo ", "wrote 4271/plan v1",
 		"this worklog 523 763.0k 58.5M 352.0k", "its estimate — — — 2.4M",
-		"4271 all its work 12.9k 15.9M 1.2B 5.3M", "4271 estimate — — — 2.4M", "4271's estimate is the one preflight 4271.1 set",
+		"4271 all its work 12.9k 15.9M 1.2B 5.3M",
 	} {
 		if !strings.Contains(panel, want) {
 			t.Errorf("4271.2's panel should hold %q:\n%s", want, panel)
@@ -222,8 +221,8 @@ func TestTheWorklogsTabReadsEachStateBoundedAndUnfoldsAWorklogIntoItsWork(t *tes
 	}
 	totals := printed.CursorRecordTotals
 	if len(printed.Live) != 2 || len(printed.Expired) != 1 || len(printed.Ended) != endedWorklogsStep || strValue(printed.CursorWorklog) != "4271.2" ||
-		totals == nil || totals.Estimate == nil || totals.Estimate.Worklog != "4271.1" {
-		t.Errorf("--json should print each group and the first live worklog's record totals with its estimate:\n%s", out)
+		totals == nil || totals.Amounts["output"] != 5286566 {
+		t.Errorf("--json should print each group and the first live worklog's record totals:\n%s", out)
 	}
 }
 

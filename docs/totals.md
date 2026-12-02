@@ -115,11 +115,9 @@ is null there, and the scope says why.
 
 Each amount names a kind that a session reported ([sessions.md](sessions.md)),
 and nothing sums across kinds. `amounts` is `{kind: number}`, null while no
-moment in the scope was reported, never empty. Beside each `amounts`, `tokens`
-carries the four token kinds among them, so a reader of tokens reads the same
-sums. `tokens_by_model` gives each model's messages, amounts and tokens. A
-kind's price differs by model, so a reader pricing a total by model needs the
-split.
+moment in the scope was reported, never empty. `tokens_by_model` gives each
+model's messages and amounts. A kind's price differs by model, so a reader
+pricing a total by model needs the split.
 
 `message_count` counts a group's rows in `cost_moments`, so a moment counts
 once whatever kinds it reported.
@@ -127,7 +125,7 @@ once whatever kinds it reported.
 `by_step` splits the work by the step each worklog names
 ([worklogs.md](worklogs.md)). It shows whether a step, such as a design
 review, was worth what it spent. Each row holds `step`, `worklog_count`,
-`session_count`, `message_count`, `amounts` and `tokens`, and the rows come in
+`session_count`, `message_count` and `amounts`, and the rows come in
 the order shape, design, preflight, build, retro. Worklogs that name no step
 come last, with a null `step`, which `slate totals` prints as `none`.
 
@@ -150,36 +148,3 @@ By step (2):
 
 `slate totals --json` prints the API's answer, so it carries every figure the
 text prints.
-
-## A record's total sets its spend beside its latest preflight estimate
-
-A total naming a record carries `estimate`: the worklog name and the estimate
-of the latest preflight worklog on that record holding one
-([worklogs.md](worklogs.md)). `slate totals <record>` prints each kind spent
-beside each kind estimated, with a dash for a kind not estimated.
-
-```text
-Spent beside the estimate of preflight 2804.3:
-  KIND            SPENT       ESTIMATED
-  uncached input  1,234       —
-  cache write     56,789      —
-  cache read      12,345,678  —
-  output          300,000     900,000
-```
-
-- **Only the record's own worklogs are read.** A preflight estimates its own
-  record's work. An issue's preflight inside an initiative estimates that issue,
-  so the initiative's total does not read it, though it reaches the issue.
-- **Nothing but the record narrows the estimate.** It is what the whole record
-  expected, so `--repo`, `--since` and `--until` narrow the spend beside it and
-  leave it as it is.
-- **A total naming no record carries none**, as a worklog, repo or window alone
-  names no work an estimate was made for.
-- **The estimate is measurement, and nothing steers by it.** It exists to show
-  over weeks whether work is underestimated, with tokens as the proxy. So
-  budget admission, the queue, pacing, effort and a worker's scope never read
-  it, and a worker's brief, prompt and ordinary reads never carry it. A worker
-  aiming at the number would bend the spend it measures, which is Goodhart's
-  law. Coordinators, preflight, retros and planning views read it. The first
-  estimate on a record stays as written, so the trend compares what was known
-  then.

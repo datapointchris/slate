@@ -27,17 +27,27 @@ func withFlagValues(cmd *cobra.Command, flag string, values ...string) {
 // benefit moves at the next upkeep pass, and a pin overrides, so no flag on
 // create or edit sets it. An issue's status moves only through its lifecycle
 // verbs, so edit takes no --status. The queue orders by score, so a list keeps
-// a band of it rather than a priority.
+// a band of it rather than a priority, and no write sets a priority: a judged
+// benefit or a pin places the record instead.
 var jobsOfAnotherCommand = map[string]map[string]string{
-	"slate initiatives create": {"position": initiativePlacedBy},
-	"slate initiatives edit":   {"position": initiativePlacedBy},
-	"slate issues edit":        {"status": "slate issues accept|complete|cancel|reopen <issue>"},
+	"slate ideas create":       {"priority": placedBy("ideas", "idea")},
+	"slate ideas edit":         {"priority": placedBy("ideas", "idea")},
+	"slate ideas promote":      {"priority": placedBy("ideas", "idea")},
+	"slate initiatives create": {"position": initiativePlacedBy, "priority": initiativePlacedBy},
+	"slate initiatives edit":   {"position": initiativePlacedBy, "priority": initiativePlacedBy},
+	"slate issues create":      {"priority": placedBy("issues", "issue")},
+	"slate issues edit":        {"status": "slate issues accept|complete|cancel|reopen <issue>", "priority": placedBy("issues", "issue")},
 	"slate issues list":        {"priority": "slate issues list --band <" + strings.Join(api.Bands, "|") + ">"},
 	"slate tui":                {"per-tier": "slate tui --per-band <n>"},
 }
 
-const initiativePlacedBy = "slate initiatives edit <initiative> --benefit-per-week <n> --benefit-reason <why>, " +
-	"which the next upkeep pass places, or slate initiatives pin <initiative>"
+var initiativePlacedBy = placedBy("initiatives", "initiative")
+
+// placedBy names the two writes that move a record of one noun in the queue.
+func placedBy(noun, kind string) string {
+	return "slate " + noun + " edit <" + kind + "> --benefit-per-week <n> --benefit-reason <why>, " +
+		"which the next upkeep pass places, or slate " + noun + " pin <" + kind + ">"
+}
 
 // flagsSpelledOtherwise names, by command path and then flag name, the flag a
 // command takes for the field another noun's flag of that name sets. An issue

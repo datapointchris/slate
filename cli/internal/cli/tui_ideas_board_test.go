@@ -27,9 +27,9 @@ func TestTheIdeasTabListsOpenIdeasNewestFirst(t *testing.T) {
 	garden, reading := api.PursuitSummary{Number: 3010, Name: "Grow the garden"}, api.PursuitSummary{Number: 3011, Name: "Read more"}
 	compost := "Turn the kitchen scraps into compost by spring."
 	ideas := []api.Idea{
-		{Number: 3700, Title: "A shelf for the library books", Priority: 3, CreatedTS: day(18), UpdatedTS: day(18), InPursuits: api.InPursuits{Pursuits: []api.PursuitSummary{reading}}},
+		{Number: 3700, Title: "A shelf for the library books", CreatedTS: day(18), UpdatedTS: day(18), InPursuits: api.InPursuits{Pursuits: []api.PursuitSummary{reading}}},
 		{
-			Number: 4089, Title: "Compost the kitchen scraps", Description: &compost, Priority: 3, CreatedTS: day(21), UpdatedTS: day(21),
+			Number: 4089, Title: "Compost the kitchen scraps", Description: &compost, CreatedTS: day(21), UpdatedTS: day(21),
 			Tags: []string{"outdoors"}, InPursuits: api.InPursuits{Pursuits: []api.PursuitSummary{garden}},
 			Refs: []api.RecordRef{{Ref: "capture/01a20512", Kind: "capture", LinkedTS: day(21)}},
 		},

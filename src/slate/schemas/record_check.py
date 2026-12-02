@@ -97,7 +97,6 @@ class DueCheck(BaseModel):
     kind: Literal['issue', 'initiative']
     title: str
     status: str
-    priority: int
     repo: str | None = None
     due_because: DueBecause
     last_check: LastCheck | None = None

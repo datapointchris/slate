@@ -55,7 +55,6 @@ type Initiative struct {
 	Description  *string `json:"description"`
 	Status       string  `json:"status"`
 	StatusReason *string `json:"status_reason"`
-	Priority     int     `json:"priority"`
 	Rank         float64 `json:"rank"`
 	ScoreStanding
 	PinnedTS      *time.Time  `json:"pinned_ts"`
@@ -95,7 +94,6 @@ type InitiativeCreateInput struct {
 	Name        string   `json:"name"`
 	Summary     string   `json:"summary"`
 	Description *string  `json:"description,omitempty"`
-	Priority    *int     `json:"priority,omitempty"`
 	Autofix     *bool    `json:"autofix,omitempty"`
 	Tags        []string `json:"tags,omitempty"`
 	Pursuits    []int    `json:"pursuits,omitempty"`
@@ -113,7 +111,6 @@ type InitiativeUpdateInput struct {
 	Description     *string   `json:"description,omitempty"`
 	Status          *string   `json:"status,omitempty"`
 	StatusReason    *string   `json:"status_reason,omitempty"`
-	Priority        *int      `json:"priority,omitempty"`
 	Autofix         *bool     `json:"autofix,omitempty"`
 	Tags            *[]string `json:"tags,omitempty"`
 	Pursuits        *[]int    `json:"pursuits,omitempty"`

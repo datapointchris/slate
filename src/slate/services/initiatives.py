@@ -142,7 +142,6 @@ def new_initiative(session: Session, initiative: schemas.InitiativeCreate, from_
         description=initiative.description,
         status=initiative.status,
         status_reason=initiative.status_reason,
-        priority=initiative.priority,
         autofix=initiative.autofix,
         **in_place_of(from_idea),
     )

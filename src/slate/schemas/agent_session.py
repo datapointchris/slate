@@ -1,4 +1,4 @@
-"""An agent session's read, with the tokens it spent in each worklog and outside them, and the report that replaces them."""
+"""An agent session's read, with what it spent in each worklog and outside them, and the usage report that replaces it."""
 
 import datetime as dt
 from collections import Counter
@@ -28,7 +28,10 @@ class MessageTokensReport(RecordModel):
 
 
 class SessionUsageReport(RecordModel):
-    """Every message the session has spent tokens on so far. It replaces whatever the session reported before."""
+    """Each message that has spent the session's tokens so far, in the shape that a CLI before cli/v0.84.0 sends.
+
+    It replaces whatever the session reported before.
+    """
 
     host: str | None = None
     messages: list[MessageTokensReport]
@@ -42,16 +45,12 @@ class SessionUsageReport(RecordModel):
 
 
 class SessionSpan(RecordModel):
-    """The session's time in one worklog, and what it spent there: null while no moment it reported landed there.
-
-    `amounts` is each kind spent, and `tokens` the token kinds among them.
-    """
+    """The session's time in one worklog, and each kind it spent there: null while no moment it reported landed there."""
 
     worklog: str
     record_number: int
     started_ts: dt.datetime
     ended_ts: dt.datetime | None = None
-    tokens: TokensByKind | None = None
     amounts: AmountsByKind | None = None
 
 
@@ -62,7 +61,7 @@ class AgentSession(RecordModel):
     changed them, and null until one has. Each sum is null while no moment it covers was reported.
     `amounts_outside_worklogs` is a count once the session reported any moment, and zero when every
     one fell in a worklog, so a session working only inside worklogs never reads as unreported.
-    Each `amounts` holds every kind spent, and each `tokens` the token kinds among them.
+    Each `amounts` holds every kind spent.
     """
 
     id: str
@@ -70,8 +69,6 @@ class AgentSession(RecordModel):
     first_seen_ts: dt.datetime
     usage_reported_ts: dt.datetime | None = None
     message_count: int
-    tokens: TokensByKind | None = None
-    tokens_outside_worklogs: TokensByKind | None = None
     amounts: AmountsByKind | None = None
     amounts_outside_worklogs: AmountsByKind | None = None
     spans: list[SessionSpan]

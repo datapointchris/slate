@@ -75,8 +75,8 @@ def test_weights_set_from_a_file_rescore_the_queue_and_keep_every_earlier_row(co
 
 
 def message(key: str, written: dt.datetime, uncached_input: int, output: int) -> dict:
-    tokens = {'uncached_input': uncached_input, 'cache_write': 0, 'cache_read': 0, 'output': output}
-    return {'key': key, 'written_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'tokens': tokens}
+    amounts = {'uncached_input': uncached_input, 'cache_write': 0, 'cache_read': 0, 'output': output}
+    return {'key': key, 'spent_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'amounts': amounts}
 
 
 def spend(client, number: int, session: str, uncached_input: int, output: int) -> None:
@@ -84,7 +84,7 @@ def spend(client, number: int, session: str, uncached_input: int, output: int) -
     ok(client.post('/worklogs', json=opened))
     started = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{number}.1'))['spans'][0]['started_ts'])
     usage = [message(f'{session}-m', started + dt.timedelta(seconds=1), uncached_input, output)]
-    ok(client.put(f'/sessions/{session}/usage', json={'messages': usage}))
+    ok(client.put(f'/sessions/{session}/amounts', json={'moments': usage}))
 
 
 def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_in):

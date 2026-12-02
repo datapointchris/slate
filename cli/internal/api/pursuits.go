@@ -25,7 +25,7 @@ type InPursuits struct {
 // Pursuit is a condition the work should bring about and hold. Measure is the
 // command that reads where it stands, nil where nothing measures it yet. Ideas
 // and Initiatives are each record in it, in number order, whatever its status.
-// A pursuit holds no work and lends no priority.
+// A pursuit holds no work and holds no slot.
 type Pursuit struct {
 	ID           string          `json:"id"`
 	Number       int             `json:"number"`

@@ -22,7 +22,6 @@
           "acceptance",
           "initiative",
           "paths",
-          "priority",
           "tags"
         ]
       }
@@ -75,7 +74,6 @@
           "initiative",
           "labels",
           "paths",
-          "priority",
           "refs",
           "repo",
           "status",
@@ -102,7 +100,6 @@
           "paths",
           "pin_for",
           "pin_via",
-          "priority",
           "refs",
           "repo",
           "status",

@@ -11,9 +11,9 @@ import (
 // time.Time field would refuse, failing every list that holds one deferred issue.
 const issueRow = `{"id":"019a0000-0000-7000-8000-000000000001","number":412,"title":"Route the new paths",` +
 	`"description":null,"acceptance":"curl answers 200","repo":"webapp","type":"bug","status":"open",` +
-	`"status_reason":null,"priority":0,"effective_priority":2,"rank":3.5,"deferred_until_date":"2026-10-09",` +
+	`"status_reason":null,"rank":3.5,"deferred_until_date":"2026-10-09",` +
 	`"claim":null,` +
-	`"initiative":{"id":"019a0000-0000-7000-8000-0000000000aa","name":"Ship the tracker","status":"active","priority":2},` +
+	`"initiative":{"id":"019a0000-0000-7000-8000-0000000000aa","name":"Ship the tracker","status":"active"},` +
 	`"parent":null,"discovered_from":{"id":"019a0000-0000-7000-8000-000000000002","number":400,"title":"Found it","status":"completed"},` +
 	`"duplicate_of":null,"labels":["area-api"],` +
 	`"depends_on":[{"id":"019a0000-0000-7000-8000-000000000003","number":411,"title":"Renumber ranks","status":"open"}],` +
@@ -28,8 +28,8 @@ func TestIssueDecodes_ADeferralDayAndItsEdges(t *testing.T) {
 	if issue.DeferredUntilDate == nil || *issue.DeferredUntilDate != "2026-10-09" {
 		t.Errorf("deferred_until_date = %v, want the day as sent", issue.DeferredUntilDate)
 	}
-	if issue.EffectivePriority != 2 || issue.Initiative == nil || issue.Initiative.Priority != 2 {
-		t.Errorf("effective priority %d from initiative %+v, want 2 inherited", issue.EffectivePriority, issue.Initiative)
+	if issue.Initiative == nil || issue.Initiative.Name != "Ship the tracker" {
+		t.Errorf("initiative = %+v, want Ship the tracker", issue.Initiative)
 	}
 	if len(issue.DependsOn) != 1 || issue.DependsOn[0].Number != 411 || !issue.IsBlocked {
 		t.Errorf("depends_on = %+v blocked=%v, want #411 and blocked", issue.DependsOn, issue.IsBlocked)

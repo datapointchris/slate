@@ -136,14 +136,19 @@ def error_response(status_code: int, message: str, headers: Mapping[str, str] | 
     return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
+def refused_field(error: Mapping[str, Any]) -> str:
+    """The refused field's name, dotted below the part of the request that carried it."""
+    loc = [str(segment) for segment in error.get('loc', ())]
+    if loc and loc[0] in VALIDATION_SCOPES:
+        loc = loc[1:]
+    return '.'.join(loc)
+
+
 def validation_message(errors: Sequence[dict[str, Any]]) -> str:
-    """Each refused field as `field: reason`, the field dotted below the part of the request it came in."""
+    """Each refused field as `field: reason`."""
     parts = []
     for error in errors:
-        loc = [str(segment) for segment in error.get('loc', ())]
-        if loc and loc[0] in VALIDATION_SCOPES:
-            loc = loc[1:]
-        field = '.'.join(loc)
+        field = refused_field(error)
         parts.append(f'{field}: {error["msg"]}' if field else error['msg'])
     return '; '.join(parts)
 
@@ -176,10 +181,17 @@ async def http_exception_handler(request, exc):
 
 
 async def request_validation_exception_handler(request, exc):
-    """`errors` keeps FastAPI's list, so a client can mark each refused field."""
+    """`errors` keeps FastAPI's list, so a client can mark each refused field.
+
+    A body field that the request type does not name adds `code` `unknown_field`, and `field` names the first.
+    """
     logger.warning('api_validation_error', path=request.url.path, error=str(exc))
     errors = jsonable_encoder(exc.errors())
-    return error_response(status.HTTP_422_UNPROCESSABLE_CONTENT, validation_message(errors), errors=errors)
+    unknown = [refused_field(error) for error in errors if error.get('type') == 'extra_forbidden']
+    fields: dict[str, Any] = {'errors': errors}
+    if unknown:
+        fields |= {'code': 'unknown_field', 'field': unknown[0]}
+    return error_response(status.HTTP_422_UNPROCESSABLE_CONTENT, validation_message(errors), **fields)
 
 
 def database_error_handler(settings: Settings) -> Callable[[Request, Exception], Awaitable[Response]]:

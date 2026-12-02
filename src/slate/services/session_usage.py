@@ -51,7 +51,6 @@ from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_of
-from slate.services.cost_amounts import tokens_or_none
 from slate.services.weights import weights_in_force
 from slate.services.worklogs import record_session
 from slate.services.write_effects import WriteEffectCode
@@ -344,7 +343,6 @@ def session_view(session: Session, agent: models.AgentSession, now: dt.datetime)
             record_number=span.worklog.record_number,
             started_ts=span.started_ts,
             ended_ts=span.held_until(now),
-            tokens=tokens_or_none(by_span.get(span.id)),
             amounts=by_span.get(span.id),
         )
         for span in session_spans(session, agent.id)
@@ -355,8 +353,6 @@ def session_view(session: Session, agent: models.AgentSession, now: dt.datetime)
         first_seen_ts=agent.first_seen_ts,
         usage_reported_ts=agent.usage_reported_ts,
         message_count=moments or 0,
-        tokens=tokens_or_none(total),
-        tokens_outside_worklogs=tokens_or_none(outside),
         amounts=total,
         amounts_outside_worklogs=outside,
         spans=spans,

@@ -1,4 +1,4 @@
-"""Tokens counted by kind, and the amounts by kind that every read of cost carries beside them."""
+"""Amounts by kind for every read of cost, tokens by kind for the usage report, and a preflight's token estimate."""
 
 from __future__ import annotations
 
@@ -19,20 +19,15 @@ class TokensByKind(BaseModel):
     cache_read: NonNegativeInt = 0
     output: NonNegativeInt = 0
 
-    def __add__(self, other: TokensByKind) -> TokensByKind:
-        """Each kind added to the same kind, so `sum(parts, TokensByKind())` totals parts kind by kind."""
-        return TokensByKind(**{kind: getattr(self, kind) + getattr(other, kind) for kind in TokensByKind.model_fields})
-
 
 # Each kind's amount, by the kind's name. The weights in force weigh each into one cost, and a kind they leave out at 0.
 type AmountsByKind = dict[str, float]
 
 
 class TokenEstimate(BaseModel):
-    """The tokens by kind a piece of work is expected to spend, in the kinds `TokensByKind` counts.
+    """A preflight's estimate of a piece of work's tokens, in the kinds that `TokensByKind` counts.
 
-    A kind left null was not estimated, which differs from an estimate of zero. A kind it does not
-    name is refused, so a client sending one learns it was not applied.
+    A kind left null was not estimated, which differs from an estimate of zero.
     """
 
     model_config = ConfigDict(extra='forbid')

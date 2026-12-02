@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from pydantic import AfterValidator
+from pydantic import ConfigDict
 from pydantic import StringConstraints
 from pydantic import model_validator
 
@@ -13,7 +14,6 @@ from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.not_null import NotNull
 from slate.schemas.pursuit import InPursuits
 from slate.schemas.record import Actor
-from slate.schemas.record import Priority
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
 from slate.schemas.record_check import CheckRequest
@@ -80,6 +80,8 @@ class IssueCreate(RecordModel):
     carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
     """
 
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
     title: str
     description: str | None = None
     acceptance: str | None = None
@@ -87,7 +89,6 @@ class IssueCreate(RecordModel):
     paths: IssuePaths = []
     type: str = 'task'
     status: str = 'open'
-    priority: Priority = 0
     deferred_until_date: dt.date | None = None
     autofix: bool = False
     initiative: InitiativeRef | None = None
@@ -117,6 +118,8 @@ class IssueUpdate(RecordModel):
     `status: canceled`, and `labels`, `paths` and `tags` each replace the issue's whole set.
     """
 
+    model_config = ConfigDict(from_attributes=True, extra='forbid')
+
     title: NotNull[str] = None
     description: str | None = None
     acceptance: str | None = None
@@ -125,7 +128,6 @@ class IssueUpdate(RecordModel):
     type: NotNull[str] = None
     status: NotNull[str] = None
     status_reason: str | None = None
-    priority: NotNull[Priority] = None
     deferred_until_date: dt.date | None = None
     autofix: NotNull[bool] = None
     initiative: InitiativeRef | None = None
@@ -146,9 +148,7 @@ class Blocker(RecordSummary):
 class Issue(InPursuits, ScoreStanding):
     """An issue travels with everything a list row needs, so no client fans out.
 
-    `effective_priority` is the most urgent of the issue's own priority, its
-    open parent's, its active initiative's, and anything it blocks. The queue
-    sorts by the score instead, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
+    The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
     now, whatever its type; the queue gives a decision its own step.
     `autofix` is the issue's own setting, and `is_autofixable` is false when it,
     its initiative's or an unclosed parent's is false. `claim` is the issue's
@@ -180,8 +180,6 @@ class Issue(InPursuits, ScoreStanding):
     type: str
     status: str
     status_reason: str | None = None
-    priority: int
-    effective_priority: int
     rank: float
     pinned_ts: dt.datetime | None = None
     pinned_by: str | None = None
