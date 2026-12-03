@@ -40,7 +40,9 @@ from slate.services.worklogs import open_span
 WORKLOG_LOAD_OPTIONS = (
     selectinload(models.Worklog.spans),
     selectinload(models.Worklog.links),
-    selectinload(models.Worklog.claim),
+    # The claim's view names its worklog. SQLAlchemy skips a default eager load whose path meets Worklog
+    # again, so naming this hop batches what would otherwise be one query per claim.
+    selectinload(models.Worklog.claim).selectinload(models.Claim.worklog),
 )
 
 
