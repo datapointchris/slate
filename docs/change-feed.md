@@ -197,31 +197,38 @@ warehouse gap fill, hands its id to `POST /changes/export`, or runs
 `slate changes export <event id>...`. slate reads the trail rows that the ids
 name in the feed's current epoch and builds each record with
 `emit_resource_changes`, the function that the commit's export calls. So a
-re-sent record carries the attributes and body that a live one does, and only
-slate writes that shape.
+re-sent record carries the attributes, body and trace that a live one does,
+and only slate writes that shape. Each record takes its trace from the trail
+row's `traceparent`, the request that wrote the row.
 
 ```text
-change-history-gap-fill (fleet, daily)
+a gap fill
   slate show slate/records --since <cursor> --json   → events
   ids the warehouse lacks                             → missing
   slate changes export <missing...> --json            → {"sent", "unknown"}
 ```
 
 - **The route answers once the collector took every record.** It hands them to
-  the OTLP exporter directly and reads its answer, because the batch processor
-  answers a flush the same whether or not the collector took the batch. A
-  refusal answers 502, so the reader keeps its cursor and asks again.
+  the OTLP exporter directly and reads its answer. In opentelemetry-sdk 1.45,
+  `BatchProcessor.force_flush` answers true whether or not the exporter
+  succeeded. A refusal answers 502, so the reader keeps its cursor and asks
+  again.
+- **The route releases its database connection before it calls the
+  collector.** The exporter gives up after `RESEND_EXPORT_SECONDS`, retries
+  included, and the route answers 502. So a collector that is down holds a
+  worker thread for that long and holds no pooled connection.
 - **A re-sent record's instrumentation scope is `slate.changes.export`.** The
-  commit's export emits under `slate.resource_changed`. The attributes, body
-  and `service.name` match, so a stored row tells a re-send only by its
-  `ScopeName`.
+  commit's export emits under `slate.resource_changed`. The attributes, body,
+  trace and `service.name` match. So a store keeps a re-send apart only where
+  it keeps the record's instrumentation scope.
 - **An id that names no event of the current epoch is answered under
   `unknown`.** A restore opens a new epoch, so an older id names nothing.
 - **It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or no
   OTLP endpoint is set**, because nothing would leave.
-- **One request names at most 1000 ids**, the feed's page.
-- **It writes nothing.** The warehouse keys each event on its source and id, so
-  an event sent twice counts once.
+- **One request names at most one feed page of ids**, `FEED_PAGE` in
+  `schemas/change_feed.py`. A longer list answers 422.
+- **It writes nothing in slate.** A re-sent record carries the commit's
+  CloudEvents id, so a store keyed on source and id holds it once.
 - **The scope `slate.changes.export` reaches it alone.**
 
 *Option rejected:* fleet building the record itself from the feed's event.

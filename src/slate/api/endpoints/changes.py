@@ -80,8 +80,8 @@ def export(body: schemas.ChangesExport, session: DbSession, request: Request) ->
     that names no event of the feed's current epoch. It writes nothing.
 
     It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-    set, because nothing would leave. It answers 502 where the collector refused the records, so
-    the reader keeps its place and asks again.
+    set, because nothing would leave. It answers 502 where the collector refused the records or
+    took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
     """
     logs: ResourceChangedLogs | None = request.app.state.resource_changed_logs
     if logs is None:
@@ -94,6 +94,8 @@ def export(body: schemas.ChangesExport, session: DbSession, request: Request) ->
             f'no OTLP log endpoint is set here, so nothing would leave; set {" or ".join(OTLP_LOG_ENDPOINT_VARIABLES)}',
         )
     changes = named_changes(session, body.ids)
+    # The export waits on the collector, so the connection goes back to the pool first.
+    session.close()
     if changes and not export_resource_changes(changes, logs.resend_exporters):
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f'the log collector refused the {len(changes)} records; ask again')
     sent = {change.event_id for change in changes}

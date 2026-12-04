@@ -11,7 +11,8 @@ Each record's attributes take OpenTelemetry's `cloudevents.*` names. Each shared
 its `x-otel-attribute` from `fleet_library_copies/identifiers-shared-across-stores-schema.json`:
 the flow, the record or the worklog, the agent session and the actor. `fleet.kind` names the
 record's kind, as every fleet log record does. Its body is the trail row as the feed serves it,
-written as JSON.
+written as JSON. Its trace is the write's, read from the row's `traceparent`, so a re-send names
+the request that made the change rather than the one that asked for it again.
 """
 
 import dataclasses as dc
@@ -34,6 +35,7 @@ from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import 
 from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_SPEC_VERSION
 from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_SUBJECT
 from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_TYPE
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 from sqlalchemy import event
 from sqlalchemy import func
 from sqlalchemy import select
@@ -56,6 +58,10 @@ EVENT_SCHEMA_VERSION = '1'
 # The instrumentation scope of a record that `POST /changes/export` sends again. The commit's
 # export emits under `RESOURCE_CHANGED`.
 RESENT_SCOPE = 'slate.changes.export'
+# The longest a re-send waits on the collector, retries included. The request holds a worker
+# thread while it waits, and its caller asks again after a 502.
+RESEND_EXPORT_SECONDS = 5
+WRITE_TRACE = TraceContextTextMapPropagator()
 
 IDENTIFIERS_COPY = Path(__file__).parents[1] / 'schemas' / 'fleet_library_copies' / 'identifiers-shared-across-stores-schema.json'
 IDENTIFIER_ATTRIBUTES: dict[str, str] = {
@@ -134,11 +140,12 @@ def export_written_changes(session: Session) -> None:
 
 
 def emit_resource_changes(logs: Logger, changes: Sequence[ResourceChange]) -> None:
-    """Each change as one `slate.resource_changed` log record, dated at its row's write."""
+    """Each change as one `slate.resource_changed` log record, dated at its row's write and set in its trace."""
     for change in changes:
         logs.emit(
             timestamp=int(change.row.changed_ts.timestamp() * 1e9),
             observed_timestamp=time.time_ns(),
+            context=WRITE_TRACE.extract({'traceparent': change.row.traceparent or ''}),
             severity_number=SeverityNumber.INFO,
             severity_text='INFO',
             event_name=RESOURCE_CHANGED,
@@ -152,9 +159,9 @@ def export_resource_changes(changes: Sequence[ResourceChange], exporters: Sequen
 
     `emit_resource_changes` builds the records under slate's service resource, as it builds the
     commit's. Their instrumentation scope is `RESENT_SCOPE`, so a reader of the stored records
-    tells a re-send from the commit's export. A batch processor answers its flush the same whether
-    or not the receiver took the batch, so the records go to each exporter directly and its
-    answer is read.
+    tells a re-send from the commit's export. In opentelemetry-sdk 1.45, `BatchProcessor.force_flush`
+    answers true whether or not the exporter succeeded. So the records go to each exporter directly,
+    and its `LogRecordExportResult` is read.
     """
     built = InMemoryLogRecordExporter()
     provider = LoggerProvider(resource=service_resource())

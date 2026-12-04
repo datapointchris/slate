@@ -97,7 +97,7 @@
     "/api/v1/changes/export": {
       "post": {
         "summary": "Export",
-        "description": "Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.\n\nA reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id\nback here. It answers once the collector took every record, under `sent`. `unknown` is each id\nthat names no event of the feed's current epoch. It writes nothing.\n\nIt answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is\nset, because nothing would leave. It answers 502 where the collector refused the records, so\nthe reader keeps its place and asks again.",
+        "description": "Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.\n\nA reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id\nback here. It answers once the collector took every record, under `sent`. `unknown` is each id\nthat names no event of the feed's current epoch. It writes nothing.\n\nIt answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is\nset, because nothing would leave. It answers 502 where the collector refused the records or\ntook none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.",
         "operationId": "changes_export",
         "requestBody": {
           "content": {

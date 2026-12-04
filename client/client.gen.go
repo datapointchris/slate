@@ -115,8 +115,8 @@ type ClientInterface interface {
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
 	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-	// set, because nothing would leave. It answers 502 where the collector refused the records, so
-	// the reader keeps its place and asks again.
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -132,8 +132,8 @@ type ClientInterface interface {
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
 	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-	// set, because nothing would leave. It answers 502 where the collector refused the records, so
-	// the reader keeps its place and asks again.
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1792,8 +1792,8 @@ func (c *Client) ChangesRead(ctx context.Context, params *ChangesReadParams, req
 // that names no event of the feed's current epoch. It writes nothing.
 //
 // It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-// set, because nothing would leave. It answers 502 where the collector refused the records, so
-// the reader keeps its place and asks again.
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -1819,8 +1819,8 @@ func (c *Client) ChangesExportWithBody(ctx context.Context, contentType string, 
 // that names no event of the feed's current epoch. It writes nothing.
 //
 // It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-// set, because nothing would leave. It answers 502 where the collector refused the records, so
-// the reader keeps its place and asks again.
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12956,8 +12956,8 @@ type ClientWithResponsesInterface interface {
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
 	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-	// set, because nothing would leave. It answers 502 where the collector refused the records, so
-	// the reader keeps its place and asks again.
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -12973,8 +12973,8 @@ type ClientWithResponsesInterface interface {
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
 	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-	// set, because nothing would leave. It answers 502 where the collector refused the records, so
-	// the reader keeps its place and asks again.
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21101,8 +21101,8 @@ func (c *ClientWithResponses) ChangesReadWithResponse(ctx context.Context, param
 // that names no event of the feed's current epoch. It writes nothing.
 //
 // It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-// set, because nothing would leave. It answers 502 where the collector refused the records, so
-// the reader keeps its place and asks again.
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21124,8 +21124,8 @@ func (c *ClientWithResponses) ChangesExportWithBodyWithResponse(ctx context.Cont
 // that names no event of the feed's current epoch. It writes nothing.
 //
 // It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
-// set, because nothing would leave. It answers 502 where the collector refused the records, so
-// the reader keeps its place and asks again.
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

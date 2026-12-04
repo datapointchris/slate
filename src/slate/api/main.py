@@ -71,6 +71,7 @@ from slate.logger import initialize_log_export
 from slate.logger import initialize_logging
 from slate.logger import otlp_log_exporters
 from slate.logger import shut_down_log_export
+from slate.tracing.resource_changed_log_records import RESEND_EXPORT_SECONDS
 from slate.tracing.tracer_provider import initialize_tracing
 from slate.tracing.tracer_provider import instrument_api
 from slate.tracing.tracer_provider import shut_down_tracing
@@ -333,4 +334,4 @@ def create_api(
 def create_app() -> FastAPI:
     """The uvicorn factory: `uvicorn --factory slate.api.main:create_app`."""
     initialize_logging()
-    return create_api(get_settings(), initialize_tracing(), initialize_log_export(), otlp_log_exporters())
+    return create_api(get_settings(), initialize_tracing(), initialize_log_export(), otlp_log_exporters(timeout=RESEND_EXPORT_SECONDS))

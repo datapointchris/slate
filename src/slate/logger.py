@@ -98,9 +98,12 @@ def new_logger_provider(exporters: list[OTLPLogExporter]) -> LoggerProvider:
     return provider
 
 
-def otlp_log_exporters() -> list[OTLPLogExporter]:
-    """An OTLP/HTTP exporter to the receiver the environment names, or none where it names no receiver."""
-    return [OTLPLogExporter()] if any(os.environ.get(variable) for variable in OTLP_LOG_ENDPOINT_VARIABLES) else []
+def otlp_log_exporters(timeout: float | None = None) -> list[OTLPLogExporter]:
+    """An OTLP/HTTP exporter to the receiver the environment names, or none where it names no receiver.
+
+    `timeout` bounds one export, retries included. Unset, the SDK's default applies.
+    """
+    return [OTLPLogExporter(timeout=timeout)] if any(os.environ.get(variable) for variable in OTLP_LOG_ENDPOINT_VARIABLES) else []
 
 
 @functools.cache
