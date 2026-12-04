@@ -91,7 +91,7 @@ func TestGetIssue_NotFoundCarriesTheAPIsMessage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "598", "")
+	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "598", "", nil)
 
 	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
@@ -111,7 +111,7 @@ func TestGetIssue_UnauthorizedFlagged(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "1", "")
+	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "1", "", nil)
 
 	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) || !apiErr.Unauthorized() {

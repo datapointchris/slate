@@ -63,7 +63,7 @@ func TestListIssues_SendsTheZoneWithoutAWindow(t *testing.T) {
 
 func TestGetIssue_SendsTheZone(t *testing.T) {
 	client, query := recordQuery(t, issueRow)
-	if _, err := client.GetIssue(context.Background(), "412", "Pacific/Kiritimati"); err != nil {
+	if _, err := client.GetIssue(context.Background(), "412", "Pacific/Kiritimati", nil); err != nil {
 		t.Fatalf("GetIssue: %v", err)
 	}
 	if *query != "timezone=Pacific%2FKiritimati" {

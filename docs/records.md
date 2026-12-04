@@ -54,13 +54,13 @@ the read the kind's own route gives, with every claim the record has had:
 decodes `record` into the right shape before reading it. A number that nobody
 holds answers 404. A number read through another kind's route answers 404
 naming the kind that holds it: `issue 1501 not found: #1501 is an initiative`.
-`slate show <number>` prints any record through its kind's own renderer. Its
-`--json` is this envelope, with `record` holding what the kind's own show
-prints: an initiative's issues beside it, and the record's changes when
-`--changes` is set. `slate show <number>.<seq>` prints a worklog. A
-worklog is not a record, so its `--json` is `{kind: "worklog", name, record}`,
-named by the name it is read back with, and `slate search --kind` does not
-take `worklog`.
+`slate show <number>` prints any record through its kind's own renderer, and
+adds a `conditions:` line read from the record's resource. Its `--json` prints
+the record's resource, as `§ Under the resource media type, every record
+answers as a resource` gives it, and each kind's own show prints the same.
+`slate show <number>.<seq>` prints a worklog with its `conditions:` line, and
+its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A worklog is not a record, so
+`slate search --kind` does not take `worklog`.
 
 ## A retired number answers the record it leads to for a client that asks, and refuses a write
 
@@ -131,8 +131,8 @@ and names the failure on stderr. A `--changes` the caller set makes the failure
 the command's, because the changes are then what it asked for. `--json` reads
 no changes unless `--changes` is set. An insert holds the whole row, so a
 record's changes repeat each comment and each document version in full. With
-`--changes`, `record` holds `changes` as `{rows, older}`, and `older` says
-changes past those shown exist.
+`--changes <count>`, the resource carries the latest `count` as
+`status.changes`.
 
 A row hangs off a record when single-column `ON DELETE CASCADE` foreign keys
 lead to it from the record, through any number of rows: a claim on the
@@ -395,10 +395,9 @@ and each step checked on it:
 
 So a low-scored initiative is found and counted from the effort it serves. The
 CLI reads the lines from `GET /initiatives?pursuit=<n>&status=all`, and `--json`
-carries those rows as `initiative_rows`. The rows are one section of the show, so
-a failed read prints each initiative by number and name, warns why, and `--json`
-carries `initiative_rows` as null beside `initiative_rows_error`. An idea in it
-prints by number and name.
+prints the pursuit's resource, which carries them as `status.initiatives`. The
+rows are one section of the show, so a failed read prints each initiative by
+number and name and warns why. An idea in it prints by number and name.
 
 A pursuit's writes from when the kind was named `direction` sit in the audit
 trail under the tables they went to: `directions` for the pursuit's own, and
@@ -443,8 +442,10 @@ takes the `Effects` dependency from `services/write_effects.py`. It calls
 answers through `effects.answer()`. `WriteEffectCode` holds every code.
 
 The CLI prints the record's line, then each side effect indented under it.
-Warnings go to stderr as `Warning: <message>`, under `--json` too, and
-`--json` prints the whole envelope.
+Warnings go to stderr as `Warning: <message>`, under `--json` too. `--json`
+prints the write's answer under the resource media type, `{"resource",
+"side_effects", "warnings"}`, where the write is on an idea, initiative, issue,
+pursuit or worklog. Any other write prints its whole envelope.
 
 This is the mutation payload GraphQL APIs answer with, and the stderr warnings
 kubectl prints from the API server.

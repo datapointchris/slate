@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -88,12 +89,15 @@ func newWorklogsListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListWorklogs(ctx, filter, limitFlag(cmd))
+					return err
+				})
+			}
 			worklogs, err := client.ListWorklogs(cmd.Context(), filter, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), worklogs)
 			}
 			printWorklogsTable(cmd.OutOrStdout(), worklogs, time.Now())
 			return nil
@@ -104,7 +108,7 @@ func newWorklogsListCommand() *cobra.Command {
 	f.StringVar(&filter.Session, "session", "", "Only worklogs this agent session joined")
 	f.StringVar(&filter.State, "state", "", "One of: "+strings.Join(api.WorklogStates, ", ")+" (default live)")
 	addLimitFlag(cmd, &limit)
-	f.BoolVar(&asJSON, "json", false, "Output worklogs as JSON to stdout")
+	f.BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	return cmd
 }
 
@@ -121,18 +125,21 @@ func newWorklogsShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetWorklog(ctx, args[0])
+					return err
+				})
+			}
 			worklog, err := client.GetWorklog(cmd.Context(), args[0])
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), worklog)
-			}
-			printWorklogDetail(cmd.OutOrStdout(), worklog, time.Now())
+			printWorklogDetail(cmd.OutOrStdout(), worklog, nil, time.Now())
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as its resource, as JSON to stdout")
 	return cmd
 }
 
@@ -147,25 +154,32 @@ func newWorklogsCurrentCommand() *cobra.Command {
 		Long: "Prints the live worklog's name alone on a line, for a commit-msg hook to stamp\n" +
 			"as the trailer `Worklog: <name>`. A session in no worklog, or in one whose claim\n" +
 			"ran out or ended, prints nothing and exits 0. So does a run naming no session.\n" +
-			"--json prints the whole worklog, or null.",
+			"--json prints the worklog as its resource, or null.",
 		Example: "  slate worklogs current\n" +
 			"  name=$(slate worklogs current) && [ -n \"$name\" ] &&\n" +
 			"    git interpret-trailers --in-place --if-exists doNothing --trailer \"Worklog: $name\" \"$1\"",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			var worklog *api.Worklog
-			if strings.TrimSpace(session) != "" {
-				client, err := newAPIClient(cmd)
-				if err != nil {
-					return handleAPIError(err)
+			if strings.TrimSpace(session) == "" {
+				if asJSON {
+					_, _ = fmt.Fprintln(cmd.OutOrStdout(), "null")
 				}
-				if worklog, err = client.CurrentWorklog(cmd.Context(), session); err != nil {
-					return handleArgumentAPIError(err)
-				}
+				return nil
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
 			}
 			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), worklog)
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.CurrentWorklog(ctx, session)
+					return err
+				})
+			}
+			worklog, err := client.CurrentWorklog(cmd.Context(), session)
+			if err != nil {
+				return handleArgumentAPIError(err)
 			}
 			if worklog != nil {
 				_, _ = fmt.Fprintln(cmd.OutOrStdout(), worklog.Name)
@@ -174,7 +188,7 @@ func newWorklogsCurrentCommand() *cobra.Command {
 		},
 	}
 	addActingSessionFlag(cmd.Flags(), &session, agentSessionHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as JSON to stdout, or null")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as its resource, or null, as JSON to stdout")
 	return cmd
 }
 
@@ -220,18 +234,24 @@ func newWorklogsStartCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.StartWorklog(ctx, in, issueZone())
+					return err
+				})
+			}
 			written, err := client.StartWorklog(cmd.Context(), in, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Started", written.Worklog))
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Started", written.Worklog))
 		},
 	}
 	f := cmd.Flags()
 	addStepFlag(cmd, &step, "The step of the record's life this worklog performs")
 	addActingSessionFlag(f, &session, agentSessionHelp+"; empty puts no session in it")
 	f.StringVar(&openedBy, "opened-by", actorIdentity(), "Who opened it")
-	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -262,15 +282,21 @@ func newWorklogsJoinCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.JoinWorklog(ctx, args[0], agentPlace(session), issueZone())
+					return err
+				})
+			}
 			written, err := client.JoinWorklog(cmd.Context(), args[0], agentPlace(session), issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Session "+session+" is in", written.Worklog))
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Session "+session+" is in", written.Worklog))
 		},
 	}
 	addActingSessionFlag(cmd.Flags(), &session, agentSessionHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -349,12 +375,18 @@ func newWorklogsLinkCommand() *cobra.Command {
 				}
 				name = current.Name
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.LinkWorklog(ctx, name, in, issueZone())
+					return err
+				})
+			}
 			written, err := client.LinkWorklog(cmd.Context(), name, in, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Worklog %s links %s %s", written.Worklog.Name, strings.ReplaceAll(in.Kind, "_", " "), in.Ref)
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	f := cmd.Flags()
@@ -364,7 +396,7 @@ func newWorklogsLinkCommand() *cobra.Command {
 	f.StringVar(&repo, "repo", "", "The repo it is in")
 	addActingSessionFlag(f, &session, agentSessionHelp+", which made it")
 	f.StringVar(&linkedBy, "linked-by", actorIdentity(), "Who linked it")
-	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -413,15 +445,21 @@ func newWorklogsEditCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.EditWorklog(ctx, args[0], edit)
+					return err
+				})
+			}
 			written, err := client.EditWorklog(cmd.Context(), args[0], edit)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Updated", written.Worklog))
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Updated", written.Worklog))
 		},
 	}
 	addStepFlag(cmd, &step, "The step it performed (empty clears)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -450,15 +488,21 @@ func newWorklogsFinishCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.FinishWorklog(ctx, args[0], finishedBy, issueZone())
+					return err
+				})
+			}
 			written, err := client.FinishWorklog(cmd.Context(), args[0], finishedBy, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Finished", written.Worklog))
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Finished", written.Worklog))
 		},
 	}
 	cmd.Flags().StringVar(&finishedBy, "finished-by", actorIdentity(), "Who finished it")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -523,10 +567,13 @@ func printWorklogsTable(out io.Writer, worklogs []api.Worklog, now time.Time) {
 	_ = tw.Flush()
 }
 
-func printWorklogDetail(out io.Writer, worklog api.Worklog, now time.Time) {
+func printWorklogDetail(out io.Writer, worklog api.Worklog, conditions []api.Condition, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s %s\n", p.Cyan(worklog.Name), p.Cyan("#"+strconv.Itoa(worklog.RecordNumber)), p.Bold(worklog.Record.Title))
 	_, _ = fmt.Fprintf(out, "  state:     %s, %s\n", worklogState(worklog), worklog.Stage)
+	if len(conditions) > 0 {
+		_, _ = fmt.Fprintf(out, "  conditions: %s\n", conditionsLine(p, conditions))
+	}
 	_, _ = fmt.Fprintf(out, "  opened:    %s by %s\n", localClock(worklog.StartedTS, now), worklog.OpenedBy)
 	if worklog.Claim != nil {
 		_, _ = fmt.Fprintf(out, "  claim:     %s\n", claimSpan(*worklog.Claim, now))

@@ -23,7 +23,7 @@ type recordScoring struct {
 // read by its own route. A failed read is named on stderr, and the show goes on
 // without them.
 func readScoring(cmd *cobra.Command, client *api.Client, number int) recordScoring {
-	record, err := client.GetRecord(cmd.Context(), strconv.Itoa(number), issueZone())
+	record, err := client.GetRecord(cmd.Context(), strconv.Itoa(number), issueZone(), nil)
 	if err != nil {
 		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: the record's score was not read: %v\n", handleAPIError(err))
 		return recordScoring{}

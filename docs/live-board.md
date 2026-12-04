@@ -388,7 +388,7 @@ A title is cut at the screen's edge, and `f` shows a cut one whole under its row
 the idea's read: its title, band, score and days, its pursuits and tags, its refs oldest first, and
 its description rendered. `/` matches the description too. `--json` prints what
 `cli/internal/cli/tui-ideas.schema.json` describes. A row carries the fields that
-`slate ideas list --json` gives the same idea, and `ref_count`, the count that the row draws.
+`GET /ideas` gives the same idea by default, and `ref_count`, the count that the row draws.
 
 ## The documents tab groups every document under its record and opens the latest version
 
@@ -603,7 +603,7 @@ request it links. So `t` there lands on the record's tab, and asks first where t
 pull request. A jump to a worklog that none of the bounded reads holds reads it by name, with
 `GET /worklogs/{name}`, and draws it under its state until a later jump seeks another. `--json`
 prints what `cli/internal/cli/tui-worklogs.schema.json` describes: each group's worklogs under the
-names that `slate worklogs list --json` gives them, the cursor's worklog, then its record's amounts
+names that `GET /worklogs` gives them by default, the cursor's worklog, then its record's amounts
 under the name that `slate totals --json` gives them.
 
 ## `v` groups the same initiatives by band, repo, pursuit, tag or alone

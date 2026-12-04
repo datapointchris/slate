@@ -1,16 +1,19 @@
 // Package transport sends the slate CLI's requests to the slate API and decodes each answer into
-// the type its caller names, which is generated from slate's openapi.json. It never handles a
+// the type its caller names, which is generated from slate's openapi.json. A request sent under
+// AskForResource instead keeps its resource answer's body unchanged. It never handles a
 // token: the injected *http.Client carries the access token, and the API verifies it against its
 // OIDC provider's JWKS.
 package transport
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"strings"
@@ -164,7 +167,12 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Accept", "application/json")
+	answer, askedForResource := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
+	if askedForResource {
+		req.Header.Set("Accept", ResourceMediaType)
+	} else {
+		req.Header.Set("Accept", "application/json")
+	}
 	req.Header.Set(FollowRedirectsHeader, "true")
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -184,6 +192,9 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, decodeAPIError(resp)
 	}
+	if askedForResource {
+		return resp.Header, answer.keep(c.baseURL, resp)
+	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return resp.Header, nil
@@ -192,6 +203,55 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		return nil, fmt.Errorf("decode API response: %w", err)
 	}
 	return resp.Header, nil
+}
+
+// ResourceMediaType is the media type under which slate's API answers a record
+// as a fleet resource. A route that serves no resource answers plain JSON to it.
+const ResourceMediaType = "application/vnd.fleet.resource+json"
+
+// FirstReleaseServingResources is the API release that first answers ResourceMediaType.
+const FirstReleaseServingResources = "v0.79.0"
+
+// ResourceAnswer holds the body that a request sent under AskForResource answered, unchanged.
+type ResourceAnswer struct {
+	Body json.RawMessage
+}
+
+type resourceAnswerKey struct{}
+
+// AskForResource returns a context under which a request asks for ResourceMediaType and keeps the
+// answer's body in the ResourceAnswer, decoding nothing into the request's own result. The Accept
+// header rides the context as gRPC's outgoing metadata does, so every request method in api
+// serves both shapes.
+func AskForResource(ctx context.Context) (context.Context, *ResourceAnswer) {
+	answer := &ResourceAnswer{}
+	return context.WithValue(ctx, resourceAnswerKey{}, answer), answer
+}
+
+// NoResourceError is a 2xx answer in a media type other than ResourceMediaType, from an API
+// released before FirstReleaseServingResources, such as one rolled back.
+type NoResourceError struct {
+	BaseURL     string
+	ContentType string
+}
+
+func (e *NoResourceError) Error() string {
+	return fmt.Sprintf("the slate API at %s answered %s rather than %s, so it is older than %s, the release that serves records as resources, and this CLI's --json prints only the resource",
+		e.BaseURL, e.ContentType, ResourceMediaType, FirstReleaseServingResources)
+}
+
+func (a *ResourceAnswer) keep(baseURL string, resp *http.Response) error {
+	contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
+	if contentType != ResourceMediaType {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return &NoResourceError{BaseURL: baseURL, ContentType: cmp.Or(contentType, "no content type")}
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("read API response: %w", err)
+	}
+	a.Body = body
+	return nil
 }
 
 // decodeAPIError builds an *APIError from a non-2xx response, best-effort

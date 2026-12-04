@@ -187,8 +187,8 @@ func TestIssues_ListClosedBySendsThePrefixToMatch(t *testing.T) {
 	var query url.Values
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.Query()
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[]`))
+		answerAsAsked(w, r)
+		_, _ = w.Write([]byte(`{"items": []}`))
 	}))
 	t.Cleanup(api.Close)
 	asService(t, serviceIDP(t).URL, api.URL, serviceSecret)

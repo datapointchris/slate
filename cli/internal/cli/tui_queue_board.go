@@ -171,7 +171,7 @@ func (b *queueBoard) readCursorRecord(ctx context.Context) (map[int]queueRecord,
 		return held, "", nil
 	}
 	started := time.Now()
-	record, err := b.client.GetRecord(ctx, strconv.Itoa(*number), issueZone())
+	record, err := b.client.GetRecord(ctx, strconv.Itoa(*number), issueZone(), nil)
 	b.recordFailure = err
 	if err != nil {
 		b.lastRecordFault.Store(&queueRecordFault{number: *number, fault: err.Error()})

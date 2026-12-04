@@ -310,8 +310,8 @@ slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule alread
   cannot be empty. Each new judgment replaces the last.
 - **When an edit also changes other fields, the CLI writes them first**, then
   the judgment.
-- **Every edit's `--json` prints the record under its kind's key.** With the
-  benefit flags, it adds the judgment's answer under `benefit`.
+- **Every edit's `--json` prints the record as its resource under `resource`.**
+  With the benefit flags, it adds the judgment's answer under `benefit`.
 - **A judgment alone asks a service grant for `slate.records.read` and
   `slate.records.judge`.** It reads the record first, for the number the route
   takes and the record that `--json` prints.

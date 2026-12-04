@@ -222,10 +222,10 @@ func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Wind
 }
 
 // GetIssue returns one issue by number or UUID, with its children, comments
-// and documents.
-func (c *Client) GetIssue(ctx context.Context, ref string, zone DayZone) (IssueDetail, error) {
+// and documents. Its resource answer carries the issue's latest `changes`.
+func (c *Client) GetIssue(ctx context.Context, ref string, zone DayZone, changes *int) (IssueDetail, error) {
 	var issue IssueDetail
-	if err := c.Get(ctx, withQuery(issuePath(ref), zoneQuery(zone)), &issue); err != nil {
+	if err := c.Get(ctx, withQuery(issuePath(ref), changesQuery(zoneQuery(zone), changes)), &issue); err != nil {
 		return IssueDetail{}, err
 	}
 	return issue, nil

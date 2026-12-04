@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -111,18 +112,21 @@ func newInitiativesListCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			filter := api.InitiativeFilter{Status: initiativeStatus, Sort: sort, Tag: tag, Pursuit: pursuit, Ref: ref}
+			if !cmd.Flags().Changed("status") {
+				defer noteHiddenByStatus(cmd, "Someday, completed and dropped initiatives")
+			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListInitiatives(ctx, filter, limitFlag(cmd))
+					return err
+				})
+			}
 			initiatives, err := client.ListInitiatives(cmd.Context(), filter, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			if err := honoredGroupings(groupingFilter{tag, pursuit, ref}, initiatives, initiativeGrouped); err != nil {
 				return err
-			}
-			if !cmd.Flags().Changed("status") {
-				defer noteHiddenByStatus(cmd, "Someday, completed and dropped initiatives")
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), initiatives)
 			}
 			printInitiativesTable(cmd.OutOrStdout(), initiatives, sort)
 			return nil
@@ -135,7 +139,7 @@ func newInitiativesListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&tag, "tag", "", "Only initiatives carrying this tag (see: slate tags list)")
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", "Only initiatives in this pursuit, by number or exact name (see: slate pursuits list)")
 	cmd.Flags().StringVar(&ref, "ref", "", refFilterHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output initiatives as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -156,7 +160,13 @@ func newInitiativesShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			initiative, err := client.GetInitiative(cmd.Context(), args[0])
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetInitiative(ctx, args[0], changesAsked(cmd, changeCount))
+					return err
+				})
+			}
+			initiative, err := client.GetInitiative(cmd.Context(), args[0], nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -164,19 +174,16 @@ func newInitiativesShowCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if shown.Changes, err = readChanges(cmd, client, initiative.Number, changeCount, asJSON); err != nil {
+			if shown.Changes, err = readChanges(cmd, client, initiative.Number, changeCount); err != nil {
 				return err
 			}
 			defer noteChanges(cmd, shown.Changes)
 			shown.recordScoring = readScoring(cmd, client, initiative.Number)
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), shown)
-			}
-			printInitiativeShown(cmd, shown)
+			printInitiativeShown(cmd, shown, nil)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the initiative and its issues as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the initiative as its resource, its unclosed issues under status.issues, as JSON to stdout")
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }
@@ -186,8 +193,8 @@ func newInitiativesShowCommand() *cobra.Command {
 type initiativeShown struct {
 	api.InitiativeDetail
 	recordScoring
-	Issues  []api.Issue    `json:"issues"`
-	Changes *recordChanges `json:"changes,omitempty"`
+	Issues  []api.Issue
+	Changes *recordChanges
 }
 
 // readInitiativeIssues reads the unclosed issues an initiative's show lists.
@@ -201,9 +208,9 @@ func readInitiativeIssues(cmd *cobra.Command, client *api.Client, initiative api
 	return initiativeShown{InitiativeDetail: initiative, Issues: issues}, nil
 }
 
-func printInitiativeShown(cmd *cobra.Command, shown initiativeShown) {
+func printInitiativeShown(cmd *cobra.Command, shown initiativeShown, conditions []api.Condition) {
 	out, now := cmd.OutOrStdout(), time.Now()
-	printInitiativeDetail(out, api.Project[api.Initiative](shown.InitiativeDetail))
+	printInitiativeDetail(out, api.Project[api.Initiative](shown.InitiativeDetail), conditions)
 	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	_, _ = fmt.Fprintf(out, "\nUnclosed issues (%d):\n", len(shown.Issues))
 	if len(shown.Issues) == 0 {
@@ -271,12 +278,18 @@ func newInitiativesCreateCommand() *cobra.Command {
 			if in.Pursuits, err = pursuitNumbers(cmd, client, pursuits); err != nil {
 				return err
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.CreateInitiative(ctx, in)
+					return err
+				})
+			}
 			written, err := client.CreateInitiative(cmd.Context(), in)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			initiative := written.Initiative
-			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Started initiative #%d %q", initiative.Number, initiative.Name)); err != nil {
+			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Started initiative #%d %q", initiative.Number, initiative.Name)); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, initiative.Number, initiative.Tags); err != nil {
@@ -300,7 +313,7 @@ func newInitiativesCreateCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&notPlanned, "not-planned", nil, notPlannedSetHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -377,9 +390,9 @@ func newInitiativesEditCommand() *cobra.Command {
 					"nothing to change — pass at least one of --name/--summary/--description/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
-					initiative, err := client.GetInitiative(cmd.Context(), args[0])
-					return initiative.Number, api.InitiativeWritten{Initiative: api.Project[api.Initiative](initiative), SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
+				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
+					initiative, err := client.GetInitiative(ctx, args[0], nil)
+					return initiative.Number, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
@@ -427,6 +440,12 @@ func writeInitiativeUpdate(
 	cmd *cobra.Command, client *api.Client, ref string, in api.InitiativeUpdateInput, clear []string, asJSON bool, verb string,
 	judgment *api.BenefitJudgment,
 ) error {
+	if asJSON {
+		return printEditedWrite(cmd, client, judgment, func(ctx context.Context) error {
+			_, err := client.UpdateInitiative(ctx, ref, in, clear, issueZone())
+			return err
+		})
+	}
 	written, err := client.UpdateInitiative(cmd.Context(), ref, in, clear, issueZone())
 	if err != nil {
 		return handleArgumentAPIError(err)
@@ -434,7 +453,7 @@ func writeInitiativeUpdate(
 	initiative := written.Initiative
 	judged, judgeErr := judgeAfter(cmd, client, initiative.Number, judgment)
 	summary := fmt.Sprintf("%s initiative #%d %q (%s)", verb, initiative.Number, initiative.Name, initiative.Status)
-	if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
+	if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
@@ -464,7 +483,7 @@ func newInitiativesCompleteCommand() *cobra.Command {
 			return runInitiativeUpdate(cmd, args[0], api.InitiativeUpdateInput{Status: &completed}, nil, asJSON, "Completed")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -491,7 +510,7 @@ func newInitiativesDropCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "Why it is dropped (required)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -514,7 +533,7 @@ func newInitiativesShelveCommand() *cobra.Command {
 			return runInitiativeUpdate(cmd, args[0], api.InitiativeUpdateInput{Status: &someday}, nil, asJSON, "Shelved")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -532,7 +551,7 @@ func newInitiativesReopenCommand() *cobra.Command {
 			return runInitiativeUpdate(cmd, args[0], api.InitiativeUpdateInput{Status: &active}, nil, asJSON, "Reopened")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -556,7 +575,7 @@ func newInitiativesDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				initiative, err := client.GetInitiative(cmd.Context(), args[0])
+				initiative, err := client.GetInitiative(cmd.Context(), args[0], nil)
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
@@ -747,7 +766,7 @@ func printInitiativesTable(out io.Writer, initiatives []api.Initiative, sort str
 	}
 }
 
-func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
+func printInitiativeDetail(out io.Writer, initiative api.Initiative, conditions []api.Condition) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(initiative.Number)), p.Bold(initiative.Name))
 	_, _ = fmt.Fprintf(out, "  summary:    %s\n", initiative.Summary)
@@ -756,6 +775,9 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
 		status += " (" + localDay(*initiative.ClosedTS) + ")"
 	}
 	_, _ = fmt.Fprintf(out, "  status:     %s\n", status)
+	if len(conditions) > 0 {
+		_, _ = fmt.Fprintf(out, "  conditions: %s\n", conditionsLine(p, conditions))
+	}
 	if reason := strValue(initiative.StatusReason); reason != "" {
 		_, _ = fmt.Fprintf(out, "  reason:     %s\n", reason)
 	}

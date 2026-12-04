@@ -365,7 +365,7 @@ func (b *initiativesBoard) readCursorRow(ctx context.Context, client *api.Client
 		}
 	}
 	if number, ok := numberFromKey(key, issueKeyPrefix); ok {
-		issue, err := client.GetIssue(ctx, strconv.Itoa(number), zone)
+		issue, err := client.GetIssue(ctx, strconv.Itoa(number), zone, nil)
 		if err != nil {
 			return held, err
 		}

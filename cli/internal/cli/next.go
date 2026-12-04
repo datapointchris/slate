@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -112,7 +113,17 @@ func newNextCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			read, err := client.GetQueue(cmd.Context(), api.QueueFilter{ReadyFilter: filter, Step: step, For: forNumber}, issueZone())
+			queueFilter := api.QueueFilter{ReadyFilter: filter, Step: step, For: forNumber}
+			if asJSON {
+				if !cmd.Flags().Changed("for") || cmd.Flags().Changed("limit") {
+					queueFilter.Limit = &limit
+				}
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetQueue(ctx, queueFilter, issueZone())
+					return err
+				})
+			}
+			read, err := client.GetQueue(cmd.Context(), queueFilter, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -127,9 +138,6 @@ func newNextCommand() *cobra.Command {
 			}
 			shown := read.Queue[:min(limit, len(read.Queue))]
 			printed := api.Queue{Queue: shown, Claimed: read.Claimed}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), printed)
-			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			if rounds {
 				printPlanRounds(out, printed)
@@ -156,7 +164,7 @@ func newNextCommand() *cobra.Command {
 	withFlagValues(cmd, "step", api.QueueSteps...)
 	cmd.Flags().StringVar(&forRecord, "for", "", "Only this record's open work and every open issue it transitively waits on")
 	cmd.Flags().BoolVar(&rounds, "rounds", false, "With --for, group the plan's issues by the round each can start in")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the queue and the claimed work as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"queue": [...], "claimed": [...]}, each row with its record as its resource under resource, as JSON to stdout`)
 	addCapFlag(cmd, &limit, defaultNextLimit, "Maximum number of queued records to show; claimed work is always shown")
 	return cmd
 }

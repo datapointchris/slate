@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -43,16 +44,22 @@ func newInitiativesFoldCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.FoldInitiative(ctx, args[0], into, holderPtr)
+					return err
+				})
+			}
 			written, err := client.FoldInitiative(cmd.Context(), args[0], into, holderPtr)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Folded %s into #%d %s.", args[0], written.Initiative.Number, written.Initiative.Name)
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&into, "into", "", "The initiative that covers this one's work, by number or name")
 	cmd.Flags().StringVar(&holder, "holder", "", "Whose claim on the folded initiative moves with it; you where not given")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }

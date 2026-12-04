@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -84,7 +85,7 @@ func newIdeasDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				idea, err := client.GetIdea(cmd.Context(), args[0])
+				idea, err := client.GetIdea(cmd.Context(), args[0], nil)
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
@@ -131,8 +132,9 @@ func newIdeasListCommand() *cobra.Command {
 			"--state ended lists every number that\n" +
 			"was an idea and ended, and --state all lists both, each number once. BECAME\n" +
 			"names what an idea turned into: the initiative or issue it was promoted to, or\n" +
-			"the record it folded into, and — while it is open. --json carries it as\n" +
-			"became, with how it ended and that record as it stands. --tag, --pursuit and\n" +
+			"the record it folded into, and — while it is open. --json prints\n" +
+			"{\"items\": [...], \"ended\": [...]}: each open idea as its resource, and each\n" +
+			"ended one with became, how it ended and that record as it stands. --tag, --pursuit and\n" +
 			"--ref narrow an ended idea by the record BECAME names, which holds its rows.",
 		Example: "  slate ideas list\n  slate ideas list --state all\n  slate ideas list --tag security\n" +
 			"  slate ideas list --ref capture/\n  slate ideas list --json",
@@ -147,6 +149,12 @@ func newIdeasListCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			filter := api.IdeaFilter{State: state, Tag: tag, Pursuit: pursuit, Ref: ref}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListIdeas(ctx, filter, limitFlag(cmd))
+					return err
+				})
+			}
 			ideas, err := client.ListIdeas(cmd.Context(), filter, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -155,9 +163,6 @@ func newIdeasListCommand() *cobra.Command {
 			stillOpen := slices.DeleteFunc(slices.Clone(ideas), func(idea api.Idea) bool { return idea.Became != nil })
 			if err := honoredGroupings(groupingFilter{tag, pursuit, ref}, stillOpen, ideaGrouped); err != nil {
 				return err
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), ideas)
 			}
 			printIdeasTable(cmd.OutOrStdout(), ideas)
 			return nil
@@ -168,7 +173,7 @@ func newIdeasListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&tag, "tag", "", tagFilterHelp)
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", pursuitFilterHelp)
 	cmd.Flags().StringVar(&ref, "ref", "", refFilterHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output ideas as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"items": [<resource>, ...], "ended": [<idea>, ...]} as JSON to stdout`)
 	return cmd
 }
 
@@ -188,37 +193,32 @@ func newIdeasShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			idea, err := client.GetIdea(cmd.Context(), args[0])
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetIdea(ctx, args[0], changesAsked(cmd, changeCount))
+					return err
+				})
+			}
+			idea, err := client.GetIdea(cmd.Context(), args[0], nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			changes, err := readChanges(cmd, client, idea.Number, changeCount, asJSON)
+			changes, err := readChanges(cmd, client, idea.Number, changeCount)
 			if err != nil {
 				return err
 			}
 			defer noteChanges(cmd, changes)
 			scoring := readScoring(cmd, client, idea.Number)
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), ideaShown{IdeaDetail: idea, recordScoring: scoring, Changes: changes})
-			}
 			out, now := cmd.OutOrStdout(), time.Now()
-			printIdeaDetail(out, idea, now)
+			printIdeaDetail(out, idea, nil, now)
 			printScoring(out, scoring)
 			printChanges(out, changes, now)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the idea as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceJSONHelp)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
-}
-
-// ideaShown is what every show of an idea prints as JSON: the idea, with the
-// changes the show read beside its own fields.
-type ideaShown struct {
-	api.IdeaDetail
-	recordScoring
-	Changes *recordChanges `json:"changes,omitempty"`
 }
 
 func newIdeasCreateCommand() *cobra.Command {
@@ -256,11 +256,17 @@ func newIdeasCreateCommand() *cobra.Command {
 			if in.Pursuits, err = pursuitNumbers(cmd, client, pursuits); err != nil {
 				return err
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.CreateIdea(ctx, in)
+					return err
+				})
+			}
 			written, err := client.CreateIdea(cmd.Context(), in)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Recorded", written.Idea)); err != nil {
+			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Recorded", written.Idea)); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, written.Idea.Number, written.Idea.Tags); err != nil {
@@ -277,7 +283,7 @@ func newIdeasCreateCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagSetHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp)
 	cmd.Flags().StringArrayVar(&refs, "ref", nil, refSetHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -330,9 +336,9 @@ func newIdeasEditCommand() *cobra.Command {
 				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--tag/--pursuit/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
-					idea, err := client.GetIdea(cmd.Context(), args[0])
-					return idea.Number, api.IdeaWritten{Idea: api.Project[api.Idea](idea), SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
+				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
+					idea, err := client.GetIdea(ctx, args[0], nil)
+					return idea.Number, err
 				})
 			default:
 				// No scope reaches an idea's other fields, so a service is refused before any grant.
@@ -345,12 +351,18 @@ func newIdeasEditCommand() *cobra.Command {
 			if in.Pursuits, err = pursuitsEdited(cmd, client, f, pursuits); err != nil {
 				return err
 			}
+			if asJSON {
+				return printEditedWrite(cmd, client, judgment, func(ctx context.Context) error {
+					_, err := client.UpdateIdea(ctx, args[0], in, clear)
+					return err
+				})
+			}
 			written, err := client.UpdateIdea(cmd.Context(), args[0], in, clear)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			judged, judgeErr := judgeAfter(cmd, client, written.Idea.Number, judgment)
-			if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Updated", written.Idea), judged); err != nil {
+			if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Updated", written.Idea), judged); err != nil {
 				return err
 			}
 			if judgeErr != nil {
@@ -520,6 +532,12 @@ func newIdeasPromoteCommand() *cobra.Command {
 			if in.Pursuits, err = pursuitsEdited(cmd, client, f, pursuits); err != nil {
 				return err
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.PromoteIdea(ctx, args[0], in, issueZone())
+					return err
+				})
+			}
 			written, err := client.PromoteIdea(cmd.Context(), args[0], in, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -528,7 +546,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 			if promoted.Number == 0 {
 				return fmt.Errorf("the API's answer held no initiative; `slate show %s` reads what the promotion made", args[0])
 			}
-			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(promoted.Number, "an initiative", "")); err != nil {
+			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(promoted.Number, "an initiative", "")); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(in.Tags, promoted.Number, promoted.Tags); err != nil {
@@ -559,7 +577,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&acceptance, "acceptance", "", "How to verify the issue is done")
 	f.StringVar(&initiative, "initiative", "", "Initiative the issue ships toward, by number, name or id")
 	f.StringVar(&parent, "parent", "", "Parent issue, which waits on this one")
-	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -569,12 +587,18 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, asJ
 	if err != nil {
 		return handleAPIError(err)
 	}
+	if asJSON {
+		return printWrittenResource(cmd, func(ctx context.Context) error {
+			_, err := client.PromoteIdeaToIssue(ctx, ref, in, issueZone())
+			return err
+		})
+	}
 	written, err := client.PromoteIdeaToIssue(cmd.Context(), ref, in, issueZone())
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
 	issue := written.Issue
-	if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
+	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
 		return err
 	}
 	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
@@ -623,11 +647,18 @@ func newIdeasFoldCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			idea, err := client.GetIdea(cmd.Context(), args[0])
+			fold := api.IdeaFoldInput{Into: into, Holder: holder}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.FoldIdea(ctx, args[0], fold, issueZone())
+					return err
+				})
+			}
+			idea, err := client.GetIdea(cmd.Context(), args[0], nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			written, err := client.FoldIdea(cmd.Context(), args[0], api.IdeaFoldInput{Into: into, Holder: holder}, issueZone())
+			written, err := client.FoldIdea(cmd.Context(), args[0], fold, issueZone())
 			if err != nil {
 				if noRouteFor(err) {
 					return errors.New("this API has no fold: it answered that no route serves POST /ideas/{id}/fold. " +
@@ -639,12 +670,12 @@ func newIdeasFoldCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("%w; `slate show %s` reads what the fold made", err, into)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&into, "into", "", "The idea, initiative or issue that covers the idea's work, by number")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Whose claim on the idea moves with it")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -724,9 +755,12 @@ func becameCell(became *api.Became) string {
 	}
 }
 
-func printIdeaDetail(out io.Writer, idea api.IdeaDetail, now time.Time) {
+func printIdeaDetail(out io.Writer, idea api.IdeaDetail, conditions []api.Condition, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(idea.Number)), p.Bold(idea.Title))
+	if len(conditions) > 0 {
+		_, _ = fmt.Fprintf(out, "  conditions:  %s\n", conditionsLine(p, conditions))
+	}
 	band := bandColor(p, string(idea.EffectiveBand))(scoreLine(api.Project[api.ScoreStanding](idea)))
 	_, _ = fmt.Fprintf(out, "  band:        %s\n", withPin(band, idea.PinnedTS, idea.PinnedBy, nil))
 	if len(idea.Tags) > 0 {

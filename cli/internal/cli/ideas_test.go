@@ -16,10 +16,10 @@ import (
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
-// A script runs `slate ideas promote --json` and reads the promoted number from
-// the answer's `initiative` or `issue`. Each recorded answer is the API's own,
-// from promoting a real idea on a copy of slate's data, with its text scrubbed.
-// An answer holding no initiative fails rather than naming #0.
+// `slate ideas promote` names the number it kept, read from the answer's
+// `initiative` or `issue`. Each recorded answer is the API's own, from
+// promoting a real idea on a copy of slate's data, with its text scrubbed. An
+// answer holding no initiative fails rather than naming #0.
 func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -27,31 +27,31 @@ func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *t
 		dropped  string
 		args     []string
 		sent     map[string]any
-		numbers  map[string]float64
+		printed  string
 	}{
 		{
 			"an initiative",
 			"promote-initiative.json",
 			"",
-			[]string{"ideas", "promote", "4224", "--summary", "It runs.", "--json"},
+			[]string{"ideas", "promote", "4224", "--summary", "It runs."},
 			map[string]any{"kind": "initiative", "summary": "It runs."},
-			map[string]float64{"initiative": 4224},
+			"Promoted #4224 to an initiative, under the same number.",
 		},
 		{
 			"an issue",
 			"promote-issue.json",
 			"",
-			[]string{"ideas", "promote", "4245", "--to", "issue", "--repo", "docs", "--path", "docs", "--type", "task", "--acceptance", "It reads right.", "--json"},
+			[]string{"ideas", "promote", "4245", "--to", "issue", "--repo", "docs", "--path", "docs", "--type", "task", "--acceptance", "It reads right."},
 			map[string]any{"kind": "issue", "repo": "docs", "paths": []any{"docs"}, "type": "task", "acceptance": "It reads right."},
-			map[string]float64{"issue": 4245},
+			"Promoted #4245 to an issue in docs, under the same number.",
 		},
 		{
 			"an answer holding no initiative",
 			"promote-initiative.json",
 			"initiative",
-			[]string{"ideas", "promote", "4224", "--summary", "It runs.", "--json"},
+			[]string{"ideas", "promote", "4224", "--summary", "It runs."},
 			map[string]any{"kind": "initiative", "summary": "It runs."},
-			nil,
+			"",
 		},
 	}
 	for _, c := range cases {
@@ -85,7 +85,7 @@ func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *t
 			if !reflect.DeepEqual(sent, c.sent) {
 				t.Errorf("sent %v, want %v", sent, c.sent)
 			}
-			if c.numbers == nil {
+			if c.printed == "" {
 				if err == nil {
 					t.Fatalf("an answer holding no initiative succeeded, printing %s", out)
 				}
@@ -94,16 +94,8 @@ func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *t
 			if err != nil {
 				t.Fatal(err)
 			}
-			var printed map[string]any
-			if err := json.Unmarshal([]byte(out), &printed); err != nil {
-				t.Fatalf("decode %s: %v", out, err)
-			}
-			for member, want := range c.numbers {
-				record, _ := printed[member].(map[string]any)
-				got := record["number"]
-				if got != want {
-					t.Errorf("%s names #%v, want #%v", member, got, want)
-				}
+			if !strings.Contains(out, c.printed) {
+				t.Errorf("printed %q, want %q", out, c.printed)
 			}
 		})
 	}

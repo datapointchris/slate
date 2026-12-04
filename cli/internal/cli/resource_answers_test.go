@@ -1,0 +1,293 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"strings"
+	"testing"
+
+	slateclient "github.com/datapointchris/slate/client"
+	"github.com/datapointchris/slate/client/slatefake"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
+)
+
+// answerAsAsked sets the media type that the request asked for, as the API answers on a route
+// that serves a resource.
+func answerAsAsked(w http.ResponseWriter, r *http.Request) {
+	contentType := "application/json"
+	if r.Header.Get("Accept") == transport.ResourceMediaType {
+		contentType = transport.ResourceMediaType
+	}
+	w.Header().Set("Content-Type", contentType)
+}
+
+// recordedAnswers serves each route from the answer the API's suite wrote to
+// resource-answers.json under the resource media type, as a real API answers it.
+type recordedAnswers struct {
+	slateclient.StrictServerInterface
+	t       *testing.T
+	answers map[string]json.RawMessage
+}
+
+// readRecordedAnswers keys each answer by its request, and each record read by its name.
+func readRecordedAnswers(t *testing.T) recordedAnswers {
+	t.Helper()
+	raw, err := os.ReadFile("../../../tests/api/testdata/resource-answers.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []struct {
+		Request string          `json:"request"`
+		Body    json.RawMessage `json:"body"`
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		t.Fatal(err)
+	}
+	answers := map[string]json.RawMessage{}
+	for _, row := range rows {
+		key := row.Request
+		if key == "GET /records/{number}" {
+			var named struct{ Kind string }
+			_ = json.Unmarshal(row.Body, &named)
+			key += " " + named.Kind
+		}
+		answers[key] = row.Body
+	}
+	return recordedAnswers{t: t, answers: answers}
+}
+
+func recorded[T any](a recordedAnswers, key string) T {
+	a.t.Helper()
+	var value T
+	if err := json.Unmarshal(a.answers[key], &value); err != nil {
+		a.t.Fatalf("decode the recorded %s: %v", key, err)
+	}
+	return value
+}
+
+func (a recordedAnswers) RecordsReadOne(_ context.Context, r slateclient.RecordsReadOneRequestObject) (slateclient.RecordsReadOneResponseObject, error) {
+	for _, kind := range []string{"idea", "initiative", "issue", "pursuit"} {
+		key := "GET /records/{number} " + kind
+		if recorded[struct{ Name string }](a, key).Name == "slate/records/"+r.Number {
+			return slateclient.RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResource](a, key)), nil
+		}
+	}
+	a.t.Errorf("no recorded record is named slate/records/%s", r.Number)
+	return nil, errors.New("no recorded record is named slate/records/" + r.Number)
+}
+
+func (a recordedAnswers) IssuesReadOne(context.Context, slateclient.IssuesReadOneRequestObject) (slateclient.IssuesReadOneResponseObject, error) {
+	return slateclient.IssuesReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IssueResource](a, "GET /issues/{id}")), nil
+}
+
+func (a recordedAnswers) IdeasReadOne(context.Context, slateclient.IdeasReadOneRequestObject) (slateclient.IdeasReadOneResponseObject, error) {
+	return slateclient.IdeasReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IdeaResource](a, "GET /records/{number} idea")), nil
+}
+
+func (a recordedAnswers) InitiativesReadOne(context.Context, slateclient.InitiativesReadOneRequestObject) (slateclient.InitiativesReadOneResponseObject, error) {
+	return slateclient.InitiativesReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.InitiativeResource](a, "GET /records/{number} initiative")), nil
+}
+
+func (a recordedAnswers) PursuitsReadOne(context.Context, slateclient.PursuitsReadOneRequestObject) (slateclient.PursuitsReadOneResponseObject, error) {
+	return slateclient.PursuitsReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.PursuitResource](a, "GET /records/{number} pursuit")), nil
+}
+
+func (a recordedAnswers) WorklogsReadOne(context.Context, slateclient.WorklogsReadOneRequestObject) (slateclient.WorklogsReadOneResponseObject, error) {
+	return slateclient.WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResource](a, "GET /worklogs/{name}")), nil
+}
+
+func (a recordedAnswers) WorklogsReadCurrent(context.Context, slateclient.WorklogsReadCurrentRequestObject) (slateclient.WorklogsReadCurrentResponseObject, error) {
+	return slateclient.WorklogsReadCurrent200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResource](a, "GET /worklogs/{name}")), nil
+}
+
+func (a recordedAnswers) IssuesReadMany(context.Context, slateclient.IssuesReadManyRequestObject) (slateclient.IssuesReadManyResponseObject, error) {
+	return slateclient.IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IssueResourceList](a, "GET /issues")), nil
+}
+
+func (a recordedAnswers) IdeasReadMany(context.Context, slateclient.IdeasReadManyRequestObject) (slateclient.IdeasReadManyResponseObject, error) {
+	return slateclient.IdeasReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IdeaResourceList](a, "GET /ideas")), nil
+}
+
+func (a recordedAnswers) InitiativesReadMany(context.Context, slateclient.InitiativesReadManyRequestObject) (slateclient.InitiativesReadManyResponseObject, error) {
+	return slateclient.InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.InitiativeResourceList](a, "GET /initiatives")), nil
+}
+
+func (a recordedAnswers) PursuitsReadMany(context.Context, slateclient.PursuitsReadManyRequestObject) (slateclient.PursuitsReadManyResponseObject, error) {
+	return slateclient.PursuitsReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.PursuitResourceList](a, "GET /pursuits")), nil
+}
+
+func (a recordedAnswers) WorklogsReadMany(context.Context, slateclient.WorklogsReadManyRequestObject) (slateclient.WorklogsReadManyResponseObject, error) {
+	return slateclient.WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResourceList](a, "GET /worklogs")), nil
+}
+
+func (a recordedAnswers) RecordsReadMany(context.Context, slateclient.RecordsReadManyRequestObject) (slateclient.RecordsReadManyResponseObject, error) {
+	return slateclient.RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResourceList](a, "GET /records")), nil
+}
+
+func (a recordedAnswers) InitiativesReadProgress(context.Context, slateclient.InitiativesReadProgressRequestObject) (slateclient.InitiativesReadProgressResponseObject, error) {
+	return slateclient.InitiativesReadProgress200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.InitiativeProgressResourceList](a, "GET /initiatives/progress")), nil
+}
+
+func (a recordedAnswers) QueueRead(context.Context, slateclient.QueueReadRequestObject) (slateclient.QueueReadResponseObject, error) {
+	return slateclient.QueueRead200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.QueueOfResources](a, "GET /queue")), nil
+}
+
+func (a recordedAnswers) IssuesUpdate(context.Context, slateclient.IssuesUpdateRequestObject) (slateclient.IssuesUpdateResponseObject, error) {
+	return slateclient.IssuesUpdate200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IssueResourceWritten](a, "PATCH /issues/{id}")), nil
+}
+
+func (a recordedAnswers) RecordsJudgeBenefit(context.Context, slateclient.RecordsJudgeBenefitRequestObject) (slateclient.RecordsJudgeBenefitResponseObject, error) {
+	return slateclient.RecordsJudgeBenefit200JSONResponse{
+		Number: 5, BenefitPerWeek: 2, BenefitUnit: "hour", BenefitReason: "it saves a review a week",
+		SideEffects: []slateclient.WriteEffect{}, Warnings: []slateclient.WriteEffect{{Code: "benefit_rejudged", Message: "#5's benefit was judged before."}},
+	}, nil
+}
+
+func (a recordedAnswers) InitiativesPin(context.Context, slateclient.InitiativesPinRequestObject) (slateclient.InitiativesPinResponseObject, error) {
+	return slateclient.InitiativesPin200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.InitiativeResourceWritten](a, "POST /initiatives/{id}/pin")), nil
+}
+
+func (a recordedAnswers) IdeasUpdate(context.Context, slateclient.IdeasUpdateRequestObject) (slateclient.IdeasUpdateResponseObject, error) {
+	return slateclient.IdeasUpdate200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IdeaResourceWritten](a, "PATCH /ideas/{id}")), nil
+}
+
+func (a recordedAnswers) PursuitsUpdate(context.Context, slateclient.PursuitsUpdateRequestObject) (slateclient.PursuitsUpdateResponseObject, error) {
+	return slateclient.PursuitsUpdate200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.PursuitResourceWritten](a, "PATCH /pursuits/{ref}")), nil
+}
+
+func (a recordedAnswers) RecordsAddDependency(context.Context, slateclient.RecordsAddDependencyRequestObject) (slateclient.RecordsAddDependencyResponseObject, error) {
+	return slateclient.RecordsAddDependency201ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResourceWritten](a, "POST /records/{ref}/dependencies")), nil
+}
+
+func (a recordedAnswers) IdeasPromote(context.Context, slateclient.IdeasPromoteRequestObject) (slateclient.IdeasPromoteResponseObject, error) {
+	return slateclient.IdeasPromote200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResourceWritten](a, "POST /ideas/{id}/promote")), nil
+}
+
+func (a recordedAnswers) WorklogsStart(context.Context, slateclient.WorklogsStartRequestObject) (slateclient.WorklogsStartResponseObject, error) {
+	return slateclient.WorklogsStart201ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResourceWritten](a, "POST /worklogs")), nil
+}
+
+func (a recordedAnswers) ClaimsHoldClaim(context.Context, slateclient.ClaimsHoldClaimRequestObject) (slateclient.ClaimsHoldClaimResponseObject, error) {
+	return slateclient.ClaimsHoldClaim200JSONResponse(recorded[slateclient.ClaimWritten](a, "POST /claims")), nil
+}
+
+// strictly decodes into T, refusing a key T lacks, as a Go reader of the CLI's --json does, and
+// answers T written again, so what the fake served and what the CLI printed compare as T.
+func strictly[T any](out []byte) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(out))
+	decoder.DisallowUnknownFields()
+	var value T
+	if err := decoder.Decode(&value); err != nil {
+		return nil, err
+	}
+	return json.Marshal(value)
+}
+
+// editedWithBenefit is an edit's answer with the judgment written after it.
+type editedWithBenefit struct {
+	slateclient.IssueResourceWritten
+	Benefit slateclient.BenefitWritten `json:"benefit"`
+}
+
+// Each row of the cutover's table prints the API's resource answer unchanged, so
+// client/'s generated type decodes it. A record summary keeps its shape, and a
+// write's warnings still reach stderr.
+func TestJSONPrintsEachAnswerAsTheAPIServesIt(t *testing.T) {
+	answers := readRecordedAnswers(t)
+	server := slatefake.Serve(t, answers)
+	handToken(t, server.URL, "handed-access-token")
+
+	cases := []struct {
+		row     string
+		args    []string
+		served  string
+		decode  func([]byte) ([]byte, error)
+		warning string
+	}{
+		{"one record", []string{"show", "20", "--json"}, "GET /records/{number} issue", strictly[slateclient.IssueResource], ""},
+		{"one record", []string{"show", "6", "--json"}, "GET /records/{number} initiative", strictly[slateclient.InitiativeResource], ""},
+		{"one record", []string{"show", "11", "--json"}, "GET /records/{number} idea", strictly[slateclient.IdeaResource], ""},
+		{"one record", []string{"show", "13", "--json"}, "GET /records/{number} pursuit", strictly[slateclient.PursuitResource], ""},
+		{"one record", []string{"show", "3.1", "--json"}, "GET /worklogs/{name}", strictly[slateclient.WorklogResource], ""},
+		{"one record", []string{"issues", "show", "17", "--json", "--changes", "5"}, "GET /issues/{id}", strictly[slateclient.IssueResource], ""},
+		{"one record", []string{"ideas", "show", "11", "--json"}, "GET /records/{number} idea", strictly[slateclient.IdeaResource], ""},
+		{"one record", []string{"initiatives", "show", "6", "--json"}, "GET /records/{number} initiative", strictly[slateclient.InitiativeResource], ""},
+		{"one record", []string{"pursuits", "show", "13", "--json"}, "GET /records/{number} pursuit", strictly[slateclient.PursuitResource], ""},
+		{"one record", []string{"worklogs", "show", "3.1", "--json"}, "GET /worklogs/{name}", strictly[slateclient.WorklogResource], ""},
+		{"one record", []string{"worklogs", "current", "--session", "s", "--json"}, "GET /worklogs/{name}", strictly[slateclient.WorklogResource], ""},
+		{"a list", []string{"issues", "list", "--json"}, "GET /issues", strictly[slateclient.IssueResourceList], ""},
+		{"a list", []string{"ideas", "list", "--json"}, "GET /ideas", strictly[slateclient.IdeaResourceList], ""},
+		{"a list", []string{"initiatives", "list", "--json"}, "GET /initiatives", strictly[slateclient.InitiativeResourceList], ""},
+		{"a list", []string{"pursuits", "list", "--json"}, "GET /pursuits", strictly[slateclient.PursuitResourceList], ""},
+		{"a list", []string{"worklogs", "list", "--json"}, "GET /worklogs", strictly[slateclient.WorklogResourceList], ""},
+		{"a write", []string{"issues", "edit", "5", "--title", "A title", "--json"}, "PATCH /issues/{id}", strictly[slateclient.IssueResourceWritten], ""},
+		{"a write", []string{"initiatives", "pin", "6", "--json"}, "POST /initiatives/{id}/pin", strictly[slateclient.InitiativeResourceWritten], ""},
+		{"a write", []string{"ideas", "edit", "11", "--title", "A title", "--json"}, "PATCH /ideas/{id}", strictly[slateclient.IdeaResourceWritten], ""},
+		{"a write", []string{"pursuits", "edit", "13", "--name", "A name", "--json"}, "PATCH /pursuits/{ref}", strictly[slateclient.PursuitResourceWritten], ""},
+		{"a write", []string{"dependencies", "add", "5", "--depends-on", "4", "--json"}, "POST /records/{ref}/dependencies", strictly[slateclient.RecordResourceWritten], ""},
+		{"a write", []string{"ideas", "promote", "12", "--summary", "It ships", "--json"}, "POST /ideas/{id}/promote", strictly[slateclient.RecordResourceWritten], "reads like #12"},
+		{"a write", []string{"worklogs", "start", "22", "--json"}, "POST /worklogs", strictly[slateclient.WorklogResourceWritten], ""},
+		{"a view", []string{"search", "chain", "--json"}, "GET /records", strictly[slateclient.RecordResourceList], ""},
+		{"a view", []string{"next", "--json"}, "GET /queue", strictly[slateclient.QueueOfResources], ""},
+		{"a view", []string{"initiatives", "progress", "--json"}, "GET /initiatives/progress", strictly[slateclient.InitiativeProgressResourceList], ""},
+		{"a record summary", []string{"claims", "hold", "6", "--json"}, "POST /claims", strictly[slateclient.ClaimWritten], "already holds #6"},
+	}
+	for _, c := range cases {
+		t.Run(c.row+"/"+strings.Join(c.args, " "), func(t *testing.T) {
+			out, errs, err := runCapturing(t, c.args...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			printed, err := c.decode([]byte(out))
+			if err != nil {
+				t.Fatalf("printed what its generated type refuses: %v", err)
+			}
+			if served, _ := c.decode(answers.answers[c.served]); !bytes.Equal(printed, served) {
+				t.Errorf("printed %s, not the API's answer %s", printed, served)
+			}
+			if c.warning != "" && (!strings.HasPrefix(errs, "Warning: ") || !strings.Contains(errs, c.warning)) {
+				t.Errorf("wrote %q to stderr; want a warning naming %q", errs, c.warning)
+			}
+		})
+	}
+
+	// An edit carrying a judgment prints the edit's resource answer with the judgment under benefit.
+	out, errs, err := runCapturing(t, "issues", "edit", "5", "--title", "A title", "--benefit-per-week", "2", "--benefit-reason", "it saves a review a week", "--json")
+	if _, decodeErr := strictly[editedWithBenefit]([]byte(out)); err != nil || decodeErr != nil || !strings.Contains(errs, "Warning: #5's benefit was judged before.") {
+		t.Errorf("issues edit with a judgment --json = %q, stderr %q, %v; want the resource answer with benefit and its warning", out, errs, err)
+	}
+}
+
+func runCapturing(t *testing.T, args ...string) (string, string, error) {
+	t.Helper()
+	root := NewRootCommand()
+	var out, errs bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&errs)
+	root.SetArgs(args)
+	err := root.Execute()
+	return out.String(), errs.String(), err
+}
+
+// An API older than the resource answers answers JSON under either Accept, so --json fails with
+// exit 1 naming the release it needs, rather than printing the old shape.
+func TestJSONRefusesAnAPIOlderThanTheResourceAnswers(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"kind":"issue","number":412,"record":{"number":412,"title":"t","status":"open"}}`))
+	}))
+	t.Cleanup(server.Close)
+	handToken(t, server.URL, "handed-access-token")
+
+	out, _, err := runCapturing(t, "show", "412", "--json")
+	if err == nil || !strings.Contains(err.Error(), transport.FirstReleaseServingResources) || exitCodeFor(err) != 1 || out != "" {
+		t.Errorf("show 412 --json against an older API = %q, %v (exit %d); want exit 1 naming %s and nothing printed",
+			out, err, exitCodeFor(err), transport.FirstReleaseServingResources)
+	}
+}
