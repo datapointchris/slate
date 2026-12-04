@@ -485,6 +485,7 @@ func (e ConditionStatus) Valid() bool {
 
 // Defines values for ConditionType.
 const (
+	ConditionTypeAdmitted    ConditionType = "Admitted"
 	ConditionTypeHeld        ConditionType = "Held"
 	ConditionTypeNeedsPerson ConditionType = "NeedsPerson"
 	ConditionTypeReady       ConditionType = "Ready"
@@ -494,6 +495,8 @@ const (
 // Valid indicates whether the value is a known member of the ConditionType enum.
 func (e ConditionType) Valid() bool {
 	switch e {
+	case ConditionTypeAdmitted:
+		return true
 	case ConditionTypeHeld:
 		return true
 	case ConditionTypeNeedsPerson:

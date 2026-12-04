@@ -52,6 +52,7 @@
       "x-service": "fleet",
       "x-kinds": ["inbox-row"],
       "x-name-template": "fleet/inbox-rows/{id}",
+      "x-api-path": "/api/v1/inbox/rows/{id}",
       "x-contract": "terminal-library-fleet-resource-shape",
       "x-identifier": "inbox-row"
     },

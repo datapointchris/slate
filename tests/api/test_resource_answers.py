@@ -11,7 +11,6 @@ from collections.abc import Iterator
 from itertools import chain
 from pathlib import Path
 from typing import Any
-from typing import get_args
 
 import pytest
 from fastapi import status
@@ -21,10 +20,6 @@ from sqlalchemy.orm import Session
 from slate.api import API_PREFIX
 from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from slate.api.resource_answers import RESOURCE_ROUTES
-from slate.schemas.resource_condition_types import HeldReason
-from slate.schemas.resource_condition_types import NeedsPersonReason
-from slate.schemas.resource_condition_types import ReadyReason
-from slate.schemas.resource_condition_types import StillHoldsReason
 from tests.test_data.synthetic_records import HOLDER
 from tests.test_data.synthetic_records import SyntheticRecords
 from tests.test_data.synthetic_records import write_synthetic_records
@@ -34,6 +29,7 @@ COPIES = Path(__file__).parents[2] / 'src' / 'slate' / 'schemas' / 'fleet_librar
 SHAPE = Draft202012Validator(json.loads((COPIES / 'resource-shape-schema.json').read_text()))
 CONDITION_TYPES = Draft202012Validator(json.loads((COPIES / 'resource-condition-types-schema.json').read_text()))
 COLLECTIONS = Draft202012Validator(json.loads((COPIES / 'service-resource-collections-schema.json').read_text()))
+SLATE_KINDS = {'idea', 'initiative', 'issue', 'pursuit', 'worklog'}
 IDENTIFIERS = Draft202012Validator(json.loads((COPIES / 'identifiers-shared-across-stores-schema.json').read_text()))
 ANSWERS_DOCUMENT = Path(__file__).parent / 'testdata' / 'resource-answers.json'
 
@@ -181,7 +177,7 @@ def test_every_resource_validates_against_the_library_shape_and_carries_each_con
         resource_read(client, '/initiatives/progress'),
     ]
     resources = list(chain.from_iterable(resources_in(answer) for answer in answers))
-    assert {resource['kind'] for resource in resources} == {'idea', 'initiative', 'issue', 'pursuit', 'worklog'}
+    assert {resource['kind'] for resource in resources} == SLATE_KINDS
     reasons: dict[str, set[str]] = {}
     for resource in resources:
         assert not invalid(SHAPE, resource), (resource['name'], invalid(SHAPE, resource))
@@ -193,10 +189,23 @@ def test_every_resource_validates_against_the_library_shape_and_carries_each_con
         for condition in resource['status']['conditions']:
             assert not invalid(CONDITION_TYPES, condition), (resource['name'], invalid(CONDITION_TYPES, condition))
             reasons.setdefault(condition['type'], set()).add(condition['reason'])
-    every = {'Ready': ReadyReason, 'Held': HeldReason, 'StillHolds': StillHoldsReason, 'NeedsPerson': NeedsPersonReason}
-    assert reasons == {kind: set(get_args(literal)) for kind, literal in every.items()}
+    assert reasons == reasons_slate_kinds_carry()
     worklog_resource = resource_read(client, f'/worklogs/{worklog}')
     assert worklog_resource['status']['children'] == [f'github/example/synthetic/pulls/{records.worklogs[0][0]}']
+
+
+def reasons_slate_kinds_carry() -> dict[str, set[str]]:
+    """Each condition type's reasons that one of slate's kinds carries, as the library's copy lists them.
+
+    A reason names its own `x-kinds` where only some of its type's kinds carry it, as NeedsPerson's
+    reasons for the fleet daemon's runs and inbox rows do.
+    """
+    reasons: dict[str, set[str]] = {}
+    for name, definition in CONDITION_TYPES.schema['$defs'].items():
+        for reason in definition['properties']['reason']['oneOf']:
+            if SLATE_KINDS & set(reason.get('x-kinds', definition['x-kinds'])):
+                reasons.setdefault(name, set()).add(reason['const'])
+    return reasons
 
 
 def path_of(kind: str, key: str, resource: dict[str, Any]) -> str | None:

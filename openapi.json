@@ -23400,7 +23400,8 @@
               "Ready",
               "Held",
               "StillHolds",
-              "NeedsPerson"
+              "NeedsPerson",
+              "Admitted"
             ],
             "title": "Type"
           },
