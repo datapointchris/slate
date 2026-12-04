@@ -57,8 +57,8 @@ func servePlanViews(t *testing.T) http.HandlerFunc {
 					{Number: 103, Name: "Every value list one repo copies from another", IssuesNamingPaths: 2, Paths: 2},
 				},
 				Pairs: []api.SharedPathsPair{
-					{Initiatives: [2]int{101, 102}, Paths: []string{"agents:instructions", "agents:output-styles/plain.md", "agents:profiles/baseline.toml"}},
-					{Initiatives: [2]int{101, 103}, Paths: []string{"catalog:contracts", "tracker:cmd/vocab.go"}},
+					{Initiatives: []any{101, 102}, Paths: []string{"agents:instructions", "agents:output-styles/plain.md", "agents:profiles/baseline.toml"}},
+					{Initiatives: []any{101, 103}, Paths: []string{"catalog:contracts", "tracker:cmd/vocab.go"}},
 				},
 			}
 		case "/api/v1/queue":
@@ -146,7 +146,7 @@ func TestThePlansMatrixKeepsEveryNumberWholeOnANarrowTerminal(t *testing.T) {
 			_, _ = w.Write([]byte(`[]`))
 			return
 		}
-		_ = json.NewEncoder(w).Encode(api.SharedPaths{Plans: plans, Pairs: []api.SharedPathsPair{{Initiatives: [2]int{1201, 1202}, Paths: []string{"tracker:cmd"}}}})
+		_ = json.NewEncoder(w).Encode(api.SharedPaths{Plans: plans, Pairs: []api.SharedPathsPair{{Initiatives: []any{1201, 1202}, Paths: []string{"tracker:cmd"}}}})
 	}))
 	t.Cleanup(server.Close)
 	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)

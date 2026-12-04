@@ -20,6 +20,8 @@ tasks:
     cmds:
       - uv sync
       - go -C cli mod download
+      - go -C client mod download
+      - go -C tools mod download
 
   build:
     desc: Build the API image and the CLI
@@ -37,6 +39,18 @@ tasks:
     cmds:
       - task: api:test
       - task: cli:test
+      - go -C client test ./...
+
+  # The CI step and the pre-commit hook run the same scripts, because no runner installs task.
+  api-spec-write:
+    desc: Write openapi.json from the API's code, and the Go client and server interface from it
+    cmds:
+      - tools/write-api-spec
+
+  api-spec-check:
+    desc: Fail where openapi.json or the Go code generated from it is stale against the API's code
+    cmds:
+      - tools/check-api-spec-is-current
 
   lint:
     desc: Lint every subsystem without writing a file

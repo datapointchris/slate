@@ -15,6 +15,7 @@ import (
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 const tabPlans = "plans"
@@ -62,7 +63,7 @@ func newPlansBoard(client *api.Client, pursuit string) *plansBoard {
 	b.pursuit.Store(&pursuit)
 	b.shared = gotermboard.NewSource("shared paths", boardTextReadEvery, func(ctx context.Context) (api.SharedPaths, string, error) {
 		read, err := client.GetSharedPaths(ctx, *b.pursuit.Load())
-		var apiErr *api.APIError
+		var apiErr *transport.APIError
 		if errors.As(err, &apiErr) && apiErr.NotFound() {
 			err = errSharedPathsUnanswered
 		}
@@ -114,7 +115,8 @@ func (b *plansBoard) readOnce(ctx context.Context) error {
 func sharedBetween(read api.SharedPaths) map[[2]int][]string {
 	shared := make(map[[2]int][]string, 2*len(read.Pairs))
 	for _, pair := range read.Pairs {
-		a, b := pair.Initiatives[0], pair.Initiatives[1]
+		pairing := api.Project[[2]int](pair.Initiatives)
+		a, b := pairing[0], pairing[1]
 		shared[[2]int{a, b}], shared[[2]int{b, a}] = pair.Paths, pair.Paths
 	}
 	return shared

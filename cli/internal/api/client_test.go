@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // staticTokenClient mimics the oauth2 client the CLI injects: an http.Client
@@ -91,9 +93,9 @@ func TestGetIssue_NotFoundCarriesTheAPIsMessage(t *testing.T) {
 
 	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "598", "")
 
-	var apiErr *APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *APIError, got %v", err)
+		t.Fatalf("expected *transport.APIError, got %v", err)
 	}
 	if !apiErr.NotFound() {
 		t.Errorf("StatusCode = %d, want 404", apiErr.StatusCode)
@@ -111,7 +113,7 @@ func TestGetIssue_UnauthorizedFlagged(t *testing.T) {
 
 	_, err := New(srv.URL, staticTokenClient("t")).GetIssue(context.Background(), "1", "")
 
-	var apiErr *APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) || !apiErr.Unauthorized() {
 		t.Errorf("err = %v, want an APIError reporting Unauthorized", err)
 	}
@@ -128,9 +130,9 @@ func TestSend_NonJSONErrorBody(t *testing.T) {
 
 	_, err := New(srv.URL, staticTokenClient("t")).ListInitiatives(context.Background(), InitiativeFilter{}, nil)
 
-	var apiErr *APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
-		t.Fatalf("expected *APIError, got %v", err)
+		t.Fatalf("expected *transport.APIError, got %v", err)
 	}
 	if apiErr.StatusCode != http.StatusBadGateway {
 		t.Errorf("StatusCode = %d, want 502", apiErr.StatusCode)

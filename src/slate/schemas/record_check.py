@@ -5,11 +5,11 @@ from typing import Annotated
 from typing import Literal
 from typing import get_args
 
-from pydantic import BaseModel
 from pydantic import StringConstraints
 
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 NonBlank = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -86,7 +86,7 @@ DueBecause = Literal['incoming', 'requested', 'never_checked', 'queue_head', 'st
 DUE_BECAUSE: list[DueBecause] = list(get_args(DueBecause))
 
 
-class DueCheck(BaseModel):
+class DueCheck(WireModel):
     """One record due a check, and why. `repo` is an issue's, and null on an initiative.
 
     `likely_duplicates` is each open record whose title reads like this one's, most alike first, so

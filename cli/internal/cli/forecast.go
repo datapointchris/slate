@@ -108,13 +108,13 @@ func printLaneForecast(out io.Writer, lane api.LaneForecast) {
 	_, _ = fmt.Fprintln(tw, "  #\tSLOT\tP50\tP85\tLEFT\tAHEAD\tTITLE")
 	for _, slot := range lane.Slots[:min(len(lane.Slots), forecastSlotsShown)] {
 		_, _ = fmt.Fprintf(tw, "  %d\t#%d\t%s\t%s\t%s\t%s\t%s\n", slot.Position, slot.Number,
-			dayOrWhy(slot.P50Date, slot.Undated), dayOrWhy(slot.P85Date, slot.Undated), amount(slot.CostLeft), amount(slot.CostAhead), slot.Title)
+			dayOrWhy(slot.P50Date, (*string)(slot.Undated)), dayOrWhy(slot.P85Date, (*string)(slot.Undated)), amount(slot.CostLeft), amount(slot.CostAhead), slot.Title)
 	}
 	_ = tw.Flush()
 	if hidden := len(lane.Slots) - forecastSlotsShown; hidden > 0 {
 		last := lane.Slots[len(lane.Slots)-1]
 		_, _ = fmt.Fprintf(out, "  %d more; the last finishes by %s at p50 and %s at p85\n",
-			hidden, dayOrWhy(last.P50Date, last.Undated), dayOrWhy(last.P85Date, last.Undated))
+			hidden, dayOrWhy(last.P50Date, (*string)(last.Undated)), dayOrWhy(last.P85Date, (*string)(last.Undated)))
 	}
 }
 
@@ -141,7 +141,7 @@ func printForecastGroups(out io.Writer, groups []api.ForecastGroup) {
 		}
 		p50, p85 := "", ""
 		if len(group.Slots) > 0 {
-			p50, p85 = dayOrWhy(group.P50Date, group.Undated), dayOrWhy(group.P85Date, group.Undated)
+			p50, p85 = dayOrWhy(group.P50Date, (*string)(group.Undated)), dayOrWhy(group.P85Date, (*string)(group.Undated))
 		}
 		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\n", name, status, len(group.Slots), p50, p85, closed, days, title)
 	}

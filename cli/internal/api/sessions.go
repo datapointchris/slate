@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	slateclient "github.com/datapointchris/slate/client"
 )
 
 // TokenKinds are the API keys of the four token kinds a Claude Code transcript
@@ -13,20 +15,10 @@ var TokenKinds = []string{"uncached_input", "cache_write", "cache_read", "output
 
 // Amounts is each kind's amount spent, by the kind's name, such as
 // "cache_read" or "hours". The weights in force weigh each into one cost.
-type Amounts map[string]float64
+type Amounts = slateclient.AmountsByKind
 
-// TokenEstimate is a preflight's estimate of a piece of work's tokens by kind.
-// No write sets one. A nil kind was not estimated, which differs from an
-// estimate of zero.
-type TokenEstimate struct {
-	UncachedInput *int `json:"uncached_input"`
-	CacheWrite    *int `json:"cache_write"`
-	CacheRead     *int `json:"cache_read"`
-	Output        *int `json:"output"`
-}
-
-// ByKind is each kind's estimate, in TokenKinds' order, nil where the kind is not estimated.
-func (e TokenEstimate) ByKind() []*int {
+// EstimateByKind is each kind's estimate, in TokenKinds' order, nil where the kind is not estimated.
+func EstimateByKind(e TokenEstimate) []*int {
 	return []*int{e.UncachedInput, e.CacheWrite, e.CacheRead, e.Output}
 }
 
@@ -47,36 +39,6 @@ type SessionAmountsReport struct {
 	Moments []MomentAmounts `json:"moments"`
 }
 
-// SessionSpan is a session's time in one worklog, and what it spent there:
-// nil while no moment it reported landed there.
-type SessionSpan struct {
-	Worklog      string     `json:"worklog"`
-	RecordNumber int        `json:"record_number"`
-	StartedTS    time.Time  `json:"started_ts"`
-	EndedTS      *time.Time `json:"ended_ts"`
-	Amounts      Amounts    `json:"amounts"`
-}
-
-// AgentSession is a session slate has seen, with what it spent by kind in
-// all, in each worklog span, and outside every worklog, as it last reported
-// it. Each sum is nil while no moment it covers was reported.
-type AgentSession struct {
-	ID                     string        `json:"id"`
-	Host                   *string       `json:"host"`
-	FirstSeenTS            time.Time     `json:"first_seen_ts"`
-	UsageReportedTS        *time.Time    `json:"usage_reported_ts"`
-	MessageCount           int           `json:"message_count"`
-	Amounts                Amounts       `json:"amounts"`
-	AmountsOutsideWorklogs Amounts       `json:"amounts_outside_worklogs"`
-	Spans                  []SessionSpan `json:"spans"`
-}
-
-// SessionWritten is the answer to an amounts report.
-type SessionWritten struct {
-	Session AgentSession `json:"session"`
-	WriteEffects
-}
-
 func sessionPath(id, action string) string {
 	path := "/sessions/" + url.PathEscape(id)
 	if action != "" {
@@ -88,7 +50,7 @@ func sessionPath(id, action string) string {
 // GetSession reads one agent session with what it spent.
 func (c *Client) GetSession(ctx context.Context, id string) (AgentSession, error) {
 	var session AgentSession
-	if err := c.get(ctx, sessionPath(id, ""), &session); err != nil {
+	if err := c.Get(ctx, sessionPath(id, ""), &session); err != nil {
 		return AgentSession{}, err
 	}
 	return session, nil
@@ -101,7 +63,7 @@ func (c *Client) ReportSessionAmounts(ctx context.Context, id string, report Ses
 		report.Moments = []MomentAmounts{}
 	}
 	var written SessionWritten
-	if err := c.send(ctx, http.MethodPut, withQuery(sessionPath(id, "amounts"), zoneQuery(zone)), report, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPut, withQuery(sessionPath(id, "amounts"), zoneQuery(zone)), report, &written); err != nil {
 		return SessionWritten{}, err
 	}
 	return written, nil

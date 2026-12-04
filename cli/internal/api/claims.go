@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"time"
 )
 
 // The states a claim reads as, derived by the API on every read. A live claim
@@ -19,67 +18,6 @@ const (
 
 // ClaimStates is what `claims list --state` accepts.
 var ClaimStates = []string{ClaimStateLive, ClaimStateExpired, ClaimStateEnded, ClaimStateAll}
-
-// ClaimWait is a stretch the holder spent waiting while its claim still held
-// the record. EndedTS is nil while it still waits.
-type ClaimWait struct {
-	WaitingOn string     `json:"waiting_on"`
-	StartedTS time.Time  `json:"started_ts"`
-	EndedTS   *time.Time `json:"ended_ts"`
-	EndedBy   *string    `json:"ended_by"`
-}
-
-// Claim is one lease on a record of any kind. Ending and EndedTS are set
-// together, once it ends. Worklog names the worklog the hold opened, and
-// Waiting is what the holder waits on now, nil while it works.
-type Claim struct {
-	ID           int64      `json:"id"`
-	RecordNumber int        `json:"record_number"`
-	Holder       string     `json:"holder"`
-	Session      *string    `json:"session"`
-	Host         *string    `json:"host"`
-	Directory    *string    `json:"directory"`
-	StartedTS    time.Time  `json:"started_ts"`
-	ExpiresTS    time.Time  `json:"expires_ts"`
-	EndedTS      *time.Time `json:"ended_ts"`
-	Ending       *string    `json:"ending"`
-	EndedBy      *string    `json:"ended_by"`
-	// FlowID is the flow of the hold that took it, which can differ from its
-	// record's.
-	FlowID  *string    `json:"flow_id"`
-	State   string     `json:"state"`
-	Worklog *string    `json:"worklog"`
-	Waiting *ClaimWait `json:"waiting"`
-}
-
-// RecordSummary names a record of any kind on one line. Title is an
-// initiative's name.
-type RecordSummary struct {
-	Number int     `json:"number"`
-	Kind   string  `json:"kind"`
-	Title  string  `json:"title"`
-	Status *string `json:"status"`
-}
-
-// Blocker is an open record holding an issue back. ThroughInitiative is the
-// initiative whose wait holds it, and nil where the issue depends on it.
-type Blocker struct {
-	RecordSummary
-	ThroughInitiative *int `json:"through_initiative"`
-}
-
-// ClaimOnRecord is a claim beside the record it is on.
-type ClaimOnRecord struct {
-	Claim
-	Record RecordSummary `json:"record"`
-}
-
-// ClaimWritten is the answer to a claim write. Claim is nil when a release
-// found nothing held, or a hold of the next issue found nothing ready.
-type ClaimWritten struct {
-	Claim *ClaimOnRecord `json:"claim"`
-	WriteEffects
-}
 
 // ClaimLease says who holds a claim, for how long, where they work, and the
 // step the worklog it opens performs. A zero Minutes takes the API's default.
@@ -124,7 +62,7 @@ func (c *Client) ListClaims(ctx context.Context, filter ClaimFilter, limit *int)
 	}
 	applyLimit(query, limit)
 	var claims []ClaimOnRecord
-	if err := c.get(ctx, withQuery("/claims", query), &claims); err != nil {
+	if err := c.Get(ctx, withQuery("/claims", query), &claims); err != nil {
 		return nil, err
 	}
 	return claims, nil
@@ -134,7 +72,7 @@ func (c *Client) ListClaims(ctx context.Context, filter ClaimFilter, limit *int)
 // holder's live claim. The zone dates the deferral the answer warns about.
 func (c *Client) HoldClaim(ctx context.Context, record string, lease ClaimLease, zone DayZone) (ClaimWritten, error) {
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery("/claims", zoneQuery(zone)), claimHoldInput{record, lease}, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery("/claims", zoneQuery(zone)), claimHoldInput{record, lease}, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -145,7 +83,7 @@ func (c *Client) HoldClaim(ctx context.Context, record string, lease ClaimLease,
 func (c *Client) HoldNextClaim(ctx context.Context, lease ClaimLease, filter ReadyFilter, zone DayZone) (ClaimWritten, error) {
 	var written ClaimWritten
 	path := withQuery("/claims/next", zoneQuery(zone))
-	if err := c.send(ctx, http.MethodPost, path, claimHoldNextInput{lease, filter}, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, path, claimHoldNextInput{lease, filter}, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -159,7 +97,7 @@ func (c *Client) ExtendClaim(ctx context.Context, record, holder string, minutes
 		Minutes int    `json:"minutes,omitempty"`
 	}{holder, minutes}
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "extend"), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "extend"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -173,7 +111,7 @@ func (c *Client) WaitOnClaim(ctx context.Context, record, holder, waitingOn stri
 		WaitingOn string `json:"waiting_on"`
 	}{holder, waitingOn}
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "wait"), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "wait"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -187,7 +125,7 @@ func (c *Client) ResumeClaim(ctx context.Context, record, holder string, place A
 		AgentPlace
 	}{holder, place}
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "resume"), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "resume"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -208,7 +146,7 @@ type ClaimAdvanceInput struct {
 // one transaction.
 func (c *Client) AdvanceClaim(ctx context.Context, record string, in ClaimAdvanceInput, zone DayZone) (ClaimWritten, error) {
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "advance"), zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "advance"), zoneQuery(zone)), in, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -228,7 +166,7 @@ type ClaimAdoptInput struct {
 // record for Holder at the same step, in one transaction.
 func (c *Client) AdoptClaim(ctx context.Context, record string, in ClaimAdoptInput, zone DayZone) (ClaimWritten, error) {
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "adopt"), zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "adopt"), zoneQuery(zone)), in, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil
@@ -241,7 +179,7 @@ func (c *Client) ReleaseClaim(ctx context.Context, record, releasedBy string, zo
 		ReleasedBy string `json:"released_by"`
 	}{releasedBy}
 	var written ClaimWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(claimPath(record, "release"), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "release"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err
 	}
 	return written, nil

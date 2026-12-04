@@ -55,6 +55,7 @@ from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
+from slate.api.openapi_field_groups import APIPublishingFieldGroups
 from slate.api.protected_resource import add_protected_resource_route
 from slate.api.request_logging import RequestLoggingMiddleware
 from slate.api.retired_record_refusal import refusal_behind_a_fold
@@ -118,6 +119,16 @@ def route_templates(routers: Sequence[tuple[str, APIRouter]]) -> dict[tuple[str,
         if isinstance(route, APIRoute)
         for method in route.methods or ()
     }
+
+
+def operation_id(route: APIRoute) -> str:
+    """`issues_read_many`: the route's collection, then its handler's name.
+
+    The generated client names each request function after it, as `IssuesReadMany`. A handler's
+    name alone repeats across routers, and FastAPI's default spells out the path and method.
+    """
+    collection = route.path_format.removeprefix(API_PREFIX).split('/')[1].replace('-', '_')
+    return f'{collection}_{route.name.rstrip("_")}'
 
 
 def error_response(status_code: int, message: str, headers: Mapping[str, str] | None = None, **fields: Any) -> Response:
@@ -270,13 +281,14 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
             shut_down_log_export(logger_provider)
         logger.info('api_stopped')
 
-    api = FastAPI(
+    api = APIPublishingFieldGroups(
         title=settings.fastapi.title,
         description=settings.fastapi.description,
         lifespan=lifespan,
         docs_url=f'{API_PREFIX}/docs',
         redoc_url=f'{API_PREFIX}/redoc',
         openapi_url=f'{API_PREFIX}/openapi.json',
+        generate_unique_id_function=operation_id,
     )
     api.add_middleware(RequestLoggingMiddleware)
 

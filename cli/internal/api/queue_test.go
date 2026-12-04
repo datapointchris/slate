@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -27,7 +26,15 @@ func TestQueueRow_DecodesTheRecordItsKindNamesAndEncodesItBack(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encode: %v", err)
 	}
-	if !strings.Contains(string(printed), `"record":{"id":"","number":412,"title":"t"`) {
+	var reread struct {
+		Queue []struct {
+			Record struct {
+				Number int      `json:"number"`
+				Paths  []string `json:"paths"`
+			} `json:"record"`
+		} `json:"queue"`
+	}
+	if err := json.Unmarshal(printed, &reread); err != nil || reread.Queue[0].Record.Number != 412 || reread.Queue[0].Record.Paths[0] != "src/api" {
 		t.Errorf("encoded %s, want the issue under record", printed)
 	}
 }

@@ -203,8 +203,8 @@ func readInitiativeIssues(cmd *cobra.Command, client *api.Client, initiative api
 
 func printInitiativeShown(cmd *cobra.Command, shown initiativeShown) {
 	out, now := cmd.OutOrStdout(), time.Now()
-	printInitiativeDetail(out, shown.Initiative)
-	printRecordParts(out, shown.RecordParts, now)
+	printInitiativeDetail(out, api.Project[api.Initiative](shown.InitiativeDetail))
+	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	_, _ = fmt.Fprintf(out, "\nUnclosed issues (%d):\n", len(shown.Issues))
 	if len(shown.Issues) == 0 {
 		_, _ = fmt.Fprintln(out, "  (none)")
@@ -276,13 +276,13 @@ func newInitiativesCreateCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			initiative := written.Initiative
-			if err := reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("Started initiative #%d %q", initiative.Number, initiative.Name)); err != nil {
+			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Started initiative #%d %q", initiative.Number, initiative.Name)); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, initiative.Number, initiative.Tags); err != nil {
 				return err
 			}
-			if err := honoredNotPlannedWrite(steps, initiative.Number, initiative.NotPlannedSteps); err != nil {
+			if err := honoredNotPlannedWrite(steps, initiative.Number, api.Strings(initiative.NotPlannedSteps)); err != nil {
 				return err
 			}
 			if err := honoredPursuitWrite(&in.Pursuits, initiative.Number, initiative.Pursuits); err != nil {
@@ -379,7 +379,7 @@ func newInitiativesEditCommand() *cobra.Command {
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					initiative, err := client.GetInitiative(cmd.Context(), args[0])
-					return initiative.Number, api.InitiativeWritten{Initiative: initiative.Initiative, WriteEffects: noEffects}, err
+					return initiative.Number, api.InitiativeWritten{Initiative: api.Project[api.Initiative](initiative), SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
@@ -434,7 +434,7 @@ func writeInitiativeUpdate(
 	initiative := written.Initiative
 	judged, judgeErr := judgeAfter(cmd, client, initiative.Number, judgment)
 	summary := fmt.Sprintf("%s initiative #%d %q (%s)", verb, initiative.Number, initiative.Name, initiative.Status)
-	if err := reportEdit(cmd, asJSON, written, written.WriteEffects, summary, judged); err != nil {
+	if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
@@ -443,7 +443,7 @@ func writeInitiativeUpdate(
 	if err := honoredTagWrite(in.Tags, initiative.Number, initiative.Tags); err != nil {
 		return err
 	}
-	if err := honoredNotPlannedWrite(in.NotPlannedSteps, initiative.Number, initiative.NotPlannedSteps); err != nil {
+	if err := honoredNotPlannedWrite(in.NotPlannedSteps, initiative.Number, api.Strings(initiative.NotPlannedSteps)); err != nil {
 		return err
 	}
 	return honoredPursuitWrite(in.Pursuits, initiative.Number, initiative.Pursuits)
@@ -578,7 +578,7 @@ func newInitiativesDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			summary := fmt.Sprintf("Deleted initiative #%d %q", deleted.Deleted.Number, deleted.Deleted.Title)
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), summary)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")
@@ -621,7 +621,7 @@ func initiativeStanding(initiative api.Initiative) string {
 	case initiative.PinnedTS != nil:
 		return "pinned"
 	}
-	return bandCell(initiative.EffectiveBand, nil)
+	return bandCell(string(initiative.EffectiveBand), nil)
 }
 
 // initiativeStandingColor is the color of an initiative's standing: its band's
@@ -630,7 +630,7 @@ func initiativeStandingColor(p gotermstyle.Palette, initiative api.Initiative) f
 	if initiative.Status != "active" || initiative.PinnedTS != nil {
 		return p.Magenta
 	}
-	return bandColor(p, initiative.EffectiveBand)
+	return bandColor(p, string(initiative.EffectiveBand))
 }
 
 // initiativeRows renders initiative rows sharing one set of column widths.
@@ -701,7 +701,7 @@ func (r initiativeRows) lines(initiative api.Initiative) string {
 	if len(initiative.Steps) == 0 && len(initiative.NotPlannedSteps) == 0 {
 		return r.row(initiative)
 	}
-	return r.row(initiative) + "\n" + strings.Repeat(" ", 4+r.number) + paintedStepMarks(r.palette, initiative.Steps, initiative.NotPlannedSteps)
+	return r.row(initiative) + "\n" + strings.Repeat(" ", 4+r.number) + paintedStepMarks(r.palette, initiative.Steps, api.Strings(initiative.NotPlannedSteps))
 }
 
 // repoFloor is the least of a clipped repo list kept beside the name, and
@@ -759,7 +759,7 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
 	if reason := strValue(initiative.StatusReason); reason != "" {
 		_, _ = fmt.Fprintf(out, "  reason:     %s\n", reason)
 	}
-	band := bandColor(p, initiative.EffectiveBand)(scoreLine(initiative.ScoreStanding))
+	band := bandColor(p, string(initiative.EffectiveBand))(scoreLine(api.Project[api.ScoreStanding](initiative)))
 	_, _ = fmt.Fprintf(out, "  band:       %s\n", withPin(band, initiative.PinnedTS, initiative.PinnedBy, nil))
 	if !initiative.Autofix {
 		_, _ = fmt.Fprintf(out, "  autofix:    off\n")
@@ -767,7 +767,7 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative) {
 	_, _ = fmt.Fprintf(out, "  issues:     %d (%d open, %d done, %d canceled)\n",
 		initiative.IssueCount, initiative.OpenCount, initiative.CompletedCount, initiative.CanceledCount)
 	_, _ = fmt.Fprintf(out, "  repos:      %s\n", repoList(initiative.Repos))
-	_, _ = fmt.Fprintf(out, "  steps:      %s\n", paintedStepMarks(p, initiative.Steps, initiative.NotPlannedSteps))
+	_, _ = fmt.Fprintf(out, "  steps:      %s\n", paintedStepMarks(p, initiative.Steps, api.Strings(initiative.NotPlannedSteps)))
 	if len(initiative.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:       %s\n", strings.Join(initiative.Tags, ", "))
 	}

@@ -23,7 +23,7 @@ var DependencyHolds = []string{HoldsStart, HoldsMerge}
 func (c *Client) AddDependency(ctx context.Context, ref, dependsOn, holds string, zone DayZone) (DependencyWritten, error) {
 	var written DependencyWritten
 	body := map[string]string{"depends_on": dependsOn, "holds": holds}
-	if err := c.send(ctx, http.MethodPost, withQuery(dependenciesPath(ref), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(dependenciesPath(ref), zoneQuery(zone)), body, &written); err != nil {
 		return DependencyWritten{}, err
 	}
 	return written, nil
@@ -34,7 +34,7 @@ func (c *Client) AddDependency(ctx context.Context, ref, dependsOn, holds string
 func (c *Client) RemoveDependency(ctx context.Context, ref, dependsOn string, zone DayZone) (DependencyWritten, error) {
 	var written DependencyWritten
 	path := dependenciesPath(ref) + "/" + url.PathEscape(dependsOn)
-	if err := c.send(ctx, http.MethodDelete, withQuery(path, zoneQuery(zone)), nil, &written); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, withQuery(path, zoneQuery(zone)), nil, &written); err != nil {
 		return DependencyWritten{}, err
 	}
 	return written, nil

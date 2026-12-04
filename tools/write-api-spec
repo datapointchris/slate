@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Write openapi.json from the API's own code, then the Go types, client and server interface
+# that oapi-codegen generates from it. Every path is absolute, because the generator runs inside
+# tools/'s own module, where `go -C tools` sets the working directory.
+#
+#   tools/write-api-spec           writes into the checkout
+#   tools/write-api-spec <dir>     writes the same files under <dir>, for a check to compare
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+out=${1:-$root}
+mkdir -p "$out/client"
+
+(cd "$root" && uv run --frozen --quiet python -m slate.api.openapi_document) >"$out/openapi.json"
+for part in types client server; do
+  go -C "$root/tools" tool oapi-codegen -config "$root/client/oapi-codegen-$part.yaml" \
+    -o "$out/client/$part.gen.go" "$out/openapi.json"
+done

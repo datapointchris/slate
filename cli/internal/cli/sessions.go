@@ -110,11 +110,11 @@ func newSessionsReportCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Session %s spent %s over %d messages", session,
-				spentLine(written.Session.Amounts), written.Session.MessageCount)
+				spentLine(api.AmountsOf(written.Session.Amounts)), written.Session.MessageCount)
 			if slices.ContainsFunc(written.Warnings, func(w api.WriteEffect) bool { return slices.Contains(usageNotReplaced, w.Code) }) {
 				summary = ""
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&path, "transcript", "", "The session's transcript, <session>.jsonl (default: the hook event on stdin)")
@@ -198,12 +198,12 @@ func printSessionDetail(out io.Writer, session api.AgentSession, now time.Time) 
 		return
 	}
 	_, _ = fmt.Fprintf(out, "  reported:  %s, %d messages\n", localClock(*session.UsageReportedTS, now), session.MessageCount)
-	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(session.Amounts))
-	_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(session.AmountsOutsideWorklogs))
+	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(api.AmountsOf(session.Amounts)))
+	_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(api.AmountsOf(session.AmountsOutsideWorklogs)))
 	if len(session.Spans) > 0 {
 		_, _ = fmt.Fprintf(out, "\nWorklogs (%d):\n", len(session.Spans))
 		for _, span := range session.Spans {
-			_, _ = fmt.Fprintf(out, "  %s  %s\n    %s\n", span.Worklog, spanTimes(span.StartedTS, span.EndedTS, now, "still in it"), spentLine(span.Amounts))
+			_, _ = fmt.Fprintf(out, "  %s  %s\n    %s\n", span.Worklog, spanTimes(span.StartedTS, span.EndedTS, now, "still in it"), spentLine(api.AmountsOf(span.Amounts)))
 		}
 	}
 }
@@ -242,7 +242,7 @@ func amountDigits(amount float64) string {
 // estimateLine names each kind's estimate, never a total across them, with a
 // dash for a kind not estimated.
 func estimateLine(e api.TokenEstimate) string {
-	return countsThenKinds(mapped(e.ByKind(), countOrDash))
+	return countsThenKinds(mapped(api.EstimateByKind(e), countOrDash))
 }
 
 func tokenKindWord(kind string) string { return strings.ReplaceAll(kind, "_", " ") }

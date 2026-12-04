@@ -12,14 +12,13 @@ import (
 
 	"github.com/datapointchris/goclikit"
 	"github.com/datapointchris/goselfupdate/autoupdate"
-
-	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // apiNotFound is the error shape the api package produces for a 404, with the
 // subject the API reports.
 func apiNotFound(subject string) error {
-	return &api.APIError{StatusCode: http.StatusNotFound, Status: "404 Not Found", Message: subject}
+	return &transport.APIError{StatusCode: http.StatusNotFound, Status: "404 Not Found", Message: subject}
 }
 
 // hintsFor reads the recovery hints the nearest annotated ancestor carries.
@@ -127,7 +126,7 @@ func TestARuntimeFailureIsUntouched(t *testing.T) {
 // A 401 has a different remedy, and rewriting it would bury the one command
 // that fixes it.
 func TestAnotherStatusIsUntouched(t *testing.T) {
-	unauthorized := &api.APIError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized", Message: "nope"}
+	unauthorized := &transport.APIError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized", Message: "nope"}
 	err := runWith(t, unauthorized, "issues", "show", "1")
 
 	if err.Error() != unauthorized.Error() {
@@ -139,7 +138,7 @@ func TestAnotherStatusIsUntouched(t *testing.T) {
 // else, and the resource was never reached. A wrong api address and a missing
 // item have different remedies.
 func TestABodylessNotFoundKeepsItsStatusLine(t *testing.T) {
-	bare := &api.APIError{StatusCode: http.StatusNotFound, Status: "404 Not Found"}
+	bare := &transport.APIError{StatusCode: http.StatusNotFound, Status: "404 Not Found"}
 	err := runWith(t, bare, "issues", "show", "1")
 
 	if err.Error() != bare.Error() {
@@ -152,9 +151,9 @@ func TestABodylessNotFoundKeepsItsStatusLine(t *testing.T) {
 func TestTheAPIErrorStaysReachable(t *testing.T) {
 	err := runWith(t, apiNotFound("issue 999999 not found"), "issues", "show", "999999")
 
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
-		t.Fatalf("errors.As no longer reaches the *api.APIError: %v", err)
+		t.Fatalf("errors.As no longer reaches the *transport.APIError: %v", err)
 	}
 	if !apiErr.NotFound() {
 		t.Errorf("StatusCode = %d, want 404", apiErr.StatusCode)
@@ -169,8 +168,8 @@ func TestTheClassifierReportsOnlyABodiedNotFound(t *testing.T) {
 		ok      bool
 	}{
 		"a 404 with a message": {apiNotFound("item 7 not found"), "item 7 not found", true},
-		"a 404 with none":      {&api.APIError{StatusCode: 404, Status: "404 Not Found"}, "", true},
-		"a 401":                {&api.APIError{StatusCode: 401, Status: "401 Unauthorized"}, "", false},
+		"a 404 with none":      {&transport.APIError{StatusCode: 404, Status: "404 Not Found"}, "", true},
+		"a 401":                {&transport.APIError{StatusCode: 401, Status: "401 Unauthorized"}, "", false},
 		"not an APIError":      {errors.New("connection refused"), "", false},
 	}
 	for name, tc := range cases {

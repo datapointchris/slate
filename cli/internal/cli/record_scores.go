@@ -73,9 +73,9 @@ func printScore(out io.Writer, score api.RecordScore) {
 		_, _ = fmt.Fprintf(out, "  %-12s %s\n", label+":", value)
 	}
 	if score.Score == nil {
-		_, _ = fmt.Fprintf(out, "\nScore: %s\n", bandName(score.Band))
+		_, _ = fmt.Fprintf(out, "\nScore: %s\n", bandName(string(score.Band)))
 	} else {
-		_, _ = fmt.Fprintf(out, "\nScore: %.2f, %s\n", *score.Score, bandName(score.Band))
+		_, _ = fmt.Fprintf(out, "\nScore: %.2f, %s\n", *score.Score, bandName(string(score.Band)))
 	}
 	if score.BenefitPerWeek != nil {
 		unit := score.Unit

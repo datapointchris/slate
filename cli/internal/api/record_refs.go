@@ -3,18 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
-	"time"
 )
-
-// RecordRef is one key or URL that a record names as what it came from or
-// rests on. Kind is the API's reading of Ref, "url" or "key".
-type RecordRef struct {
-	Ref      string    `json:"ref"`
-	Kind     string    `json:"kind"`
-	Note     *string   `json:"note"`
-	LinkedBy *string   `json:"linked_by"`
-	LinkedTS time.Time `json:"linked_ts"`
-}
 
 // RecordRefsInput links each of Refs, with one note and linker for all. A nil
 // LinkedBy signs each with the caller.
@@ -28,7 +17,7 @@ type RecordRefsInput struct {
 // it was, and the answer warns.
 func (c *Client) LinkIssueRefs(ctx context.Context, ref string, in RecordRefsInput, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(issuePath(ref)+"/refs", zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(issuePath(ref)+"/refs", zoneQuery(zone)), in, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -38,7 +27,7 @@ func (c *Client) LinkIssueRefs(ctx context.Context, ref string, in RecordRefsInp
 // is left as it was, and the answer warns.
 func (c *Client) LinkInitiativeRefs(ctx context.Context, ref string, in RecordRefsInput) (InitiativeWritten, error) {
 	var written InitiativeWritten
-	if err := c.send(ctx, http.MethodPost, initiativePath(ref)+"/refs", in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, initiativePath(ref)+"/refs", in, &written); err != nil {
 		return InitiativeWritten{}, err
 	}
 	return written, nil
@@ -48,7 +37,7 @@ func (c *Client) LinkInitiativeRefs(ctx context.Context, ref string, in RecordRe
 // was, and the answer warns.
 func (c *Client) LinkIdeaRefs(ctx context.Context, ref string, in RecordRefsInput) (IdeaWritten, error) {
 	var written IdeaWritten
-	if err := c.send(ctx, http.MethodPost, ideaPath(ref)+"/refs", in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, ideaPath(ref)+"/refs", in, &written); err != nil {
 		return IdeaWritten{}, err
 	}
 	return written, nil

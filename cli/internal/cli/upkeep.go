@@ -237,8 +237,8 @@ func printUpkeepBrief(out io.Writer, brief api.UpkeepBrief) {
 	}
 	kind := ""
 	for _, finding := range brief.Findings {
-		if finding.Kind != kind {
-			kind = finding.Kind
+		if string(finding.Kind) != kind {
+			kind = string(finding.Kind)
 			_, _ = fmt.Fprintf(out, "\n%s\n", strings.ReplaceAll(kind, "_", " "))
 		}
 		_, _ = fmt.Fprintf(out, "  %d  %s\n", finding.ID, finding.Summary)
@@ -325,7 +325,7 @@ func newUpkeepLeaveCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, false, left, left.WriteEffects, fmt.Sprintf("Left %d findings under pass %d.", len(left.Left), pass))
+			return reportWrite(cmd, false, left, api.Effects(left.SideEffects, left.Warnings), fmt.Sprintf("Left %d findings under pass %d.", len(left.Left), pass))
 		},
 	}
 	cmd.Flags().StringVar(&note, "note", "", "Why the findings need no write")
@@ -353,7 +353,7 @@ func newUpkeepRenewCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			summary := fmt.Sprintf("Pass %d holds its lease until %s.", pass, renewed.UpkeepPass.LeaseUntilTS.Local().Format("15:04 MST"))
-			return reportWrite(cmd, false, renewed, renewed.WriteEffects, summary)
+			return reportWrite(cmd, false, renewed, api.Effects(renewed.SideEffects, renewed.Warnings), summary)
 		},
 	}
 }
@@ -443,7 +443,7 @@ func newUpkeepUndoCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, undone, undone.WriteEffects, fmt.Sprintf("Undid pass %d.", pass))
+			return reportWrite(cmd, asJSON, undone, api.Effects(undone.SideEffects, undone.Warnings), fmt.Sprintf("Undid pass %d.", pass))
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output each field the undo reached as JSON to stdout")

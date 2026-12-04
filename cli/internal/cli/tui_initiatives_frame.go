@@ -127,7 +127,7 @@ func (b *initiativesBoard) stripLine(now time.Time, grouping string, showing, to
 }
 
 func totalGroup(read api.InitiativeBoard, now time.Time) gotermboard.Group {
-	counts := read.Totals.BoardCounts
+	counts := api.Project[api.BoardCounts](read.Totals)
 	done, all := counts.States.Completed, counts.States.Completed+counts.OpenCount
 	percent := 0
 	if all > 0 {
@@ -162,7 +162,7 @@ func (b *initiativesBoard) bandGroup(band boardBand, ordered []api.BoardInitiati
 	if showing != band.InitiativeCount {
 		label = fmt.Sprintf("%s · %d of %d", band.name(), showing, band.InitiativeCount)
 	}
-	counts := band.BoardCounts
+	counts := api.Project[api.BoardCounts](band)
 	return gotermboard.Group{
 		Key:        band.key(),
 		Title:      gotermboard.Line{gotermboard.C(label, groupTone)},
@@ -186,7 +186,7 @@ func (b *initiativesBoard) bandGroup(band boardBand, ordered []api.BoardInitiati
 func (b *initiativesBoard) initiativeGroups(initiatives []api.BoardInitiative, placement string, cut *repoCut, drawn boardDraw) []gotermboard.Group {
 	groups := make([]gotermboard.Group, 0, len(initiatives))
 	for _, initiative := range initiatives {
-		issues, counts := initiative.Issues, initiative.BoardCounts
+		issues, counts := initiative.Issues, api.Project[api.BoardCounts](initiative)
 		if cut != nil {
 			issues, counts = cut.issuesOf(initiative), cut.counts[initiative.Number]
 		}
@@ -206,7 +206,7 @@ func (b *initiativesBoard) initiativeGroup(initiative api.BoardInitiative, place
 		Beside:         gotermboard.Items(dimCode, initiative.Repos...),
 		Cells:          boardCells(counts, drawn.now),
 		WrapLast:       issueBar(counts),
-		Below:          stepsBelow(initiative.Steps, initiative.NotPlannedSteps),
+		Below:          stepsBelow(initiative.Steps, api.Strings(initiative.NotPlannedSteps)),
 		Under:          gotermboard.C(long.Summary, ""),
 		Document:       b.openDescription(initiative.Number, description, len(drawn.text.initiatives) > 0),
 		Folded:         true,
@@ -289,7 +289,7 @@ func (b *initiativesBoard) repoGroups(ordered []api.BoardInitiative, drawn board
 				continue
 			}
 			initiatives = append(initiatives, initiative)
-			cut.counts[initiative.Number] = initiative.ByRepo[at].BoardCounts
+			cut.counts[initiative.Number] = api.Project[api.BoardCounts](initiative.ByRepo[at])
 			if drawn.shown[initiative.Number] {
 				showing++
 			}
@@ -298,7 +298,7 @@ func (b *initiativesBoard) repoGroups(ordered []api.BoardInitiative, drawn board
 		if showing != rollup.InitiativeCount {
 			label = fmt.Sprintf("%s · %d of %d", cut.name(), showing, rollup.InitiativeCount)
 		}
-		counts := rollup.BoardCounts
+		counts := api.Project[api.BoardCounts](rollup)
 		groups = append(groups, gotermboard.Group{
 			Key:        "repo:" + cut.name(),
 			Title:      gotermboard.Line{gotermboard.C(label, groupTone)},
@@ -342,7 +342,7 @@ func memberships(read api.InitiativeBoard, grouping string) []membership {
 		}
 		groups := make([]membership, 0, len(read.Tags))
 		for _, rollup := range read.Tags {
-			group := membership{name: noTag, placement: placedUnder("no-tag"), rollup: rollup.BoardGroupingRollup}
+			group := membership{name: noTag, placement: placedUnder("no-tag"), rollup: api.Project[api.BoardGroupingRollup](rollup)}
 			if rollup.Tag != nil {
 				group.name, group.placement = *rollup.Tag, placedUnder("tag-"+*rollup.Tag)
 			}
@@ -355,7 +355,7 @@ func memberships(read api.InitiativeBoard, grouping string) []membership {
 	}
 	groups := make([]membership, 0, len(read.Pursuits))
 	for _, rollup := range read.Pursuits {
-		group := membership{name: noPursuit, placement: placedUnder("no-pursuit"), rollup: rollup.BoardGroupingRollup}
+		group := membership{name: noPursuit, placement: placedUnder("no-pursuit"), rollup: api.Project[api.BoardGroupingRollup](rollup)}
 		if pursuit := rollup.Pursuit; pursuit != nil {
 			group.number, group.name = pursuit.Number, pursuit.Name
 			group.placement = placedUnder("pursuit-" + strconv.Itoa(pursuit.Number))
@@ -401,7 +401,7 @@ func (b *initiativesBoard) memberGroups(members []membership, grouping string, o
 			title = append(gotermboard.Line{gotermboard.C(strconv.Itoa(member.number)+"  ", gotermboard.Cyan)}, title...)
 			entities = []gotermboard.EntityRef{recordEntity(entityKindPursuit, member.number)}
 		}
-		counts := rollup.BoardCounts
+		counts := api.Project[api.BoardCounts](rollup)
 		untouched := untouchedLines(rollup.UntouchedLongest, drawn.now)
 		groups = append(groups, gotermboard.Group{
 			Key:      grouping + ":" + strings.TrimPrefix(member.placement, "@"),
@@ -630,7 +630,7 @@ func (b *initiativesBoard) issueGroup(issue api.BoardIssue, placement string, dr
 	read, isRead := drawn.rows.issues[issue.Number]
 	worklogs, worked := drawn.rows.worklogs[issue.Number]
 	description := strValue(read.Description)
-	lead := gotermboard.C(padRight(boardStateWord(issue.State), issueStateWidth)+" ", issueStateCode(issue.State))
+	lead := gotermboard.C(padRight(boardStateWord(string(issue.State)), issueStateWidth)+" ", issueStateCode(string(issue.State)))
 	if issue.ClosedTS != nil {
 		lead = gotermboard.Ticking(padLeft(ageOf(issue.ClosedTS, drawn.now), issueStateWidth)+" ", dimCode)
 	}
@@ -805,9 +805,9 @@ func boardCells(counts api.BoardCounts, now time.Time) []gotermboard.Cell {
 	}
 	return []gotermboard.Cell{
 		gotermboard.C(fmt.Sprintf("%d/%d", done, done+counts.OpenCount), ""),
-		countCell(counts.Closes.Last24h, gotermboard.Green),
-		countCell(counts.Closes.Last7d, gotermboard.Green),
-		countCell(counts.Closes.Last30d, gotermboard.Green),
+		countCell(counts.Closes.Last24H, gotermboard.Green),
+		countCell(counts.Closes.Last7D, gotermboard.Green),
+		countCell(counts.Closes.Last30D, gotermboard.Green),
 		last,
 		countCell(underWay, gotermboard.Yellow),
 		countCell(counts.States.Blocked, gotermboard.Red),

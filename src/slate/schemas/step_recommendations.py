@@ -4,20 +4,20 @@ import datetime as dt
 from typing import Annotated
 from typing import Literal
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import NonNegativeInt
 
 from slate.models.worklog import ReviewedStep
 from slate.schemas.record import RecordModel
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 StepArm = Literal['run', 'skip']
 PlanningDepth = Literal['one_shot', 'plan', 'design']
 
 
-class StepOutcomeWrite(BaseModel):
+class StepOutcomeWrite(WireModel):
     """How many of the review's points were accepted, changed and rejected. A later write replaces them."""
 
     model_config = ConfigDict(extra='forbid')
@@ -42,13 +42,13 @@ class StepOutcomeWritten(Written):
     outcome: StepOutcome
 
 
-class RuleInForce(BaseModel):
+class RuleInForce(WireModel):
     """The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing."""
 
     statement: Annotated[str | None, Field(description='Null where the deployment names no rule')]
 
 
-class StepHistory(BaseModel):
+class StepHistory(WireModel):
     """The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on."""
 
     outcomes: Annotated[int, Field(description='Outcomes of the step with a recorded cost, on initiatives other than this one')]
@@ -57,7 +57,7 @@ class StepHistory(BaseModel):
     cost: float
 
 
-class StepRecommendation(BaseModel):
+class StepRecommendation(WireModel):
     step: ReviewedStep
     recommendation: Annotated[StepArm | None, Field(description='What history would do; null where it is too thin to say')]
     note: str
@@ -74,7 +74,7 @@ class StepRecommendation(BaseModel):
     cost: Annotated[float | None, Field(description="What this initiative's worklogs at the step spent; null where none reported")]
 
 
-class InitiativeStepRecommendations(BaseModel):
+class InitiativeStepRecommendations(WireModel):
     number: int
     title: str
     unit: str
@@ -89,7 +89,7 @@ class InitiativeStepRecommendations(BaseModel):
     steps: list[StepRecommendation]
 
 
-class DepthHistory(BaseModel):
+class DepthHistory(WireModel):
     """The completed issues nearest this one that were taken at one depth, and what they cost."""
 
     depth: PlanningDepth
@@ -98,7 +98,7 @@ class DepthHistory(BaseModel):
     cost_p50: Annotated[float | None, Field(description='The median cost of those with a recorded cost')]
 
 
-class IssueSteps(BaseModel):
+class IssueSteps(WireModel):
     number: int
     title: str
     status: str

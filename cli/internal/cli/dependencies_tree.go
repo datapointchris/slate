@@ -149,7 +149,7 @@ func treeRecords(issues []api.Issue, initiatives []api.Initiative) map[string]tr
 		mergeOnly := map[string]bool{}
 		for _, dep := range issue.DependsOn {
 			deps = append(deps, strconv.Itoa(dep.Number))
-			if dep.HoldsOnlyMerge() {
+			if api.HoldsOnlyMerge(dep) {
 				mergeOnly[strconv.Itoa(dep.Number)] = true
 			}
 		}

@@ -5,7 +5,6 @@ from typing import Annotated
 from typing import Literal
 from typing import get_args
 
-from pydantic import BaseModel
 from pydantic import Field
 
 from slate.schemas.claim import ClaimWait
@@ -16,6 +15,7 @@ from slate.schemas.issue import Issue
 from slate.schemas.pursuit import PursuitSummary
 from slate.schemas.ready_filter import ReadyFilter
 from slate.schemas.record_scores import Band
+from slate.schemas.wire_model import WireModel
 
 # What a row asks of whoever takes it, in the order work moves through them. An idea is discussed and
 # a decision issue decided. An initiative and any other issue take the worklog's steps, so every
@@ -40,7 +40,7 @@ class QueueFilter(ReadyFilter):
     )
 
 
-class PathOverlap(BaseModel):
+class PathOverlap(WireModel):
     """Held work changing paths this row's work changes: who holds it, until when, and each path the two share.
 
     `kind` is `initiative` for a claimed plan, whose every open issue counts, and `issue` for one
@@ -56,7 +56,7 @@ class PathOverlap(BaseModel):
     paths: list[str]
 
 
-class ReadyOverlap(BaseModel):
+class ReadyOverlap(WireModel):
     """Another free ready issue changing paths this free issue changes, and each path the two share, as `<repo>:<path>`."""
 
     number: int
@@ -64,7 +64,7 @@ class ReadyOverlap(BaseModel):
     paths: list[str]
 
 
-class QueueRowBase(BaseModel):
+class QueueRowBase(WireModel):
     """`score` is the placed score the row sorts at: its slot's, or that of the slot of the issue that raised it.
 
     It is null for an unscored slot, which sorts after every scored one, oldest first. `band` is the
@@ -133,14 +133,14 @@ class IdeaRow(RecordQueueRow):
 QueueRow = Annotated[IssueRow | InitiativeRow | IdeaRow, Field(discriminator='kind')]
 
 
-class Queue(BaseModel):
+class Queue(WireModel):
     """`queue` is the unheld work, first row next. `claimed` is the held work, by holder, then in queue order."""
 
     queue: list[QueueRow]
     claimed: list[QueueRow]
 
 
-class QueueMove(BaseModel):
+class QueueMove(WireModel):
     """Where one move takes a queued row, as the rank write's own rules decide it.
 
     `beside` is the record that write names: `before` it to move the row ahead, `after` it to move
@@ -153,7 +153,7 @@ class QueueMove(BaseModel):
     refused: str | None = None
 
 
-class QueueRowMoves(BaseModel):
+class QueueRowMoves(WireModel):
     """A queued row's move ahead of the row above it, and behind the row below it."""
 
     ahead: QueueMove
@@ -183,7 +183,7 @@ class QueueBoardRow(QueueRowBase):
     waiting: ClaimWait | None = None
 
 
-class QueueBoard(BaseModel):
+class QueueBoard(WireModel):
     """Every open row of the queue, slim, in the order `Queue` lists them: `queue` first row next, `claimed` by holder."""
 
     read_ts: dt.datetime

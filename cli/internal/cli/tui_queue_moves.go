@@ -28,10 +28,10 @@ func queueMoveFor(read api.QueueBoard, shown, at int, ahead bool) queueMove {
 		move = row.Moves.Ahead
 	}
 	switch {
-	case move.Beside == nil && move.Refused == "":
+	case move.Beside == nil && move.Refused == nil:
 		return queueMove{refused: fmt.Sprintf("the API names no record for %d to move beside", row.Number)}
 	case move.Beside == nil:
-		return queueMove{refused: move.Refused}
+		return queueMove{refused: *move.Refused}
 	}
 	to := boardNeighbor(read, *move.Beside, shown)
 	return queueMove{to: to, reasons: askFirst(read, shown, to, move.Passes)}
@@ -76,7 +76,7 @@ func askFirst(read api.QueueBoard, shown int, to queueNeighbor, passes []int) []
 
 // recordTitle is a record's title, where a row on the board names it, and empty otherwise.
 func recordTitle(read api.QueueBoard, number int) string {
-	for _, row := range read.Rows() {
+	for _, row := range api.BoardRows(read) {
 		switch {
 		case row.Number == number:
 			return row.Title

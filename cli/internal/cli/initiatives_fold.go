@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/slate/cli/internal/api"
 	"github.com/spf13/cobra"
 )
 
@@ -47,7 +48,7 @@ func newInitiativesFoldCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Folded %s into #%d %s.", args[0], written.Initiative.Number, written.Initiative.Name)
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&into, "into", "", "The initiative that covers this one's work, by number or name")

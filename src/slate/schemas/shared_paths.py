@@ -2,13 +2,13 @@
 
 from typing import Annotated
 
-from pydantic import BaseModel
 from pydantic import Field
 
 from slate.schemas.pursuit import PursuitSummary
+from slate.schemas.wire_model import WireModel
 
 
-class SharedPathsPlan(BaseModel):
+class SharedPathsPlan(WireModel):
     """One initiative in the cut, with who holds it and how much of the tree its open issues name."""
 
     number: int
@@ -18,7 +18,7 @@ class SharedPathsPlan(BaseModel):
     paths: Annotated[int, Field(description='The distinct `<repo>:<path>` those issues name')]
 
 
-class SharedPathsPair(BaseModel):
+class SharedPathsPair(WireModel):
     """Two initiatives in the cut whose open issues change the same files."""
 
     initiatives: Annotated[tuple[int, int], Field(description='The two initiatives, the lower number first')]
@@ -28,7 +28,7 @@ class SharedPathsPair(BaseModel):
     ]
 
 
-class SharedPaths(BaseModel):
+class SharedPaths(WireModel):
     """A cut of the active initiatives, and each pair in it that shares a path.
 
     The default cut is every claimed active initiative, then the unclaimed ones that come next in

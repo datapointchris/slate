@@ -1,9 +1,8 @@
-from pydantic import BaseModel
-
 from slate.schemas.record import RecordSummary
+from slate.schemas.wire_model import WireModel
 
 
-class WriteEffect(BaseModel):
+class WriteEffect(WireModel):
     """One thing a write did beyond what it was asked, or one thing it found worth a look.
 
     `code` is the stable key a client branches on, and `message` the sentence it prints. `record`
@@ -15,7 +14,7 @@ class WriteEffect(BaseModel):
     record: int | None = None
 
 
-class Written(BaseModel):
+class Written(WireModel):
     """What every write answers beside what it wrote.
 
     `side_effects` is every change the write made that its request did not name. `warnings` is

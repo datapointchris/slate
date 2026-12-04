@@ -38,10 +38,10 @@ func (s *documentsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 	initiative := api.RecordSummary{Number: 4271, Kind: api.RecordKindInitiative, Title: "Reminders fire on a date", Status: ptr("active")}
 	issue := api.RecordSummary{Number: 4281, Kind: api.RecordKindIssue, Title: "The desk nudge pill", Status: ptr("open")}
 	listed := func(record api.RecordSummary, name, kind string, version, hour, comments int) api.ListedDocument {
-		return api.ListedDocument{Record: record, DocumentSummary: api.DocumentSummary{
-			RecordNumber: record.Number, Name: name, Address: strconv.Itoa(record.Number) + "/" + name, Kind: kind, CreatedTS: at(9),
+		return api.ListedDocument{
+			Record: record, RecordNumber: record.Number, Name: name, Address: strconv.Itoa(record.Number) + "/" + name, Kind: kind, CreatedTS: at(9),
 			Latest: api.DocumentVersionSummary{Version: version, WrittenBy: "someone", WrittenTS: at(hour), Worklog: ptr("4271.2"), LineCount: 5}, CommentCount: comments,
-		}}
+		}
 	}
 	var answer any
 	switch r.URL.Path {
@@ -58,23 +58,19 @@ func (s *documentsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		s.bodyReads["4271/design"]++
 		body := "# The reminders design\n\nVersion " + strconv.Itoa(s.designVersion) + " fires on a date.\n\nReadiness reads ready."
 		comments := []api.PlacedComment{{
-			Comment: api.Comment{
-				ID: 7, RecordNumber: 4271, Body: "Check this again after 4270 lands.", WrittenBy: ptr("chris"), WrittenTS: at(15),
-				On: &api.CommentLine{Document: "design", Kind: "design", Version: 1, Line: 5, Text: "Readiness reads ready."},
-			},
+			ID: 7, RecordNumber: 4271, Body: "Check this again after 4270 lands.", WrittenBy: ptr("chris"), WrittenTS: at(15),
+			On:        &api.CommentLine{Document: "design", Kind: "design", Version: 1, Line: 5, Text: "Readiness reads ready."},
 			ShownLine: ptr(5),
 		}, {
-			Comment: api.Comment{
-				ID: 8, RecordNumber: 4271, Body: "Name the reminder kinds.", WrittenBy: ptr("chris"), WrittenTS: at(16),
-				On: &api.CommentLine{Document: "design", Kind: "design", Version: 2, Line: 1, Text: "# The reminders design"},
-			},
+			ID: 8, RecordNumber: 4271, Body: "Name the reminder kinds.", WrittenBy: ptr("chris"), WrittenTS: at(16),
+			On:        &api.CommentLine{Document: "design", Kind: "design", Version: 2, Line: 1, Text: "# The reminders design"},
 			ShownLine: ptr(1),
 		}}
 		answer = api.Document{
 			Record: initiative, Name: "design", Address: "4271/design", Kind: "design", CreatedTS: at(9),
 			Version: api.DocumentVersion{
-				DocumentVersionSummary: api.DocumentVersionSummary{Version: s.designVersion, WrittenBy: "someone", WrittenTS: at(14), LineCount: 5},
-				Body:                   body, Lines: strings.Split(body, "\n"),
+				Version: s.designVersion, WrittenBy: "someone", WrittenTS: at(14), LineCount: 5,
+				Body: body, Lines: strings.Split(body, "\n"),
 			},
 			Comments: comments[:s.designComments],
 		}

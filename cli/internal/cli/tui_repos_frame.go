@@ -155,7 +155,7 @@ func reposTotalGroup(read api.RepoBoard, now time.Time) gotermboard.Group {
 		Key:       "total",
 		Title:     gotermboard.Line{gotermboard.C(title, totalTone)},
 		Cells:     toned(repoCells(read.Totals, oldestReady(ready), now), totalTone),
-		WrapLast:  percentBar(read.Totals.BoardCounts),
+		WrapLast:  percentBar(api.Project[api.BoardCounts](read.Totals)),
 		Underline: gotermboard.RuleThin,
 		Heading:   true,
 		Gap:       true,
@@ -186,11 +186,11 @@ func repoRow(repo api.BoardRepo, read api.RepoBoard, now time.Time) gotermboard.
 	}
 	return gotermboard.Row{
 		Key:      repoKey(repo.Repo),
-		Cells:    append([]gotermboard.Cell{name}, repoCells(repo.RepoRollup, oldestReady(ready), now)...),
-		WrapLast: percentBar(repo.BoardCounts),
+		Cells:    append([]gotermboard.Cell{name}, repoCells(api.Project[api.RepoRollup](repo), oldestReady(ready), now)...),
+		WrapLast: percentBar(api.Project[api.BoardCounts](repo)),
 		Text:     readyText.String(),
 		Panel: func(width int) []gotermboard.Line {
-			return repoPanel(repoLabel(repo.Repo), repo.RepoRollup, ready, read, now, width)
+			return repoPanel(repoLabel(repo.Repo), api.Project[api.RepoRollup](repo), ready, read, now, width)
 		},
 	}
 }
@@ -203,7 +203,7 @@ func repoCells(rollup api.RepoRollup, oldest *api.ReadyIssue, now time.Time) []g
 		waited := now.Sub(oldest.CreatedTS)
 		wait = gotermboard.Ticking(gotermboard.Ago(waited), waitOf(waited).code)
 	}
-	return append(boardCells(rollup.BoardCounts, now), wait, gotermboard.C(sparkLine(rollup.ClosesByWeek), gotermboard.Green))
+	return append(boardCells(api.Project[api.BoardCounts](rollup), now), wait, gotermboard.C(sparkLine(rollup.ClosesByWeek), gotermboard.Green))
 }
 
 func percentBar(counts api.BoardCounts) gotermboard.Line {

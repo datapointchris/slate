@@ -151,7 +151,7 @@ func newTagsCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, "Added tag "+written.Tag.Name)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), "Added tag "+written.Tag.Name)
 		},
 	}
 	cmd.Flags().StringVar(&description, "description", "", "When the tag applies, on one line (required)")
@@ -214,7 +214,7 @@ func runTagUpdate(cmd *cobra.Command, name string, in api.TagUpdateInput, asJSON
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	return reportWrite(cmd, asJSON, written, written.WriteEffects, verb+written.Tag.Name)
+	return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), verb+written.Tag.Name)
 }
 
 func newTagsDeleteCommand() *cobra.Command {
@@ -256,7 +256,7 @@ func newTagsDeleteCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, "Deleted tag "+tag.Name)
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), "Deleted tag "+tag.Name)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")

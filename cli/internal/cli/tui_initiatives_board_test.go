@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	slateclient "github.com/datapointchris/slate/client"
+
 	"github.com/datapointchris/goclikit"
 	"github.com/datapointchris/gotermboard"
 	"github.com/datapointchris/gotermstyle"
@@ -54,7 +56,7 @@ func sevenInAWeekAndTwoInAQuarter() api.InitiativeBoard {
 			band = "quarter"
 		}
 		initiative := api.BoardInitiative{Number: number, Name: "initiative " + strconv.Itoa(number), Status: "active"}
-		initiative.EffectiveBand = band
+		initiative.EffectiveBand = slateclient.BoardInitiativeEffectiveBand(band)
 		read.Initiatives = append(read.Initiatives, initiative)
 	}
 	return read
@@ -116,7 +118,7 @@ func TestAPinnedInitiativeDrawsInItsOwnBandAheadOfEveryScore(t *testing.T) {
 	pinnedTS := time.Now()
 	read.Initiatives = append([]api.BoardInitiative{read.Initiatives[8]}, read.Initiatives[:8]...)
 	read.Initiatives[0].PinnedTS = &pinnedTS
-	read.Pinned = &api.BoardRollup{InitiativeCount: 1}
+	read.Pinned = api.BoardRollup{InitiativeCount: 1}
 	read.Bands[1].InitiativeCount = 1
 	board := boardFromServer(t, read, boardScope{kind: scopePerBand, perBand: 5})
 	screen := gotermboard.Once(board, gotermstyle.NewPalette(false), 120, 40)

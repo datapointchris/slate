@@ -180,7 +180,7 @@ func newChecksAddCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Checked #%d: %s", written.Check.RecordNumber, written.Check.Verdict)
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	f := cmd.Flags()
@@ -219,7 +219,7 @@ func newChecksRequestCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("Marked #%d for a check", written.Number))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Marked #%d for a check", written.Number))
 		},
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "What to check, and why now")
@@ -244,7 +244,7 @@ func newChecksWithdrawCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("Withdrew the check request on #%d", written.Number))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Withdrew the check request on #%d", written.Number))
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)

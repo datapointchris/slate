@@ -224,7 +224,7 @@ func newWorklogsStartCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, worklogLine("Started", written.Worklog))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Started", written.Worklog))
 		},
 	}
 	f := cmd.Flags()
@@ -266,7 +266,7 @@ func newWorklogsJoinCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, worklogLine("Session "+session+" is in", written.Worklog))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Session "+session+" is in", written.Worklog))
 		},
 	}
 	addActingSessionFlag(cmd.Flags(), &session, agentSessionHelp)
@@ -354,7 +354,7 @@ func newWorklogsLinkCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Worklog %s links %s %s", written.Worklog.Name, strings.ReplaceAll(in.Kind, "_", " "), in.Ref)
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	f := cmd.Flags()
@@ -417,7 +417,7 @@ func newWorklogsEditCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, worklogLine("Updated", written.Worklog))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Updated", written.Worklog))
 		},
 	}
 	addStepFlag(cmd, &step, "The step it performed (empty clears)")
@@ -454,7 +454,7 @@ func newWorklogsFinishCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, worklogLine("Finished", written.Worklog))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), worklogLine("Finished", written.Worklog))
 		},
 	}
 	cmd.Flags().StringVar(&finishedBy, "finished-by", actorIdentity(), "Who finished it")
@@ -488,9 +488,9 @@ func worklogLine(verb string, worklog api.Worklog) string {
 // worklogState is the state with the outcome an ended worklog reached.
 func worklogState(worklog api.Worklog) string {
 	if outcome := strValue(worklog.Outcome); outcome != "" {
-		return worklog.State + " " + outcome
+		return string(worklog.State) + " " + outcome
 	}
-	return worklog.State
+	return string(worklog.State)
 }
 
 // spanTimes says when a span or wait began, and when it ended or that it has not.
@@ -545,7 +545,7 @@ func printWorklogDetail(out io.Writer, worklog api.Worklog, now time.Time) {
 		_, _ = fmt.Fprintf(out, "  ended:     %s\n", ended)
 	}
 	if worklog.Amounts != nil {
-		_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(worklog.Amounts))
+		_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(api.AmountsOf(worklog.Amounts)))
 	}
 	if worklog.Estimate != nil {
 		_, _ = fmt.Fprintf(out, "  estimate:  %s\n", estimateLine(*worklog.Estimate))

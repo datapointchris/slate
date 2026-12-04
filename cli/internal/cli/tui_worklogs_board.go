@@ -17,6 +17,7 @@ import (
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 const tabWorklogs = "worklogs"
@@ -154,7 +155,7 @@ func (b *worklogsBoard) readSought(ctx context.Context) ([]api.Worklog, string, 
 		return nil, "", nil
 	}
 	worklog, err := b.client.GetWorklog(ctx, *name)
-	var refused *api.APIError
+	var refused *transport.APIError
 	if errors.As(err, &refused) && refused.NotFound() {
 		return nil, "", nil
 	}
@@ -280,7 +281,7 @@ func (b *worklogsBoard) groups() []worklogGroup {
 		groups[at].worklogs = slices.DeleteFunc(slices.Clone(groups[at].worklogs), func(worklog api.Worklog) bool { return placedIn[worklog.Name] != at })
 	}
 	for _, worklog := range b.found.Value() {
-		at := slices.IndexFunc(groups, func(group worklogGroup) bool { return group.state == worklog.State })
+		at := slices.IndexFunc(groups, func(group worklogGroup) bool { return group.state == string(worklog.State) })
 		if _, placed := placedIn[worklog.Name]; !placed && at >= 0 {
 			groups[at].worklogs = append(groups[at].worklogs, worklog)
 		}
@@ -483,7 +484,7 @@ func (b *worklogsBoard) worklogGroup(worklog api.Worklog, now time.Time) gotermb
 		Title:    gotermboard.Line{gotermboard.C(worklog.Name, gotermboard.Cyan)},
 		Cells: []gotermboard.Cell{
 			step,
-			gotermboard.C(worklog.Stage, ""),
+			gotermboard.C(string(worklog.Stage), ""),
 			sinceCell(worklog, now),
 			gotermboard.C(strconv.Itoa(len(sessions)), ""),
 			gotermboard.C(worklogHolder(worklog), ""),
@@ -629,7 +630,7 @@ func worklogLinkRow(worklog api.Worklog, link api.WorklogLink, refs []gotermboar
 // worklogPanel is the worklog whole: its record, its claim and every wait, each session's span,
 // its links, the document versions it wrote, then its tokens beside its record's.
 func (b *worklogsBoard) worklogPanel(worklog api.Worklog, sessions []workedSession, now time.Time) []gotermboard.Line {
-	facts := []string{worklog.Name, orDash(strValue(worklog.Step)), worklog.Stage, "started " + localClock(worklog.StartedTS, now)}
+	facts := []string{worklog.Name, orDash(strValue(worklog.Step)), string(worklog.Stage), "started " + localClock(worklog.StartedTS, now)}
 	if worklog.EndedTS != nil {
 		ended := "ended " + localClock(*worklog.EndedTS, now)
 		if outcome := strValue(worklog.Outcome); outcome != "" {
@@ -723,7 +724,7 @@ func spentRow(label string, amounts api.Amounts) tokenRow {
 
 // estimatedRow is an estimate's counts, with a dash for a kind not estimated.
 func estimatedRow(label string, estimate api.TokenEstimate) tokenRow {
-	return tokenRow{label: label, kinds: mapped(estimate.ByKind(), func(count *int) string {
+	return tokenRow{label: label, kinds: mapped(api.EstimateByKind(estimate), func(count *int) string {
 		if count == nil {
 			return "—"
 		}
@@ -735,7 +736,7 @@ func estimatedRow(label string, estimate api.TokenEstimate) tokenRow {
 // it where it holds one, and its record's total as GET /totals answers it.
 func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	number := strconv.Itoa(worklog.RecordNumber)
-	rows := []tokenRow{spentRow("this worklog", worklog.Amounts)}
+	rows := []tokenRow{spentRow("this worklog", api.AmountsOf(worklog.Amounts))}
 	if worklog.Estimate != nil {
 		rows = append(rows, estimatedRow("its estimate", *worklog.Estimate))
 	}
@@ -747,7 +748,7 @@ func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	var notes []gotermboard.Line
 	switch {
 	case read:
-		rows = append(rows, spentRow(number+" all its work", totals.Amounts))
+		rows = append(rows, spentRow(number+" all its work", api.AmountsOf(totals.Amounts)))
 		if fault != nil {
 			notes = append(notes, dimLine("The last totals read failed, so these are earlier: "+fault.fault))
 		}
@@ -831,7 +832,7 @@ func (b *worklogsBoard) Snapshot(now time.Time) worklogsSnapshot {
 	if cursor := b.cursor.Load(); cursor != nil {
 		snapshot.CursorWorklog = &cursor.name
 		if totals, read := b.totals.Value()[cursor.record]; read && totals.Scope.Record != nil {
-			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Amounts: totals.Amounts}
+			snapshot.CursorRecordTotals = &cursorRecordTotals{Record: *totals.Scope.Record, Amounts: api.AmountsOf(totals.Amounts)}
 		}
 	}
 	return snapshot

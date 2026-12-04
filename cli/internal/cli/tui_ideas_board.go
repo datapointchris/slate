@@ -305,7 +305,7 @@ func (b *ideasBoard) ideaRow(idea api.Idea) gotermboard.Row {
 		Entities: recordAndPursuits(entityKindIdea, idea.Number, idea.Pursuits),
 		Cells: []gotermboard.Cell{
 			gotermboard.C(strconv.Itoa(idea.Number), gotermboard.Cyan),
-			gotermboard.C(bandCell(idea.EffectiveBand, nil), bandCode(idea.EffectiveBand)),
+			gotermboard.C(bandCell(string(idea.EffectiveBand), nil), bandCode(string(idea.EffectiveBand))),
 			gotermboard.C(idea.CreatedTS.Local().Format(time.DateOnly), dimCode),
 			gotermboard.C(pursuitNames(idea.Pursuits), ""),
 			gotermboard.C(cmp.Or(strings.Join(idea.Tags, ", "), noneMark), ""),
@@ -326,7 +326,7 @@ func (b *ideasBoard) ideaRead(idea api.Idea) gotermboard.Document {
 		width = min(width, readingWidth)
 		lines := slices.Concat(b.markdown.Lines("# "+idea.Title, width), []gotermboard.Line{
 			{
-				gotermboard.C("band     ", dimCode), gotermboard.C(scoreLine(idea.ScoreStanding), bandCode(idea.EffectiveBand)),
+				gotermboard.C("band     ", dimCode), gotermboard.C(scoreLine(api.Project[api.ScoreStanding](idea)), bandCode(string(idea.EffectiveBand))),
 				gotermboard.C("   created ", dimCode), gotermboard.C(idea.CreatedTS.Local().Format(time.DateOnly), ""),
 				gotermboard.C("   updated ", dimCode), gotermboard.C(idea.UpdatedTS.Local().Format(time.DateOnly), ""),
 			},
@@ -336,7 +336,7 @@ func (b *ideasBoard) ideaRead(idea api.Idea) gotermboard.Document {
 		if len(idea.Refs) > 0 {
 			lines = append(lines, gotermboard.Line{}, heading("Refs · "+strconv.Itoa(len(idea.Refs))))
 			for _, ref := range idea.Refs {
-				line := gotermboard.Line{gotermboard.C(ref.Ref, gotermboard.Cyan), gotermboard.C("  "+ref.Kind, dimCode)}
+				line := gotermboard.Line{gotermboard.C(ref.Ref, gotermboard.Cyan), gotermboard.C("  "+string(ref.Kind), dimCode)}
 				if note := strValue(ref.Note); note != "" {
 					line = append(line, gotermboard.C("  "+note, ""))
 				}
@@ -386,7 +386,7 @@ func (b *ideasBoard) Snapshot(now time.Time) ideasSnapshot {
 	rows := make([]ideaSnapshotRow, 0, len(narrowed))
 	for _, idea := range narrowed {
 		rows = append(rows, ideaSnapshotRow{
-			Number: idea.Number, Title: idea.Title, Description: idea.Description, Band: idea.EffectiveBand,
+			Number: idea.Number, Title: idea.Title, Description: idea.Description, Band: string(idea.EffectiveBand),
 			CreatedTS: idea.CreatedTS, UpdatedTS: idea.UpdatedTS,
 			Pursuits: listed(idea.Pursuits), Tags: listed(idea.Tags), Refs: listed(idea.Refs), RefCount: len(idea.Refs),
 			Became: idea.Became,

@@ -86,7 +86,7 @@ func TestDocumentsShow_PrintsALineCommentUnderItsLineAndOneWhoseLineChangedAfter
 	two, now := 2, time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
 	comment := func(id int, line int, text string, shown *int) api.PlacedComment {
 		return api.PlacedComment{
-			Comment:   api.Comment{ID: id, RecordNumber: 412, Body: "comment " + text, WrittenTS: now, On: &api.CommentLine{Document: "plan", Version: 1, Line: line, Text: text}},
+			ID: id, RecordNumber: 412, Body: "comment " + text, WrittenTS: now, On: &api.CommentLine{Document: "plan", Version: 1, Line: line, Text: text},
 			ShownLine: shown,
 		}
 	}
@@ -95,9 +95,9 @@ func TestDocumentsShow_PrintsALineCommentUnderItsLineAndOneWhoseLineChangedAfter
 		Address: "412/plan",
 		Kind:    "plan",
 		Version: api.DocumentVersion{
-			DocumentVersionSummary: api.DocumentVersionSummary{Version: 2, WrittenBy: "s", WrittenTS: now, LineCount: 3},
-			Body:                   "a\nb\nc moved\n",
-			Lines:                  []string{"a", "b", "c moved"},
+			Version: 2, WrittenBy: "s", WrittenTS: now, LineCount: 3,
+			Body:  "a\nb\nc moved\n",
+			Lines: []string{"a", "b", "c moved"},
 		},
 		Versions: []api.DocumentVersionSummary{{Version: 1}, {Version: 2}},
 		Comments: []api.PlacedComment{comment(1, 2, "b", &two), comment(2, 3, "c", nil)},

@@ -50,7 +50,9 @@ func usageDay(day int, figures ...api.PursuitFigures) api.FocusUsageDay {
 	listed := api.FocusUsageDay{Day: onDay(day).Format(time.DateOnly), Window: api.FocusWindow{Since: onDay(21), Until: until}}
 	for _, f := range figures {
 		listed.Pursuits = append(listed.Pursuits, api.PursuitUsageOnDay{
-			PursuitFigures: f, SplitCostOnDay: f.SplitCost / 3, SplitOutputTokensOnDay: f.SplitOutputTokens / 3,
+			Number: f.Number, Share: f.Share, ShareNamed: f.ShareNamed, SplitCost: f.SplitCost, SplitOutputTokens: f.SplitOutputTokens,
+			WorklogCount: f.WorklogCount, Usage: f.Usage, Factor: f.Factor,
+			SplitCostOnDay: f.SplitCost / 3, SplitOutputTokensOnDay: f.SplitOutputTokens / 3,
 		})
 	}
 	return listed
@@ -63,12 +65,12 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 	named := func(number int) api.PursuitSummary { return api.PursuitSummary{Number: number, Name: names[number]} }
 	current := api.Focus{
 		ID: 3, Statement: "Lock the doors up front, then finish the warehouse", StartedTS: onDay(21).Add(9 * time.Hour),
-		UntilDate: "2026-12-23", SetBy: "chris", Active: true, HeldUntil: new(time.Date(2026, 12, 24, 0, 0, 0, 0, time.Local)),
+		UntilDate: "2026-12-23", SetBy: "chris", Active: true, HeldUntil: time.Date(2026, 12, 24, 0, 0, 0, 0, time.Local),
 		Shares: []api.FocusShare{{Pursuit: named(2984), Share: 0.45}, {Pursuit: named(2983), Share: 0.25}},
 	}
 	before := api.Focus{
 		ID: 2, Statement: "Warehouse first", StartedTS: time.Date(2026, 9, 1, 9, 0, 0, 0, time.Local), UntilDate: "2026-11-30",
-		EndedTS: new(onDay(21).Add(9 * time.Hour)), EndedReason: new("replaced"), SetBy: "chris", HeldUntil: new(onDay(21).Add(9 * time.Hour)),
+		EndedTS: new(onDay(21).Add(9 * time.Hour)), EndedReason: new("replaced"), SetBy: "chris", HeldUntil: onDay(21).Add(9 * time.Hour),
 		Shares: []api.FocusShare{{Pursuit: named(2983), Share: 0.6}},
 	}
 	var day21, day22, day23 []api.PursuitFigures
@@ -107,7 +109,11 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 			if figures.Number == 2992 {
 				status = "completed"
 			}
-			standing.Pursuits = append(standing.Pursuits, api.PursuitStanding{PursuitFigures: figures, Name: names[figures.Number], Status: status, TouchedTS: new(onDay(23).Add(9 * time.Hour))})
+			standing.Pursuits = append(standing.Pursuits, api.PursuitStanding{
+				Number: figures.Number, Share: figures.Share, ShareNamed: figures.ShareNamed, SplitCost: figures.SplitCost,
+				SplitOutputTokens: figures.SplitOutputTokens, WorklogCount: figures.WorklogCount, Usage: figures.Usage, Factor: figures.Factor,
+				Name: names[figures.Number], Status: status, TouchedTS: new(onDay(23).Add(9 * time.Hour)),
+			})
 		}
 		answer = standing
 	case "/api/v1/pursuits":
@@ -154,7 +160,7 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 				return slices.ContainsFunc(day.Pursuits, func(p api.PursuitUsageOnDay) bool { return p.Number == number })
 			})
 			if listed {
-				usage.Pursuits = append(usage.Pursuits, api.FocusUsagePursuit{PursuitSummary: named(number), Status: "active"})
+				usage.Pursuits = append(usage.Pursuits, api.FocusUsagePursuit{Number: number, Name: named(number).Name, Status: "active"})
 			}
 		}
 		answer = usage

@@ -9,11 +9,11 @@ from typing import Annotated
 from typing import Literal
 from typing import get_args
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
 
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 # How soon the work pays back its cost, from its payback rate, fastest first. Views name, color and
@@ -26,7 +26,7 @@ CostBasis = Literal['estimate', 'median_of_open', 'median_of_all_open', 'no_esti
 FactorName = Literal['delay_cost_over_cost', 'focus', 'age']
 
 
-class BenefitJudgment(BaseModel):
+class BenefitJudgment(WireModel):
     """What having the work done is worth per week, in the cost unit of the weights in force, and why."""
 
     model_config = ConfigDict(extra='forbid')
@@ -44,7 +44,7 @@ class BenefitWritten(Written):
     benefit_unit: str
 
 
-class ScoreFactor(BaseModel):
+class ScoreFactor(WireModel):
     """One factor of a score: its log2 value, its weight, and their product, as Slurm's `sprio` prints each."""
 
     name: FactorName
@@ -53,7 +53,7 @@ class ScoreFactor(BaseModel):
     weighted: float
 
 
-class OwnBenefitAndCost(BaseModel):
+class OwnBenefitAndCost(WireModel):
     """The record's own judged benefit, and the cost that its own score divides that benefit by.
 
     `benefit_unit` names the unit of the judged benefit. `cost` is what is left to spend in the
@@ -114,7 +114,7 @@ class ScoreStanding(OwnBenefitAndCost):
     cost_unit: str | None = None
 
 
-class KindEstimate(BaseModel):
+class KindEstimate(WireModel):
     kind: str
     p10: float
     p50: float
@@ -122,7 +122,7 @@ class KindEstimate(BaseModel):
     records_with_it: int
 
 
-class Estimate(BaseModel):
+class Estimate(WireModel):
     """One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 
     `too_little_history` is true under five records like it, and then every percentile is null and
@@ -144,7 +144,7 @@ class Estimate(BaseModel):
     kinds: list[KindEstimate]
 
 
-class RecordEstimates(BaseModel):
+class RecordEstimates(WireModel):
     """A record's first estimate, which stays, and its latest, which a score reads. One estimate is both."""
 
     first: Estimate

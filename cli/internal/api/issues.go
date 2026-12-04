@@ -5,7 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
-	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // The issue statuses, in lifecycle order. `incoming` holds what a machine filed
@@ -35,121 +36,9 @@ const IssueTypeDecision = "decision"
 // API's issue_types table, so a type added there is added here too.
 var IssueTypes = []string{"bug", "feature", "task", "chore", IssueTypeDecision}
 
-// IssueSummary is enough of another issue to print it beside this one.
-type IssueSummary struct {
-	ID     string `json:"id"`
-	Number int    `json:"number"`
-	Title  string `json:"title"`
-	Status string `json:"status"`
-}
-
-// IssueDependencySummary is the issue at the other end of a dependency, with
-// what the edge holds: HoldsStart or HoldsMerge. Holds is empty from an API
-// that predates it, which read every edge as holding the start.
-type IssueDependencySummary struct {
-	IssueSummary
-	Holds string `json:"holds"`
-}
-
 // HoldsOnlyMerge reports whether the edge lets the dependent start.
-func (s IssueDependencySummary) HoldsOnlyMerge() bool {
+func HoldsOnlyMerge(s IssueDependencySummary) bool {
 	return s.Holds == HoldsMerge
-}
-
-// InitiativeSummary is the initiative an issue belongs to.
-type InitiativeSummary struct {
-	ID      string `json:"id"`
-	Number  int    `json:"number"`
-	Name    string `json:"name"`
-	Status  string `json:"status"`
-	Autofix bool   `json:"autofix"`
-}
-
-// Issue mirrors the API's issue read. Every list row carries what a table or an
-// agent needs — the edges as summaries, readiness, counts — so nothing fans out
-// a request per row.
-type Issue struct {
-	ID           string  `json:"id"`
-	Number       int     `json:"number"`
-	Title        string  `json:"title"`
-	Description  *string `json:"description"`
-	Acceptance   *string `json:"acceptance"`
-	Repo         *string `json:"repo"`
-	Type         string  `json:"type"`
-	Status       string  `json:"status"`
-	StatusReason *string `json:"status_reason"`
-	ScoreStanding
-	Rank          float64    `json:"rank"`
-	PinnedTS      *time.Time `json:"pinned_ts"`
-	PinnedBy      *string    `json:"pinned_by"`
-	PinnedSession *string    `json:"pinned_session"`
-	// PinnedVia is the ref that carried a person's pin into a service's
-	// filing, such as a capture marked now. It is nil where the person pinned
-	// the issue themselves.
-	PinnedVia *string `json:"pinned_via"`
-	// FlowID is the flow of the work that filed it.
-	FlowID *string `json:"flow_id"`
-	// DeferredUntilDate is a day, so it decodes as the string the API sends. A
-	// time.Time would refuse the bare YYYY-MM-DD and fail the whole list.
-	DeferredUntilDate *string `json:"deferred_until_date"`
-	// Claim is the issue's unended claim, live or expired, and nil when nobody
-	// holds it.
-	Claim *Claim `json:"claim"`
-	// LastCheck is its latest check, and CheckRequest someone asking that it be
-	// checked next, each nil where there is none.
-	LastCheck    *LastCheck    `json:"last_check"`
-	CheckRequest *CheckRequest `json:"check_request"`
-	// Autofix is the issue's own setting. IsAutofixable is false when it, its
-	// initiative's or an unclosed parent's is false, and nil from an API that
-	// predates the field.
-	Autofix        bool               `json:"autofix"`
-	Initiative     *InitiativeSummary `json:"initiative"`
-	Parent         *IssueSummary      `json:"parent"`
-	DiscoveredFrom *IssueSummary      `json:"discovered_from"`
-	DuplicateOf    *IssueSummary      `json:"duplicate_of"`
-	Labels         []string           `json:"labels"`
-	// Tags are the issue's own, which a write sets. EffectiveTags are its own
-	// plus its initiative's, which a --tag filter matches.
-	Tags          []string `json:"tags"`
-	EffectiveTags []string `json:"effective_tags"`
-	// Refs are each key or URL that the issue names as what it came from,
-	// oldest first.
-	Refs []RecordRef `json:"refs"`
-	// InPursuits holds its initiative's, since an issue joins none itself.
-	InPursuits
-	// Paths are the files and directories the issue changes, in its repo. A
-	// directory covers everything under it.
-	Paths []string `json:"paths"`
-	// Each entry of DependsOn and Blocks says what its edge holds. MergeHeldBy
-	// is each unclosed issue a merge edge waits on, which holds the merge of this
-	// issue's pull request and leaves IsReady alone.
-	DependsOn   []IssueDependencySummary `json:"depends_on"`
-	Blocks      []IssueDependencySummary `json:"blocks"`
-	MergeHeldBy []IssueSummary           `json:"merge_held_by"`
-	// InitiativeWaitsOn is each record an unclosed issue waits on through its
-	// initiative, open or closed. WaitingInitiatives is each initiative waiting
-	// on this issue. BlockedBy is each open record holding it back now, and is
-	// empty exactly when IsBlocked is false.
-	InitiativeWaitsOn  []RecordSummary `json:"initiative_waits_on"`
-	WaitingInitiatives []RecordSummary `json:"waiting_initiatives"`
-	BlockedBy          []Blocker       `json:"blocked_by"`
-	ChildCount         int             `json:"child_count"`
-	OpenChildCount     int             `json:"open_child_count"`
-	CommentCount       int             `json:"comment_count"`
-	IsBlocked          bool            `json:"is_blocked"`
-	IsReady            bool            `json:"is_ready"`
-	IsAutofixable      *bool           `json:"is_autofixable"`
-	CreatedTS          time.Time       `json:"created_ts"`
-	UpdatedTS          time.Time       `json:"updated_ts"`
-	ClosedTS           *time.Time      `json:"closed_ts"`
-	ClosedBy           *string         `json:"closed_by"`
-}
-
-// IssueDetail is one issue with its children, claims, comments and documents.
-type IssueDetail struct {
-	Issue
-	RecordParts
-	Children []IssueSummary `json:"children"`
 }
 
 // IssueCreateInput is the body for POST /issues. Only Title is required. The
@@ -326,7 +215,7 @@ func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Wind
 	setZone(query, zone)
 	applyLimit(query, limit)
 	var issues []Issue
-	if err := c.get(ctx, withQuery("/issues", query), &issues); err != nil {
+	if err := c.Get(ctx, withQuery("/issues", query), &issues); err != nil {
 		return nil, err
 	}
 	return issues, nil
@@ -336,7 +225,7 @@ func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Wind
 // and documents.
 func (c *Client) GetIssue(ctx context.Context, ref string, zone DayZone) (IssueDetail, error) {
 	var issue IssueDetail
-	if err := c.get(ctx, withQuery(issuePath(ref), zoneQuery(zone)), &issue); err != nil {
+	if err := c.Get(ctx, withQuery(issuePath(ref), zoneQuery(zone)), &issue); err != nil {
 		return IssueDetail{}, err
 	}
 	return issue, nil
@@ -345,7 +234,7 @@ func (c *Client) GetIssue(ctx context.Context, ref string, zone DayZone) (IssueD
 // CreateIssue files an issue and returns it.
 func (c *Client) CreateIssue(ctx context.Context, in IssueCreateInput, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPost, withQuery("/issues", zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery("/issues", zoneQuery(zone)), in, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -354,12 +243,12 @@ func (c *Client) CreateIssue(ctx context.Context, in IssueCreateInput, zone DayZ
 // UpdateIssue applies a partial update. Each field named in clear (API JSON
 // keys) is sent as an explicit null, which is the only way to empty it.
 func (c *Client) UpdateIssue(ctx context.Context, ref string, in IssueUpdateInput, clear []string, zone DayZone) (IssueWritten, error) {
-	body, err := mergeClearNulls(in, clear)
+	body, err := transport.MergeClearNulls(in, clear)
 	if err != nil {
 		return IssueWritten{}, err
 	}
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPatch, withQuery(issuePath(ref), zoneQuery(zone)), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPatch, withQuery(issuePath(ref), zoneQuery(zone)), body, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -370,7 +259,7 @@ func (c *Client) UpdateIssue(ctx context.Context, ref string, in IssueUpdateInpu
 // it, giving each time in zone.
 func (c *Client) DeleteIssue(ctx context.Context, ref string, zone DayZone) (RecordDeleted, error) {
 	var deleted RecordDeleted
-	if err := c.send(ctx, http.MethodDelete, withQuery(issuePath(ref), zoneQuery(zone)), nil, &deleted); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, withQuery(issuePath(ref), zoneQuery(zone)), nil, &deleted); err != nil {
 		return RecordDeleted{}, err
 	}
 	return deleted, nil
@@ -379,7 +268,7 @@ func (c *Client) DeleteIssue(ctx context.Context, ref string, zone DayZone) (Rec
 // RankIssue places an issue directly before or after another record.
 func (c *Client) RankIssue(ctx context.Context, ref string, move RankMove, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(issuePath(ref, "rank"), zoneQuery(zone)), move, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(issuePath(ref, "rank"), zoneQuery(zone)), move, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil

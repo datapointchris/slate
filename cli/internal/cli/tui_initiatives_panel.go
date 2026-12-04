@@ -55,7 +55,7 @@ func closesLines(closes api.BoardCloses, now time.Time) []gotermboard.Line {
 	}
 	return []gotermboard.Line{
 		{gotermboard.C("Closed, last 14 days  ", gotermboard.Bold), gotermboard.C(sparkLine(closes.ByDay), gotermboard.Green)},
-		plainLine(fmt.Sprintf("%d in 24h · %d in 7d · %d in 30d · %s", closes.Last24h, closes.Last7d, closes.Last30d, last)),
+		plainLine(fmt.Sprintf("%d in 24h · %d in 7d · %d in 30d · %s", closes.Last24H, closes.Last7D, closes.Last30D, last)),
 	}
 }
 
@@ -73,7 +73,7 @@ func rollupPanel(label gotermboard.Line, counts api.BoardCounts, now time.Time) 
 
 func (b *initiativesBoard) initiativePanel(initiative api.BoardInitiative, long api.BoardInitiativeText, rows cursorRowReads, read api.InitiativeBoard, now time.Time, width int) []gotermboard.Line {
 	lines := []gotermboard.Line{
-		{gotermboard.C(strconv.Itoa(initiative.Number)+"  ", gotermboard.Bold), gotermboard.C(scoreLine(initiative.ScoreStanding), bandCode(initiative.EffectiveBand)+gotermboard.Bold)},
+		{gotermboard.C(strconv.Itoa(initiative.Number)+"  ", gotermboard.Bold), gotermboard.C(scoreLine(api.Project[api.ScoreStanding](initiative)), bandCode(string(initiative.EffectiveBand))+gotermboard.Bold)},
 		heading(initiative.Name),
 	}
 	if long.Summary != "" {
@@ -99,10 +99,10 @@ func (b *initiativesBoard) initiativePanel(initiative api.BoardInitiative, long 
 	if len(initiative.Repos) > 0 {
 		lines = append(lines, dimLine(strings.Join(initiative.Repos, ", ")))
 	}
-	lines = append(lines, gotermboard.Line{}, heading("Steps"), stepMarksLine(initiative.Steps, initiative.NotPlannedSteps))
+	lines = append(lines, gotermboard.Line{}, heading("Steps"), stepMarksLine(initiative.Steps, api.Strings(initiative.NotPlannedSteps)))
 	for _, step := range initiative.Steps {
 		line := gotermboard.Line{
-			gotermboard.C("✓ "+step.Step, gotermboard.Green),
+			gotermboard.C("✓ "+string(step.Step), gotermboard.Green),
 			gotermboard.C("  "+step.Worklog+"  "+localClock(step.EndedTS, now), ""),
 		}
 		if session := strValue(step.Session); session != "" {
@@ -115,7 +115,7 @@ func (b *initiativesBoard) initiativePanel(initiative api.BoardInitiative, long 
 	progress, held := rows.progress[initiative.Number]
 	lines = append(lines, gotermboard.Line{}, heading("Issues in it and completed, its whole life"))
 	if held {
-		lines = append(lines, burnupLines(progress.Burnup, width)...)
+		lines = append(lines, burnupLines(&progress.Burnup, width)...)
 	} else {
 		lines = append(lines, dimLine("reading…"))
 	}
@@ -127,7 +127,7 @@ func (b *initiativesBoard) initiativePanel(initiative api.BoardInitiative, long 
 	if !held {
 		return append(lines, dimLine("reading…"), gotermboard.Line{}, heading("Tokens, its whole life"), dimLine("reading…"))
 	}
-	for at, row := range progress.Next {
+	for at, row := range api.Project[[]api.QueueRow](progress.Next) {
 		if at == panelNextRows {
 			break
 		}
@@ -193,8 +193,8 @@ func tokenLines(totals api.WorkTotals) []gotermboard.Line {
 	if amounts := totals.Amounts; amounts == nil {
 		lines = append(lines, dimLine("None reported."))
 	} else {
-		for _, kind := range spentKinds(amounts) {
-			lines = append(lines, plainLine(tokenKindWord(kind)+" "+amountDigits(amounts[kind])))
+		for _, kind := range spentKinds(api.AmountsOf(amounts)) {
+			lines = append(lines, plainLine(tokenKindWord(kind)+" "+amountDigits(api.AmountsOf(amounts)[kind])))
 		}
 	}
 	return append(lines, plainLine(fmt.Sprintf("%d %s · %d %s",
@@ -203,12 +203,12 @@ func tokenLines(totals api.WorkTotals) []gotermboard.Line {
 }
 
 func (b *initiativesBoard) issuePanel(issue api.BoardIssue, excerpt string, read api.Issue, isRead bool, worklogs []api.Worklog, worked bool, now time.Time, width int) []gotermboard.Line {
-	facts := []string{issue.Type, bandCell(issue.EffectiveBand, issue.ScoreInheritedFrom)}
+	facts := []string{issue.Type, bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom)}
 	if issue.Repo != nil {
 		facts = append(facts, *issue.Repo)
 	}
 	lines := []gotermboard.Line{
-		{gotermboard.C(strconv.Itoa(issue.Number)+"  ", gotermboard.Bold), gotermboard.C(boardStateWord(issue.State), issueStateCode(issue.State))},
+		{gotermboard.C(strconv.Itoa(issue.Number)+"  ", gotermboard.Bold), gotermboard.C(boardStateWord(string(issue.State)), issueStateCode(string(issue.State)))},
 		plainLine(issue.Title),
 		{},
 		plainLine(strings.Join(facts, " · ")),

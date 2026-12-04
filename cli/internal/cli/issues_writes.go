@@ -329,7 +329,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if issue.DiscoveredFrom != nil {
 				summary += fmt.Sprintf(", found in #%d", issue.DiscoveredFrom.Number)
 			}
-			if err := reportWrite(cmd, asJSON, written, written.WriteEffects, summary); err != nil {
+			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, issue.Number, issue.Tags); err != nil {
@@ -468,7 +468,7 @@ func newIssuesEditCommand() *cobra.Command {
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
-					return issue.Number, api.IssueWritten{Issue: issue, WriteEffects: noEffects}, err
+					return issue.Number, api.IssueWritten{Issue: issue, SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, append(editGrant(in, clear), scopeRecordsJudge)...)
@@ -606,7 +606,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	issue := written.Issue
 	judged, judgeErr := judgeAfter(cmd, client, issue.Number, judgment)
 	summary := fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status)
-	if err := reportEdit(cmd, asJSON, written, written.WriteEffects, summary, judged); err != nil {
+	if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
@@ -617,7 +617,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 
 func reportIssueWrite(cmd *cobra.Command, asJSON bool, written api.IssueWritten, verb string) error {
 	issue := written.Issue
-	return reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status))
+	return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status))
 }
 
 func newIssuesDeleteCommand() *cobra.Command {
@@ -663,7 +663,7 @@ func newIssuesDeleteCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, fmt.Sprintf("Deleted #%d %s", deleted.Deleted.Number, deleted.Deleted.Title))
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), fmt.Sprintf("Deleted #%d %s", deleted.Deleted.Number, deleted.Deleted.Title))
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")

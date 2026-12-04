@@ -7,7 +7,6 @@ and on a record no estimate was written for.
 from typing import Annotated
 from typing import Literal
 
-from pydantic import BaseModel
 from pydantic import Field
 
 from slate.schemas.idea import IdeaDetail
@@ -16,9 +15,10 @@ from slate.schemas.issue import IssueDetail
 from slate.schemas.pursuit import PursuitDetail
 from slate.schemas.record_scores import RecordEstimates
 from slate.schemas.record_scores import RecordScore
+from slate.schemas.wire_model import WireModel
 
 
-class ScoredRecord(BaseModel):
+class ScoredRecord(WireModel):
     score: RecordScore | None = None
     estimate: RecordEstimates | None = None
 
@@ -41,7 +41,7 @@ class IdeaRecord(ScoredRecord):
     record: IdeaDetail
 
 
-class PursuitRecord(BaseModel):
+class PursuitRecord(WireModel):
     kind: Literal['pursuit'] = 'pursuit'
     number: int
     record: PursuitDetail

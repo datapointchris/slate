@@ -102,7 +102,7 @@ func newDocumentsListCommand() *cobra.Command {
 			default:
 				summaries := make([]api.DocumentSummary, len(list.Documents))
 				for i, document := range list.Documents {
-					summaries[i] = document.DocumentSummary
+					summaries[i] = api.Project[api.DocumentSummary](document)
 				}
 				printDocumentsTable(cmd.OutOrStdout(), summaries, time.Now(), "")
 			}
@@ -237,7 +237,7 @@ func newDocumentsWriteCommand() *cobra.Command {
 			if err := fieldsKept(sent, written.Document); err != nil {
 				return err
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, documentWriteSummary(written))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), documentWriteSummary(written))
 		},
 	}
 	f := cmd.Flags()
@@ -298,7 +298,7 @@ func fieldsKept(sent json.RawMessage, document api.Document) error {
 		return nil
 	}
 	version := document.Version
-	returned := bytes.TrimSpace(version.Fields)
+	returned, _ := json.Marshal(version.Fields)
 	if len(returned) == 0 || bytes.Equal(returned, []byte("null")) {
 		return fmt.Errorf("slate's API predates document fields: version %d of %s came back without the fields sent, so they were not stored",
 			version.Version, document.Address)
@@ -356,9 +356,9 @@ func printDocument(out io.Writer, document api.Document, now time.Time) {
 	shown := document.Version
 	_, _ = fmt.Fprintf(out, "%s  %s, version %d of %d  %s %s\n", p.Cyan(document.Address), document.Kind,
 		shown.Version, len(document.Versions), p.Cyan("#"+strconv.Itoa(document.Record.Number)), p.Bold(document.Record.Title))
-	_, _ = fmt.Fprintf(out, "  written:  %s\n", versionByline(shown.DocumentVersionSummary, now))
+	_, _ = fmt.Fprintf(out, "  written:  %s\n", versionByline(api.Project[api.DocumentVersionSummary](shown), now))
 	var fields bytes.Buffer
-	if json.Compact(&fields, shown.Fields) == nil && fields.String() != "null" && fields.Len() > 0 {
+	if encoded, err := json.Marshal(shown.Fields); err == nil && json.Compact(&fields, encoded) == nil && fields.String() != "null" && fields.Len() > 0 {
 		_, _ = fmt.Fprintf(out, "  fields:   %s\n", fields.String())
 	}
 	_, _ = fmt.Fprintln(out)
@@ -398,7 +398,7 @@ func printDocument(out io.Writer, document api.Document, now time.Time) {
 // printPlacedComment prints a line comment indented under its line, naming the
 // version and line it was written on when that is not the one shown.
 func printPlacedComment(out io.Writer, comment api.PlacedComment, shown int, prefix string, now time.Time) {
-	line := prefix + "> " + commentByline(comment.Comment, now)
+	line := prefix + "> " + commentByline(api.Project[api.Comment](comment), now)
 	if on := comment.On; on != nil && on.Version != shown {
 		line += fmt.Sprintf("  on version %d line %d", on.Version, on.Line)
 	}

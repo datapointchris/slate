@@ -509,7 +509,7 @@ func (b *documentsBoard) Snapshot(now time.Time) documentsSnapshot {
 	for _, record := range byRecord(read.list.Documents) {
 		item := documentsSnapshotItem{Record: record.record}
 		for _, document := range record.documents {
-			item.Documents = append(item.Documents, document.DocumentSummary)
+			item.Documents = append(item.Documents, api.Project[api.DocumentSummary](document))
 		}
 		records = append(records, item)
 	}

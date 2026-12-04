@@ -8,9 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/datapointchris/slate/cli/internal/transport"
 	"golang.org/x/oauth2"
-
-	"github.com/datapointchris/slate/cli/internal/api"
 )
 
 func TestHandleAPIError_NotLoggedInPointsAtLogin(t *testing.T) {
@@ -45,19 +44,19 @@ func TestHandleAPIError_RefusedRefreshPointsAtLogin(t *testing.T) {
 }
 
 func TestHandleAPIError_UnauthorizedPointsAtLogin(t *testing.T) {
-	got := handleAPIError(&api.APIError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized"})
+	got := handleAPIError(&transport.APIError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized"})
 	if !strings.Contains(got.Error(), "slate auth login") {
 		t.Errorf("got %q, want the login hint", got)
 	}
 }
 
 func TestHandleAPIError_AConflictIsTheAPIsSentence(t *testing.T) {
-	conflict := &api.APIError{StatusCode: http.StatusConflict, Status: "409 Conflict", Message: "#906 is claimed by session-one"}
+	conflict := &transport.APIError{StatusCode: http.StatusConflict, Status: "409 Conflict", Message: "#906 is claimed by session-one"}
 	got := handleAPIError(conflict)
 	if got.Error() != conflict.Message {
 		t.Errorf("got %q, want the API's sentence alone", got)
 	}
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if !errors.As(got, &apiErr) || apiErr.StatusCode != http.StatusConflict {
 		t.Errorf("got %#v, want the status still reachable", got)
 	}

@@ -15,8 +15,21 @@ it and its settings. `docs/index.md` lists the design pages, and
 - `src/slate/alembic/` — migrations; `alembic.ini` finds them as
   `slate:alembic`, so the installed package carries them
 - `cli/` — its own Go module, `github.com/datapointchris/slate/cli`, built with
-  cobra. `internal/api` is the typed client, `internal/cli` the commands, and
-  `internal/transcript` reads a Claude Code session's tokens from its transcripts
+  cobra:
+  - `internal/transport` sends each request and reads an error answer.
+  - `internal/api` holds one method for each route that the CLI sends.
+  - `internal/cli` holds the commands.
+  - `internal/transcript` reads a Claude Code session's tokens from its
+    transcripts.
+  - `go.mod` reaches `client/` through a `replace`.
+- `openapi.json` — the API's OpenAPI document, written from its code
+- `client/` — the Go module `github.com/datapointchris/slate/client`.
+  oapi-codegen writes `types.gen.go`, `client.gen.go` and `server.gen.go`
+  from `openapi.json`.
+  `slatefake` serves the API in another repo's test.
+- `tools/` — `write-api-spec` and `check-api-spec-is-current`. Its `go.mod`
+  pins oapi-codegen for `write-api-spec`, and oasdiff for CI's
+  breaking-change step. Each runs as `go -C tools tool <tool>`.
 - `tests/` — pytest, against a Postgres it starts itself
 - `deploy/` — the kustomize base each API release publishes, `migrate/`
   applied before `app/`
@@ -30,6 +43,8 @@ task setup                         # uv sync and the Go modules
 task test                          # needs Docker: pytest starts a throwaway Postgres
 task lint                          # ruff, mypy, gofumpt, go vet, golangci-lint; writes nothing
 task format                        # ruff format and autofixes, gofumpt
+task api-spec-write                # openapi.json and client/*.gen.go, from the code
+task api-spec-check                # fails where either is stale
 OIDC_ISSUER=https://auth.example.com task dev   # Postgres, migration and API on :8000
 ```
 
@@ -150,6 +165,42 @@ A new command takes a noun unless no one noun owns what it reads.
   reading rows the same request already changed flushes first, or it reads
   them as they stood.
 
+## The OpenAPI document is written from the code
+
+- **When a change touches a route or a schema, commit what `task
+  api-spec-write` writes**: `openapi.json` and every `client/*.gen.go` file.
+  The pre-commit hook and CI run `tools/check-api-spec-is-current`. That
+  script refuses a stale copy.
+- **CI runs `oasdiff breaking --fail-on ERR` against the base's
+  `openapi.json`.** A published client decodes what it was generated from, so
+  a removed answer field or route fails the pull request. Adding one passes.
+  Where no base is named, as on a hand-run release, the newest `client/v*`
+  tag's document is the base. A base that cannot be fetched fails the step.
+- **Every request body and answer derives from `WireModel`**, directly or
+  through `RecordModel`. Each answer's schema then requires every field that
+  has a default. The generated client decodes such a field as a value rather
+  than a pointer.
+- **A route's operation id is its collection and its handler's name**, as
+  `issues_read_many`, set by `operation_id` in `api/main.py`. The generated
+  client names each request function after it. oasdiff alone rates a renamed
+  operation id as info. `tools/oasdiff-severity-levels` raises it to an error,
+  so the breaking-change check fails a renamed handler. The levels raise a
+  removed request field too, because the API drops an unknown key without a
+  word.
+- **oasdiff passes a renamed schema class, though its Go type is renamed with
+  it.** A Go reader in another repo breaks on that rename. The CLI's build
+  fails only where `generated_types.go` names the type.
+- **`FIELD_GROUPS` in `api/openapi_field_groups.py` publishes each base class
+  that many answers carry flat as a schema of its own.** `ScoreStanding` and
+  `BoardCounts` are two such groups. No route names one, so
+  `client/oapi-codegen-types.yaml` sets `skip-prune` to keep its type.
+- **The CLI decodes into the generated types**, aliased under the CLI's names
+  in `cli/internal/api/generated_types.go`. `api.Project` reads a field group
+  out of an answer by copying each JSON key. Project panics where the group
+  names a key that the answer's type lacks, so a rename fails a test rather
+  than decoding as zero. Request bodies stay hand written, so a body sends
+  only the keys that the CLI sets.
+
 ## Schema rules
 
 - **Every `*Update` field may be omitted.** A field over a NOT NULL column is
@@ -188,15 +239,21 @@ a handler that raised included. A line written under a span carries its
 `trace_id` and `span_id`.
 A client's 4xx logs at warning and only a 5xx at error.
 
-## Releases are two tag streams, each moved by its own paths
+## Each release stream is a tag prefix moved by its own paths
 
-`release/resolve-version` versions both with svu, from conventional commits.
+`release/resolve-version` versions each stream with svu, from conventional
+commits.
 Only a `feat:`, a `fix:` or a breaking change releases. Any other type,
 `refactor:` included, releases nothing on its own, so a migration under one
 reaches the cluster with the next commit that does release.
 
-- **`cli/vX.Y.Z` moves on commits touching `cli/`.** `slate update` reads only
-  that prefix.
+- **`cli/vX.Y.Z` moves on commits touching `cli/`, or a module that
+  `cli/go.mod` replaces with a local path, such as `client/`.** The binary
+  compiles that module, so a change to it changes the CLI. `slate update`
+  reads only the `cli/` prefix.
+- **`client/vX.Y.Z` moves on commits touching `client/`.** The Go module proxy
+  reads a subdirectory's module from a tag under that prefix. Its GitHub
+  release is never marked Latest.
 - **`vX.Y.Z` moves on commits touching what the image is built from**:
   `.dockerignore`'s allowlist, the Dockerfile, `.dockerignore` and `deploy/`.
   The release reads the allowlist, so a file that the image starts copying is
