@@ -8,12 +8,9 @@ and the pull requests its worklogs linked.
 """
 
 import re
-from collections.abc import Iterable
-from collections.abc import Iterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
-from typing import get_args
 from urllib.parse import quote
 
 from pydantic import BaseModel
@@ -30,6 +27,9 @@ from slate.schemas import resource as shape
 from slate.schemas.queue import IdeaRow
 from slate.schemas.queue import InitiativeRow
 from slate.schemas.queue import IssueRow
+from slate.schemas.resource_collections import PULL_REQUEST_NAME_TEMPLATE
+from slate.schemas.resource_collections import RECORD_NAME_TEMPLATE
+from slate.schemas.resource_collections import WORKLOG_NAME_TEMPLATE
 from slate.services.estimates import record_estimates
 from slate.services.idea_views import idea_detail
 from slate.services.initiative_views import counted_initiatives
@@ -49,6 +49,7 @@ from slate.services.resource_conditions import idea_conditions
 from slate.services.resource_conditions import initiative_conditions
 from slate.services.resource_conditions import issue_conditions
 from slate.services.resource_conditions import listed_record_conditions
+from slate.services.resource_conditions import record_conditions
 
 # How an idea ended, as the relation its resource names to the record it became.
 BECAME_RELATION: dict[RedirectReason, str] = {'folded': 'FoldedInto', 'promoted': 'PromotedTo'}
@@ -58,11 +59,11 @@ PULL_REQUEST_URL = re.compile(r'^https://github\.com/([^/]+)/([^/]+)/pull/(\d+)'
 
 
 def record_name(number: int) -> str:
-    return f'slate/records/{number}'
+    return RECORD_NAME_TEMPLATE.format(id=number)
 
 
 def worklog_name(name: str) -> str:
-    return f'slate/worklogs/{name}'
+    return WORKLOG_NAME_TEMPLATE.format(id=name)
 
 
 def segment(raw: str) -> str:
@@ -76,7 +77,7 @@ def pull_request_name(url: str) -> str | None:
     if match is None:
         return None
     owner, repo, number = match.groups()
-    return f'github/{segment(owner)}/{segment(repo)}/pulls/{number}'
+    return PULL_REQUEST_NAME_TEMPLATE.format(owner=segment(owner), repo=segment(repo), id=number)
 
 
 def pull_request_names(urls: Sequence[str]) -> list[str]:
@@ -95,7 +96,7 @@ def carried[M: BaseModel](target: type[M], answer: BaseModel, **set_here: Any) -
 class ReadOfOne:
     """What a read of one record composes beside its kind's own read. A write composes none of it."""
 
-    score: schemas.RecordScore | None = None
+    score: shape.ReadScore | None = None
     estimate: schemas.RecordEstimates | None = None
     changes: shape.RecordChangesRead | None = None
     children: list[str] | None = None
@@ -239,7 +240,13 @@ def pursuit_spec(pursuit: schemas.Pursuit) -> shape.PursuitSpec:
 
 
 def pursuit_listed_resource(pursuit: schemas.Pursuit) -> shape.PursuitListedResource:
-    status = carried(shape.PursuitListedStatus, pursuit, state=pursuit.status, state_reason=pursuit.status_reason, conditions=[])
+    status = carried(
+        shape.PursuitListedStatus,
+        pursuit,
+        state=pursuit.status,
+        state_reason=pursuit.status_reason,
+        conditions=record_conditions('pursuit', None, None),
+    )
     return shape.PursuitListedResource(
         name=record_name(pursuit.number), metadata=pursuit_metadata(pursuit), spec=pursuit_spec(pursuit), status=status
     )
@@ -253,7 +260,7 @@ def pursuit_resource(
         pursuit,
         state=pursuit.status,
         state_reason=pursuit.status_reason,
-        conditions=[],
+        conditions=record_conditions('pursuit', None, None),
         initiatives=initiatives,
         changes=changes,
     )
@@ -274,7 +281,7 @@ def worklog_resource(worklog: schemas.Worklog) -> shape.WorklogResource:
         identifiers=shape.ResourceIdentifiers(slate_worklog=worklog.name, slate_record=worklog.record_number, flow=worklog.flow_id),
     )
     children = pull_request_names([link.ref for link in worklog.links if link.kind == 'pull_request'])
-    status = carried(shape.WorklogStatus, worklog, conditions=[], children=children)
+    status = carried(shape.WorklogStatus, worklog, conditions=record_conditions('worklog', worklog.claim, None), children=children)
     return shape.WorklogResource(
         name=worklog_name(worklog.name), metadata=metadata, spec=carried(shape.WorklogSpec, worklog), status=status
     )
@@ -332,7 +339,7 @@ def progress_resource(progress: schemas.InitiativeProgress) -> shape.InitiativeP
 
 
 def resource_of(answer: BaseModel) -> BaseModel:
-    """The resource of one record's default answer, or of an answer that embeds records whole.
+    """The resource of one record's default answer, or of an answer or a queue row that embeds records whole.
 
     A detail read projects with nothing composed, as a write's answer does.
     """
@@ -359,81 +366,25 @@ def resource_of(answer: BaseModel) -> BaseModel:
             )
         case schemas.InitiativeProgress():
             return progress_resource(answer)
+        case IssueRow() | InitiativeRow() | IdeaRow():
+            return queue_row_resource(answer)
     raise TypeError(f'{type(answer).__name__} holds no record that slate prints as a resource')
 
 
 def resource_answer(answer: object, schema: type[BaseModel]) -> BaseModel | None:
-    """The answer `schema` declares under the resource media type, from the route's default answer.
+    """The answer `schema` declares under the resource media type, from a route's default answer that lists no records.
 
-    A list becomes `{"items": [...]}`, a write `{"resource", "side_effects", "warnings"}`, and any
-    other answer its resource. A read of nothing, such as no current worklog, stays null.
+    A write becomes `{"resource", "side_effects", "warnings"}`, and any other answer its resource. A
+    read of nothing, such as no current worklog, stays null. `api/resource_answers.py` streams an
+    answer that lists records.
     """
     if answer is None:
         return None
-    if isinstance(answer, list):
-        return schema.model_validate({'items': [resource_of(row) for row in answer]})
     if isinstance(answer, schemas.Written):
         (record,) = (getattr(answer, name) for name in type(answer).model_fields if name not in schemas.Written.model_fields)
         return schema.model_validate({'resource': resource_of(record), 'side_effects': answer.side_effects, 'warnings': answer.warnings})
     assert isinstance(answer, BaseModel)
     return resource_of(answer)
-
-
-def resource_bytes(resource: BaseModel) -> bytes:
-    """The resource as its media type answers it, written straight to bytes, as `model_dump_json(by_alias=True)` writes it."""
-    return resource.__pydantic_serializer__.to_json(resource, by_alias=True)
-
-
-# How much of a streamed answer is written before it is sent, so a list of thousands moves in tens of chunks.
-CHUNK_BYTES = 256 * 1024
-
-
-def comma_separated(resources: Iterable[BaseModel]) -> Iterator[bytes]:
-    """Each resource as JSON, comma-separated, in chunks of about `CHUNK_BYTES`."""
-    chunk = bytearray()
-    for index, resource in enumerate(resources):
-        if index:
-            chunk += b','
-        chunk += resource_bytes(resource)
-        if len(chunk) >= CHUNK_BYTES:
-            yield bytes(chunk)
-            chunk.clear()
-    if chunk:
-        yield bytes(chunk)
-
-
-def streams_records(answer: object) -> bool:
-    """True where the answer lists records, so its resource is sent in chunks rather than whole."""
-    return isinstance(answer, list | schemas.Queue)
-
-
-def resource_answer_chunks(answer: object, schema: type[BaseModel]) -> Iterator[bytes]:
-    """`resource_answer` as JSON, building, writing and dropping one record's resource at a time.
-
-    A list or a queue holds thousands of records. Built whole, a list of ten thousand issues held
-    twice the memory of its default answer, and two copies of its body besides. Here no more than
-    one record's resource and one chunk of the body are held beside the default answer.
-    """
-    if isinstance(answer, list):
-        (item,) = get_args(schema.model_fields['items'].annotation)
-        yield b'{"items":['
-        yield from comma_separated(checked(resource_of(row), item) for row in answer)
-        yield b']}'
-    elif isinstance(answer, schemas.Queue):
-        yield b'{"queue":['
-        yield from comma_separated(queue_row_resource(row) for row in answer.queue)
-        yield b'],"claimed":['
-        yield from comma_separated(queue_row_resource(row) for row in answer.claimed)
-        yield b']}'
-    else:
-        resource = resource_answer(answer, schema)
-        yield b'null' if resource is None else resource_bytes(resource)
-
-
-def checked[M: BaseModel](resource: BaseModel, declared: type[M]) -> M:
-    if not isinstance(resource, declared):
-        raise TypeError(f'the route declares items of {declared.__name__} and built {type(resource).__name__}')
-    return resource
 
 
 # A read of one record, composed whole
@@ -458,9 +409,14 @@ def linked_pull_requests(session: Session, number: int) -> list[str]:
     return pull_request_names(session.scalars(query).all())
 
 
+def read_score(score: schemas.RecordScore | None) -> shape.ReadScore | None:
+    """The parts of the record's score that its status does not already carry flat."""
+    return None if score is None else carried(shape.ReadScore, score)
+
+
 def scored_read(session: Session, record: models.Record, scores: Scores, changes: int | None) -> ReadOfOne:
     return ReadOfOne(
-        score=score_view(scores, record.number),
+        score=read_score(score_view(scores, record.number)),
         estimate=record_estimates(session, record.number),
         changes=latest_changes(session, record, changes),
         children=linked_pull_requests(session, record.number),

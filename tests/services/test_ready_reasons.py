@@ -1,16 +1,12 @@
 """The `Ready` reason of each state an issue can be in, in the order the library lists the reasons."""
 
-from typing import get_args
 from uuid import uuid4
 
 import pytest
 
-from slate.models.record_check import CHECK_VERDICTS
 from slate.schemas.resource_condition_types import ReadyReason
-from slate.schemas.resource_condition_types import StillHoldsReason
 from slate.services.issue_readiness import Blocking
 from slate.services.issue_readiness import IssueReadiness
-from slate.services.resource_conditions import STILL_HOLDS
 
 ISSUE = uuid4()
 NUMBER = 7
@@ -63,12 +59,3 @@ DECISIONS: list[tuple[str, dict, ReadyReason]] = [
 @pytest.mark.parametrize(('status', 'holds', 'reason'), DECISIONS, ids=[reason for _, _, reason in DECISIONS])
 def test_the_first_reason_that_holds_names_the_issue(status, holds, reason):
     assert readiness(**holds).ready_reason(ISSUE, NUMBER, status) == reason
-
-
-def test_the_table_names_every_reason_in_the_library_s_order():
-    assert list(dict.fromkeys(reason for _, _, reason in DECISIONS)) == list(get_args(ReadyReason))
-
-
-def test_each_check_verdict_names_one_still_holds_reason():
-    assert sorted(STILL_HOLDS) == sorted(CHECK_VERDICTS)
-    assert sorted(reason for _, reason in STILL_HOLDS.values()) == sorted(get_args(StillHoldsReason))

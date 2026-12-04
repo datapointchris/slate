@@ -1898,7 +1898,7 @@
     "/api/v1/ideas": {
       "get": {
         "summary": "Read Many",
-        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.",
+        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.\n\nUnder the resource media type, only open ideas list. An ended idea's number names the record it\nbecame, or a number that a fold retired, so its resource would name another record or nothing.",
         "operationId": "ideas_read_many",
         "parameters": [
           {
@@ -24049,7 +24049,7 @@
           "score": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RecordScore"
+                "$ref": "#/components/schemas/ReadScore"
               },
               {
                 "type": "null"
@@ -25165,7 +25165,7 @@
           "score": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RecordScore"
+                "$ref": "#/components/schemas/ReadScore"
               },
               {
                 "type": "null"
@@ -26382,7 +26382,7 @@
           "score": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RecordScore"
+                "$ref": "#/components/schemas/ReadScore"
               },
               {
                 "type": "null"
@@ -27177,6 +27177,100 @@
         ],
         "title": "QueueOfResources",
         "description": "The queue with each row's record as its resource, under `resource` where the default row holds `record`."
+      },
+      "ReadScore": {
+        "properties": {
+          "benefit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Reason"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Band"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "spent": {
+            "type": "number",
+            "title": "Spent"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFactor"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "placed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Ts"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_reason",
+          "unit",
+          "score",
+          "band",
+          "rate",
+          "spent",
+          "factors",
+          "placed_ts",
+          "note"
+        ],
+        "title": "ReadScore",
+        "description": "How a read of one record reached its score, beside the score keys that its status carries flat.\n\n`RecordScore`'s other keys are the status's own `benefit_per_week`, `benefit_unit`, `cost`,\n`cost_basis`, `effective_score`, `effective_band`, `placed_score` and `score_inherited_from`, so\neach fact has one path in the resource."
       },
       "RecordChangesRead": {
         "properties": {

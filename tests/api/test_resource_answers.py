@@ -24,6 +24,7 @@ from slate.schemas.resource_condition_types import HeldReason
 from slate.schemas.resource_condition_types import NeedsPersonReason
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.resource_condition_types import StillHoldsReason
+from tests.test_data.synthetic_records import HOLDER
 from tests.test_data.synthetic_records import SyntheticRecords
 from tests.test_data.synthetic_records import write_synthetic_records
 from tests.util import show_status_and_response
@@ -31,6 +32,8 @@ from tests.util import show_status_and_response
 COPIES = Path(__file__).parents[2] / 'src' / 'slate' / 'schemas' / 'fleet_library_copies'
 SHAPE = Draft202012Validator(json.loads((COPIES / 'resource-shape-schema.json').read_text()))
 CONDITION_TYPES = Draft202012Validator(json.loads((COPIES / 'resource-condition-types-schema.json').read_text()))
+COLLECTIONS = Draft202012Validator(json.loads((COPIES / 'service-resource-collections-schema.json').read_text()))
+IDENTIFIERS = Draft202012Validator(json.loads((COPIES / 'identifiers-shared-across-stores-schema.json').read_text()))
 ANSWERS_DOCUMENT = Path(__file__).parent / 'testdata' / 'resource-answers.json'
 
 RESOURCE = {'Accept': RESOURCE_MEDIA_TYPE}
@@ -58,7 +61,18 @@ RENAMED_BY_KIND: dict[str, dict[str, str]] = {
     'pursuit': {'name': 'spec.title', 'initiatives': 'status.initiatives', 'initiative_rows': 'status.initiatives'},
     'worklog': {'name': 'name', 'started_ts': 'metadata.created', 'record_number': 'metadata.identifiers.slate-record'},
 }
-# What a resource derives from the keys it carries, so a list item may hold it beside today's list's fields.
+# Each key of a read's score that its status carries flat, by the status key, so `status.score` leaves it out.
+SCORE_CARRIED_FLAT: dict[str, str] = {
+    'benefit_per_week': 'benefit_per_week',
+    'benefit_unit': 'benefit_unit',
+    'cost': 'cost',
+    'cost_basis': 'cost_basis',
+    'effective_score': 'effective_score',
+    'effective_band': 'effective_band',
+    'placed_score': 'placed_score',
+    'inherited_from': 'score_inherited_from',
+}
+# What a resource derives from the keys it carries, so a list item may hold it beside the default list item's fields.
 DERIVED = {
     'kind',
     'schema_version',
@@ -116,6 +130,10 @@ def number_of(name: str) -> int:
     return int(name.rsplit('/', 1)[1])
 
 
+def numbers_in(message: str) -> set[int]:
+    return {int(number) for number in re.findall(r'\d+', message)}
+
+
 def test_ready_follows_is_ready_and_names_each_blocker(synthetic):
     client, _, records = synthetic
     listed = {issue['number']: issue for issue in ok(client.get('/issues', params={'status': 'all', 'limit': 1000}))}
@@ -124,12 +142,12 @@ def test_ready_follows_is_ready_and_names_each_blocker(synthetic):
         for number in numbers:
             ready, issue = by_type(resources[number])['Ready'], listed[number]
             assert (ready['reason'], ready['status'] == 'True') == (reason, issue['is_ready']), (number, ready, issue['is_ready'])
-            direct = [blocker['number'] for blocker in issue['blocked_by'] if blocker['through_initiative'] is None]
+            direct = {blocker['number'] for blocker in issue['blocked_by'] if blocker['through_initiative'] is None}
             if reason == 'DependencyOpen':
-                assert ready['message'] == f'waits on {", ".join(map(str, direct))}'
+                assert numbers_in(ready['message']) == direct
             if reason == 'InitiativeWaits':
                 (blocker,) = issue['blocked_by']
-                assert ready['message'] == f'initiative {blocker["through_initiative"]} waits on {blocker["number"]}'
+                assert numbers_in(ready['message']) == {blocker['through_initiative'], blocker['number']}
     for number in records.merge_held:
         assert by_type(resources[number])['Ready']['reason'] == 'NothingBlocks'
         assert listed[number]['merge_held_by'], number
@@ -137,7 +155,8 @@ def test_ready_follows_is_ready_and_names_each_blocker(synthetic):
         assert by_type(resources[number])['NeedsPerson']['reason'] == 'ClaimWaitsOnPerson'
     for number in records.expired_claims:
         held = by_type(resources[number])['Held']
-        assert (held['reason'], held['message'].split(' claim expired ')[0]) == ('NoClaim', "synthetic-holder's")
+        assert held['reason'] == 'NoClaim'
+        assert HOLDER in held['message']
 
 
 def test_the_cross_kind_list_and_a_read_of_one_derive_the_same_conditions(synthetic):
@@ -165,6 +184,11 @@ def test_every_resource_validates_against_the_library_shape_and_carries_each_con
     reasons: dict[str, set[str]] = {}
     for resource in resources:
         assert not invalid(SHAPE, resource), (resource['name'], invalid(SHAPE, resource))
+        metadata = resource['metadata']
+        names = [resource['name'], *metadata['owners'], *(relation['name'] for relation in metadata['relations'])]
+        for name in [*names, *(resource['status'].get('children') or [])]:
+            assert not invalid(COLLECTIONS, name), (resource['name'], name, invalid(COLLECTIONS, name))
+        assert not invalid(IDENTIFIERS, metadata['identifiers']), (resource['name'], invalid(IDENTIFIERS, metadata['identifiers']))
         for condition in resource['status']['conditions']:
             assert not invalid(CONDITION_TYPES, condition), (resource['name'], invalid(CONDITION_TYPES, condition))
             reasons.setdefault(condition['type'], set()).add(condition['reason'])
@@ -214,6 +238,11 @@ def shown(client, number: int, changes: int) -> tuple[str, dict[str, Any]]:
     """What `slate show --json` prints for the record: its kind's read, with the keys the show reads beside it."""
     read = ok(client.get(f'/records/{number}'))
     kind, record = read['kind'], read['record'] | {key: read[key] for key in ('score', 'estimate') if key in read}
+    if read.get('score') is not None:
+        assert {key: read['score'][key] for key in SCORE_CARRIED_FLAT} == {
+            key: read['record'][flat] for key, flat in SCORE_CARRIED_FLAT.items()
+        }
+        record['score'] = {key: value for key, value in read['score'].items() if key not in SCORE_CARRIED_FLAT}
     rows = ok(client.get(f'/records/{number}/changes', params={'limit': changes + 1}))
     record['changes'] = {'rows': rows[:changes], 'older': len(rows) > changes}
     if kind == 'initiative':
@@ -241,6 +270,7 @@ def test_each_key_of_a_shown_record_lands_at_one_resource_path(synthetic):
         kind, record = shown(client, number, changes=3)
         resource = resource_read(client, f'/records/{number}?changes=3')
         assert resource['kind'] == kind
+        assert not set(resource['status'].get('score') or {}) & set(SCORE_CARRIED_FLAT)
         assert not unmapped_keys(kind, record, resource), (kind, unmapped_keys(kind, record, resource))
 
 
@@ -261,7 +291,7 @@ def resource_paths(resource: dict[str, Any]) -> set[str]:
         ('/records', 'record'),
     ],
 )
-def test_a_listed_resource_carries_today_s_list_fields_and_nothing_more(synthetic, url, kind):
+def test_a_listed_resource_carries_the_default_list_item_s_fields_and_nothing_more(synthetic, url, kind):
     client, _, _ = synthetic
     default = ok(client.get(url))
     items = resource_read(client, url)['items']

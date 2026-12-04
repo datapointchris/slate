@@ -496,6 +496,9 @@ type ClientInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
+	// Under the resource media type, only open ideas list. An ended idea's number names the record it
+	// became, or a number that a fold retired, so its resource would name another record or nothing.
+	//
 	// Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 	IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2460,6 +2463,9 @@ func (c *Client) ForecastsReadForecast(ctx context.Context, params *ForecastsRea
 // the idea it was. A number a fold retired reads from its redirect, and so does an idea promoted
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
+//
+// Under the resource media type, only open ideas list. An ended idea's number names the record it
+// became, or a number that a fold retired, so its resource would name another record or nothing.
 //
 // Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 func (c *Client) IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13193,6 +13199,9 @@ type ClientWithResponsesInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
+	// Under the resource media type, only open ideas list. An ended idea's number names the record it
+	// became, or a number that a fold retired, so its resource would name another record or nothing.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
@@ -21380,6 +21389,9 @@ func (c *ClientWithResponses) ForecastsReadForecastWithResponse(ctx context.Cont
 // the idea it was. A number a fold retired reads from its redirect, and so does an idea promoted
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
+//
+// Under the resource media type, only open ideas list. An ended idea's number names the record it
+// became, or a number that a fold retired, so its resource would name another record or nothing.
 //
 // Returns a wrapper object for the known response body format(s).
 //

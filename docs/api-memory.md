@@ -79,8 +79,8 @@ The replay used `tests/test_data/synthetic_records.py` at scale 600. That seeds 
 request log, shared among its ten most frequent queries. Six clients read for five minutes.
 
 **At that scale, 512 MiB is too little for either shape.** The default answer was killed 107
-seconds into the mix. The data holds about twice production's issues and four times its
-initiatives. So the shapes were compared under a 2 GiB limit. No run reached it, and the two
+seconds into the mix. The replay in the section above ran on production's own records and leveled
+at 385 to 395 MiB. So the shapes were compared under a 2 GiB limit. No run reached it, and the two
 shapes level in one band:
 
 | Answer | Requests | Anon after the first minute | Peak |

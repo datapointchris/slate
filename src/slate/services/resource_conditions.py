@@ -1,8 +1,9 @@
 """The conditions of each resource, derived on every read from what its record's default answer holds.
 
 No condition stores when it last changed. Most of them change with nothing written, as when a
-dependency closes or a deferral day arrives, so a stored transition would be wrong at once. Which
-kinds carry which type is resource-condition-types-schema.json's `x-kinds`.
+dependency closes or a deferral day arrives, so a stored transition would be wrong at once.
+`record_conditions` reads which kinds carry which type from `CONDITION_KINDS`, which is generated
+from resource-condition-types-schema.json's `x-kinds`.
 """
 
 import datetime as dt
@@ -16,6 +17,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.schemas.resource import Condition
+from slate.schemas.resource_condition_types import CONDITION_KINDS
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.resource_condition_types import StillHoldsReason
 from slate.services.claim_views import unended_claim_views
@@ -119,16 +121,43 @@ def needs_person(claim: schemas.Claim | None) -> Condition:
     return Condition(type='NeedsPerson', status='False', reason='NothingAsked')
 
 
+def record_conditions(
+    kind: str, claim: schemas.Claim | None, last_check: schemas.LastCheck | None, ready_of: Condition | None = None
+) -> list[Condition]:
+    """Each condition type that `CONDITION_KINDS` names for the kind, in the library's order of types.
+
+    A kind that carries `Ready` passes its condition, because only an issue's read measures readiness.
+    """
+    conditions: list[Condition] = []
+    for condition_type, kinds in CONDITION_KINDS.items():
+        if kind not in kinds:
+            continue
+        match condition_type:
+            case 'Ready':
+                if ready_of is None:
+                    raise ValueError(f'the library gives a {kind} a Ready condition, and its read measured no readiness')
+                conditions.append(ready_of)
+            case 'Held':
+                conditions.append(held(claim))
+            case 'StillHolds':
+                conditions += still_holds(last_check)
+            case 'NeedsPerson':
+                conditions.append(needs_person(claim))
+            case _:
+                raise ValueError(f'the library names the condition type {condition_type}, and slate builds no condition of it')
+    return conditions
+
+
 def issue_conditions(issue: schemas.Issue) -> list[Condition]:
-    return [ready(issue), held(issue.claim), *still_holds(issue.last_check), needs_person(issue.claim)]
+    return record_conditions('issue', issue.claim, issue.last_check, ready(issue))
 
 
 def initiative_conditions(initiative: schemas.Initiative) -> list[Condition]:
-    return [held(initiative.claim), *still_holds(initiative.last_check), needs_person(initiative.claim)]
+    return record_conditions('initiative', initiative.claim, initiative.last_check)
 
 
 def idea_conditions(idea: schemas.Idea) -> list[Condition]:
-    return [held(idea.claim), needs_person(idea.claim)]
+    return record_conditions('idea', idea.claim, None)
 
 
 def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordListed], zone: str) -> dict[int, list[Condition]]:
@@ -160,32 +189,22 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     conditions: dict[int, list[Condition]] = {}
     for row in rows:
         claim = claims.get(row.number)
-        match row.kind:
-            case 'issue':
-                issue = issues[row.number]
-                assert readiness is not None
-                reason = readiness.ready_reason(issue.id, issue.number, issue.status)
-                blocked_by = [(blocking.number, blocking.through_initiative) for blocking in readiness.blocked_by.get(issue.id, ())]
-                live_holder = claim.holder if claim is not None and claim.state == 'live' else None
-                message = ready_message(
-                    reason,
-                    issue.status,
-                    issue.initiative_number,
-                    blocked_by,
-                    readiness.open_child_count.get(issue.id, 0),
-                    issue.deferred_until_date,
-                    live_holder,
-                )
-                conditions[row.number] = [
-                    ready_condition(reason, message),
-                    held(claim),
-                    *still_holds(checks.get(row.number)),
-                    needs_person(claim),
-                ]
-            case 'initiative':
-                conditions[row.number] = [held(claim), *still_holds(checks.get(row.number)), needs_person(claim)]
-            case 'idea':
-                conditions[row.number] = [held(claim), needs_person(claim)]
-            case _:
-                conditions[row.number] = []
+        ready_of = None
+        if row.kind == 'issue':
+            issue = issues[row.number]
+            assert readiness is not None
+            reason = readiness.ready_reason(issue.id, issue.number, issue.status)
+            blocked_by = [(blocking.number, blocking.through_initiative) for blocking in readiness.blocked_by.get(issue.id, ())]
+            live_holder = claim.holder if claim is not None and claim.state == 'live' else None
+            message = ready_message(
+                reason,
+                issue.status,
+                issue.initiative_number,
+                blocked_by,
+                readiness.open_child_count.get(issue.id, 0),
+                issue.deferred_until_date,
+                live_holder,
+            )
+            ready_of = ready_condition(reason, message)
+        conditions[row.number] = record_conditions(row.kind, claim, checks.get(row.number), ready_of)
     return conditions

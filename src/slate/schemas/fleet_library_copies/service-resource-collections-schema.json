@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/datapointchris/terminal-library-fleet/service-resource-collections-schema.json",
+  "title": "Service resource collections",
+  "description": "Every collection of resources a service serves by name, so any reader parses a name and finds its owner. A resource's name validates here where it matches exactly one collection's pattern. Each collection under `$defs` gives its `pattern` and `examples`, the service that serves it as `x-service`, and the kinds it holds as `x-kinds`. `x-name-template` names each segment of its names as an RFC 6570 template. Where the service reads one resource at a route of its own, `x-api-path` is that route, and each placeholder in it takes the segment of the same name. `x-contract` is the catalog contract that each resource in the collection holds to. `x-identifier` is the identifier the id is in identifiers-shared-across-stores-schema.json. An id is one path segment, with each character outside [A-Za-z0-9._~-] percent-encoded as RFC 3986 encodes a segment. A consumer copies this file byte for byte under this `$id`, and the catalog's copied-values fails a copy whose bytes differ.",
+  "type": "string",
+  "oneOf": [
+    {"$ref": "#/$defs/slate-records"},
+    {"$ref": "#/$defs/slate-worklogs"},
+    {"$ref": "#/$defs/fleet-runs"},
+    {"$ref": "#/$defs/fleet-inbox-rows"},
+    {"$ref": "#/$defs/github-pulls"}
+  ],
+  "$defs": {
+    "slate-records": {
+      "description": "slate's numbered records, by number. A promotion changes a record's kind and keeps its name, because slate keeps the number.",
+      "pattern": "^slate/records/[1-9][0-9]*$",
+      "examples": ["slate/records/4048"],
+      "x-service": "slate",
+      "x-kinds": ["idea", "initiative", "issue", "pursuit"],
+      "x-name-template": "slate/records/{id}",
+      "x-api-path": "/api/v1/records/{id}",
+      "x-contract": "terminal-library-fleet-resource-shape",
+      "x-identifier": "slate-record"
+    },
+    "slate-worklogs": {
+      "description": "slate's worklogs, by their record's number and their place among its worklogs.",
+      "pattern": "^slate/worklogs/[1-9][0-9]*\\.[1-9][0-9]*$",
+      "examples": ["slate/worklogs/4941.2"],
+      "x-service": "slate",
+      "x-kinds": ["worklog"],
+      "x-name-template": "slate/worklogs/{id}",
+      "x-api-path": "/api/v1/worklogs/{id}",
+      "x-contract": "terminal-library-fleet-resource-shape",
+      "x-identifier": "slate-worklog"
+    },
+    "fleet-runs": {
+      "description": "The fleet daemon's runs, by the number the run queue gives each.",
+      "pattern": "^fleet/runs/[1-9][0-9]*$",
+      "examples": ["fleet/runs/99764"],
+      "x-service": "fleet",
+      "x-kinds": ["run"],
+      "x-name-template": "fleet/runs/{id}",
+      "x-api-path": "/api/v1/runs/{id}/",
+      "x-contract": "terminal-library-fleet-resource-shape",
+      "x-identifier": "fleet-run"
+    },
+    "fleet-inbox-rows": {
+      "description": "The fleet daemon's inbox rows, by each row's key. A key holds slashes, so its name percent-encodes each one.",
+      "pattern": "^fleet/inbox-rows/([A-Za-z0-9._~-]|%[0-9A-F]{2})+$",
+      "examples": ["fleet/inbox-rows/hard-to-read-sentences%2Ffleet-audit"],
+      "x-service": "fleet",
+      "x-kinds": ["inbox-row"],
+      "x-name-template": "fleet/inbox-rows/{id}",
+      "x-contract": "terminal-library-fleet-resource-shape",
+      "x-identifier": "inbox-row"
+    },
+    "github-pulls": {
+      "description": "GitHub's pull requests, read only, under GitHub's own owner and repo.",
+      "pattern": "^github/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/pulls/[1-9][0-9]*$",
+      "examples": ["github/datapointchris/slate/pulls/412"],
+      "x-service": "github",
+      "x-kinds": ["pull-request"],
+      "x-name-template": "github/{owner}/{repo}/pulls/{id}",
+      "x-api-path": "/repos/{owner}/{repo}/pulls/{id}",
+      "x-contract": "external-feed-github-rest-api",
+      "x-identifier": "pull-request"
+    }
+  },
+  "examples": ["slate/records/4048", "fleet/inbox-rows/hard-to-read-sentences%2Ffleet-audit", "github/datapointchris/slate/pulls/412"]
+}

@@ -45,8 +45,9 @@ from slate.schemas.record_check import CheckRequest
 from slate.schemas.record_check import LastCheck
 from slate.schemas.record_parts import RedirectedFrom
 from slate.schemas.record_ref import RecordRef
+from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import RecordEstimates
-from slate.schemas.record_scores import RecordScore
+from slate.schemas.record_scores import ScoreFactor
 from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.resource_condition_types import ConditionType
 from slate.schemas.tokens import AmountsByKind
@@ -153,8 +154,27 @@ class ReadOfOneRecord(RecordPartsStatus):
     children: list[ResourceName] | None = None
 
 
+class ReadScore(WireModel):
+    """How a read of one record reached its score, beside the score keys that its status carries flat.
+
+    `RecordScore`'s other keys are the status's own `benefit_per_week`, `benefit_unit`, `cost`,
+    `cost_basis`, `effective_score`, `effective_band`, `placed_score` and `score_inherited_from`, so
+    each fact has one path in the resource.
+    """
+
+    benefit_reason: str | None
+    unit: str
+    score: float | None
+    band: Band
+    rate: float | None
+    spent: float
+    factors: list[ScoreFactor]
+    placed_ts: dt.datetime | None
+    note: str
+
+
 class ScoredReadOfOneRecord(ReadOfOneRecord):
-    score: RecordScore | None = None
+    score: ReadScore | None = None
     estimate: RecordEstimates | None = None
 
 

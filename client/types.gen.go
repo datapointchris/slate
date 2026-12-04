@@ -2895,6 +2895,36 @@ func (e QueueBoardRowStep) Valid() bool {
 	}
 }
 
+// Defines values for ReadScoreBand.
+const (
+	ReadScoreBandLonger    ReadScoreBand = "longer"
+	ReadScoreBandMonth     ReadScoreBand = "month"
+	ReadScoreBandNoBenefit ReadScoreBand = "no_benefit"
+	ReadScoreBandQuarter   ReadScoreBand = "quarter"
+	ReadScoreBandUnscored  ReadScoreBand = "unscored"
+	ReadScoreBandWeek      ReadScoreBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the ReadScoreBand enum.
+func (e ReadScoreBand) Valid() bool {
+	switch e {
+	case ReadScoreBandLonger:
+		return true
+	case ReadScoreBandMonth:
+		return true
+	case ReadScoreBandNoBenefit:
+		return true
+	case ReadScoreBandQuarter:
+		return true
+	case ReadScoreBandUnscored:
+		return true
+	case ReadScoreBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadyIssueEffectiveBand.
 const (
 	ReadyIssueEffectiveBandLonger    ReadyIssueEffectiveBand = "longer"
@@ -5427,7 +5457,7 @@ type IdeaStatus struct {
 	PlacedScore        *float64                `json:"placed_score"`
 	Rank               *float64                `json:"rank"`
 	RedirectedFrom     []RedirectedFrom        `json:"redirected_from"`
-	Score              *RecordScore            `json:"score"`
+	Score              *ReadScore              `json:"score"`
 	ScoreInheritedFrom *int                    `json:"score_inherited_from"`
 	State              string                  `json:"state"`
 }
@@ -6031,7 +6061,7 @@ type InitiativeStatus struct {
 	Rank               float64                       `json:"rank"`
 	RedirectedFrom     []RedirectedFrom              `json:"redirected_from"`
 	Repos              []string                      `json:"repos"`
-	Score              *RecordScore                  `json:"score"`
+	Score              *ReadScore                    `json:"score"`
 	ScoreInheritedFrom *int                          `json:"score_inherited_from"`
 	Stage              InitiativeStatus_Stage        `json:"stage"`
 	State              string                        `json:"state"`
@@ -6704,7 +6734,7 @@ type IssueStatus struct {
 	Pursuits           []PursuitSummary         `json:"pursuits"`
 	Rank               float64                  `json:"rank"`
 	RedirectedFrom     []RedirectedFrom         `json:"redirected_from"`
-	Score              *RecordScore             `json:"score"`
+	Score              *ReadScore               `json:"score"`
 	ScoreInheritedFrom *int                     `json:"score_inherited_from"`
 	State              string                   `json:"state"`
 	StateReason        *string                  `json:"state_reason"`
@@ -7346,6 +7376,26 @@ type QueueRowMoves struct {
 	// first. `refused` is why the write would be refused, in its own words, and `beside` is then null.
 	Behind QueueMove `json:"behind"`
 }
+
+// ReadScore How a read of one record reached its score, beside the score keys that its status carries flat.
+//
+// `RecordScore`'s other keys are the status's own `benefit_per_week`, `benefit_unit`, `cost`,
+// `cost_basis`, `effective_score`, `effective_band`, `placed_score` and `score_inherited_from`, so
+// each fact has one path in the resource.
+type ReadScore struct {
+	Band          ReadScoreBand `json:"band"`
+	BenefitReason *string       `json:"benefit_reason"`
+	Factors       []ScoreFactor `json:"factors"`
+	Note          string        `json:"note"`
+	PlacedTS      *time.Time    `json:"placed_ts"`
+	Rate          *float64      `json:"rate"`
+	Score         *float64      `json:"score"`
+	Spent         float64       `json:"spent"`
+	Unit          string        `json:"unit"`
+}
+
+// ReadScoreBand defines model for ReadScore.Band.
+type ReadScoreBand string
 
 // ReadyIssue An issue ready to take, the band of its effective score, and when it was filed, which is how long it has waited.
 type ReadyIssue struct {

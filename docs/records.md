@@ -458,8 +458,9 @@ kubectl prints from the API server.
 
 Under `Accept: application/vnd.fleet.resource+json`, every route that answers
 an idea, initiative, issue, pursuit or worklog answers it in the fleet's
-resource shape. Each other request gets the default answer, byte for byte as
-before. Readers on older releases decode that answer with no version check.
+resource shape. Each other request gets the default answer. The resource media
+type never changes that answer, because readers on older releases decode it
+with no version check.
 
 The request asks for the resource when `Accept` weighs the media type above
 zero and at least as high as `application/json`. The answer's `Content-Type`
@@ -510,10 +511,10 @@ Every key of the default answer lands at one path:
   `DependsOn`, `MergesAfter`, `FoldedInto`, `PromotedTo` and a worklog's
   `Follows`. `identifiers` takes its key names from the library's
   `identifiers-shared-across-stores-schema.json`.
-- **Four keys move under another name.** `status` becomes `status.state` and
-  `status_reason` becomes `status.state_reason`. An initiative's or pursuit's
-  `name` becomes `spec.title`. An issue's `children` becomes
-  `status.child_issues`.
+- **Some keys move under another name**, such as `status` to `status.state`
+  and an initiative's `name` to `spec.title`. `RENAMED` and `RENAMED_BY_KIND`
+  in `tests/api/test_resource_answers.py` list every one. The key-mapping test
+  fails on a move that they lack.
 - **`status.children` is what the record produced**, as the shape defines it.
   It holds each pull request that a worklog on the record linked, as
   `github/<owner>/<repo>/pulls/<n>`.
@@ -522,9 +523,16 @@ Every key of the default answer lands at one path:
   kind's read by id carry the score, the estimate, `?changes=<n>` latest
   changes as `status.changes`, an initiative's unclosed issues as
   `status.issues` and a pursuit's initiatives as `status.initiatives`.
-- **A list item carries only what today's list item carries**, beside its
+- **Each score fact has one path.** The status carries the score's standing
+  flat, as a list item does: `effective_band`, `placed_score`,
+  `score_inherited_from` and the rest. `status.score` holds only how the score
+  was reached, such as its `factors` and `note`.
+- **A list item carries only the fields of the default list item**, beside its
   conditions and what the envelope derives. A test fails on any other field,
   because a list read is the API's largest answer.
+- **`GET /ideas` lists only open ideas under the resource media type.** An
+  ended idea's number names the record it became, or a number that a fold
+  retired. Its resource would name another record or nothing.
 
 ### Conditions are derived on every read
 
@@ -538,18 +546,35 @@ as when a dependency closes or a deferral day arrives.
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
 
-`IssueReadiness.ready_reason` reads the sets that `ready` is built from. So
-`NothingBlocks` names exactly the issues that `is_ready` marks ready. A
+`first_ready_reason` in `services/issue_readiness.py` is the one readiness
+predicate. `measure_readiness` puts an issue in `ready` when that function
+answers `NothingBlocks`. `IssueReadiness.ready_reason` calls the same function.
+So `NothingBlocks` names exactly the issues that `is_ready` marks ready. A
 merge-only edge names no reason. A blocked issue's message names each record
 from `blocked_by`.
 
+`record_conditions` builds each kind's conditions from `CONDITION_KINDS`. That
+table is generated from the library's `x-kinds`, so a kind takes a new type
+when the library's copy does.
+
 ### The schemas are the library's
 
-slate holds byte copies of the library's `resource-shape-schema.json` and
-`resource-condition-types-schema.json` in
-`src/slate/schemas/fleet_library_copies/`. `tools/write-api-spec` generates
-`resource_condition_types.py` from the second, and the spec check fails a
-stale one. To take a new reason, copy the library's file again.
+slate holds byte copies of four library schemas in
+`src/slate/schemas/fleet_library_copies/`:
+
+- `resource-shape-schema.json` is the envelope.
+- `resource-condition-types-schema.json` gives each condition type, its
+  reasons and its kinds. `tools/write-api-spec` generates
+  `resource_condition_types.py` from it, and the spec check fails a stale one.
+- `service-resource-collections-schema.json` gives each collection's name
+  template. `schemas/resource_collections.py` reads the templates from it, so
+  slate spells no name itself.
+- `identifiers-shared-across-stores-schema.json` gives each identifier's key
+  and pattern.
+
+`tests/api/test_resource_answers.py` validates every served resource, name and
+`metadata.identifiers` against these copies. To take a library change, copy
+its file again.
 
 A route serves the resource through `src/slate/api/resource_answers.py`:
 
@@ -562,7 +587,10 @@ def read_many(session: DbSession, shape: Shape, ...) -> list[schemas.Issue] | Re
 ```
 
 The OpenAPI document then lists both media types under the route's status, so
-the generated client decodes each answer into its own field.
+the generated client decodes each answer into its own field. When every field
+of the declared schema is a list, as in `{"items": […]}` or the queue's two
+lists, the answer is written one record at a time. Its keys come from the
+schema.
 `tests/api/test_resource_answers.py` writes each kind of answer to
 `tests/api/testdata/resource-answers.json`. client/'s suite decodes every one
 into its generated type and refuses any key that the type lacks.
