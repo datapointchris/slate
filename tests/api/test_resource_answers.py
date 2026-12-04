@@ -235,7 +235,7 @@ def resource_value(key: str, value: Any) -> Any:
 
 
 def shown(client, number: int, changes: int) -> tuple[str, dict[str, Any]]:
-    """What `slate show --json` prints for the record: its kind's read, with the keys the show reads beside it."""
+    """The record as its kind's read, with the score, estimate, changes and rows that a show reads beside it."""
     read = ok(client.get(f'/records/{number}'))
     kind, record = read['kind'], read['record'] | {key: read[key] for key in ('score', 'estimate') if key in read}
     if read.get('score') is not None:

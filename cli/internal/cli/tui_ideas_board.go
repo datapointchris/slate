@@ -363,7 +363,7 @@ type ideasSnapshot struct {
 	Reads         []gotermboard.Status `json:"reads"`
 }
 
-// ideaSnapshotRow is one idea the tab lists, under the names `slate ideas list --json` gives
+// ideaSnapshotRow is one idea the tab lists, under the names `GET /ideas` gives
 // it, and the count of its refs that the row draws.
 type ideaSnapshotRow struct {
 	Number      int                  `json:"number"`
