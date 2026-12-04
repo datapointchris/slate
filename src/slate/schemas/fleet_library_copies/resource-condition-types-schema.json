@@ -89,7 +89,7 @@
     "NeedsPerson": {
       "description": "Whether the work on the resource waits on a person.",
       "x-normal": "False",
-      "x-kinds": ["idea", "initiative", "issue", "run", "inbox-row"],
+      "x-kinds": ["idea", "initiative", "issue", "run", "inbox-row", "item"],
       "properties": {
         "type": {"const": "NeedsPerson"},
         "reason": {
@@ -97,6 +97,7 @@
             {"const": "ClaimWaitsOnPerson", "description": "The claim holding the record waits on a person, and the message says on what.", "x-kinds": ["idea", "initiative", "issue"]},
             {"const": "SessionWaitsOnPerson", "description": "The run's session waits on a person, and the message says since when.", "x-kinds": ["run"]},
             {"const": "RowWaitsOnPerson", "description": "The inbox row moves only once a person acts, and the message says what it waits on, such as an answer or a review.", "x-kinds": ["inbox-row"]},
+            {"const": "ItemWaitsInReview", "description": "The item waits in ingestion's review for a person to place it, and the message names why, as ingestion's review reasons name it.", "x-kinds": ["item"]},
             {"const": "NothingAsked", "description": "Nothing on the resource waits on a person."}
           ]
         }

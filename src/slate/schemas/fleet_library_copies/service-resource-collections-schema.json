@@ -9,6 +9,7 @@
     {"$ref": "#/$defs/slate-worklogs"},
     {"$ref": "#/$defs/fleet-runs"},
     {"$ref": "#/$defs/fleet-inbox-rows"},
+    {"$ref": "#/$defs/ingestion-items"},
     {"$ref": "#/$defs/github-pulls"}
   ],
   "$defs": {
@@ -55,6 +56,17 @@
       "x-api-path": "/api/v1/inbox/rows/{id}",
       "x-contract": "terminal-library-fleet-resource-shape",
       "x-identifier": "inbox-row"
+    },
+    "ingestion-items": {
+      "description": "ingestion's items, by each item's key. A key holds a slash, so its name percent-encodes it.",
+      "pattern": "^ingestion/items/([A-Za-z0-9._~-]|%[0-9A-F]{2})+$",
+      "examples": ["ingestion/items/reddit%2Ft3_aq7ggd"],
+      "x-service": "ingestion",
+      "x-kinds": ["item"],
+      "x-name-template": "ingestion/items/{id}",
+      "x-api-path": "/api/v1/items/{id}",
+      "x-contract": "terminal-library-fleet-resource-shape",
+      "x-identifier": "ingestion-item"
     },
     "github-pulls": {
       "description": "GitHub's pull requests, read only, under GitHub's own owner and repo.",

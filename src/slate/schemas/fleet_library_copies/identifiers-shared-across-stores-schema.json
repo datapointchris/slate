@@ -125,6 +125,13 @@
       "x-otel-attribute": "fleet.inbox.key",
       "x-warehouse-column": "inbox_key"
     },
+    "ingestion-item": {
+      "description": "One item that ingestion landed, by the key it derives from the item's artifact, such as reddit/t3_aq7ggd.",
+      "type": "string",
+      "minLength": 1,
+      "x-otel-attribute": "ingestion.item.key",
+      "x-warehouse-column": "item_key"
+    },
     "agent-kind": {
       "description": "One kind of agent the fleet runs.",
       "type": "string",

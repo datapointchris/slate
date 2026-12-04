@@ -12,7 +12,7 @@ ReadyReason = Literal[
 ]
 HeldReason = Literal['LiveClaim', 'NoClaim']
 StillHoldsReason = Literal['Holds', 'Corrected', 'Done', 'Gone', 'Duplicate', 'Contradicts', 'Unclear']
-NeedsPersonReason = Literal['ClaimWaitsOnPerson', 'SessionWaitsOnPerson', 'RowWaitsOnPerson', 'NothingAsked']
+NeedsPersonReason = Literal['ClaimWaitsOnPerson', 'SessionWaitsOnPerson', 'RowWaitsOnPerson', 'ItemWaitsInReview', 'NothingAsked']
 AdmittedReason = Literal[
     'Started',
     'EndedUnadmitted',
@@ -39,7 +39,7 @@ CONDITION_KINDS: dict[str, tuple[str, ...]] = {
     'Ready': ('issue',),
     'Held': ('idea', 'initiative', 'issue'),
     'StillHolds': ('initiative', 'issue'),
-    'NeedsPerson': ('idea', 'initiative', 'issue', 'run', 'inbox-row'),
+    'NeedsPerson': ('idea', 'initiative', 'issue', 'run', 'inbox-row', 'item'),
     'Admitted': ('run',),
 }
 CONDITION_NORMAL: dict[str, str] = {'Ready': 'True', 'Held': 'False', 'StillHolds': 'True', 'NeedsPerson': 'False', 'Admitted': 'True'}
