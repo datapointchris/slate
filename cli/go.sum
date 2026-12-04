@@ -60,6 +60,8 @@ github.com/datapointchris/goclikit v0.9.0 h1:myf3mFhUjJnp85+QOzxtxPmf72j3v2tnkeH
 github.com/datapointchris/goclikit v0.9.0/go.mod h1:qbIw29ARw46x2ZkpugSCot7bVXoifn2bJFp9Glp19o0=
 github.com/datapointchris/goclilogin v0.7.0 h1:NurqA7FzxWU3zchui8JB+rkigGInufIOQHPYMhWfXHs=
 github.com/datapointchris/goclilogin v0.7.0/go.mod h1:BKusVBeatnZ7i7rx6xM7B9lADkTlfer9efrvuYjRIOI=
+github.com/datapointchris/gofleetresources v0.1.0 h1:hIP8LpVbBVFy7m20CMPyuVVz7CQ8ZfubHMy6+d1Wh/U=
+github.com/datapointchris/gofleetresources v0.1.0/go.mod h1:Lc3ssOWF1u6Zxjxw029uWDdVyWLhqGX6Z1L1QukiRiI=
 github.com/datapointchris/goselfupdate v0.11.0 h1:aUJ27Cm9ZNGMfC7+kKChBsnm8offBE99wwUa10lFo2w=
 github.com/datapointchris/goselfupdate v0.11.0/go.mod h1:YcgyvM+wH6nh9zo9xioUqTHeH5HTYeCHevv4U+G7INc=
 github.com/datapointchris/gotermboard v0.73.0 h1:OLjw46KH9Z1Zml9ImXXOQn5Lf+cnk1cdbpjxWdH7jps=

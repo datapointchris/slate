@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/datapointchris/gofleetresources"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
@@ -125,22 +126,15 @@ func readResourceConditions(cmd *cobra.Command, named string, send func(context.
 	return resource.Status.Conditions
 }
 
-// conditionNormal is each condition type's status at rest, as `x-normal` in the library's
-// resource-condition-types-schema.json gives it.
-var conditionNormal = map[api.ConditionType]api.ConditionStatus{
-	"Ready":       "True",
-	"Held":        "False",
-	"StillHolds":  "True",
-	"NeedsPerson": "False",
-}
-
 // conditionsLine prints each condition as its type, a mark and its reason, then its message. ✓ is
 // True, ✗ is False away from its normal, and – is False at its normal. A condition away from its
-// normal is yellow.
+// normal is yellow. Each type's normal is the library schema's `x-normal`, as gofleetresources
+// generates it.
 func conditionsLine(p gotermstyle.Palette, conditions []api.Condition) string {
 	parts := make([]string, 0, len(conditions))
 	for _, condition := range conditions {
-		normal, known := conditionNormal[condition.Type]
+		definition, known := gofleetresources.LookupConditionType(gofleetresources.ConditionType(condition.Type))
+		normal := api.ConditionStatus(definition.Normal)
 		mark := "–"
 		switch {
 		case condition.Status == "True":
