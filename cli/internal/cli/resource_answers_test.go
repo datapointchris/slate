@@ -143,11 +143,15 @@ func (a recordedAnswers) IssuesUpdate(context.Context, slateclient.IssuesUpdateR
 	return slateclient.IssuesUpdate200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IssueResourceWritten](a, "PATCH /issues/{id}")), nil
 }
 
+// RecordsJudgeBenefit answers the recorded judgment with a warning, so a test sees it reach stderr.
 func (a recordedAnswers) RecordsJudgeBenefit(context.Context, slateclient.RecordsJudgeBenefitRequestObject) (slateclient.RecordsJudgeBenefitResponseObject, error) {
-	return slateclient.RecordsJudgeBenefit200JSONResponse{
-		Number: 5, BenefitPerWeek: 2, BenefitUnit: "hour", BenefitReason: "it saves a review a week",
-		SideEffects: []slateclient.WriteEffect{}, Warnings: []slateclient.WriteEffect{{Code: "benefit_rejudged", Message: "#5's benefit was judged before."}},
-	}, nil
+	return slateclient.RecordsJudgeBenefit200ApplicationVndFleetResourcePlusJSONResponse(a.judged()), nil
+}
+
+func (a recordedAnswers) judged() slateclient.RecordResourceWritten {
+	judged := recorded[slateclient.RecordResourceWritten](a, "PUT /records/{number}/benefit")
+	judged.Warnings = append(judged.Warnings, slateclient.WriteEffect{Code: "benefit_rejudged", Message: "#5's benefit was judged before."})
+	return judged
 }
 
 func (a recordedAnswers) InitiativesPin(context.Context, slateclient.InitiativesPinRequestObject) (slateclient.InitiativesPinResponseObject, error) {
@@ -188,12 +192,6 @@ func strictly[T any](out []byte) ([]byte, error) {
 		return nil, err
 	}
 	return json.Marshal(value)
-}
-
-// editedWithBenefit is an edit's answer with the judgment written after it.
-type editedWithBenefit struct {
-	slateclient.IssueResourceWritten
-	Benefit slateclient.BenefitWritten `json:"benefit"`
 }
 
 // Each --json command prints the API's resource answer unchanged, so client/'s
@@ -258,10 +256,12 @@ func TestJSONPrintsEachAnswerAsTheAPIServesIt(t *testing.T) {
 		})
 	}
 
-	// An edit carrying a judgment prints the edit's resource answer with the judgment under benefit.
+	// An edit carrying a judgment prints the judgment's resource answer, read after both writes.
 	out, errs, err := runCapturing(t, "issues", "edit", "5", "--title", "A title", "--benefit-per-week", "2", "--benefit-reason", "it saves a review a week", "--json")
-	if _, decodeErr := strictly[editedWithBenefit]([]byte(out)); err != nil || decodeErr != nil || !strings.Contains(errs, "Warning: #5's benefit was judged before.") {
-		t.Errorf("issues edit with a judgment --json = %q, stderr %q, %v; want the resource answer with benefit and its warning", out, errs, err)
+	printed, decodeErr := strictly[slateclient.RecordResourceWritten]([]byte(out))
+	served, _ := json.Marshal(answers.judged())
+	if err != nil || decodeErr != nil || !bytes.Equal(printed, served) || !strings.Contains(errs, "Warning: #5's benefit was judged before.") {
+		t.Errorf("issues edit with a judgment --json = %q, stderr %q, %v, %v; want the judgment's answer %s and its warning", out, errs, err, decodeErr, served)
 	}
 }
 

@@ -485,7 +485,7 @@ func newIssuesEditCommand() *cobra.Command {
 		},
 	}
 	v.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

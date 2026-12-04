@@ -379,7 +379,7 @@ func newIdeasEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

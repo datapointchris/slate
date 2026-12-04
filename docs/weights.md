@@ -313,10 +313,13 @@ slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule alread
 - **When an edit also changes other fields, the CLI writes them first**, then
   the judgment.
 - **Every edit's `--json` prints the record as its resource under `resource`.**
-  With the benefit flags, it adds the judgment's answer under `benefit`.
+  With the benefit flags, it prints the judgment's answer. The API reads that
+  record after the judgment, so its `status` carries the new score. The edit's
+  side effects and warnings come before the judgment's.
 - **A judgment alone asks a service grant for `slate.records.read` and
-  `slate.records.judge`.** It reads the record first, for the number the route
-  takes and the record that `--json` prints.
+  `slate.records.judge`.** It reads the record first to learn its number. That
+  read resolves an initiative's name or a record's id. It also refuses a record
+  of another kind.
 - **`ideas edit` stays a person's verb for every other field.** No scope
   reaches an idea's title or description.
 - **A fold carries the benefit and its unit only where the target has none**,

@@ -418,7 +418,7 @@ func newInitiativesEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&notPlanned, "not-planned", nil, notPlannedReplaceHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	benefit.register(cmd)
-	cmd.Flags().BoolVar(&asJSON, "json", false, editedJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

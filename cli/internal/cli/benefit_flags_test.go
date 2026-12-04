@@ -1,28 +1,33 @@
 package cli
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
-// The upkeep agent judges a benefit through an edit and reads the record from
-// its --json, so an edit that only judges answers as one that writes fields:
-// the record as its resource under resource, and the benefit beside it.
-func TestEdit_JudgingAloneAnswersWithTheRecordAndTheBenefit(t *testing.T) {
+// The upkeep agent judges a benefit through an edit, so an edit that only
+// judges prints the judgment's own resource answer, which the API reads after
+// the judgment. The read before it only resolves the record's number.
+func TestEdit_JudgingAlonePrintsTheJudgmentsResourceAnswer(t *testing.T) {
+	const judged = `{"side_effects":[],"warnings":[],"resource":{"schema_version":1,"name":"slate/records/412","status":{"benefit_per_week":2}}}`
 	for _, kind := range []string{"issue", "initiative", "idea"} {
 		t.Run(kind, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				answerAsAsked(w, r)
-				if r.Method == http.MethodGet {
-					_, _ = w.Write([]byte(`{"schema_version":1,"name":"slate/records/412","metadata":{"identifiers":{"slate-record":412}}}`))
-					return
+				asked := r.Header.Get("Accept") == transport.ResourceMediaType
+				switch {
+				case r.Method == http.MethodGet && !asked:
+					_, _ = w.Write([]byte(`{"number":412}`))
+				case r.Method == http.MethodPut && r.URL.Path == "/api/v1/records/412/benefit" && asked:
+					_, _ = w.Write([]byte(judged))
+				default:
+					t.Errorf("sent %s %s asking for the resource %t; want a plain read, then PUT /api/v1/records/412/benefit asking for it", r.Method, r.URL.Path, asked)
 				}
-				if r.Method != http.MethodPut || r.URL.Path != "/api/v1/records/412/benefit" {
-					t.Errorf("sent %s %s, want a read and then PUT /api/v1/records/412/benefit", r.Method, r.URL.Path)
-				}
-				_, _ = w.Write([]byte(`{"number":412,"benefit_per_week":2,"benefit_reason":"r","benefit_unit":"units","side_effects":[],"warnings":[]}`))
 			}))
 			t.Cleanup(server.Close)
 			handToken(t, server.URL, "handed-access-token")
@@ -31,21 +36,9 @@ func TestEdit_JudgingAloneAnswersWithTheRecordAndTheBenefit(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			var printed map[string]json.RawMessage
-			if err := json.Unmarshal([]byte(out), &printed); err != nil {
-				t.Fatalf("decode %s: %v", out, err)
-			}
-			var resource struct {
-				Name string `json:"name"`
-			}
-			if err := json.Unmarshal(printed["resource"], &resource); err != nil || resource.Name != "slate/records/412" {
-				t.Errorf("printed %s, want slate/records/412 under resource", out)
-			}
-			var benefit struct {
-				Number int `json:"number"`
-			}
-			if err := json.Unmarshal(printed["benefit"], &benefit); err != nil || benefit.Number != 412 {
-				t.Errorf("printed %s, want #412 under benefit", out)
+			var printed bytes.Buffer
+			if err := json.Compact(&printed, []byte(out)); err != nil || printed.String() != judged {
+				t.Errorf("printed %s, want the judgment's answer %s", out, judged)
 			}
 		})
 	}
