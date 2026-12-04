@@ -1,0 +1,183 @@
+"""Records in every state that a resource's conditions read, repeated `scale` times.
+
+Each unit holds every `Ready` reason, a dependency chain, a merge-only edge, a shelved initiative, a
+deferral, a live claim, an expired claim, a claim waiting on a person, a check of each verdict, an
+idea, a pursuit and an ended worklog with a pull request. Each unit writes seventeen issues, so a
+scale of 600 writes 10,200.
+"""
+
+import datetime as dt
+from collections import defaultdict
+from dataclasses import dataclass
+from dataclasses import field
+
+from sqlalchemy.orm import Session
+
+from slate import models
+from slate.models.issue import HOLDS_MERGE
+from slate.models.record_check import CHECK_VERDICTS
+from slate.schemas.resource_condition_types import ReadyReason
+
+HOLDER = 'synthetic-holder'
+CLOSED_AT = dt.datetime(2026, 9, 1, 12, 0, tzinfo=dt.UTC)
+
+
+@dataclass
+class SyntheticRecords:
+    """The numbers the generator wrote, grouped by what each one shows."""
+
+    ready: dict[ReadyReason, list[int]] = field(default_factory=lambda: defaultdict(list))
+    merge_held: list[int] = field(default_factory=list)
+    chains: list[tuple[int, ...]] = field(default_factory=list)
+    shelved_initiatives: list[int] = field(default_factory=list)
+    waiting_on_person: list[int] = field(default_factory=list)
+    expired_claims: list[int] = field(default_factory=list)
+    verdicts: dict[str, list[int]] = field(default_factory=lambda: defaultdict(list))
+    initiatives: list[int] = field(default_factory=list)
+    ideas: list[int] = field(default_factory=list)
+    pursuits: list[int] = field(default_factory=list)
+    worklogs: list[tuple[int, int]] = field(default_factory=list)
+
+    @property
+    def issues(self) -> list[int]:
+        return sorted(number for numbers in self.ready.values() for number in numbers)
+
+
+@dataclass
+class Unit:
+    """One unit's rows, kept until the flush numbers them."""
+
+    ready: dict[ReadyReason, list[models.Issue]]
+    merge_held: models.Issue
+    chain: tuple[models.Issue, ...]
+    shelved_initiative: models.Initiative
+    waits_on: models.Issue
+    waiting_initiative: models.Initiative
+    claimed: models.Issue
+    waiting_on_person: models.Issue
+    expired: models.Issue
+    checked: list[models.Issue | models.Initiative]
+    initiatives: list[models.Initiative]
+    ideas: list[models.Idea]
+    claimed_idea: models.Idea
+    pursuit: models.Pursuit
+    worked: models.Issue
+
+
+def issue(title: str, status: str = 'open', **columns: object) -> models.Issue:
+    return models.Issue(title=title, repo='synthetic', type='task', status=status, **columns)
+
+
+def unit_rows(index: int, today: dt.date) -> Unit:
+    home = models.Initiative(name=f'Home initiative {index}', summary='Holds the unit.')
+    shelved = models.Initiative(name=f'Someday initiative {index}', summary='Shelved.', status='someday')
+    waiting = models.Initiative(name=f'Waiting initiative {index}', summary='Waits on an issue.')
+    first = issue(f'Chain start {index}', initiative=home)
+    second = issue(f'Chain middle {index}')
+    third = issue(f'Chain end {index}')
+    second.dependencies.append(models.IssueDependency(depends_on=first))
+    third.dependencies.append(models.IssueDependency(depends_on=second))
+    merges_first = issue(f'Merges first {index}')
+    merge_held = issue(f'Merges after {index}')
+    merge_held.dependencies.append(models.IssueDependency(depends_on=merges_first, holds=HOLDS_MERGE))
+    waits_on = issue(f'Waited on by an initiative {index}')
+    parent = issue(f'Parent {index}')
+    child = issue(f'Child {index}', parent=parent)
+    claimed = issue(f'Claimed {index}')
+    waiting_on_person = issue(f'Claimed and waiting on a person {index}')
+    expired = issue(f'Deferred under an expired claim {index}', deferred_until_date=today + dt.timedelta(days=30))
+    closed = issue(f'Closed {index}', status='completed', closed_ts=CLOSED_AT, closed_by=HOLDER, initiative=home)
+    ready: dict[ReadyReason, list[models.Issue]] = {
+        'Closed': [
+            closed,
+            issue(f'Canceled {index}', status='canceled', status_reason='superseded', closed_ts=CLOSED_AT, closed_by=HOLDER),
+        ],
+        'Incoming': [issue(f'Incoming {index}', status='incoming')],
+        'InitiativeShelved': [issue(f'Shelved {index}', initiative=shelved)],
+        'DependencyOpen': [second, third],
+        'InitiativeWaits': [issue(f'In a waiting initiative {index}', initiative=waiting)],
+        'ChildrenOpen': [parent],
+        'Deferred': [expired],
+        'Claimed': [claimed, waiting_on_person],
+        'NothingBlocks': [first, merges_first, merge_held, waits_on, child, issue(f'Ready {index}', initiative=home)],
+    }
+    ideas = [models.Idea(title=f'Idea {index}'), models.Idea(title=f'Claimed idea {index}')]
+    return Unit(
+        ready=ready,
+        merge_held=merge_held,
+        chain=(first, second, third),
+        shelved_initiative=shelved,
+        waits_on=waits_on,
+        waiting_initiative=waiting,
+        claimed=claimed,
+        waiting_on_person=waiting_on_person,
+        expired=expired,
+        checked=[first, merges_first, waits_on, child, closed, parent, home],
+        initiatives=[home, shelved, waiting],
+        ideas=ideas,
+        claimed_idea=ideas[1],
+        pursuit=models.Pursuit(name=f'Pursuit {index}', summary='Gathers the unit.'),
+        worked=first,
+    )
+
+
+def claim(record_number: int, expires_ts: dt.datetime) -> models.Claim:
+    return models.Claim(record_number=record_number, holder=HOLDER, expires_ts=expires_ts)
+
+
+def unit_links(session: Session, unit: Unit, now: dt.datetime) -> None:
+    """The rows that name a record by number, written once the flush has numbered the unit."""
+    later = now + dt.timedelta(hours=4)
+    session.add(models.InitiativeDependency(initiative_id=unit.waiting_initiative.id, depends_on_number=unit.waits_on.number))
+    for holder in (unit.claimed, unit.claimed_idea):
+        session.add(claim(holder.number, later))
+    waiting = claim(unit.waiting_on_person.number, later)
+    waiting.waits.append(models.ClaimWait(waiting_on='a person to pick the schema'))
+    session.add(waiting)
+    session.add(claim(unit.expired.number, now - dt.timedelta(hours=1)))
+    for verdict, record in zip(sorted(CHECK_VERDICTS), unit.checked, strict=True):
+        session.add(models.RecordCheck(record_number=record.number, checked_by=HOLDER, verdict=verdict, evidence='synthetic'))
+    for joined in (unit.initiatives[0].number, unit.ideas[0].number):
+        session.add(models.RecordPursuit(record_number=joined, pursuit_id=unit.pursuit.id))
+    worklog = models.Worklog(
+        record_number=unit.worked.number,
+        sequence=1,
+        opened_by=HOLDER,
+        step='build',
+        started_ts=now - dt.timedelta(hours=2),
+        ended_ts=now - dt.timedelta(hours=1),
+        outcome='finished',
+        ended_by=HOLDER,
+    )
+    worklog.links.append(
+        models.WorklogLink(kind='pull_request', ref=f'https://github.com/example/synthetic/pull/{unit.worked.number}', linked_by=HOLDER)
+    )
+    session.add(worklog)
+
+
+def write_synthetic_records(session: Session, scale: int, now: dt.datetime | None = None) -> SyntheticRecords:
+    """Write `scale` units into the session and flush, so a request in the same transaction reads them."""
+    now = now or dt.datetime.now(dt.UTC)
+    units = [unit_rows(index, now.date()) for index in range(scale)]
+    for unit in units:
+        session.add_all([*unit.initiatives, *unit.ideas, unit.pursuit, *(row for rows in unit.ready.values() for row in rows)])
+    session.flush()
+    for unit in units:
+        unit_links(session, unit, now)
+    session.flush()
+    written = SyntheticRecords()
+    for unit in units:
+        for reason, rows in unit.ready.items():
+            written.ready[reason].extend(row.number for row in rows)
+        written.merge_held.append(unit.merge_held.number)
+        written.chains.append(tuple(row.number for row in unit.chain))
+        written.shelved_initiatives.append(unit.shelved_initiative.number)
+        written.waiting_on_person.append(unit.waiting_on_person.number)
+        written.expired_claims.append(unit.expired.number)
+        for verdict, record in zip(sorted(CHECK_VERDICTS), unit.checked, strict=True):
+            written.verdicts[verdict].append(record.number)
+        written.initiatives.extend(initiative.number for initiative in unit.initiatives)
+        written.ideas.extend(idea.number for idea in unit.ideas)
+        written.pursuits.append(unit.pursuit.number)
+        written.worklogs.append((unit.worked.number, 1))
+    return written

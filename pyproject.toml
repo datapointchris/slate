@@ -95,6 +95,7 @@ dev = [
   "starlette>=1.2.0",
   "testcontainers>=4",
   "ruff==0.17.1",
+  "jsonschema>=4.23",
 ]
 
 [tool.pytest.ini_options]

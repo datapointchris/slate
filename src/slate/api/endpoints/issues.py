@@ -29,6 +29,9 @@ from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
+from slate.api.resource_answers import ChangesQuery
+from slate.api.resource_answers import Shape
+from slate.api.resource_answers import serves_resource
 from slate.api.time_window import TimeWindowQuery
 from slate.config import Settings
 from slate.config import get_settings
@@ -38,6 +41,9 @@ from slate.models.record import Kind
 from slate.schemas.ready_filter import AUTOFIXABLE_FILTER
 from slate.schemas.record_scores import BAND_FILTER
 from slate.schemas.record_scores import Band
+from slate.schemas.resource import IssueResource
+from slate.schemas.resource import IssueResourceList
+from slate.schemas.resource import IssueResourceWritten
 from slate.services.claims import end_with_record
 from slate.services.issue_filters import apply_label_filter
 from slate.services.issue_filters import apply_repo_filter
@@ -72,6 +78,8 @@ from slate.services.record_scores import score_all
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
+from slate.services.resources import record_of
+from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.step_recommendations import issue_steps
 from slate.services.time_window import apply_time_window
@@ -84,6 +92,8 @@ from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
+
+
 router = APIRouter()
 
 # Not a status, so it is not in the lookup table: `all` is the absence of the
@@ -240,11 +250,13 @@ def refuse_a_priority_filter(request: Request) -> None:
 
 
 @router.get('', response_model=list[schemas.Issue], status_code=status.HTTP_200_OK, dependencies=[Depends(refuse_a_priority_filter)])
+@serves_resource(IssueResourceList)
 def read_many(
     session: DbSession,
     zone: RequestZone,
     window: TimeWindowQuery,
     groupings: GroupingsQuery,
+    shape: Shape,
     issue_status: str | None = Query(
         None,
         alias='status',
@@ -315,11 +327,12 @@ def read_many(
     issues = autofixable_filtered(issues, readiness, autofixable)
     if limit is not None:
         issues = issues[:limit]
-    return issue_views(session, issues, zone, readiness, scores)
+    return shape.answer(issue_views(session, issues, zone, readiness, scores))
 
 
 @router.post('', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)
-def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects):
+@serves_resource(IssueResourceWritten)
+def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects, shape: Shape):
     """File an issue. Under slate.pins.carry, a service's filing carries the pin of the person it files for."""
     if isinstance(caller, ScopedClient):
         refuse_a_scoped_filing(issue, caller.scopes)
@@ -329,7 +342,7 @@ def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, ca
     name_record(db_issue.number)
     session.commit()
     logger.info('issue_created', number=db_issue.number, repo=db_issue.repo)
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, db_issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, db_issue, zone)))
 
 
 @router.get('/ready', status_code=status.HTTP_410_GONE, include_in_schema=False)
@@ -342,7 +355,11 @@ def read_ready():
 
 
 @router.get('/{id}', response_model=schemas.IssueDetail, status_code=status.HTTP_200_OK)
-def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone):
+@serves_resource(IssueResource)
+def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
+    """Under the resource media type, the issue whole, as `GET /records/{number}` answers it."""
+    if shape.asked:
+        return shape.resource(record_resource(session, record_of(session, issue.number), zone, changes))
     return fresh_issue_detail(session, issue, zone)
 
 
@@ -482,8 +499,15 @@ def refuse_a_scoped_filing(issue: schemas.IssueCreate, scopes: frozenset[str]) -
 
 
 @router.patch('/{id}', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
+@serves_resource(IssueResourceWritten)
 def update(
-    issue: IssueFromPath, update: schemas.IssueUpdate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects
+    issue: IssueFromPath,
+    update: schemas.IssueUpdate,
+    session: DbSession,
+    zone: RequestZone,
+    caller: CurrentCaller,
+    effects: Effects,
+    shape: Shape,
 ):
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('issue_update', number=issue.number, fields=sorted(update_data))
@@ -541,7 +565,7 @@ def update(
     if change.closing:
         end_with_record(session, issue.number, issue.status, now, issue.closed_by, effects)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
@@ -565,7 +589,8 @@ def read_steps(issue: IssueFromPath, session: DbSession, settings: Annotated[Set
 
 
 @router.post('/{id}/rank', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
-def rank(issue: IssueFromPath, move: schemas.RecordRankMove, session: DbSession, zone: RequestZone, effects: Effects):
+@serves_resource(IssueResourceWritten)
+def rank(issue: IssueFromPath, move: schemas.RecordRankMove, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape):
     """Place this issue directly before or after another issue in the queue.
 
     Inside an initiative it moves among that initiative's issues. One standing
@@ -574,11 +599,20 @@ def rank(issue: IssueFromPath, move: schemas.RecordRankMove, session: DbSession,
     """
     move_in_queue(session, zone, issue.record, move)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.post('/{id}/pin', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
-def pin(issue: IssueFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, zone: RequestZone, effects: Effects):
+@serves_resource(IssueResourceWritten)
+def pin(
+    issue: IssueFromPath,
+    request: schemas.RecordPin,
+    session: DbSession,
+    caller: CurrentCaller,
+    zone: RequestZone,
+    effects: Effects,
+    shape: Shape,
+):
     """Hold this issue ahead of every score in the queue, a person's choice alone, until unpinned or closed."""
     if issue.is_closed:
         raise HTTPException(
@@ -591,42 +625,52 @@ def pin(issue: IssueFromPath, request: schemas.RecordPin, session: DbSession, ca
         )
     pin_record(session, issue.record, request, caller_actor(caller), effects)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.delete('/{id}/pin', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
-def unpin(issue: IssueFromPath, session: DbSession, zone: RequestZone, effects: Effects):
+@serves_resource(IssueResourceWritten)
+def unpin(issue: IssueFromPath, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape):
     """Return this issue to the place its initiative or its placed score gives it."""
     unpin_record(issue.record, effects)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.post('/{id}/refs', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
+@serves_resource(IssueResourceWritten)
 def link(
-    issue: IssueFromPath, request: schemas.RecordRefsLink, session: DbSession, caller: CurrentCaller, zone: RequestZone, effects: Effects
+    issue: IssueFromPath,
+    request: schemas.RecordRefsLink,
+    session: DbSession,
+    caller: CurrentCaller,
+    zone: RequestZone,
+    effects: Effects,
+    shape: Shape,
 ):
     """Link each ref. A ref already linked keeps its note and linker, and the answer warns."""
     linker = signer_named_or_caller(caller, request.linked_by, Refusal.SCOPED_CLIENT_LINKS_REFS_AS_ITSELF)
     link_refs(session, issue.number, request.refs, request.note, linker, effects)
     issue.updated_ts = dt.datetime.now(dt.UTC)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.post('/{id}/dependencies', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)
+@serves_resource(IssueResourceWritten)
 def add_dependency(
-    issue: IssueFromPath, dependency: schemas.RecordDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects
+    issue: IssueFromPath, dependency: schemas.RecordDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape
 ):
     """`POST /records/{ref}/dependencies` writes the same edge from the same body, and also takes an initiative."""
     add_issue_dependency(session, issue, dependency.depends_on, dependency.holds)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
 
 
 @router.delete('/{id}/dependencies/{dep_id}', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
-def remove_dependency(issue: IssueFromPath, dep_id: str, session: DbSession, zone: RequestZone, effects: Effects):
+@serves_resource(IssueResourceWritten)
+def remove_dependency(issue: IssueFromPath, dep_id: str, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape):
     """Answer the issue the edge is gone from, so its remaining dependencies and readiness are read with it."""
     remove_issue_dependency(session, issue, dep_id)
     session.commit()
-    return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))

@@ -496,6 +496,10 @@ type ClientInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
+	// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+	// ended idea as this answer holds it, because its number names the record it became, or a number
+	// that a fold retired.
+	//
 	// Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 	IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -526,8 +530,10 @@ type ClientInterface interface {
 
 	// IdeasReadOne Read One
 	//
+	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+	//
 	// Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
-	IdeasReadOne(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	IdeasReadOne(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IdeasUpdateWithBody Update
 	//
@@ -739,8 +745,10 @@ type ClientInterface interface {
 
 	// InitiativesReadOne Read One
 	//
+	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+	//
 	// Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
-	InitiativesReadOne(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	InitiativesReadOne(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InitiativesUpdateWithBody Update
 	//
@@ -905,6 +913,8 @@ type ClientInterface interface {
 	IssuesDelete(ctx context.Context, id string, params *IssuesDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssuesReadOne Read One
+	//
+	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
 	//
 	// Corresponds with GET /api/v1/issues/{id} (the `IssuesReadOne` operationId).
 	IssuesReadOne(ctx context.Context, id string, params *IssuesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1094,8 +1104,10 @@ type ClientInterface interface {
 
 	// PursuitsReadOne Read One
 	//
+	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+	//
 	// Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
-	PursuitsReadOne(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PursuitsReadOne(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PursuitsUpdateWithBody Update
 	//
@@ -1163,7 +1175,9 @@ type ClientInterface interface {
 	//
 	// The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 	//
-	// Each kind's read is the one its own route answers, with the record's whole claim history.
+	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
+	// the resource media type it answers the record's resource, with its score, estimate and
+	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
 	//
 	// Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
 	RecordsReadOne(ctx context.Context, number string, params *RecordsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2451,6 +2465,10 @@ func (c *Client) ForecastsReadForecast(ctx context.Context, params *ForecastsRea
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
 //
+// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+// ended idea as this answer holds it, because its number names the record it became, or a number
+// that a fold retired.
+//
 // Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 func (c *Client) IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewIdeasReadManyRequest(c.Server, params)
@@ -2521,9 +2539,11 @@ func (c *Client) IdeasDelete(ctx context.Context, id string, params *IdeasDelete
 
 // IdeasReadOne Read One
 //
+// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+//
 // Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
-func (c *Client) IdeasReadOne(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewIdeasReadOneRequest(c.Server, id)
+func (c *Client) IdeasReadOne(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIdeasReadOneRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -2934,9 +2954,11 @@ func (c *Client) InitiativesDelete(ctx context.Context, id string, params *Initi
 
 // InitiativesReadOne Read One
 //
+// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+//
 // Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
-func (c *Client) InitiativesReadOne(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewInitiativesReadOneRequest(c.Server, id)
+func (c *Client) InitiativesReadOne(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInitiativesReadOneRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3270,6 +3292,8 @@ func (c *Client) IssuesDelete(ctx context.Context, id string, params *IssuesDele
 }
 
 // IssuesReadOne Read One
+//
+// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
 //
 // Corresponds with GET /api/v1/issues/{id} (the `IssuesReadOne` operationId).
 func (c *Client) IssuesReadOne(ctx context.Context, id string, params *IssuesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3699,9 +3723,11 @@ func (c *Client) PursuitsCreate(ctx context.Context, params *PursuitsCreateParam
 
 // PursuitsReadOne Read One
 //
+// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+//
 // Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
-func (c *Client) PursuitsReadOne(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPursuitsReadOneRequest(c.Server, ref)
+func (c *Client) PursuitsReadOne(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPursuitsReadOneRequest(c.Server, ref, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3838,7 +3864,9 @@ func (c *Client) RecordsReadPlacedScores(ctx context.Context, params *RecordsRea
 //
 // The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 //
-// Each kind's read is the one its own route answers, with the record's whole claim history.
+// Each kind's read is the one its own route answers, with the record's whole claim history. Under
+// the resource media type it answers the record's resource, with its score, estimate and
+// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
 //
 // Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
 func (c *Client) RecordsReadOne(ctx context.Context, number string, params *RecordsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -6765,7 +6793,7 @@ func NewIdeasDeleteRequest(server string, id string, params *IdeasDeleteParams) 
 }
 
 // NewIdeasReadOneRequest constructs an http.Request for the IdeasReadOne method
-func NewIdeasReadOneRequest(server string, id string) (*http.Request, error) {
+func NewIdeasReadOneRequest(server string, id string, params *IdeasReadOneParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -6788,6 +6816,45 @@ func NewIdeasReadOneRequest(server string, id string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -7748,7 +7815,7 @@ func NewInitiativesDeleteRequest(server string, id string, params *InitiativesDe
 }
 
 // NewInitiativesReadOneRequest constructs an http.Request for the InitiativesReadOne method
-func NewInitiativesReadOneRequest(server string, id string) (*http.Request, error) {
+func NewInitiativesReadOneRequest(server string, id string, params *InitiativesReadOneParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -7771,6 +7838,45 @@ func NewInitiativesReadOneRequest(server string, id string) (*http.Request, erro
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -8673,6 +8779,18 @@ func NewIssuesReadOneRequest(server string, id string, params *IssuesReadOnePara
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.Timezone != nil {
 
@@ -9630,7 +9748,7 @@ func NewPursuitsCreateRequestWithBody(server string, params *PursuitsCreateParam
 }
 
 // NewPursuitsReadOneRequest constructs an http.Request for the PursuitsReadOne method
-func NewPursuitsReadOneRequest(server string, ref string) (*http.Request, error) {
+func NewPursuitsReadOneRequest(server string, ref string, params *PursuitsReadOneParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -9653,6 +9771,45 @@ func NewPursuitsReadOneRequest(server string, ref string) (*http.Request, error)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -10053,6 +10210,18 @@ func NewRecordsReadManyRequest(server string, params *RecordsReadManyParams) (*h
 
 		}
 
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10179,6 +10348,18 @@ func NewRecordsReadOneRequest(server string, number string, params *RecordsReadO
 		// styled parameters, preserving literal commas as delimiters
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
 
 		if params.Timezone != nil {
 
@@ -13020,6 +13201,10 @@ type ClientWithResponsesInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
+	// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+	// ended idea as this answer holds it, because its number names the record it became, or a number
+	// that a fold retired.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
@@ -13054,10 +13239,12 @@ type ClientWithResponsesInterface interface {
 
 	// IdeasReadOneWithResponse Read One
 	//
+	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
-	IdeasReadOneWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*IdeasReadOneResponse, error)
+	IdeasReadOneWithResponse(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*IdeasReadOneResponse, error)
 
 	// IdeasUpdateWithBodyWithResponse Update
 	//
@@ -13283,10 +13470,12 @@ type ClientWithResponsesInterface interface {
 
 	// InitiativesReadOneWithResponse Read One
 	//
+	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
-	InitiativesReadOneWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InitiativesReadOneResponse, error)
+	InitiativesReadOneWithResponse(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*InitiativesReadOneResponse, error)
 
 	// InitiativesUpdateWithBodyWithResponse Update
 	//
@@ -13459,6 +13648,8 @@ type ClientWithResponsesInterface interface {
 	IssuesDeleteWithResponse(ctx context.Context, id string, params *IssuesDeleteParams, reqEditors ...RequestEditorFn) (*IssuesDeleteResponse, error)
 
 	// IssuesReadOneWithResponse Read One
+	//
+	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13664,10 +13855,12 @@ type ClientWithResponsesInterface interface {
 
 	// PursuitsReadOneWithResponse Read One
 	//
+	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
-	PursuitsReadOneWithResponse(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*PursuitsReadOneResponse, error)
+	PursuitsReadOneWithResponse(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*PursuitsReadOneResponse, error)
 
 	// PursuitsUpdateWithBodyWithResponse Update
 	//
@@ -13743,7 +13936,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 	//
-	// Each kind's read is the one its own route answers, with the record's whole claim history.
+	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
+	// the resource media type it answers the record's resource, with its score, estimate and
+	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15552,6 +15747,8 @@ type IdeasReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]Idea
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15559,6 +15756,11 @@ type IdeasReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasReadManyResponse) GetJSON200() *[]Idea {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasReadManyResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15605,6 +15807,8 @@ type IdeasCreateResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *IdeaWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *IdeaResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15612,6 +15816,11 @@ type IdeasCreateResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r IdeasCreateResponse) GetJSON201() *IdeaWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r IdeasCreateResponse) GetApplicationVndFleetResourceJSON201() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15711,6 +15920,8 @@ type IdeasReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeaDetail
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15718,6 +15929,11 @@ type IdeasReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasReadOneResponse) GetJSON200() *IdeaDetail {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasReadOneResponse) GetApplicationVndFleetResourceJSON200() *IdeaResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15764,6 +15980,8 @@ type IdeasUpdateResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeaWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15771,6 +15989,11 @@ type IdeasUpdateResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasUpdateResponse) GetJSON200() *IdeaWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasUpdateResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15817,6 +16040,8 @@ type IdeasFoldResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeasFold200JSONResponseBody
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15824,6 +16049,11 @@ type IdeasFoldResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasFoldResponse) GetJSON200() *IdeasFold200JSONResponseBody {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasFoldResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15870,6 +16100,8 @@ type IdeasUnpinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeaWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15877,6 +16109,11 @@ type IdeasUnpinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasUnpinResponse) GetJSON200() *IdeaWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasUnpinResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15923,6 +16160,8 @@ type IdeasPinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeaWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15930,6 +16169,11 @@ type IdeasPinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasPinResponse) GetJSON200() *IdeaWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasPinResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -15976,6 +16220,8 @@ type IdeasPromoteResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeasPromote200JSONResponseBody
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15983,6 +16229,11 @@ type IdeasPromoteResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasPromoteResponse) GetJSON200() *IdeasPromote200JSONResponseBody {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasPromoteResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16029,6 +16280,8 @@ type IdeasLinkResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IdeaWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16036,6 +16289,11 @@ type IdeasLinkResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IdeasLinkResponse) GetJSON200() *IdeaWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasLinkResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16082,6 +16340,8 @@ type InitiativesReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]Initiative
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16089,6 +16349,11 @@ type InitiativesReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadManyResponse) GetJSON200() *[]Initiative {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesReadManyResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16135,6 +16400,8 @@ type InitiativesCreateResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16142,6 +16409,11 @@ type InitiativesCreateResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r InitiativesCreateResponse) GetJSON201() *InitiativeWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r InitiativesCreateResponse) GetApplicationVndFleetResourceJSON201() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16294,6 +16566,8 @@ type InitiativesReadProgressResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]InitiativeProgress
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeProgressResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16301,6 +16575,11 @@ type InitiativesReadProgressResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadProgressResponse) GetJSON200() *[]InitiativeProgress {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesReadProgressResponse) GetApplicationVndFleetResourceJSON200() *InitiativeProgressResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16453,6 +16732,8 @@ type InitiativesReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeDetail
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16460,6 +16741,11 @@ type InitiativesReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadOneResponse) GetJSON200() *InitiativeDetail {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesReadOneResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16506,6 +16792,8 @@ type InitiativesUpdateResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16513,6 +16801,11 @@ type InitiativesUpdateResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesUpdateResponse) GetJSON200() *InitiativeWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesUpdateResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16559,6 +16852,8 @@ type InitiativesFoldResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16566,6 +16861,11 @@ type InitiativesFoldResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesFoldResponse) GetJSON200() *InitiativeWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesFoldResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16612,6 +16912,8 @@ type InitiativesUnpinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16619,6 +16921,11 @@ type InitiativesUnpinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesUnpinResponse) GetJSON200() *InitiativeWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesUnpinResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16665,6 +16972,8 @@ type InitiativesPinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16672,6 +16981,11 @@ type InitiativesPinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesPinResponse) GetJSON200() *InitiativeWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesPinResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16718,6 +17032,8 @@ type InitiativesLinkResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *InitiativeResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16725,6 +17041,11 @@ type InitiativesLinkResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesLinkResponse) GetJSON200() *InitiativeWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r InitiativesLinkResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16877,6 +17198,8 @@ type IssuesReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]Issue
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16884,6 +17207,11 @@ type IssuesReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesReadManyResponse) GetJSON200() *[]Issue {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesReadManyResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16930,6 +17258,8 @@ type IssuesCreateResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *IssueWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16937,6 +17267,11 @@ type IssuesCreateResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r IssuesCreateResponse) GetJSON201() *IssueWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r IssuesCreateResponse) GetApplicationVndFleetResourceJSON201() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17036,6 +17371,8 @@ type IssuesReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueDetail
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17043,6 +17380,11 @@ type IssuesReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesReadOneResponse) GetJSON200() *IssueDetail {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesReadOneResponse) GetApplicationVndFleetResourceJSON200() *IssueResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17089,6 +17431,8 @@ type IssuesUpdateResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17096,6 +17440,11 @@ type IssuesUpdateResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesUpdateResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesUpdateResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17142,6 +17491,8 @@ type IssuesAddDependencyResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *IssueWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17149,6 +17500,11 @@ type IssuesAddDependencyResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r IssuesAddDependencyResponse) GetJSON201() *IssueWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r IssuesAddDependencyResponse) GetApplicationVndFleetResourceJSON201() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17195,6 +17551,8 @@ type IssuesRemoveDependencyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17202,6 +17560,11 @@ type IssuesRemoveDependencyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesRemoveDependencyResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesRemoveDependencyResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17248,6 +17611,8 @@ type IssuesUnpinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17255,6 +17620,11 @@ type IssuesUnpinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesUnpinResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesUnpinResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17301,6 +17671,8 @@ type IssuesPinResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17308,6 +17680,11 @@ type IssuesPinResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesPinResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesPinResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17354,6 +17731,8 @@ type IssuesRankResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17361,6 +17740,11 @@ type IssuesRankResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesRankResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesRankResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17407,6 +17791,8 @@ type IssuesLinkResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IssueResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17414,6 +17800,11 @@ type IssuesLinkResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesLinkResponse) GetJSON200() *IssueWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IssuesLinkResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17771,6 +18162,8 @@ type PursuitsReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]Pursuit
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *PursuitResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17778,6 +18171,11 @@ type PursuitsReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PursuitsReadManyResponse) GetJSON200() *[]Pursuit {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r PursuitsReadManyResponse) GetApplicationVndFleetResourceJSON200() *PursuitResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17824,6 +18222,8 @@ type PursuitsCreateResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *PursuitWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *PursuitResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17831,6 +18231,11 @@ type PursuitsCreateResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r PursuitsCreateResponse) GetJSON201() *PursuitWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r PursuitsCreateResponse) GetApplicationVndFleetResourceJSON201() *PursuitResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17877,6 +18282,8 @@ type PursuitsReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PursuitDetail
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *PursuitResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17884,6 +18291,11 @@ type PursuitsReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PursuitsReadOneResponse) GetJSON200() *PursuitDetail {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r PursuitsReadOneResponse) GetApplicationVndFleetResourceJSON200() *PursuitResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17930,6 +18342,8 @@ type PursuitsUpdateResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PursuitWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *PursuitResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17937,6 +18351,11 @@ type PursuitsUpdateResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r PursuitsUpdateResponse) GetJSON200() *PursuitWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r PursuitsUpdateResponse) GetApplicationVndFleetResourceJSON200() *PursuitResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17983,6 +18402,8 @@ type QueueReadResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Queue
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *QueueOfResources
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17990,6 +18411,11 @@ type QueueReadResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r QueueReadResponse) GetJSON200() *Queue {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r QueueReadResponse) GetApplicationVndFleetResourceJSON200() *QueueOfResources {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18089,6 +18515,8 @@ type RecordsReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]RecordListed
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18096,6 +18524,11 @@ type RecordsReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RecordsReadManyResponse) GetJSON200() *[]RecordListed {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r RecordsReadManyResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18195,6 +18628,8 @@ type RecordsReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RecordsReadOne200JSONResponseBody
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18202,6 +18637,11 @@ type RecordsReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RecordsReadOneResponse) GetJSON200() *RecordsReadOne200JSONResponseBody {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r RecordsReadOneResponse) GetApplicationVndFleetResourceJSON200() *RecordResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18566,6 +19006,8 @@ type RecordsAddDependencyResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *RecordsAddDependency201JSONResponseBody
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *RecordResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18573,6 +19015,11 @@ type RecordsAddDependencyResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r RecordsAddDependencyResponse) GetJSON201() *RecordsAddDependency201JSONResponseBody {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r RecordsAddDependencyResponse) GetApplicationVndFleetResourceJSON201() *RecordResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18619,6 +19066,8 @@ type RecordsRemoveDependencyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RecordsRemoveDependency200JSONResponseBody
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18626,6 +19075,11 @@ type RecordsRemoveDependencyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RecordsRemoveDependencyResponse) GetJSON200() *RecordsRemoveDependency200JSONResponseBody {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r RecordsRemoveDependencyResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19824,6 +20278,8 @@ type WorklogsReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]Worklog
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19831,6 +20287,11 @@ type WorklogsReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsReadManyResponse) GetJSON200() *[]Worklog {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsReadManyResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceList {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19877,6 +20338,8 @@ type WorklogsStartResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *WorklogWritten
+	// ApplicationVndFleetResourceJSON201 the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON201 *WorklogResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19884,6 +20347,11 @@ type WorklogsStartResponse struct {
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r WorklogsStartResponse) GetJSON201() *WorklogWritten {
 	return r.JSON201
+}
+
+// GetApplicationVndFleetResourceJSON201 returns the response for an HTTP 201 `application/vnd.fleet.resource+json` response
+func (r WorklogsStartResponse) GetApplicationVndFleetResourceJSON201() *WorklogResourceWritten {
+	return r.ApplicationVndFleetResourceJSON201
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19930,6 +20398,8 @@ type WorklogsReadCurrentResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Worklog
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19937,6 +20407,11 @@ type WorklogsReadCurrentResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsReadCurrentResponse) GetJSON200() *Worklog {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsReadCurrentResponse) GetApplicationVndFleetResourceJSON200() *WorklogResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19983,6 +20458,8 @@ type WorklogsReadOneResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Worklog
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19990,6 +20467,11 @@ type WorklogsReadOneResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsReadOneResponse) GetJSON200() *Worklog {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsReadOneResponse) GetApplicationVndFleetResourceJSON200() *WorklogResource {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20036,6 +20518,8 @@ type WorklogsUpdateResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorklogWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20043,6 +20527,11 @@ type WorklogsUpdateResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsUpdateResponse) GetJSON200() *WorklogWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsUpdateResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20089,6 +20578,8 @@ type WorklogsFinishWorklogResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorklogWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20096,6 +20587,11 @@ type WorklogsFinishWorklogResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsFinishWorklogResponse) GetJSON200() *WorklogWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsFinishWorklogResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20142,6 +20638,8 @@ type WorklogsJoinWorklogResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorklogWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20149,6 +20647,11 @@ type WorklogsJoinWorklogResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsJoinWorklogResponse) GetJSON200() *WorklogWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsJoinWorklogResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20195,6 +20698,8 @@ type WorklogsLinkToWorklogResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorklogWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *WorklogResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20202,6 +20707,11 @@ type WorklogsLinkToWorklogResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r WorklogsLinkToWorklogResponse) GetJSON200() *WorklogWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r WorklogsLinkToWorklogResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20883,6 +21393,10 @@ func (c *ClientWithResponses) ForecastsReadForecastWithResponse(ctx context.Cont
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
 //
+// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+// ended idea as this answer holds it, because its number names the record it became, or a number
+// that a fold retired.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
@@ -20941,11 +21455,13 @@ func (c *ClientWithResponses) IdeasDeleteWithResponse(ctx context.Context, id st
 
 // IdeasReadOneWithResponse Read One
 //
+// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
-func (c *ClientWithResponses) IdeasReadOneWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*IdeasReadOneResponse, error) {
-	rsp, err := c.IdeasReadOne(ctx, id, reqEditors...)
+func (c *ClientWithResponses) IdeasReadOneWithResponse(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*IdeasReadOneResponse, error) {
+	rsp, err := c.IdeasReadOne(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -21290,11 +21806,13 @@ func (c *ClientWithResponses) InitiativesDeleteWithResponse(ctx context.Context,
 
 // InitiativesReadOneWithResponse Read One
 //
+// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
-func (c *ClientWithResponses) InitiativesReadOneWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InitiativesReadOneResponse, error) {
-	rsp, err := c.InitiativesReadOne(ctx, id, reqEditors...)
+func (c *ClientWithResponses) InitiativesReadOneWithResponse(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*InitiativesReadOneResponse, error) {
+	rsp, err := c.InitiativesReadOne(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -21568,6 +22086,8 @@ func (c *ClientWithResponses) IssuesDeleteWithResponse(ctx context.Context, id s
 }
 
 // IssuesReadOneWithResponse Read One
+//
+// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -21917,11 +22437,13 @@ func (c *ClientWithResponses) PursuitsCreateWithResponse(ctx context.Context, pa
 
 // PursuitsReadOneWithResponse Read One
 //
+// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
-func (c *ClientWithResponses) PursuitsReadOneWithResponse(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*PursuitsReadOneResponse, error) {
-	rsp, err := c.PursuitsReadOne(ctx, ref, reqEditors...)
+func (c *ClientWithResponses) PursuitsReadOneWithResponse(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*PursuitsReadOneResponse, error) {
+	rsp, err := c.PursuitsReadOne(ctx, ref, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -22038,7 +22560,9 @@ func (c *ClientWithResponses) RecordsReadPlacedScoresWithResponse(ctx context.Co
 //
 // The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 //
-// Each kind's read is the one its own route answers, with the record's whole claim history.
+// Each kind's read is the one its own route answers, with the record's whole claim history. Under
+// the resource media type it answers the record's resource, with its score, estimate and
+// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23725,12 +24249,19 @@ func ParseIdeasReadManyResponse(rsp *http.Response) (*IdeasReadManyResponse, err
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []Idea
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23758,12 +24289,19 @@ func ParseIdeasCreateResponse(rsp *http.Response) (*IdeasCreateResponse, error) 
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest IdeaWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23824,12 +24362,19 @@ func ParseIdeasReadOneResponse(rsp *http.Response) (*IdeasReadOneResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeaDetail
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23857,12 +24402,19 @@ func ParseIdeasUpdateResponse(rsp *http.Response) (*IdeasUpdateResponse, error) 
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeaWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23890,12 +24442,19 @@ func ParseIdeasFoldResponse(rsp *http.Response) (*IdeasFoldResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeasFold200JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23923,12 +24482,19 @@ func ParseIdeasUnpinResponse(rsp *http.Response) (*IdeasUnpinResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeaWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23956,12 +24522,19 @@ func ParseIdeasPinResponse(rsp *http.Response) (*IdeasPinResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeaWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23989,12 +24562,19 @@ func ParseIdeasPromoteResponse(rsp *http.Response) (*IdeasPromoteResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeasPromote200JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24022,12 +24602,19 @@ func ParseIdeasLinkResponse(rsp *http.Response) (*IdeasLinkResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IdeaWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24055,12 +24642,19 @@ func ParseInitiativesReadManyResponse(rsp *http.Response) (*InitiativesReadManyR
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []Initiative
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24088,12 +24682,19 @@ func ParseInitiativesCreateResponse(rsp *http.Response) (*InitiativesCreateRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24187,12 +24788,19 @@ func ParseInitiativesReadProgressResponse(rsp *http.Response) (*InitiativesReadP
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []InitiativeProgress
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeProgressResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24286,12 +24894,19 @@ func ParseInitiativesReadOneResponse(rsp *http.Response) (*InitiativesReadOneRes
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeDetail
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24319,12 +24934,19 @@ func ParseInitiativesUpdateResponse(rsp *http.Response) (*InitiativesUpdateRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24352,12 +24974,19 @@ func ParseInitiativesFoldResponse(rsp *http.Response) (*InitiativesFoldResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24385,12 +25014,19 @@ func ParseInitiativesUnpinResponse(rsp *http.Response) (*InitiativesUnpinRespons
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24418,12 +25054,19 @@ func ParseInitiativesPinResponse(rsp *http.Response) (*InitiativesPinResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24451,12 +25094,19 @@ func ParseInitiativesLinkResponse(rsp *http.Response) (*InitiativesLinkResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest InitiativeResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24550,12 +25200,19 @@ func ParseIssuesReadManyResponse(rsp *http.Response) (*IssuesReadManyResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []Issue
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24583,12 +25240,19 @@ func ParseIssuesCreateResponse(rsp *http.Response) (*IssuesCreateResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24649,12 +25313,19 @@ func ParseIssuesReadOneResponse(rsp *http.Response) (*IssuesReadOneResponse, err
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueDetail
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24682,12 +25353,19 @@ func ParseIssuesUpdateResponse(rsp *http.Response) (*IssuesUpdateResponse, error
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24715,12 +25393,19 @@ func ParseIssuesAddDependencyResponse(rsp *http.Response) (*IssuesAddDependencyR
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24748,12 +25433,19 @@ func ParseIssuesRemoveDependencyResponse(rsp *http.Response) (*IssuesRemoveDepen
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24781,12 +25473,19 @@ func ParseIssuesUnpinResponse(rsp *http.Response) (*IssuesUnpinResponse, error) 
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24814,12 +25513,19 @@ func ParseIssuesPinResponse(rsp *http.Response) (*IssuesPinResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24847,12 +25553,19 @@ func ParseIssuesRankResponse(rsp *http.Response) (*IssuesRankResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -24880,12 +25593,19 @@ func ParseIssuesLinkResponse(rsp *http.Response) (*IssuesLinkResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IssueResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25104,12 +25824,19 @@ func ParsePursuitsReadManyResponse(rsp *http.Response) (*PursuitsReadManyRespons
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []Pursuit
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest PursuitResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25137,12 +25864,19 @@ func ParsePursuitsCreateResponse(rsp *http.Response) (*PursuitsCreateResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest PursuitWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest PursuitResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25170,12 +25904,19 @@ func ParsePursuitsReadOneResponse(rsp *http.Response) (*PursuitsReadOneResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest PursuitDetail
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest PursuitResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25203,12 +25944,19 @@ func ParsePursuitsUpdateResponse(rsp *http.Response) (*PursuitsUpdateResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest PursuitWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest PursuitResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25236,12 +25984,19 @@ func ParseQueueReadResponse(rsp *http.Response) (*QueueReadResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest Queue
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest QueueOfResources
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25302,12 +26057,19 @@ func ParseRecordsReadManyResponse(rsp *http.Response) (*RecordsReadManyResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []RecordListed
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25368,12 +26130,19 @@ func ParseRecordsReadOneResponse(rsp *http.Response) (*RecordsReadOneResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest RecordsReadOne200JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25599,12 +26368,19 @@ func ParseRecordsAddDependencyResponse(rsp *http.Response) (*RecordsAddDependenc
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest RecordsAddDependency201JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest RecordResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25632,12 +26408,19 @@ func ParseRecordsRemoveDependencyResponse(rsp *http.Response) (*RecordsRemoveDep
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest RecordsRemoveDependency200JSONResponseBody
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26377,12 +27160,19 @@ func ParseWorklogsReadManyResponse(rsp *http.Response) (*WorklogsReadManyRespons
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []Worklog
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResourceList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26410,12 +27200,19 @@ func ParseWorklogsStartResponse(rsp *http.Response) (*WorklogsStartResponse, err
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 201:
 		var dest WorklogWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 201:
+		var dest WorklogResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26443,12 +27240,19 @@ func ParseWorklogsReadCurrentResponse(rsp *http.Response) (*WorklogsReadCurrentR
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest Worklog
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26476,12 +27280,19 @@ func ParseWorklogsReadOneResponse(rsp *http.Response) (*WorklogsReadOneResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest Worklog
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResource
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26509,12 +27320,19 @@ func ParseWorklogsUpdateResponse(rsp *http.Response) (*WorklogsUpdateResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest WorklogWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26542,12 +27360,19 @@ func ParseWorklogsFinishWorklogResponse(rsp *http.Response) (*WorklogsFinishWork
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest WorklogWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26575,12 +27400,19 @@ func ParseWorklogsJoinWorklogResponse(rsp *http.Response) (*WorklogsJoinWorklogR
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest WorklogWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26608,12 +27440,19 @@ func ParseWorklogsLinkToWorklogResponse(rsp *http.Response) (*WorklogsLinkToWork
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest WorklogWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest WorklogResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError

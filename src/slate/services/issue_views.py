@@ -129,7 +129,7 @@ def issue_view(
     standing: schemas.ScoreStanding,
 ) -> schemas.Issue:
     initiative = issue.initiative
-    return schemas.Issue(
+    view = schemas.Issue(
         **dict(standing),
         id=issue.id,
         number=issue.number,
@@ -188,6 +188,8 @@ def issue_view(
         closed_ts=issue.closed_ts,
         closed_by=issue.closed_by,
     )
+    view._ready_reason = readiness.ready_reason(issue.id, issue.number, issue.status)
+    return view
 
 
 def list_order(readiness: IssueReadiness):
@@ -263,11 +265,13 @@ def label_views(session: Session, slug: str | None = None) -> list[schemas.Issue
 def issue_detail(session: Session, issue: models.Issue, zone: str, scores: Scores | None = None) -> schemas.IssueDetail:
     view = issue_views(session, [issue], zone, scores=scores)[0]
     children = session.scalars(select(models.Issue).where(models.Issue.parent_id == issue.id).order_by(models.Issue.rank)).all()
-    return schemas.IssueDetail(
+    detail = schemas.IssueDetail(
         **view.model_dump(),
         **record_parts(session, issue.number, dt.datetime.now(dt.UTC)).model_dump(),
         children=[schemas.IssueSummary(id=c.id, number=c.number, title=c.title, status=c.status) for c in children],
     )
+    detail._ready_reason = view._ready_reason
+    return detail
 
 
 def load_issue(session: Session, issue_id: UUID) -> models.Issue:

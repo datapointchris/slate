@@ -14,6 +14,7 @@ from fastapi import Query
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.responses import Response
 
 from slate import models
 from slate import schemas
@@ -21,6 +22,9 @@ from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.request_zone import RequestZone
+from slate.api.resource_answers import ChangesQuery
+from slate.api.resource_answers import Shape
+from slate.api.resource_answers import serves_resource
 from slate.api.time_window import TimeWindowQuery
 from slate.models.record import Kind
 from slate.schemas.record_read import IdeaRecord
@@ -28,6 +32,9 @@ from slate.schemas.record_read import InitiativeRecord
 from slate.schemas.record_read import IssueRecord
 from slate.schemas.record_read import PursuitRecord
 from slate.schemas.record_read import RecordRead
+from slate.schemas.resource import RecordResource
+from slate.schemas.resource import RecordResourceList
+from slate.schemas.resource import RecordResourceWritten
 from slate.services.estimates import record_estimates
 from slate.services.idea_views import idea_detail
 from slate.services.initiative_views import counted
@@ -54,6 +61,8 @@ from slate.services.record_lookup import resolve_record
 from slate.services.record_scores import Scores
 from slate.services.record_scores import score_all
 from slate.services.record_scores import score_view
+from slate.services.resources import listed_record_resources
+from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.weights import weights_in_force
 from slate.services.write_effects import Effects
@@ -64,15 +73,18 @@ router = APIRouter()
 
 
 @router.get('', response_model=list[schemas.RecordListed], status_code=status.HTTP_200_OK)
+@serves_resource(RecordResourceList)
 def read_many(
     session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
     search: Annotated[
         str | None,
         Query(description='Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N'),
     ] = None,
     kind: Annotated[Kind | None, Query(description='Only records of this kind')] = None,
     limit: RowLimit = None,
-) -> list[schemas.RecordListed]:
+) -> list[schemas.RecordListed] | Response:
     """Records of every kind and every status, in this order.
 
     A record a word names by number comes first, then the unclosed, then the highest placed score
@@ -81,7 +93,10 @@ def read_many(
     No status is left out, because the record a reader remembers may be the one that closed. An
     idea has no status, so it lists among the unclosed.
     """
-    return listed_records(session, search, list(Kind) if kind is None else [kind], limit)
+    rows = listed_records(session, search, list(Kind) if kind is None else [kind], limit)
+    if shape.asked:
+        return shape.resource(listed_record_resources(session, rows, zone))
+    return rows
 
 
 @router.get('/placed-scores', response_model=schemas.PlacedScoreDays, status_code=status.HTTP_200_OK)
@@ -105,13 +120,18 @@ def scored(session: Session, record: models.Record, scores: Scores) -> dict[str,
 
 
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK)
-def read_one(number: str, session: DbSession, zone: RequestZone) -> RecordRead:
+@serves_resource(RecordResource)
+def read_one(number: str, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None) -> RecordRead | Response:
     """The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 
-    Each kind's read is the one its own route answers, with the record's whole claim history.
+    Each kind's read is the one its own route answers, with the record's whole claim history. Under
+    the resource media type it answers the record's resource, with its score, estimate and
+    `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
     """
     record = resolve_record(session, number)
     name_record(record.number)
+    if shape.asked:
+        return shape.resource(RecordResource(record_resource(session, record, zone, changes)))
     match record.kind:
         case Kind.ISSUE:
             scores = score_all(session, calendar_now(zone)[1], zone)
@@ -162,9 +182,15 @@ def waiter_written(session: Session, waiter: models.Issue | models.Initiative, z
 
 
 @router.post('/{ref:path}/dependencies', response_model=WaiterWritten, status_code=status.HTTP_201_CREATED)
+@serves_resource(RecordResourceWritten)
 def add_dependency(
-    waiter: WaiterFromPath, dependency: schemas.RecordDependencyCreate, session: DbSession, zone: RequestZone, effects: Effects
-) -> WaiterWritten:
+    waiter: WaiterFromPath,
+    dependency: schemas.RecordDependencyCreate,
+    session: DbSession,
+    zone: RequestZone,
+    effects: Effects,
+    shape: Shape,
+) -> WaiterWritten | Response:
     """Record that the issue or initiative `ref` names waits on another record.
 
     An issue waits on an issue it depends on, and `holds` says whether the edge holds its start or
@@ -177,17 +203,20 @@ def add_dependency(
         add_issue_dependency(session, waiter, dependency.depends_on, dependency.holds)
     else:
         add_initiative_wait(session, waiter, dependency.depends_on, dependency.holds)
-    return waiter_written(session, waiter, zone, effects)
+    return shape.answer(waiter_written(session, waiter, zone, effects))
 
 
 @router.delete('/{ref:path}/dependencies/{dep_id}', response_model=WaiterWritten, status_code=status.HTTP_200_OK)
-def remove_dependency(waiter: WaiterFromPath, dep_id: str, session: DbSession, zone: RequestZone, effects: Effects) -> WaiterWritten:
+@serves_resource(RecordResourceWritten)
+def remove_dependency(
+    waiter: WaiterFromPath, dep_id: str, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape
+) -> WaiterWritten | Response:
     """Remove the edge, answering the waiter with what it still waits on."""
     if isinstance(waiter, models.Issue):
         remove_issue_dependency(session, waiter, dep_id)
     else:
         remove_initiative_wait(session, waiter, dep_id)
-    return waiter_written(session, waiter, zone, effects)
+    return shape.answer(waiter_written(session, waiter, zone, effects))
 
 
 def path_checked(number: str, session: DbSession) -> models.Record:

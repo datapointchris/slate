@@ -23,6 +23,9 @@ from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
+from slate.api.resource_answers import ChangesQuery
+from slate.api.resource_answers import Shape
+from slate.api.resource_answers import serves_resource
 from slate.api.time_window import TimeWindowQuery
 from slate.config import Settings
 from slate.config import get_settings
@@ -31,6 +34,10 @@ from slate.models.record import Kind
 from slate.models.record_change import STAMP
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.worklog import ReviewedStep
+from slate.schemas.resource import InitiativeProgressResourceList
+from slate.schemas.resource import InitiativeResource
+from slate.schemas.resource import InitiativeResourceList
+from slate.schemas.resource import InitiativeResourceWritten
 from slate.services.claims import end_with_record
 from slate.services.idea_folds import name_folded_rows
 from slate.services.initiative_board import initiative_board
@@ -66,6 +73,8 @@ from slate.services.record_refs import link_refs
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
+from slate.services.resources import record_of
+from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.row_limit import apply_row_limit
 from slate.services.step_recommendations import initiative_step_recommendations
@@ -77,6 +86,8 @@ from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
+
+
 router = APIRouter()
 
 InitiativeSort = Literal['score', 'open', 'newest']
@@ -105,9 +116,11 @@ InitiativeFromPath = Annotated[models.Initiative, Depends(path_initiative)]
 
 
 @router.get('', response_model=list[schemas.Initiative], status_code=status.HTTP_200_OK)
+@serves_resource(InitiativeResourceList)
 def read_many(
     session: DbSession,
     groupings: GroupingsQuery,
+    shape: Shape,
     initiative_status: InitiativeStatusQuery = 'active',
     sort: Annotated[
         InitiativeSort,
@@ -135,11 +148,12 @@ def read_many(
     )
     query = narrowed_to_groupings(query, Kind.INITIATIVE, groupings, session)
     rows = session.execute(apply_row_limit(narrowed_to_status(query, initiative_status, session), limit)).all()
-    return initiative_views(session, [(row[0], IssueCounts.of(row)) for row in rows])
+    return shape.answer(initiative_views(session, [(row[0], IssueCounts.of(row)) for row in rows]))
 
 
 @router.post('', response_model=schemas.InitiativeWritten, status_code=status.HTTP_201_CREATED)
-def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Create an initiative last in the queue with its refs, warning about each open record whose title reads like its name."""
     db_obj = new_initiative(session, initiative)
     name_record(db_obj.number)
@@ -147,11 +161,14 @@ def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: Cur
     warn_likely_duplicates(session, db_obj.number, db_obj.name, None, effects)
     session.commit()
     session.refresh(db_obj)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, db_obj))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, db_obj)))
 
 
 @router.post('/{id:path}/pin', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def pin(initiative: InitiativeFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def pin(
+    initiative: InitiativeFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape
+):
     """Hold this initiative and its issues ahead of every score, a person's choice alone, until unpinned, finished or shelved."""
     if initiative.status != 'active':
         raise HTTPException(
@@ -161,31 +178,41 @@ def pin(initiative: InitiativeFromPath, request: schemas.RecordPin, session: DbS
     pin_record(session, initiative.record, request, caller_actor(caller), effects)
     session.commit()
     session.refresh(initiative)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative)))
 
 
 @router.delete('/{id:path}/pin', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def unpin(initiative: InitiativeFromPath, session: DbSession, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def unpin(initiative: InitiativeFromPath, session: DbSession, effects: Effects, shape: Shape):
     """Return this initiative to the place its placed score gives it."""
     unpin_record(initiative.record, effects)
     session.commit()
     session.refresh(initiative)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative)))
 
 
 # Ahead of `read_one`, whose `{id:path}` would otherwise read each of these paths as a name. `refuse_routed_name` keeps it from being one.
 @router.post('/{id:path}/refs', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def link(initiative: InitiativeFromPath, request: schemas.RecordRefsLink, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def link(
+    initiative: InitiativeFromPath,
+    request: schemas.RecordRefsLink,
+    session: DbSession,
+    caller: CurrentCaller,
+    effects: Effects,
+    shape: Shape,
+):
     """Link each ref. A ref already linked keeps its note and linker, and the answer warns."""
     linker = signer_named_or_caller(caller, request.linked_by, Refusal.SCOPED_CLIENT_LINKS_REFS_AS_ITSELF)
     link_refs(session, initiative.number, request.refs, request.note, linker, effects)
     session.commit()
     session.refresh(initiative)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative)))
 
 
 @router.post('/{id:path}/fold', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Fold this initiative into the one `into` names, in one transaction, and answer the target.
 
     Its issues and documents move to the target, and its number then leads there. What it waited on
@@ -202,7 +229,7 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
     name_folded_rows(folded.rows, effects)
     session.commit()
     target = session.scalars(select(models.Initiative).where(models.Initiative.number == folded.into)).one()
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, target))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, target)))
 
 
 @router.get('/board', response_model=schemas.InitiativeBoard, status_code=status.HTTP_200_OK)
@@ -218,10 +245,12 @@ def read_board_text(session: DbSession, initiative_status: InitiativeStatusQuery
 
 
 @router.get('/progress', response_model=list[schemas.InitiativeProgress], status_code=status.HTTP_200_OK)
+@serves_resource(InitiativeProgressResourceList)
 def read_progress(
     session: DbSession,
     zone: RequestZone,
     window: TimeWindowQuery,
+    shape: Shape,
     initiative: Annotated[
         list[str] | None,
         Query(description='An initiative by any reference GET /initiatives/{id} accepts, repeated for several. Omitted, every active one.'),
@@ -242,7 +271,7 @@ def read_progress(
     else:
         active = select(models.Initiative).where(models.Initiative.status == 'active').order_by(*work_order())
         initiatives = list(session.scalars(apply_row_limit(active, limit)).all())
-    return initiatives_progress(session, initiatives, zone, window)
+    return shape.answer(initiatives_progress(session, initiatives, zone, window))
 
 
 @router.get('/shared-paths', response_model=schemas.SharedPaths, status_code=status.HTTP_200_OK)
@@ -287,7 +316,11 @@ def write_step_outcome(
 
 
 @router.get('/{id:path}', response_model=schemas.InitiativeDetail, status_code=status.HTTP_200_OK)
-def read_one(initiative: InitiativeFromPath, session: DbSession):
+@serves_resource(InitiativeResource)
+def read_one(initiative: InitiativeFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
+    """Under the resource media type, the initiative whole, as `GET /records/{number}` answers it."""
+    if shape.asked:
+        return shape.resource(record_resource(session, record_of(session, initiative.number), zone, changes))
     return initiative_detail(session, initiative)
 
 
@@ -319,7 +352,15 @@ def apply_status_transition(
 
 
 @router.patch('/{id:path}', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
-def update(initiative: InitiativeFromPath, update: schemas.InitiativeUpdate, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(InitiativeResourceWritten)
+def update(
+    initiative: InitiativeFromPath,
+    update: schemas.InitiativeUpdate,
+    session: DbSession,
+    caller: CurrentCaller,
+    effects: Effects,
+    shape: Shape,
+):
     update_data = update.model_dump(exclude_unset=True)
     if 'name' in update_data:
         refuse_number_shaped_name(update_data['name'])
@@ -339,7 +380,7 @@ def update(initiative: InitiativeFromPath, update: schemas.InitiativeUpdate, ses
         setattr(initiative, attr, value)
     session.commit()
     session.refresh(initiative)
-    return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative)))
 
 
 @router.delete('/{id:path}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)

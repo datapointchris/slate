@@ -1020,6 +1020,11 @@
                   },
                   "title": "Response Pursuits Read Many"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitResourceList"
+                }
               }
             }
           },
@@ -1076,6 +1081,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/PursuitWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitResourceWritten"
+                }
               }
             }
           },
@@ -1095,6 +1105,7 @@
     "/api/v1/pursuits/{ref}": {
       "get": {
         "summary": "Read One",
+        "description": "Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.",
         "operationId": "pursuits_read_one",
         "parameters": [
           {
@@ -1105,6 +1116,43 @@
               "type": "string",
               "title": "Ref"
             }
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
           }
         ],
         "responses": {
@@ -1114,6 +1162,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PursuitDetail"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitResource"
                 }
               }
             }
@@ -1180,6 +1233,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PursuitWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitResourceWritten"
                 }
               }
             }
@@ -1840,7 +1898,7 @@
     "/api/v1/ideas": {
       "get": {
         "summary": "Read Many",
-        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.",
+        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.\n\nUnder the resource media type, `items` lists the open ideas as resources. `ended` lists each\nended idea as this answer holds it, because its number names the record it became, or a number\nthat a fold retired.",
         "operationId": "ideas_read_many",
         "parameters": [
           {
@@ -1949,6 +2007,11 @@
                   },
                   "title": "Response Ideas Read Many"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceList"
+                }
               }
             }
           },
@@ -2005,6 +2068,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IdeaWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
                 }
               }
             }
@@ -2074,6 +2142,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IdeaWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
+                }
               }
             }
           },
@@ -2130,6 +2203,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IdeaWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
+                }
               }
             }
           },
@@ -2149,6 +2227,7 @@
     "/api/v1/ideas/{id}": {
       "get": {
         "summary": "Read One",
+        "description": "Under the resource media type, the idea whole, as `GET /records/{number}` answers it.",
         "operationId": "ideas_read_one",
         "parameters": [
           {
@@ -2159,6 +2238,43 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
           }
         ],
         "responses": {
@@ -2168,6 +2284,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IdeaDetail"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResource"
                 }
               }
             }
@@ -2233,6 +2354,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IdeaWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
                 }
               }
             }
@@ -2358,6 +2484,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IdeaWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
+                }
               }
             }
           },
@@ -2433,6 +2564,11 @@
                     }
                   ],
                   "title": "Response Ideas Promote"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceWritten"
                 }
               }
             }
@@ -2512,6 +2648,11 @@
                     }
                   ],
                   "title": "Response Ideas Fold"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceWritten"
                 }
               }
             }
@@ -2653,6 +2794,11 @@
                   },
                   "title": "Response Initiatives Read Many"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceList"
+                }
               }
             }
           },
@@ -2709,6 +2855,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
                 }
               }
             }
@@ -2778,6 +2929,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
+                }
               }
             }
           },
@@ -2833,6 +2989,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
                 }
               }
             }
@@ -2902,6 +3063,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
+                }
               }
             }
           },
@@ -2969,6 +3135,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
                 }
               }
             }
@@ -3205,6 +3376,11 @@
                   },
                   "title": "Response Initiatives Read Progress"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeProgressResourceList"
+                }
               }
             }
           },
@@ -3396,6 +3572,7 @@
     "/api/v1/initiatives/{id}": {
       "get": {
         "summary": "Read One",
+        "description": "Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.",
         "operationId": "initiatives_read_one",
         "parameters": [
           {
@@ -3406,6 +3583,43 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
           }
         ],
         "responses": {
@@ -3415,6 +3629,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeDetail"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResource"
                 }
               }
             }
@@ -3480,6 +3699,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeResourceWritten"
                 }
               }
             }
@@ -3910,6 +4134,11 @@
                   },
                   "title": "Response Issues Read Many"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceList"
+                }
               }
             }
           },
@@ -3967,6 +4196,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
+                }
               }
             }
           },
@@ -3986,6 +4220,7 @@
     "/api/v1/issues/{id}": {
       "get": {
         "summary": "Read One",
+        "description": "Under the resource media type, the issue whole, as `GET /records/{number}` answers it.",
         "operationId": "issues_read_one",
         "parameters": [
           {
@@ -3996,6 +4231,25 @@
               "type": "string",
               "title": "Id"
             }
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
           },
           {
             "name": "timezone",
@@ -4023,6 +4277,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueDetail"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResource"
                 }
               }
             }
@@ -4088,6 +4347,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
                 }
               }
             }
@@ -4253,6 +4517,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
+                }
               }
             }
           },
@@ -4321,6 +4590,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
+                }
               }
             }
           },
@@ -4376,6 +4650,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
                 }
               }
             }
@@ -4445,6 +4724,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
+                }
               }
             }
           },
@@ -4513,6 +4797,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
+                }
               }
             }
           },
@@ -4579,6 +4868,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueResourceWritten"
                 }
               }
             }
@@ -5104,6 +5398,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/Queue"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueueOfResources"
+                }
               }
             }
           },
@@ -5229,6 +5528,24 @@
               "title": "Limit"
             },
             "description": "Return at most this many rows. Omit for every row; 0 returns none."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
           }
         ],
         "responses": {
@@ -5242,6 +5559,11 @@
                     "$ref": "#/components/schemas/RecordListed"
                   },
                   "title": "Response Records Read Many"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceList"
                 }
               }
             }
@@ -5349,7 +5671,7 @@
     "/api/v1/records/{number}": {
       "get": {
         "summary": "Read One",
-        "description": "The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.\n\nEach kind's read is the one its own route answers, with the record's whole claim history.",
+        "description": "The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.\n\nEach kind's read is the one its own route answers, with the record's whole claim history. Under\nthe resource media type it answers the record's resource, with its score, estimate and\n`changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.",
         "operationId": "records_read_one",
         "parameters": [
           {
@@ -5360,6 +5682,25 @@
               "type": "string",
               "title": "Number"
             }
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
           },
           {
             "name": "timezone",
@@ -5410,6 +5751,11 @@
                     }
                   },
                   "title": "Response Records Read One"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResource"
                 }
               }
             }
@@ -5550,6 +5896,11 @@
                   ],
                   "title": "Response Records Add Dependency"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceWritten"
+                }
               }
             }
           },
@@ -5624,6 +5975,11 @@
                     }
                   ],
                   "title": "Response Records Remove Dependency"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceWritten"
                 }
               }
             }
@@ -7255,6 +7611,11 @@
                   },
                   "title": "Response Worklogs Read Many"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceList"
+                }
               }
             }
           },
@@ -7312,6 +7673,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorklogWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceWritten"
+                }
               }
             }
           },
@@ -7361,6 +7727,18 @@
                   ],
                   "title": "Response Worklogs Read Current"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/WorklogResource"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
               }
             }
           },
@@ -7400,6 +7778,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Worklog"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResource"
                 }
               }
             }
@@ -7466,6 +7849,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorklogWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceWritten"
                 }
               }
             }
@@ -7535,6 +7923,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorklogWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceWritten"
+                }
               }
             }
           },
@@ -7603,6 +7996,11 @@
                 "schema": {
                   "$ref": "#/components/schemas/WorklogWritten"
                 }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceWritten"
+                }
               }
             }
           },
@@ -7670,6 +8068,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorklogWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorklogResourceWritten"
                 }
               }
             }
@@ -22983,6 +23386,4501 @@
         ],
         "title": "ScoreStanding",
         "description": "Where the score places a record now, carried on its read for the views that name and color it by band.\n\n`placed_score` is the record's own placed score, which an upkeep finish writes, and the queue\nsorts its slot by it. `effective_score` and `effective_band` are its effective score now and that\nscore's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record\nwhose score it took, where that is not its own. The benefit and the cost are the record's own,\nas `RecordScore` serves them. `cost` counts in `cost_unit`, the unit in force. Where\n`score_inherited_from` is set, the order ranks the record by that record's score, so its own\nbenefit and cost can read null. A closed or shelved record keeps its `placed_score`, and reads\n`unscored` and null for the rest."
+      },
+      "Condition": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "Ready",
+              "Held",
+              "StillHolds",
+              "NeedsPerson"
+            ],
+            "title": "Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "True",
+              "False",
+              "Unknown"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "status",
+          "reason"
+        ],
+        "title": "Condition",
+        "description": "One condition, derived on every read. `reason` is one of the reasons resource-condition-types-schema.json lists for `type`."
+      },
+      "IdeaListedResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "idea",
+            "title": "Kind",
+            "default": "idea"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/IdeaSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IdeaListedStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "IdeaListedResource"
+      },
+      "IdeaListedStatus": {
+        "properties": {
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "became": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Became"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "became",
+          "claim"
+        ],
+        "title": "IdeaListedStatus",
+        "description": "`state` is `open` until the idea ends, then how it ended, as `became.how` says."
+      },
+      "IdeaQueueRowResource": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "discuss",
+              "shape",
+              "design",
+              "preflight",
+              "decide",
+              "build",
+              "retro"
+            ],
+            "title": "Step"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          },
+          "placed_by": {
+            "type": "string",
+            "enum": [
+              "own",
+              "pin",
+              "initiative",
+              "parent",
+              "waiter"
+            ],
+            "title": "Placed By"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "held_through": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Through"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/PathOverlap"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "default": []
+          },
+          "ready_overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyOverlap"
+            },
+            "type": "array",
+            "title": "Ready Overlaps",
+            "default": []
+          },
+          "unblocks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unblocks",
+            "default": []
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "kind": {
+            "type": "string",
+            "const": "idea",
+            "title": "Kind",
+            "default": "idea"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/IdeaListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "step",
+          "score",
+          "band",
+          "score_inherited_from",
+          "pinned",
+          "placed_by",
+          "raised_by",
+          "holder",
+          "held_through",
+          "overlaps",
+          "ready_overlaps",
+          "unblocks",
+          "round",
+          "kind",
+          "resource"
+        ],
+        "title": "IdeaQueueRowResource"
+      },
+      "IdeaResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "idea",
+            "title": "Kind",
+            "default": "idea"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/IdeaSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IdeaStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "IdeaResource"
+      },
+      "IdeaResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IdeaListedResource"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "ended": {
+            "items": {
+              "$ref": "#/components/schemas/Idea"
+            },
+            "type": "array",
+            "title": "Ended"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "ended"
+        ],
+        "title": "IdeaResourceList",
+        "description": "The open ideas as resources, and each ended idea as the default answer holds it.\n\nAn ended idea's number names the record it became, or a number that a fold retired, so it is no\nidea's resource. `ended` keeps it, with `became` saying how it ended, what it became and when."
+      },
+      "IdeaResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "$ref": "#/components/schemas/IdeaListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "IdeaResourceWritten"
+      },
+      "IdeaSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRef"
+            },
+            "type": "array",
+            "title": "Refs"
+          },
+          "pursuits": {
+            "items": {
+              "$ref": "#/components/schemas/PursuitSummary"
+            },
+            "type": "array",
+            "title": "Pursuits"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "tags",
+          "refs",
+          "pursuits"
+        ],
+        "title": "IdeaSpec"
+      },
+      "IdeaStatus": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "redirected_from": {
+            "items": {
+              "$ref": "#/components/schemas/RedirectedFrom"
+            },
+            "type": "array",
+            "title": "Redirected From"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordChangesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordEstimates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "became": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Became"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "comments",
+          "documents",
+          "redirected_from",
+          "changes",
+          "children",
+          "score",
+          "estimate",
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "became",
+          "claim"
+        ],
+        "title": "IdeaStatus"
+      },
+      "InitiativeListedResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "initiative",
+            "title": "Kind",
+            "default": "initiative"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/InitiativeSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InitiativeListedStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "InitiativeListedResource"
+      },
+      "InitiativeListedStatus": {
+        "properties": {
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "type": "number",
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "issue_count": {
+            "type": "integer",
+            "title": "Issue Count"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "completed_count": {
+            "type": "integer",
+            "title": "Completed Count"
+          },
+          "canceled_count": {
+            "type": "integer",
+            "title": "Canceled Count"
+          },
+          "repos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repos"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Waiting Initiatives"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "idea"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "design",
+                  "preflight",
+                  "build",
+                  "retro"
+                ]
+              }
+            ],
+            "title": "Stage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "closed_ts",
+          "issue_count",
+          "open_count",
+          "completed_count",
+          "canceled_count",
+          "repos",
+          "claim",
+          "last_check",
+          "check_request",
+          "waiting_initiatives",
+          "steps",
+          "stage"
+        ],
+        "title": "InitiativeListedStatus"
+      },
+      "InitiativeProgressOfResources": {
+        "properties": {
+          "initiative": {
+            "$ref": "#/components/schemas/InitiativeListedResource"
+          },
+          "states": {
+            "$ref": "#/components/schemas/IssueStateCounts"
+          },
+          "running": {
+            "items": {
+              "$ref": "#/components/schemas/IssueListedResource"
+            },
+            "type": "array",
+            "title": "Running"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/IssueListedResource"
+            },
+            "type": "array",
+            "title": "Waiting"
+          },
+          "blocked": {
+            "items": {
+              "$ref": "#/components/schemas/IssueListedResource"
+            },
+            "type": "array",
+            "title": "Blocked"
+          },
+          "next": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IssueQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/InitiativeQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/IdeaQueueRowResource"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "idea": "#/components/schemas/IdeaQueueRowResource",
+                  "initiative": "#/components/schemas/InitiativeQueueRowResource",
+                  "issue": "#/components/schemas/IssueQueueRowResource"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Next"
+          },
+          "closed": {
+            "items": {
+              "$ref": "#/components/schemas/IssueListedResource"
+            },
+            "type": "array",
+            "title": "Closed"
+          },
+          "closed_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Since"
+          },
+          "closed_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Until"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/WorkTotals"
+          },
+          "burnup": {
+            "items": {
+              "$ref": "#/components/schemas/BurnupStep"
+            },
+            "type": "array",
+            "title": "Burnup"
+          }
+        },
+        "type": "object",
+        "required": [
+          "initiative",
+          "states",
+          "running",
+          "waiting",
+          "blocked",
+          "next",
+          "closed",
+          "closed_since",
+          "closed_until",
+          "totals",
+          "burnup"
+        ],
+        "title": "InitiativeProgressOfResources",
+        "description": "An initiative's progress with the initiative, each issue and each queued row's record as its resource."
+      },
+      "InitiativeProgressResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InitiativeProgressOfResources"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "InitiativeProgressResourceList"
+      },
+      "InitiativeQueueRowResource": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "discuss",
+              "shape",
+              "design",
+              "preflight",
+              "decide",
+              "build",
+              "retro"
+            ],
+            "title": "Step"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          },
+          "placed_by": {
+            "type": "string",
+            "enum": [
+              "own",
+              "pin",
+              "initiative",
+              "parent",
+              "waiter"
+            ],
+            "title": "Placed By"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "held_through": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Through"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/PathOverlap"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "default": []
+          },
+          "ready_overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyOverlap"
+            },
+            "type": "array",
+            "title": "Ready Overlaps",
+            "default": []
+          },
+          "unblocks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unblocks",
+            "default": []
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "kind": {
+            "type": "string",
+            "const": "initiative",
+            "title": "Kind",
+            "default": "initiative"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/InitiativeListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "step",
+          "score",
+          "band",
+          "score_inherited_from",
+          "pinned",
+          "placed_by",
+          "raised_by",
+          "holder",
+          "held_through",
+          "overlaps",
+          "ready_overlaps",
+          "unblocks",
+          "round",
+          "kind",
+          "resource"
+        ],
+        "title": "InitiativeQueueRowResource"
+      },
+      "InitiativeResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "initiative",
+            "title": "Kind",
+            "default": "initiative"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/InitiativeSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/InitiativeStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "InitiativeResource"
+      },
+      "InitiativeResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InitiativeListedResource"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "InitiativeResourceList"
+      },
+      "InitiativeResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "$ref": "#/components/schemas/InitiativeListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "InitiativeResourceWritten"
+      },
+      "InitiativeSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "autofix": {
+            "type": "boolean",
+            "title": "Autofix"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRef"
+            },
+            "type": "array",
+            "title": "Refs"
+          },
+          "pursuits": {
+            "items": {
+              "$ref": "#/components/schemas/PursuitSummary"
+            },
+            "type": "array",
+            "title": "Pursuits"
+          },
+          "depends_on": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Depends On"
+          },
+          "not_planned_steps": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "shape",
+                "design",
+                "preflight",
+                "build",
+                "retro"
+              ]
+            },
+            "type": "array",
+            "title": "Not Planned Steps"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "summary",
+          "description",
+          "autofix",
+          "tags",
+          "refs",
+          "pursuits",
+          "depends_on",
+          "not_planned_steps"
+        ],
+        "title": "InitiativeSpec",
+        "description": "What an initiative's author set. `title` is its default answer's `name`, and `depends_on` each record its issues wait on."
+      },
+      "InitiativeStatus": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "redirected_from": {
+            "items": {
+              "$ref": "#/components/schemas/RedirectedFrom"
+            },
+            "type": "array",
+            "title": "Redirected From"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordChangesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordEstimates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "type": "number",
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "issue_count": {
+            "type": "integer",
+            "title": "Issue Count"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "completed_count": {
+            "type": "integer",
+            "title": "Completed Count"
+          },
+          "canceled_count": {
+            "type": "integer",
+            "title": "Canceled Count"
+          },
+          "repos": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Repos"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waiting_initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Waiting Initiatives"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/CheckedStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "idea"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "design",
+                  "preflight",
+                  "build",
+                  "retro"
+                ]
+              }
+            ],
+            "title": "Stage"
+          },
+          "issues": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/IssueListedResource"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "comments",
+          "documents",
+          "redirected_from",
+          "changes",
+          "children",
+          "score",
+          "estimate",
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "closed_ts",
+          "issue_count",
+          "open_count",
+          "completed_count",
+          "canceled_count",
+          "repos",
+          "claim",
+          "last_check",
+          "check_request",
+          "waiting_initiatives",
+          "steps",
+          "stage",
+          "issues"
+        ],
+        "title": "InitiativeStatus",
+        "description": "An initiative's status read whole. `issues` is each unclosed issue in it, in queue order."
+      },
+      "IssueListedResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "issue",
+            "title": "Kind",
+            "default": "issue"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/IssueSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueListedStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "IssueListedResource"
+      },
+      "IssueListedStatus": {
+        "properties": {
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "type": "number",
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "pinned_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Via"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Tags"
+          },
+          "pursuits": {
+            "items": {
+              "$ref": "#/components/schemas/PursuitSummary"
+            },
+            "type": "array",
+            "title": "Pursuits"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/IssueDependencySummary"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "merge_held_by": {
+            "items": {
+              "$ref": "#/components/schemas/IssueSummary"
+            },
+            "type": "array",
+            "title": "Merge Held By"
+          },
+          "initiative_waits_on": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Initiative Waits On"
+          },
+          "waiting_initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Waiting Initiatives"
+          },
+          "blocked_by": {
+            "items": {
+              "$ref": "#/components/schemas/Blocker"
+            },
+            "type": "array",
+            "title": "Blocked By"
+          },
+          "child_count": {
+            "type": "integer",
+            "title": "Child Count"
+          },
+          "open_child_count": {
+            "type": "integer",
+            "title": "Open Child Count"
+          },
+          "comment_count": {
+            "type": "integer",
+            "title": "Comment Count"
+          },
+          "is_blocked": {
+            "type": "boolean",
+            "title": "Is Blocked"
+          },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready"
+          },
+          "is_autofixable": {
+            "type": "boolean",
+            "title": "Is Autofixable"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "pinned_via",
+          "claim",
+          "last_check",
+          "check_request",
+          "effective_tags",
+          "pursuits",
+          "blocks",
+          "merge_held_by",
+          "initiative_waits_on",
+          "waiting_initiatives",
+          "blocked_by",
+          "child_count",
+          "open_child_count",
+          "comment_count",
+          "is_blocked",
+          "is_ready",
+          "is_autofixable",
+          "closed_ts",
+          "closed_by"
+        ],
+        "title": "IssueListedStatus",
+        "description": "What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change."
+      },
+      "IssueQueueRowResource": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "discuss",
+              "shape",
+              "design",
+              "preflight",
+              "decide",
+              "build",
+              "retro"
+            ],
+            "title": "Step"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "pinned": {
+            "type": "boolean",
+            "title": "Pinned",
+            "default": false
+          },
+          "placed_by": {
+            "type": "string",
+            "enum": [
+              "own",
+              "pin",
+              "initiative",
+              "parent",
+              "waiter"
+            ],
+            "title": "Placed By"
+          },
+          "raised_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By"
+          },
+          "holder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holder"
+          },
+          "held_through": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Through"
+          },
+          "overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/PathOverlap"
+            },
+            "type": "array",
+            "title": "Overlaps",
+            "default": []
+          },
+          "ready_overlaps": {
+            "items": {
+              "$ref": "#/components/schemas/ReadyOverlap"
+            },
+            "type": "array",
+            "title": "Ready Overlaps",
+            "default": []
+          },
+          "unblocks": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unblocks",
+            "default": []
+          },
+          "round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round"
+          },
+          "kind": {
+            "type": "string",
+            "const": "issue",
+            "title": "Kind",
+            "default": "issue"
+          },
+          "resource": {
+            "$ref": "#/components/schemas/IssueListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "step",
+          "score",
+          "band",
+          "score_inherited_from",
+          "pinned",
+          "placed_by",
+          "raised_by",
+          "holder",
+          "held_through",
+          "overlaps",
+          "ready_overlaps",
+          "unblocks",
+          "round",
+          "kind",
+          "resource"
+        ],
+        "title": "IssueQueueRowResource"
+      },
+      "IssueResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "issue",
+            "title": "Kind",
+            "default": "issue"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/IssueSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/IssueStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "IssueResource"
+      },
+      "IssueResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IssueListedResource"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "IssueResourceList"
+      },
+      "IssueResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "$ref": "#/components/schemas/IssueResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "IssueResourceWritten"
+      },
+      "IssueSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "acceptance": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "deferred_until_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deferred Until Date"
+          },
+          "autofix": {
+            "type": "boolean",
+            "title": "Autofix"
+          },
+          "initiative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InitiativeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IssueSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discovered_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IssueSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duplicate_of": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IssueSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Labels"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "refs": {
+            "items": {
+              "$ref": "#/components/schemas/RecordRef"
+            },
+            "type": "array",
+            "title": "Refs"
+          },
+          "depends_on": {
+            "items": {
+              "$ref": "#/components/schemas/IssueDependencySummary"
+            },
+            "type": "array",
+            "title": "Depends On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "description",
+          "acceptance",
+          "repo",
+          "paths",
+          "type",
+          "deferred_until_date",
+          "autofix",
+          "initiative",
+          "parent",
+          "discovered_from",
+          "duplicate_of",
+          "labels",
+          "tags",
+          "refs",
+          "depends_on"
+        ],
+        "title": "IssueSpec",
+        "description": "What an issue's author set.\n\n`initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer."
+      },
+      "IssueStatus": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "redirected_from": {
+            "items": {
+              "$ref": "#/components/schemas/RedirectedFrom"
+            },
+            "type": "array",
+            "title": "Redirected From"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordChangesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "children": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Children"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordEstimates"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "rank": {
+            "type": "number",
+            "title": "Rank"
+          },
+          "pinned_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Ts"
+          },
+          "pinned_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned By"
+          },
+          "pinned_session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Session"
+          },
+          "pinned_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pinned Via"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LastCheck"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "check_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CheckRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective_tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Effective Tags"
+          },
+          "pursuits": {
+            "items": {
+              "$ref": "#/components/schemas/PursuitSummary"
+            },
+            "type": "array",
+            "title": "Pursuits"
+          },
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/IssueDependencySummary"
+            },
+            "type": "array",
+            "title": "Blocks"
+          },
+          "merge_held_by": {
+            "items": {
+              "$ref": "#/components/schemas/IssueSummary"
+            },
+            "type": "array",
+            "title": "Merge Held By"
+          },
+          "initiative_waits_on": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Initiative Waits On"
+          },
+          "waiting_initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Waiting Initiatives"
+          },
+          "blocked_by": {
+            "items": {
+              "$ref": "#/components/schemas/Blocker"
+            },
+            "type": "array",
+            "title": "Blocked By"
+          },
+          "child_count": {
+            "type": "integer",
+            "title": "Child Count"
+          },
+          "open_child_count": {
+            "type": "integer",
+            "title": "Open Child Count"
+          },
+          "comment_count": {
+            "type": "integer",
+            "title": "Comment Count"
+          },
+          "is_blocked": {
+            "type": "boolean",
+            "title": "Is Blocked"
+          },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready"
+          },
+          "is_autofixable": {
+            "type": "boolean",
+            "title": "Is Autofixable"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "closed_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed By"
+          },
+          "child_issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueSummary"
+            },
+            "type": "array",
+            "title": "Child Issues"
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "comments",
+          "documents",
+          "redirected_from",
+          "changes",
+          "children",
+          "score",
+          "estimate",
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit",
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "rank",
+          "pinned_ts",
+          "pinned_by",
+          "pinned_session",
+          "pinned_via",
+          "claim",
+          "last_check",
+          "check_request",
+          "effective_tags",
+          "pursuits",
+          "blocks",
+          "merge_held_by",
+          "initiative_waits_on",
+          "waiting_initiatives",
+          "blocked_by",
+          "child_count",
+          "open_child_count",
+          "comment_count",
+          "is_blocked",
+          "is_ready",
+          "is_autofixable",
+          "closed_ts",
+          "closed_by",
+          "child_issues"
+        ],
+        "title": "IssueStatus",
+        "description": "An issue's status read whole. `child_issues` is its default answer's `children`."
+      },
+      "PursuitListedResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pursuit",
+            "title": "Kind",
+            "default": "pursuit"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/PursuitSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PursuitListedStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "PursuitListedResource"
+      },
+      "PursuitListedStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Ideas"
+          },
+          "initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Initiatives"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "closed_ts",
+          "ideas",
+          "initiatives"
+        ],
+        "title": "PursuitListedStatus"
+      },
+      "PursuitResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "pursuit",
+            "title": "Kind",
+            "default": "pursuit"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/PursuitSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PursuitStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "PursuitResource"
+      },
+      "PursuitResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PursuitListedResource"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "PursuitResourceList"
+      },
+      "PursuitResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "$ref": "#/components/schemas/PursuitListedResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "PursuitResourceWritten"
+      },
+      "PursuitSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "measure": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measure"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "summary",
+          "description",
+          "measure"
+        ],
+        "title": "PursuitSpec",
+        "description": "What a pursuit's author set. `title` is its default answer's `name`."
+      },
+      "PursuitStatus": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims"
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Documents"
+          },
+          "redirected_from": {
+            "items": {
+              "$ref": "#/components/schemas/RedirectedFrom"
+            },
+            "type": "array",
+            "title": "Redirected From"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "state_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "State Reason"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "closed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Closed Ts"
+          },
+          "ideas": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Ideas"
+          },
+          "initiatives": {
+            "items": {
+              "$ref": "#/components/schemas/InitiativeListedResource"
+            },
+            "type": "array",
+            "title": "Initiatives"
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordChangesRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "comments",
+          "documents",
+          "redirected_from",
+          "state",
+          "state_reason",
+          "conditions",
+          "id",
+          "closed_ts",
+          "ideas",
+          "initiatives",
+          "changes"
+        ],
+        "title": "PursuitStatus",
+        "description": "A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number."
+      },
+      "QueueOfResources": {
+        "properties": {
+          "queue": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IssueQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/InitiativeQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/IdeaQueueRowResource"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "idea": "#/components/schemas/IdeaQueueRowResource",
+                  "initiative": "#/components/schemas/InitiativeQueueRowResource",
+                  "issue": "#/components/schemas/IssueQueueRowResource"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Queue"
+          },
+          "claimed": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IssueQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/InitiativeQueueRowResource"
+                },
+                {
+                  "$ref": "#/components/schemas/IdeaQueueRowResource"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "idea": "#/components/schemas/IdeaQueueRowResource",
+                  "initiative": "#/components/schemas/InitiativeQueueRowResource",
+                  "issue": "#/components/schemas/IssueQueueRowResource"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Claimed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queue",
+          "claimed"
+        ],
+        "title": "QueueOfResources",
+        "description": "The queue with each row's record as its resource, under `resource` where the default row holds `record`."
+      },
+      "ReadScore": {
+        "properties": {
+          "benefit_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Reason"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Band"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "spent": {
+            "type": "number",
+            "title": "Spent"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreFactor"
+            },
+            "type": "array",
+            "title": "Factors"
+          },
+          "placed_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Ts"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_reason",
+          "unit",
+          "score",
+          "band",
+          "rate",
+          "spent",
+          "factors",
+          "placed_ts",
+          "note"
+        ],
+        "title": "ReadScore",
+        "description": "How a read of one record reached its score, beside the score keys that its status carries flat.\n\n`RecordScore`'s other keys are the status's own `benefit_per_week`, `benefit_unit`, `cost`,\n`cost_basis`, `effective_score`, `effective_band`, `placed_score` and `score_inherited_from`, so\neach fact has one path in the resource."
+      },
+      "RecordChangesRead": {
+        "properties": {
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RecordChange"
+            },
+            "type": "array",
+            "title": "Rows"
+          },
+          "older": {
+            "type": "boolean",
+            "title": "Older"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rows",
+          "older"
+        ],
+        "title": "RecordChangesRead",
+        "description": "A record's latest changes, newest first, as many as `?changes=` asked for. `older` says whether more exist."
+      },
+      "RecordListedResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "idea",
+              "initiative",
+              "issue",
+              "pursuit"
+            ],
+            "title": "Kind"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/RecordListedSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecordListedStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "RecordListedResource"
+      },
+      "RecordListedSpec": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "RecordListedSpec"
+      },
+      "RecordListedStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "conditions",
+          "placed_score"
+        ],
+        "title": "RecordListedStatus",
+        "description": "`state` is `open` on an idea, the only state an idea listed across kinds can be in."
+      },
+      "RecordResource": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/IssueResource"
+          },
+          {
+            "$ref": "#/components/schemas/InitiativeResource"
+          },
+          {
+            "$ref": "#/components/schemas/IdeaResource"
+          },
+          {
+            "$ref": "#/components/schemas/PursuitResource"
+          }
+        ],
+        "title": "RecordResource",
+        "description": "A record of any kind read by its number, whole. `kind` says which kind's resource it is.",
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "idea": "#/components/schemas/IdeaResource",
+            "initiative": "#/components/schemas/InitiativeResource",
+            "issue": "#/components/schemas/IssueResource",
+            "pursuit": "#/components/schemas/PursuitResource"
+          }
+        }
+      },
+      "RecordResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordListedResource"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "RecordResourceList"
+      },
+      "RecordResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IssueResource"
+              },
+              {
+                "$ref": "#/components/schemas/InitiativeListedResource"
+              },
+              {
+                "$ref": "#/components/schemas/IdeaListedResource"
+              }
+            ],
+            "title": "Resource",
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "idea": "#/components/schemas/IdeaListedResource",
+                "initiative": "#/components/schemas/InitiativeListedResource",
+                "issue": "#/components/schemas/IssueResource"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "RecordResourceWritten",
+        "description": "A write whose record may be of more than one kind, such as a promotion. `resource.kind` says which."
+      },
+      "Relation": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*$",
+            "title": "Type"
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "name"
+        ],
+        "title": "Relation",
+        "description": "Another resource this one points at, and how, such as `DiscoveredFrom`."
+      },
+      "ResourceIdentifiers": {
+        "properties": {
+          "slate-record": {
+            "type": "integer",
+            "title": "Slate-Record"
+          },
+          "slate-worklog": {
+            "type": "string",
+            "title": "Slate-Worklog"
+          },
+          "flow": {
+            "type": "string",
+            "title": "Flow"
+          },
+          "repo": {
+            "type": "string",
+            "title": "Repo"
+          }
+        },
+        "type": "object",
+        "title": "ResourceIdentifiers",
+        "description": "Each identity of the resource that another store joins on, under identifiers-shared-across-stores-schema.json's names."
+      },
+      "ResourceMetadata": {
+        "properties": {
+          "created": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created"
+          },
+          "updated": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated"
+          },
+          "owners": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$"
+            },
+            "type": "array",
+            "title": "Owners"
+          },
+          "relations": {
+            "items": {
+              "$ref": "#/components/schemas/Relation"
+            },
+            "type": "array",
+            "title": "Relations"
+          },
+          "identifiers": {
+            "$ref": "#/components/schemas/ResourceIdentifiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "owners",
+          "relations",
+          "identifiers"
+        ],
+        "title": "ResourceMetadata",
+        "description": "When the resource was created and last changed, what it belongs to and points at, and its identifiers."
+      },
+      "WorklogResource": {
+        "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Name"
+          },
+          "metadata": {
+            "$ref": "#/components/schemas/ResourceMetadata"
+          },
+          "kind": {
+            "type": "string",
+            "const": "worklog",
+            "title": "Kind",
+            "default": "worklog"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/WorklogSpec"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorklogStatus"
+          }
+        },
+        "type": "object",
+        "required": [
+          "schema_version",
+          "name",
+          "metadata",
+          "kind",
+          "spec",
+          "status"
+        ],
+        "title": "WorklogResource"
+      },
+      "WorklogResourceList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorklogResource"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "WorklogResourceList"
+      },
+      "WorklogResourceWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "resource": {
+            "$ref": "#/components/schemas/WorklogResource"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "resource"
+        ],
+        "title": "WorklogResourceWritten"
+      },
+      "WorklogSpec": {
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/RecordSummary"
+          },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "design",
+                  "preflight",
+                  "build",
+                  "retro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          }
+        },
+        "type": "object",
+        "required": [
+          "record",
+          "step"
+        ],
+        "title": "WorklogSpec",
+        "description": "What opened the worklog set: its record, and the step of its life it performs."
+      },
+      "WorklogStatus": {
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "live",
+              "expired",
+              "ended"
+            ],
+            "title": "State"
+          },
+          "stage": {
+            "type": "string",
+            "enum": [
+              "started",
+              "planned",
+              "committed",
+              "pull_request",
+              "landed"
+            ],
+            "title": "Stage"
+          },
+          "conditions": {
+            "items": {
+              "$ref": "#/components/schemas/Condition"
+            },
+            "type": "array",
+            "title": "Conditions"
+          },
+          "sequence": {
+            "type": "integer",
+            "title": "Sequence"
+          },
+          "former_names": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Former Names"
+          },
+          "opened_by": {
+            "type": "string",
+            "title": "Opened By"
+          },
+          "follows": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Follows"
+          },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokenEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ended_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended Ts"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended By"
+          },
+          "held_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held Until"
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Claim"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "waits": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimWait"
+            },
+            "type": "array",
+            "title": "Waits"
+          },
+          "amounts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AmountsByKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "spans": {
+            "items": {
+              "$ref": "#/components/schemas/WorklogSpan"
+            },
+            "type": "array",
+            "title": "Spans"
+          },
+          "links": {
+            "items": {
+              "$ref": "#/components/schemas/WorklogLink"
+            },
+            "type": "array",
+            "title": "Links"
+          },
+          "document_versions": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentVersionRef"
+            },
+            "type": "array",
+            "title": "Document Versions"
+          },
+          "children": {
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$"
+            },
+            "type": "array",
+            "title": "Children"
+          }
+        },
+        "type": "object",
+        "required": [
+          "state",
+          "stage",
+          "conditions",
+          "sequence",
+          "former_names",
+          "opened_by",
+          "follows",
+          "estimate",
+          "ended_ts",
+          "outcome",
+          "ended_by",
+          "held_until",
+          "claim",
+          "waits",
+          "amounts",
+          "spans",
+          "links",
+          "document_versions",
+          "children"
+        ],
+        "title": "WorklogStatus",
+        "description": "`children` names each pull request among its links."
       }
     }
   }
