@@ -33,7 +33,12 @@ from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
+from slate.api.resource_answers import Shape
+from slate.api.resource_answers import serves_resource
 from slate.models.worklog import with_worklog_claim
+from slate.schemas.resource import WorklogResource
+from slate.schemas.resource import WorklogResourceList
+from slate.schemas.resource import WorklogResourceWritten
 from slate.services.record_lookup import resolve_record
 from slate.services.row_limit import RowLimit
 from slate.services.row_limit import apply_row_limit
@@ -55,6 +60,8 @@ from slate.tracing.named_work import name_record
 from slate.tracing.named_work import name_worklog
 
 logger = structlog.get_logger()
+
+
 router = APIRouter()
 
 WorklogStateFilter = Literal['live', 'expired', 'ended', 'all']
@@ -102,8 +109,10 @@ def refuse_joining_unless_live(worklog: models.Worklog, now: dt.datetime, effect
 
 
 @router.get('', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK)
+@serves_resource(WorklogResourceList)
 def read_many(
     session: DbSession,
+    shape: Shape,
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
     state: Annotated[WorklogStateFilter, Query(description='live is under way; expired lost its claim; ended is history')] = 'live',
@@ -134,11 +143,12 @@ def read_many(
         query = query.where(models.Worklog.is_expired(now))
     elif state == 'ended':
         query = query.where(models.Worklog.is_ended)
-    return worklog_views(session, list(session.scalars(apply_row_limit(query, limit)).all()), now)
+    return shape.answer(worklog_views(session, list(session.scalars(apply_row_limit(query, limit)).all()), now))
 
 
 @router.get('/current', response_model=schemas.Worklog | None, status_code=status.HTTP_200_OK)
-def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='session', min_length=1)]):
+@serves_resource(WorklogResource, nullable=True)
+def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='session', min_length=1)], shape: Shape):
     """The live worklog the agent session is in now, or null when it is in none.
 
     A commit hook stamps the commit with this worklog's name. A worklog whose claim ran out or ended
@@ -148,20 +158,22 @@ def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='
     now = dt.datetime.now(dt.UTC)
     worklog = current_worklog(session, agent_session, now)
     if worklog is None:
-        return None
+        return shape.answer(None)
     name_record(worklog.record_number)
     name_worklog(worklog)
-    return worklog_views(session, [worklog], now)[0]
+    return shape.answer(worklog_views(session, [worklog], now)[0])
 
 
 @router.get('/{name}', response_model=schemas.Worklog, status_code=status.HTTP_200_OK)
-def read_one(worklog: WorklogFromPath, session: DbSession):
+@serves_resource(WorklogResource)
+def read_one(worklog: WorklogFromPath, session: DbSession, shape: Shape):
     """One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits."""
-    return worklog_views(session, [worklog], dt.datetime.now(dt.UTC))[0]
+    return shape.answer(worklog_views(session, [worklog], dt.datetime.now(dt.UTC))[0])
 
 
 @router.post('', response_model=schemas.WorklogWritten, status_code=status.HTTP_201_CREATED)
-def start(request: schemas.WorklogStart, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(WorklogResourceWritten)
+def start(request: schemas.WorklogStart, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Open a worklog on a record with no hold, for discussing an idea, or for another step under a claim held.
 
     `session` joins it, leaving any other worklog it was in, named in `side_effects`. Where that
@@ -188,11 +200,14 @@ def start(request: schemas.WorklogStart, session: DbSession, caller: CurrentCall
     if request.session is not None:
         join(session, worklog, request.session, request.host, request.directory, now, effects)
         move_claim_to(session, worklog, request.session, now, effects, opened=True)
-    return written(session, worklog, now, effects)
+    return shape.answer(written(session, worklog, now, effects))
 
 
 @router.post('/{name}/join', response_model=schemas.WorklogWritten, status_code=status.HTTP_200_OK)
-def join_worklog(worklog: WorklogFromPath, request: schemas.WorklogJoin, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(WorklogResourceWritten)
+def join_worklog(
+    worklog: WorklogFromPath, request: schemas.WorklogJoin, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape
+):
     """Put the agent session in the worklog from now, ending its span in any other, named in `side_effects`.
 
     A session is in one worklog at a time, so its spans never overlap. Where the session holds the
@@ -206,11 +221,14 @@ def join_worklog(worklog: WorklogFromPath, request: schemas.WorklogJoin, session
     refuse_joining_unless_live(worklog, now, effects)
     join(session, worklog, request.session, request.host, request.directory, now, effects)
     move_claim_to(session, worklog, request.session, now, effects)
-    return written(session, worklog, now, effects)
+    return shape.answer(written(session, worklog, now, effects))
 
 
 @router.post('/{name}/finish', response_model=schemas.WorklogWritten, status_code=status.HTTP_200_OK)
-def finish_worklog(worklog: WorklogFromPath, request: schemas.WorklogFinish, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(WorklogResourceWritten)
+def finish_worklog(
+    worklog: WorklogFromPath, request: schemas.WorklogFinish, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape
+):
     """End the worklog by hand, as `finished`, with every span still open in it.
 
     A claim that opened it keeps holding its record, with a warning. A worklog already ended changes
@@ -220,11 +238,14 @@ def finish_worklog(worklog: WorklogFromPath, request: schemas.WorklogFinish, ses
     refuse_anothers_worklog(caller, worklog)
     now = dt.datetime.now(dt.UTC)
     finish(worklog, request.finished_by, now, effects)
-    return written(session, worklog, now, effects)
+    return shape.answer(written(session, worklog, now, effects))
 
 
 @router.post('/{name}/links', response_model=schemas.WorklogWritten, status_code=status.HTTP_200_OK)
-def link_to_worklog(worklog: WorklogFromPath, request: schemas.WorklogLinkAdd, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(WorklogResourceWritten)
+def link_to_worklog(
+    worklog: WorklogFromPath, request: schemas.WorklogLinkAdd, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape
+):
     """Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 
     A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
@@ -233,12 +254,15 @@ def link_to_worklog(worklog: WorklogFromPath, request: schemas.WorklogLinkAdd, s
     refuse_acting_for_another(caller, request.linked_by, Refusal.SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF)
     now = dt.datetime.now(dt.UTC)
     link(session, worklog, request, now, effects)
-    return written(session, worklog, now, effects)
+    return shape.answer(written(session, worklog, now, effects))
 
 
 @router.patch('/{name}', response_model=schemas.WorklogWritten, status_code=status.HTTP_200_OK)
-def update(worklog: WorklogFromPath, request: schemas.WorklogUpdate, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(WorklogResourceWritten)
+def update(
+    worklog: WorklogFromPath, request: schemas.WorklogUpdate, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape
+):
     """Set the step of its record's life the worklog performed. `step: null` clears it."""
     refuse_anothers_worklog(caller, worklog)
     edit(worklog, request, effects)
-    return written(session, worklog, dt.datetime.now(dt.UTC), effects)
+    return shape.answer(written(session, worklog, dt.datetime.now(dt.UTC), effects))

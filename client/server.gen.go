@@ -98,7 +98,7 @@ type ServerInterface interface {
 	IdeasDelete(w http.ResponseWriter, r *http.Request, id string, params IdeasDeleteParams)
 	// IdeasReadOne Read One
 	// (GET /api/v1/ideas/{id})
-	IdeasReadOne(w http.ResponseWriter, r *http.Request, id string)
+	IdeasReadOne(w http.ResponseWriter, r *http.Request, id string, params IdeasReadOneParams)
 	// IdeasUpdate Update
 	// (PATCH /api/v1/ideas/{id})
 	IdeasUpdate(w http.ResponseWriter, r *http.Request, id string, params IdeasUpdateParams)
@@ -140,7 +140,7 @@ type ServerInterface interface {
 	InitiativesDelete(w http.ResponseWriter, r *http.Request, id string, params InitiativesDeleteParams)
 	// InitiativesReadOne Read One
 	// (GET /api/v1/initiatives/{id})
-	InitiativesReadOne(w http.ResponseWriter, r *http.Request, id string)
+	InitiativesReadOne(w http.ResponseWriter, r *http.Request, id string, params InitiativesReadOneParams)
 	// InitiativesUpdate Update
 	// (PATCH /api/v1/initiatives/{id})
 	InitiativesUpdate(w http.ResponseWriter, r *http.Request, id string, params InitiativesUpdateParams)
@@ -221,7 +221,7 @@ type ServerInterface interface {
 	PursuitsCreate(w http.ResponseWriter, r *http.Request, params PursuitsCreateParams)
 	// PursuitsReadOne Read One
 	// (GET /api/v1/pursuits/{ref})
-	PursuitsReadOne(w http.ResponseWriter, r *http.Request, ref string)
+	PursuitsReadOne(w http.ResponseWriter, r *http.Request, ref string, params PursuitsReadOneParams)
 	// PursuitsUpdate Update
 	// (PATCH /api/v1/pursuits/{ref})
 	PursuitsUpdate(w http.ResponseWriter, r *http.Request, ref string, params PursuitsUpdateParams)
@@ -1567,8 +1567,37 @@ func (siw *ServerInterfaceWrapper) IdeasReadOne(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params IdeasReadOneParams
+
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.IdeasReadOne(w, r, id)
+		siw.Handler.IdeasReadOne(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2215,8 +2244,37 @@ func (siw *ServerInterfaceWrapper) InitiativesReadOne(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InitiativesReadOneParams
+
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.InitiativesReadOne(w, r, id)
+		siw.Handler.InitiativesReadOne(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2860,6 +2918,19 @@ func (siw *ServerInterfaceWrapper) IssuesReadOne(w http.ResponseWriter, r *http.
 	// Parameter object where we will unmarshal all parameters from the context
 	var params IssuesReadOneParams
 
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "timezone" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
@@ -3464,8 +3535,37 @@ func (siw *ServerInterfaceWrapper) PursuitsReadOne(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PursuitsReadOneParams
+
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.PursuitsReadOne(w, r, ref)
+		siw.Handler.PursuitsReadOne(w, r, ref, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3787,6 +3887,19 @@ func (siw *ServerInterfaceWrapper) RecordsReadMany(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RecordsReadMany(w, r, params)
 	}))
@@ -3874,6 +3987,19 @@ func (siw *ServerInterfaceWrapper) RecordsReadOne(w http.ResponseWriter, r *http
 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params RecordsReadOneParams
+
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
 
 	// ------------- Optional query parameter "timezone" -------------
 
@@ -6492,6 +6618,20 @@ func (response IdeasReadMany200JSONResponse) VisitIdeasReadManyResponse(w http.R
 	return err
 }
 
+type IdeasReadMany200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceList
+
+func (response IdeasReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IdeasReadMany422JSONResponse HTTPValidationError
 
 func (response IdeasReadMany422JSONResponse) VisitIdeasReadManyResponse(w http.ResponseWriter) error {
@@ -6524,6 +6664,20 @@ func (response IdeasCreate201JSONResponse) VisitIdeasCreateResponse(w http.Respo
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasCreate201ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasCreate201ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
@@ -6581,7 +6735,8 @@ func (response IdeasDelete422JSONResponse) VisitIdeasDeleteResponse(w http.Respo
 }
 
 type IdeasReadOneRequestObject struct {
-	ID string `json:"id"`
+	ID     string `json:"id"`
+	Params IdeasReadOneParams
 }
 
 type IdeasReadOneResponseObject interface {
@@ -6597,6 +6752,20 @@ func (response IdeasReadOne200JSONResponse) VisitIdeasReadOneResponse(w http.Res
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasReadOne200ApplicationVndFleetResourcePlusJSONResponse IdeaResource
+
+func (response IdeasReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -6640,6 +6809,20 @@ func (response IdeasUpdate200JSONResponse) VisitIdeasUpdateResponse(w http.Respo
 	return err
 }
 
+type IdeasUpdate200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasUpdate200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IdeasUpdate422JSONResponse HTTPValidationError
 
 func (response IdeasUpdate422JSONResponse) VisitIdeasUpdateResponse(w http.ResponseWriter) error {
@@ -6678,6 +6861,20 @@ func (response IdeasFold200JSONResponse) VisitIdeasFoldResponse(w http.ResponseW
 	return err
 }
 
+type IdeasFold200ApplicationVndFleetResourcePlusJSONResponse RecordResourceWritten
+
+func (response IdeasFold200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasFoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IdeasFold422JSONResponse HTTPValidationError
 
 func (response IdeasFold422JSONResponse) VisitIdeasFoldResponse(w http.ResponseWriter) error {
@@ -6710,6 +6907,20 @@ func (response IdeasUnpin200JSONResponse) VisitIdeasUnpinResponse(w http.Respons
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasUnpin200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasUnpin200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasUnpinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -6753,6 +6964,20 @@ func (response IdeasPin200JSONResponse) VisitIdeasPinResponse(w http.ResponseWri
 	return err
 }
 
+type IdeasPin200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasPin200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IdeasPin422JSONResponse HTTPValidationError
 
 func (response IdeasPin422JSONResponse) VisitIdeasPinResponse(w http.ResponseWriter) error {
@@ -6786,6 +7011,20 @@ func (response IdeasPromote200JSONResponse) VisitIdeasPromoteResponse(w http.Res
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasPromote200ApplicationVndFleetResourcePlusJSONResponse RecordResourceWritten
+
+func (response IdeasPromote200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasPromoteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -6829,6 +7068,20 @@ func (response IdeasLink200JSONResponse) VisitIdeasLinkResponse(w http.ResponseW
 	return err
 }
 
+type IdeasLink200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasLink200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IdeasLink422JSONResponse HTTPValidationError
 
 func (response IdeasLink422JSONResponse) VisitIdeasLinkResponse(w http.ResponseWriter) error {
@@ -6860,6 +7113,20 @@ func (response InitiativesReadMany200JSONResponse) VisitInitiativesReadManyRespo
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceList
+
+func (response InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -6897,6 +7164,20 @@ func (response InitiativesCreate201JSONResponse) VisitInitiativesCreateResponse(
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesCreate201ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesCreate201ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7010,6 +7291,20 @@ func (response InitiativesReadProgress200JSONResponse) VisitInitiativesReadProgr
 	return err
 }
 
+type InitiativesReadProgress200ApplicationVndFleetResourcePlusJSONResponse InitiativeProgressResourceList
+
+func (response InitiativesReadProgress200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesReadProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InitiativesReadProgress422JSONResponse HTTPValidationError
 
 func (response InitiativesReadProgress422JSONResponse) VisitInitiativesReadProgressResponse(w http.ResponseWriter) error {
@@ -7098,7 +7393,8 @@ func (response InitiativesDelete422JSONResponse) VisitInitiativesDeleteResponse(
 }
 
 type InitiativesReadOneRequestObject struct {
-	ID string `json:"id"`
+	ID     string `json:"id"`
+	Params InitiativesReadOneParams
 }
 
 type InitiativesReadOneResponseObject interface {
@@ -7114,6 +7410,20 @@ func (response InitiativesReadOne200JSONResponse) VisitInitiativesReadOneRespons
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadOne200ApplicationVndFleetResourcePlusJSONResponse InitiativeResource
+
+func (response InitiativesReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7157,6 +7467,20 @@ func (response InitiativesUpdate200JSONResponse) VisitInitiativesUpdateResponse(
 	return err
 }
 
+type InitiativesUpdate200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesUpdate200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InitiativesUpdate422JSONResponse HTTPValidationError
 
 func (response InitiativesUpdate422JSONResponse) VisitInitiativesUpdateResponse(w http.ResponseWriter) error {
@@ -7195,6 +7519,20 @@ func (response InitiativesFold200JSONResponse) VisitInitiativesFoldResponse(w ht
 	return err
 }
 
+type InitiativesFold200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesFold200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesFoldResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InitiativesFold422JSONResponse HTTPValidationError
 
 func (response InitiativesFold422JSONResponse) VisitInitiativesFoldResponse(w http.ResponseWriter) error {
@@ -7227,6 +7565,20 @@ func (response InitiativesUnpin200JSONResponse) VisitInitiativesUnpinResponse(w 
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesUnpin200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesUnpin200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesUnpinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7270,6 +7622,20 @@ func (response InitiativesPin200JSONResponse) VisitInitiativesPinResponse(w http
 	return err
 }
 
+type InitiativesPin200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesPin200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InitiativesPin422JSONResponse HTTPValidationError
 
 func (response InitiativesPin422JSONResponse) VisitInitiativesPinResponse(w http.ResponseWriter) error {
@@ -7303,6 +7669,20 @@ func (response InitiativesLink200JSONResponse) VisitInitiativesLinkResponse(w ht
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesLink200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceWritten
+
+func (response InitiativesLink200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7419,6 +7799,20 @@ func (response IssuesReadMany200JSONResponse) VisitIssuesReadManyResponse(w http
 	return err
 }
 
+type IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse IssueResourceList
+
+func (response IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesReadMany422JSONResponse HTTPValidationError
 
 func (response IssuesReadMany422JSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
@@ -7451,6 +7845,20 @@ func (response IssuesCreate201JSONResponse) VisitIssuesCreateResponse(w http.Res
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesCreate201ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesCreate201ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7530,6 +7938,20 @@ func (response IssuesReadOne200JSONResponse) VisitIssuesReadOneResponse(w http.R
 	return err
 }
 
+type IssuesReadOne200ApplicationVndFleetResourcePlusJSONResponse IssueResource
+
+func (response IssuesReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesReadOne422JSONResponse HTTPValidationError
 
 func (response IssuesReadOne422JSONResponse) VisitIssuesReadOneResponse(w http.ResponseWriter) error {
@@ -7563,6 +7985,20 @@ func (response IssuesUpdate200JSONResponse) VisitIssuesUpdateResponse(w http.Res
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesUpdate200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesUpdate200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7606,6 +8042,20 @@ func (response IssuesAddDependency201JSONResponse) VisitIssuesAddDependencyRespo
 	return err
 }
 
+type IssuesAddDependency201ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesAddDependency201ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesAddDependencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesAddDependency422JSONResponse HTTPValidationError
 
 func (response IssuesAddDependency422JSONResponse) VisitIssuesAddDependencyResponse(w http.ResponseWriter) error {
@@ -7644,6 +8094,20 @@ func (response IssuesRemoveDependency200JSONResponse) VisitIssuesRemoveDependenc
 	return err
 }
 
+type IssuesRemoveDependency200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesRemoveDependency200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesRemoveDependencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesRemoveDependency422JSONResponse HTTPValidationError
 
 func (response IssuesRemoveDependency422JSONResponse) VisitIssuesRemoveDependencyResponse(w http.ResponseWriter) error {
@@ -7676,6 +8140,20 @@ func (response IssuesUnpin200JSONResponse) VisitIssuesUnpinResponse(w http.Respo
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesUnpin200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesUnpin200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesUnpinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7719,6 +8197,20 @@ func (response IssuesPin200JSONResponse) VisitIssuesPinResponse(w http.ResponseW
 	return err
 }
 
+type IssuesPin200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesPin200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesPinResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesPin422JSONResponse HTTPValidationError
 
 func (response IssuesPin422JSONResponse) VisitIssuesPinResponse(w http.ResponseWriter) error {
@@ -7757,6 +8249,20 @@ func (response IssuesRank200JSONResponse) VisitIssuesRankResponse(w http.Respons
 	return err
 }
 
+type IssuesRank200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesRank200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesRankResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesRank422JSONResponse HTTPValidationError
 
 func (response IssuesRank422JSONResponse) VisitIssuesRankResponse(w http.ResponseWriter) error {
@@ -7790,6 +8296,20 @@ func (response IssuesLink200JSONResponse) VisitIssuesLinkResponse(w http.Respons
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesLink200ApplicationVndFleetResourcePlusJSONResponse IssueResourceWritten
+
+func (response IssuesLink200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8036,6 +8556,20 @@ func (response PursuitsReadMany200JSONResponse) VisitPursuitsReadManyResponse(w 
 	return err
 }
 
+type PursuitsReadMany200ApplicationVndFleetResourcePlusJSONResponse PursuitResourceList
+
+func (response PursuitsReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitPursuitsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PursuitsReadMany422JSONResponse HTTPValidationError
 
 func (response PursuitsReadMany422JSONResponse) VisitPursuitsReadManyResponse(w http.ResponseWriter) error {
@@ -8073,6 +8607,20 @@ func (response PursuitsCreate201JSONResponse) VisitPursuitsCreateResponse(w http
 	return err
 }
 
+type PursuitsCreate201ApplicationVndFleetResourcePlusJSONResponse PursuitResourceWritten
+
+func (response PursuitsCreate201ApplicationVndFleetResourcePlusJSONResponse) VisitPursuitsCreateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PursuitsCreate422JSONResponse HTTPValidationError
 
 func (response PursuitsCreate422JSONResponse) VisitPursuitsCreateResponse(w http.ResponseWriter) error {
@@ -8088,7 +8636,8 @@ func (response PursuitsCreate422JSONResponse) VisitPursuitsCreateResponse(w http
 }
 
 type PursuitsReadOneRequestObject struct {
-	Ref string `json:"ref"`
+	Ref    string `json:"ref"`
+	Params PursuitsReadOneParams
 }
 
 type PursuitsReadOneResponseObject interface {
@@ -8104,6 +8653,20 @@ func (response PursuitsReadOne200JSONResponse) VisitPursuitsReadOneResponse(w ht
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PursuitsReadOne200ApplicationVndFleetResourcePlusJSONResponse PursuitResource
+
+func (response PursuitsReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitPursuitsReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8147,6 +8710,20 @@ func (response PursuitsUpdate200JSONResponse) VisitPursuitsUpdateResponse(w http
 	return err
 }
 
+type PursuitsUpdate200ApplicationVndFleetResourcePlusJSONResponse PursuitResourceWritten
+
+func (response PursuitsUpdate200ApplicationVndFleetResourcePlusJSONResponse) VisitPursuitsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PursuitsUpdate422JSONResponse HTTPValidationError
 
 func (response PursuitsUpdate422JSONResponse) VisitPursuitsUpdateResponse(w http.ResponseWriter) error {
@@ -8178,6 +8755,20 @@ func (response QueueRead200JSONResponse) VisitQueueReadResponse(w http.ResponseW
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueueRead200ApplicationVndFleetResourcePlusJSONResponse QueueOfResources
+
+func (response QueueRead200ApplicationVndFleetResourcePlusJSONResponse) VisitQueueReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8255,6 +8846,20 @@ func (response RecordsReadMany200JSONResponse) VisitRecordsReadManyResponse(w ht
 	return err
 }
 
+type RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse RecordResourceList
+
+func (response RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RecordsReadMany422JSONResponse HTTPValidationError
 
 func (response RecordsReadMany422JSONResponse) VisitRecordsReadManyResponse(w http.ResponseWriter) error {
@@ -8323,6 +8928,28 @@ func (response RecordsReadOne200JSONResponse) VisitRecordsReadOneResponse(w http
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse RecordResource
+
+func (t RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) MarshalJSON() ([]byte, error) {
+	return RecordResource(t).MarshalJSON()
+}
+
+func (t *RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) UnmarshalJSON(b []byte) error {
+	return (*RecordResource)(t).UnmarshalJSON(b)
+}
+
+func (response RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8591,6 +9218,20 @@ func (response RecordsAddDependency201JSONResponse) VisitRecordsAddDependencyRes
 	return err
 }
 
+type RecordsAddDependency201ApplicationVndFleetResourcePlusJSONResponse RecordResourceWritten
+
+func (response RecordsAddDependency201ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsAddDependencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RecordsAddDependency422JSONResponse HTTPValidationError
 
 func (response RecordsAddDependency422JSONResponse) VisitRecordsAddDependencyResponse(w http.ResponseWriter) error {
@@ -8624,6 +9265,20 @@ func (response RecordsRemoveDependency200JSONResponse) VisitRecordsRemoveDepende
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordsRemoveDependency200ApplicationVndFleetResourcePlusJSONResponse RecordResourceWritten
+
+func (response RecordsRemoveDependency200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsRemoveDependencyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9441,6 +10096,20 @@ func (response WorklogsReadMany200JSONResponse) VisitWorklogsReadManyResponse(w 
 	return err
 }
 
+type WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceList
+
+func (response WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type WorklogsReadMany422JSONResponse HTTPValidationError
 
 func (response WorklogsReadMany422JSONResponse) VisitWorklogsReadManyResponse(w http.ResponseWriter) error {
@@ -9473,6 +10142,20 @@ func (response WorklogsStart201JSONResponse) VisitWorklogsStartResponse(w http.R
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorklogsStart201ApplicationVndFleetResourcePlusJSONResponse WorklogResourceWritten
+
+func (response WorklogsStart201ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsStartResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(201)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9514,6 +10197,20 @@ func (response WorklogsReadCurrent200JSONResponse) VisitWorklogsReadCurrentRespo
 	return err
 }
 
+type WorklogsReadCurrent200ApplicationVndFleetResourcePlusJSONResponse WorklogResource
+
+func (response WorklogsReadCurrent200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsReadCurrentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type WorklogsReadCurrent422JSONResponse HTTPValidationError
 
 func (response WorklogsReadCurrent422JSONResponse) VisitWorklogsReadCurrentResponse(w http.ResponseWriter) error {
@@ -9545,6 +10242,20 @@ func (response WorklogsReadOne200JSONResponse) VisitWorklogsReadOneResponse(w ht
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse WorklogResource
+
+func (response WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsReadOneResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9588,6 +10299,20 @@ func (response WorklogsUpdate200JSONResponse) VisitWorklogsUpdateResponse(w http
 	return err
 }
 
+type WorklogsUpdate200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceWritten
+
+func (response WorklogsUpdate200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsUpdateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type WorklogsUpdate422JSONResponse HTTPValidationError
 
 func (response WorklogsUpdate422JSONResponse) VisitWorklogsUpdateResponse(w http.ResponseWriter) error {
@@ -9621,6 +10346,20 @@ func (response WorklogsFinishWorklog200JSONResponse) VisitWorklogsFinishWorklogR
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorklogsFinishWorklog200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceWritten
+
+func (response WorklogsFinishWorklog200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsFinishWorklogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9664,6 +10403,20 @@ func (response WorklogsJoinWorklog200JSONResponse) VisitWorklogsJoinWorklogRespo
 	return err
 }
 
+type WorklogsJoinWorklog200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceWritten
+
+func (response WorklogsJoinWorklog200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsJoinWorklogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type WorklogsJoinWorklog422JSONResponse HTTPValidationError
 
 func (response WorklogsJoinWorklog422JSONResponse) VisitWorklogsJoinWorklogResponse(w http.ResponseWriter) error {
@@ -9697,6 +10450,20 @@ func (response WorklogsLinkToWorklog200JSONResponse) VisitWorklogsLinkToWorklogR
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorklogsLinkToWorklog200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceWritten
+
+func (response WorklogsLinkToWorklog200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsLinkToWorklogResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10878,10 +11645,11 @@ func (sh *strictHandler) IdeasDelete(w http.ResponseWriter, r *http.Request, id 
 }
 
 // IdeasReadOne operation middleware
-func (sh *strictHandler) IdeasReadOne(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) IdeasReadOne(w http.ResponseWriter, r *http.Request, id string, params IdeasReadOneParams) {
 	var request IdeasReadOneRequestObject
 
 	request.ID = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.IdeasReadOne(ctx, request.(IdeasReadOneRequestObject))
@@ -11291,10 +12059,11 @@ func (sh *strictHandler) InitiativesDelete(w http.ResponseWriter, r *http.Reques
 }
 
 // InitiativesReadOne operation middleware
-func (sh *strictHandler) InitiativesReadOne(w http.ResponseWriter, r *http.Request, id string) {
+func (sh *strictHandler) InitiativesReadOne(w http.ResponseWriter, r *http.Request, id string, params InitiativesReadOneParams) {
 	var request InitiativesReadOneRequestObject
 
 	request.ID = id
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.InitiativesReadOne(ctx, request.(InitiativesReadOneRequestObject))
@@ -12108,10 +12877,11 @@ func (sh *strictHandler) PursuitsCreate(w http.ResponseWriter, r *http.Request, 
 }
 
 // PursuitsReadOne operation middleware
-func (sh *strictHandler) PursuitsReadOne(w http.ResponseWriter, r *http.Request, ref string) {
+func (sh *strictHandler) PursuitsReadOne(w http.ResponseWriter, r *http.Request, ref string, params PursuitsReadOneParams) {
 	var request PursuitsReadOneRequestObject
 
 	request.Ref = ref
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.PursuitsReadOne(ctx, request.(PursuitsReadOneRequestObject))

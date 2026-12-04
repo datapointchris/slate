@@ -14,6 +14,7 @@ from fastapi.openapi.models import Schema
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
+from slate.api.resource_answers import add_resource_answers
 from slate.schemas.focus import PursuitFigures
 from slate.schemas.initiative_board import BoardCounts
 from slate.schemas.initiative_board import BoardGroupingRollup
@@ -49,10 +50,12 @@ def add_field_groups(document: dict[str, Any]) -> None:
             raise ValueError(f'the routes publish {name} in another shape than its field group names it')
 
 
-class APIPublishingFieldGroups(FastAPI):
-    """The API, whose document adds each field group to the schemas its routes name."""
+class APIPublishingFieldGroupsAndResourceAnswers(FastAPI):
+    """The API, whose document adds each field group, and each route's answer under the resource media type."""
 
     def openapi(self) -> dict[str, Any]:
         if self.openapi_schema is None:
-            add_field_groups(super().openapi())
+            document = super().openapi()
+            add_field_groups(document)
+            add_resource_answers(document, self)
         return super().openapi()

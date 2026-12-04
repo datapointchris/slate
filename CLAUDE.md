@@ -150,6 +150,14 @@ A new command takes a noun unless no one noun owns what it reads.
   each change beyond the request and `warn()` for each condition it went
   through despite, and returns `effects.answer(schemas.<Kind>Written, ...)`.
   `docs/records.md` gives the shape. The CLI prints it through `reportWrite`.
+- **Each route answering a record also serves it as a resource.** It takes
+  `@serves_resource(<schema>)` under the router's decorator and a
+  `shape: Shape` parameter, and returns `shape.answer(<default answer>)`, all
+  from `api/resource_answers.py`. When a route lacks them, it answers the
+  default even where `Accept` names `application/vnd.fleet.resource+json`.
+  `docs/records.md` gives each answer's shape. `test_resource_answers.py`
+  writes `tests/api/testdata/resource-answers.json`. client/'s suite decodes
+  that file, so commit it when an answer changes.
 - **A read answering with a list takes `RowLimit` and `apply_row_limit`** from
   `services/row_limit.py`. A hand-declared `limit: int | None` lets a negative
   reach SQL and reads `limit=0` as every row.

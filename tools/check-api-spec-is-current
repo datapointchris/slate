@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Fail where openapi.json, or the Go code generated from it, differs from what the API's code
-# writes now. It writes every file into a scratch directory and compares each with the checkout.
+# Fail where openapi.json, the Go code generated from it, or the condition types' Literals
+# differ from what the API's code writes now. It writes every file into a scratch directory and
+# compares each with the checkout.
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -10,7 +11,7 @@ trap 'rm -rf "$scratch"' EXIT
 "$root/tools/write-api-spec" "$scratch"
 
 stale=()
-for file in openapi.json client/types.gen.go client/client.gen.go client/server.gen.go; do
+for file in openapi.json client/types.gen.go client/client.gen.go client/server.gen.go src/slate/schemas/resource_condition_types.py; do
   cmp -s "$root/$file" "$scratch/$file" || stale+=("$file")
 done
 if ((${#stale[@]})); then

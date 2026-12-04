@@ -60,6 +60,52 @@ larger limit only moves the kill later.
 *Rejected:* calling `malloc_trim` on a timer. It returns free pages, but leaves the arenas that
 caused them in place.
 
+## The resource answer levels within 20 MiB of the default
+
+Under `application/vnd.fleet.resource+json`, each list item is built as its resource and written
+straight to bytes. The bytes collect in 256 KiB chunks. All of them are written before the handler
+returns, so the default answer's rows and models are freed before a slow reader is sent the body.
+`docs/records.md` gives the answer's shape.
+
+One read of the largest lists shows what each step saved, by its peak Python allocation:
+
+| Read | Default | Resource list built whole | Each item through `to_json` | Chunked |
+| --- | --- | --- | --- | --- |
+| `GET /issues?status=all` | 113.3 MiB | 234.6 MiB | 144.4 MiB | 113.7 MiB |
+| `GET /queue` | 88.1 MiB | 153.2 MiB | 100.5 MiB | 95.0 MiB |
+
+The replay used `tests/test_data/synthetic_records.py` at scale 600. That seeds 10,200 issues,
+1,800 initiatives, 1,200 ideas and 600 pursuits. The mix gave each route its day's total from the
+request log, shared among its ten most frequent queries. Six clients read for five minutes.
+
+**At that scale, 512 MiB is too little for either shape.** The default answer was killed 107
+seconds into the mix. The data holds about twice production's issues and four times its
+initiatives. So the shapes were compared under a 2 GiB limit. No run reached it, and the two
+shapes level in one band:
+
+| Answer | Requests | Anon after the first minute | Peak |
+| --- | --- | --- | --- |
+| `application/json` | 401 | 354–564 MiB | 617 MiB |
+| resource | 360 | 366–583 MiB | 639 MiB |
+
+The resource's band sits 12 to 19 MiB above the default's. Those MiB decide the kill when a limit
+sits just above the default's level. On a mix weighted toward `GET /issues?status=all`, the
+default lasted seven minutes at 512 MiB. The resource was killed within six.
+
+Each list body grows by about a third under the resource, by its largest answer in the replay:
+
+| Read | Default | Resource |
+| --- | --- | --- |
+| `GET /issues` | 12.1 MB | 16.0 MB |
+| `GET /queue` | 10.7 MB | 13.7 MB |
+| `GET /initiatives` | 1.13 MB | 1.56 MB |
+| `GET /ideas` | 0.88 MB | 1.27 MB |
+| `GET /worklogs` | 434 KB | 567 KB |
+| `GET /pursuits` | 277 KB | 370 KB |
+
+*Rejected:* building the list of resources and serializing it whole. Its peak doubled the default's,
+because the rows, the resources and the joined body were live at once.
+
 ## Reading it again
 
 The request line carries `query` and `response_bytes`, so a step in the memory curve can be matched

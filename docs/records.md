@@ -454,6 +454,127 @@ kubectl prints from the API server.
   of the message.
 - *Rejected:* a log line alone. The caller never sees it.
 
+## Under the resource media type, every record answers as a resource
+
+Under `Accept: application/vnd.fleet.resource+json`, every route that answers
+an idea, initiative, issue, pursuit or worklog answers it in the fleet's
+resource shape. Each other request gets the default answer, byte for byte as
+before. Readers on older releases decode that answer with no version check.
+
+The request asks for the resource when `Accept` weighs the media type above
+zero and at least as high as `application/json`. The answer's `Content-Type`
+names the media type it holds. Each answer keeps one shape per media type:
+
+| Answer | Under the resource media type |
+| --- | --- |
+| One record | the resource |
+| A list | `{"items": […]}` |
+| A write | `{"resource", "side_effects", "warnings"}` |
+| One embedding whole records, such as `GET /queue` | its own keys, with each record as a resource under `resource` |
+| One embedding a record summary, such as a claim | unchanged, with the summary under `record` |
+
+```json
+{
+  "schema_version": 1,
+  "kind": "issue",
+  "name": "slate/records/4048",
+  "metadata": {
+    "created": "2026-11-30T14:02:11Z",
+    "updated": "2026-12-01T09:40:00Z",
+    "owners": ["slate/records/4040"],
+    "relations": [{"type": "DependsOn", "name": "slate/records/4001"}],
+    "identifiers": {"slate-record": 4048, "flow": "7c1e…", "repo": "slate"}
+  },
+  "spec": {"title": "…", "description": "…", "depends_on": [{"number": 4001, "holds": "start"}]},
+  "status": {
+    "state": "open",
+    "conditions": [
+      {"type": "Ready", "status": "False", "reason": "DependencyOpen", "message": "waits on 4001"},
+      {"type": "Held", "status": "False", "reason": "NoClaim"},
+      {"type": "NeedsPerson", "status": "False", "reason": "NothingAsked"}
+    ],
+    "blocked_by": [{"number": 4001, "title": "…", "through_initiative": null}]
+  }
+}
+```
+
+Every key of the default answer lands at one path:
+
+- **`spec` holds what an author sets**: the title, description, acceptance,
+  labels, tags, refs and dependencies.
+- **`status` holds what slate derives**: the state, the conditions, the claim,
+  the score and the counts.
+- **`metadata` holds the times, the owners and the relations.** An issue is
+  owned by its initiative and its parent. Initiatives and ideas are owned by
+  their pursuits. The relations are `DiscoveredFrom`, `DuplicateOf`,
+  `DependsOn`, `MergesAfter`, `FoldedInto`, `PromotedTo` and a worklog's
+  `Follows`. `identifiers` takes its key names from the library's
+  `identifiers-shared-across-stores-schema.json`.
+- **Four keys move under another name.** `status` becomes `status.state` and
+  `status_reason` becomes `status.state_reason`. An initiative's or pursuit's
+  `name` becomes `spec.title`. An issue's `children` becomes
+  `status.child_issues`.
+- **`status.children` is what the record produced**, as the shape defines it.
+  It holds each pull request that a worklog on the record linked, as
+  `github/<owner>/<repo>/pulls/<n>`.
+- **A worklog is named `slate/worklogs/<n>.<seq>`.**
+- **A read of one record composes it whole.** `GET /records/{number}` and each
+  kind's read by id carry the score, the estimate, `?changes=<n>` latest
+  changes as `status.changes`, an initiative's unclosed issues as
+  `status.issues` and a pursuit's initiatives as `status.initiatives`.
+- **A list item carries only what today's list item carries**, beside its
+  conditions and what the envelope derives. A test fails on any other field,
+  because a list read is the API's largest answer.
+
+### Conditions are derived on every read
+
+No condition stores when it last changed. Most change with nothing written,
+as when a dependency closes or a deferral day arrives.
+
+| Type | Kinds | Reasons |
+| --- | --- | --- |
+| `Ready` | issue | `Closed`, `Incoming`, `InitiativeShelved`, `DependencyOpen`, `InitiativeWaits`, `ChildrenOpen`, `Deferred`, `Claimed`, `NothingBlocks`: the first that holds |
+| `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
+| `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
+| `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
+
+`IssueReadiness.ready_reason` reads the sets that `ready` is built from. So
+`NothingBlocks` names exactly the issues that `is_ready` marks ready. A
+merge-only edge names no reason. A blocked issue's message names each record
+from `blocked_by`.
+
+### The schemas are the library's
+
+slate holds byte copies of the library's `resource-shape-schema.json` and
+`resource-condition-types-schema.json` in
+`src/slate/schemas/fleet_library_copies/`. `tools/write-api-spec` generates
+`resource_condition_types.py` from the second, and the spec check fails a
+stale one. To take a new reason, copy the library's file again.
+
+A route serves the resource through `src/slate/api/resource_answers.py`:
+
+```python
+@router.get('', response_model=list[schemas.Issue], status_code=status.HTTP_200_OK)
+@serves_resource(IssueResourceList)
+def read_many(session: DbSession, shape: Shape, ...) -> list[schemas.Issue] | Response:
+    ...
+    return shape.answer(issues)
+```
+
+The OpenAPI document then lists both media types under the route's status, so
+the generated client decodes each answer into its own field.
+`tests/api/test_resource_answers.py` writes each kind of answer to
+`tests/api/testdata/resource-answers.json`. client/'s suite decodes every one
+into its generated type and refuses any key that the type lacks.
+
+This is the Kubernetes object, with its `metadata`, `spec`, `status` and
+conditions, served by HTTP content negotiation as GitHub serves
+`application/vnd.github+json`.
+
+- *Rejected:* a `?format=resource` parameter. The library's API standard
+  picks the media type by `Accept`, never by a filter.
+- *Rejected:* changing the default answer. Every released CLI decodes it.
+
 ## A new record reading like an open one files anyway, with a warning naming it
 
 Creating an issue, an initiative or an idea compares its title with every

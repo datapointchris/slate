@@ -4,6 +4,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator
 from pydantic import ConfigDict
+from pydantic import PrivateAttr
 from pydantic import StringConstraints
 from pydantic import model_validator
 
@@ -22,6 +23,7 @@ from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
 from slate.schemas.record_scores import ScoreStanding
+from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.write_effects import Written
 
 # An issue answers to its UUID or its number, and the API resolves either. `str`
@@ -215,6 +217,9 @@ class Issue(InPursuits, ScoreStanding):
     updated_ts: dt.datetime
     closed_ts: dt.datetime | None = None
     closed_by: str | None = None
+    # The reason that the resource's `Ready` condition names, set from the readiness that the read
+    # measured. No default answer carries it.
+    _ready_reason: ReadyReason | None = PrivateAttr(default=None)
 
 
 class IssueDetail(Issue, RecordParts):

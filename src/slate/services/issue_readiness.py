@@ -63,6 +63,7 @@ from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import HOLDS_MERGE
 from slate.models.record import Kind
 from slate.schemas.queue import PlacedBy
+from slate.schemas.resource_condition_types import ReadyReason
 from slate.services.claim_views import live_claim_numbers
 from slate.services.initiative_waits import HoldingWait
 from slate.services.initiative_waits import holding_waits
@@ -155,6 +156,8 @@ class IssueReadiness:
     merge_held_by: dict[UUID, tuple[int, ...]]
     deferred: frozenset[UUID]
     shelved: frozenset[UUID]
+    # Each record number a live claim holds.
+    held: frozenset[int]
     ready: frozenset[UUID]
     autofixable: frozenset[UUID]
     child_count: dict[UUID, int]
@@ -172,6 +175,31 @@ class IssueReadiness:
     # Each idea and initiative the queue holds as a slot, by number: an active initiative, with
     # its issues or alone, and an idea nobody has promoted.
     slot_key_by_number: dict[int, QueueKey]
+
+    def ready_reason(self, issue_id: UUID, number: int, status: str) -> ReadyReason:
+        """The first reason, in the order resource-condition-types-schema.json lists them, that holds for the issue.
+
+        It reads the sets that `ready` is built from, so `NothingBlocks` answers exactly the ready
+        issues. A merge edge blocks nothing, so it names no reason.
+        """
+        if status in CLOSED_ISSUE_STATUSES:
+            return 'Closed'
+        if status != 'open':
+            return 'Incoming'
+        if issue_id in self.shelved:
+            return 'InitiativeShelved'
+        blocking = self.blocked_by.get(issue_id, ())
+        if any(blocker.through_initiative is None for blocker in blocking):
+            return 'DependencyOpen'
+        if blocking:
+            return 'InitiativeWaits'
+        if self.open_child_count.get(issue_id):
+            return 'ChildrenOpen'
+        if issue_id in self.deferred:
+            return 'Deferred'
+        if number in self.held:
+            return 'Claimed'
+        return 'NothingBlocks'
 
     def sort_key(self, issue: models.Issue) -> QueueKey:
         """A closed issue, or one this pass never read, stands alone at its own placed score."""
@@ -406,6 +434,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         merge_held_by=merge_held_by,
         deferred=frozenset(deferred),
         shelved=frozenset(shelved),
+        held=frozenset(held),
         ready=frozenset(ready),
         autofixable=frozenset(autofixable),
         child_count=child_count,

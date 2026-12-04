@@ -462,6 +462,51 @@ func (e ClaimOnRecordState) Valid() bool {
 	}
 }
 
+// Defines values for ConditionStatus.
+const (
+	False   ConditionStatus = "False"
+	True    ConditionStatus = "True"
+	Unknown ConditionStatus = "Unknown"
+)
+
+// Valid indicates whether the value is a known member of the ConditionStatus enum.
+func (e ConditionStatus) Valid() bool {
+	switch e {
+	case False:
+		return true
+	case True:
+		return true
+	case Unknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConditionType.
+const (
+	ConditionTypeHeld        ConditionType = "Held"
+	ConditionTypeNeedsPerson ConditionType = "NeedsPerson"
+	ConditionTypeReady       ConditionType = "Ready"
+	ConditionTypeStillHolds  ConditionType = "StillHolds"
+)
+
+// Valid indicates whether the value is a known member of the ConditionType enum.
+func (e ConditionType) Valid() bool {
+	switch e {
+	case ConditionTypeHeld:
+		return true
+	case ConditionTypeNeedsPerson:
+		return true
+	case ConditionTypeReady:
+		return true
+	case ConditionTypeStillHolds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepthHistoryDepth.
 const (
 	DepthHistoryDepthDesign  DepthHistoryDepth = "design"
@@ -711,6 +756,93 @@ func (e IdeaDetailEffectiveBand) Valid() bool {
 	}
 }
 
+// Defines values for IdeaListedResourceKind.
+const (
+	IdeaListedResourceKindIdea IdeaListedResourceKind = "idea"
+)
+
+// Valid indicates whether the value is a known member of the IdeaListedResourceKind enum.
+func (e IdeaListedResourceKind) Valid() bool {
+	switch e {
+	case IdeaListedResourceKindIdea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaListedResourceSchemaVersion.
+const (
+	IdeaListedResourceSchemaVersionN1 IdeaListedResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the IdeaListedResourceSchemaVersion enum.
+func (e IdeaListedResourceSchemaVersion) Valid() bool {
+	switch e {
+	case IdeaListedResourceSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaListedStatusCostBasis.
+const (
+	IdeaListedStatusCostBasisEstimate        IdeaListedStatusCostBasis = "estimate"
+	IdeaListedStatusCostBasisMedianOfAllOpen IdeaListedStatusCostBasis = "median_of_all_open"
+	IdeaListedStatusCostBasisMedianOfOpen    IdeaListedStatusCostBasis = "median_of_open"
+	IdeaListedStatusCostBasisNoEstimate      IdeaListedStatusCostBasis = "no_estimate"
+	IdeaListedStatusCostBasisPastMedian      IdeaListedStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the IdeaListedStatusCostBasis enum.
+func (e IdeaListedStatusCostBasis) Valid() bool {
+	switch e {
+	case IdeaListedStatusCostBasisEstimate:
+		return true
+	case IdeaListedStatusCostBasisMedianOfAllOpen:
+		return true
+	case IdeaListedStatusCostBasisMedianOfOpen:
+		return true
+	case IdeaListedStatusCostBasisNoEstimate:
+		return true
+	case IdeaListedStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaListedStatusEffectiveBand.
+const (
+	IdeaListedStatusEffectiveBandLonger    IdeaListedStatusEffectiveBand = "longer"
+	IdeaListedStatusEffectiveBandMonth     IdeaListedStatusEffectiveBand = "month"
+	IdeaListedStatusEffectiveBandNoBenefit IdeaListedStatusEffectiveBand = "no_benefit"
+	IdeaListedStatusEffectiveBandQuarter   IdeaListedStatusEffectiveBand = "quarter"
+	IdeaListedStatusEffectiveBandUnscored  IdeaListedStatusEffectiveBand = "unscored"
+	IdeaListedStatusEffectiveBandWeek      IdeaListedStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IdeaListedStatusEffectiveBand enum.
+func (e IdeaListedStatusEffectiveBand) Valid() bool {
+	switch e {
+	case IdeaListedStatusEffectiveBandLonger:
+		return true
+	case IdeaListedStatusEffectiveBandMonth:
+		return true
+	case IdeaListedStatusEffectiveBandNoBenefit:
+		return true
+	case IdeaListedStatusEffectiveBandQuarter:
+		return true
+	case IdeaListedStatusEffectiveBandUnscored:
+		return true
+	case IdeaListedStatusEffectiveBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdeaPromoteKind.
 const (
 	IdeaPromoteKindInitiative IdeaPromoteKind = "initiative"
@@ -774,6 +906,111 @@ func (e IdeaPromoteStatus) Valid() bool {
 	}
 }
 
+// Defines values for IdeaQueueRowResourceBand.
+const (
+	IdeaQueueRowResourceBandLonger    IdeaQueueRowResourceBand = "longer"
+	IdeaQueueRowResourceBandMonth     IdeaQueueRowResourceBand = "month"
+	IdeaQueueRowResourceBandNoBenefit IdeaQueueRowResourceBand = "no_benefit"
+	IdeaQueueRowResourceBandQuarter   IdeaQueueRowResourceBand = "quarter"
+	IdeaQueueRowResourceBandUnscored  IdeaQueueRowResourceBand = "unscored"
+	IdeaQueueRowResourceBandWeek      IdeaQueueRowResourceBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IdeaQueueRowResourceBand enum.
+func (e IdeaQueueRowResourceBand) Valid() bool {
+	switch e {
+	case IdeaQueueRowResourceBandLonger:
+		return true
+	case IdeaQueueRowResourceBandMonth:
+		return true
+	case IdeaQueueRowResourceBandNoBenefit:
+		return true
+	case IdeaQueueRowResourceBandQuarter:
+		return true
+	case IdeaQueueRowResourceBandUnscored:
+		return true
+	case IdeaQueueRowResourceBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaQueueRowResourceKind.
+const (
+	IdeaQueueRowResourceKindIdea IdeaQueueRowResourceKind = "idea"
+)
+
+// Valid indicates whether the value is a known member of the IdeaQueueRowResourceKind enum.
+func (e IdeaQueueRowResourceKind) Valid() bool {
+	switch e {
+	case IdeaQueueRowResourceKindIdea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaQueueRowResourcePlacedBy.
+const (
+	IdeaQueueRowResourcePlacedByInitiative IdeaQueueRowResourcePlacedBy = "initiative"
+	IdeaQueueRowResourcePlacedByOwn        IdeaQueueRowResourcePlacedBy = "own"
+	IdeaQueueRowResourcePlacedByParent     IdeaQueueRowResourcePlacedBy = "parent"
+	IdeaQueueRowResourcePlacedByPin        IdeaQueueRowResourcePlacedBy = "pin"
+	IdeaQueueRowResourcePlacedByWaiter     IdeaQueueRowResourcePlacedBy = "waiter"
+)
+
+// Valid indicates whether the value is a known member of the IdeaQueueRowResourcePlacedBy enum.
+func (e IdeaQueueRowResourcePlacedBy) Valid() bool {
+	switch e {
+	case IdeaQueueRowResourcePlacedByInitiative:
+		return true
+	case IdeaQueueRowResourcePlacedByOwn:
+		return true
+	case IdeaQueueRowResourcePlacedByParent:
+		return true
+	case IdeaQueueRowResourcePlacedByPin:
+		return true
+	case IdeaQueueRowResourcePlacedByWaiter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaQueueRowResourceStep.
+const (
+	IdeaQueueRowResourceStepBuild     IdeaQueueRowResourceStep = "build"
+	IdeaQueueRowResourceStepDecide    IdeaQueueRowResourceStep = "decide"
+	IdeaQueueRowResourceStepDesign    IdeaQueueRowResourceStep = "design"
+	IdeaQueueRowResourceStepDiscuss   IdeaQueueRowResourceStep = "discuss"
+	IdeaQueueRowResourceStepPreflight IdeaQueueRowResourceStep = "preflight"
+	IdeaQueueRowResourceStepRetro     IdeaQueueRowResourceStep = "retro"
+	IdeaQueueRowResourceStepShape     IdeaQueueRowResourceStep = "shape"
+)
+
+// Valid indicates whether the value is a known member of the IdeaQueueRowResourceStep enum.
+func (e IdeaQueueRowResourceStep) Valid() bool {
+	switch e {
+	case IdeaQueueRowResourceStepBuild:
+		return true
+	case IdeaQueueRowResourceStepDecide:
+		return true
+	case IdeaQueueRowResourceStepDesign:
+		return true
+	case IdeaQueueRowResourceStepDiscuss:
+		return true
+	case IdeaQueueRowResourceStepPreflight:
+		return true
+	case IdeaQueueRowResourceStepRetro:
+		return true
+	case IdeaQueueRowResourceStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IdeaRecordKind.
 const (
 	IdeaRecordKindIdea IdeaRecordKind = "idea"
@@ -783,6 +1020,36 @@ const (
 func (e IdeaRecordKind) Valid() bool {
 	switch e {
 	case IdeaRecordKindIdea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaResourceKind.
+const (
+	IdeaResourceKindIdea IdeaResourceKind = "idea"
+)
+
+// Valid indicates whether the value is a known member of the IdeaResourceKind enum.
+func (e IdeaResourceKind) Valid() bool {
+	switch e {
+	case IdeaResourceKindIdea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaResourceSchemaVersion.
+const (
+	IdeaResourceSchemaVersionN1 IdeaResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the IdeaResourceSchemaVersion enum.
+func (e IdeaResourceSchemaVersion) Valid() bool {
+	switch e {
+	case IdeaResourceSchemaVersionN1:
 		return true
 	default:
 		return false
@@ -888,6 +1155,63 @@ func (e IdeaRowStep) Valid() bool {
 	case IdeaRowStepRetro:
 		return true
 	case IdeaRowStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaStatusCostBasis.
+const (
+	IdeaStatusCostBasisEstimate        IdeaStatusCostBasis = "estimate"
+	IdeaStatusCostBasisMedianOfAllOpen IdeaStatusCostBasis = "median_of_all_open"
+	IdeaStatusCostBasisMedianOfOpen    IdeaStatusCostBasis = "median_of_open"
+	IdeaStatusCostBasisNoEstimate      IdeaStatusCostBasis = "no_estimate"
+	IdeaStatusCostBasisPastMedian      IdeaStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the IdeaStatusCostBasis enum.
+func (e IdeaStatusCostBasis) Valid() bool {
+	switch e {
+	case IdeaStatusCostBasisEstimate:
+		return true
+	case IdeaStatusCostBasisMedianOfAllOpen:
+		return true
+	case IdeaStatusCostBasisMedianOfOpen:
+		return true
+	case IdeaStatusCostBasisNoEstimate:
+		return true
+	case IdeaStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IdeaStatusEffectiveBand.
+const (
+	IdeaStatusEffectiveBandLonger    IdeaStatusEffectiveBand = "longer"
+	IdeaStatusEffectiveBandMonth     IdeaStatusEffectiveBand = "month"
+	IdeaStatusEffectiveBandNoBenefit IdeaStatusEffectiveBand = "no_benefit"
+	IdeaStatusEffectiveBandQuarter   IdeaStatusEffectiveBand = "quarter"
+	IdeaStatusEffectiveBandUnscored  IdeaStatusEffectiveBand = "unscored"
+	IdeaStatusEffectiveBandWeek      IdeaStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IdeaStatusEffectiveBand enum.
+func (e IdeaStatusEffectiveBand) Valid() bool {
+	switch e {
+	case IdeaStatusEffectiveBandLonger:
+		return true
+	case IdeaStatusEffectiveBandMonth:
+		return true
+	case IdeaStatusEffectiveBandNoBenefit:
+		return true
+	case IdeaStatusEffectiveBandQuarter:
+		return true
+	case IdeaStatusEffectiveBandUnscored:
+		return true
+	case IdeaStatusEffectiveBandWeek:
 		return true
 	default:
 		return false
@@ -1173,6 +1497,240 @@ func (e InitiativeDetailStage1) Valid() bool {
 	}
 }
 
+// Defines values for InitiativeListedResourceKind.
+const (
+	InitiativeListedResourceKindInitiative InitiativeListedResourceKind = "initiative"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedResourceKind enum.
+func (e InitiativeListedResourceKind) Valid() bool {
+	switch e {
+	case InitiativeListedResourceKindInitiative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeListedResourceSchemaVersion.
+const (
+	InitiativeListedResourceSchemaVersionN1 InitiativeListedResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedResourceSchemaVersion enum.
+func (e InitiativeListedResourceSchemaVersion) Valid() bool {
+	switch e {
+	case InitiativeListedResourceSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeListedStatusCostBasis.
+const (
+	InitiativeListedStatusCostBasisEstimate        InitiativeListedStatusCostBasis = "estimate"
+	InitiativeListedStatusCostBasisMedianOfAllOpen InitiativeListedStatusCostBasis = "median_of_all_open"
+	InitiativeListedStatusCostBasisMedianOfOpen    InitiativeListedStatusCostBasis = "median_of_open"
+	InitiativeListedStatusCostBasisNoEstimate      InitiativeListedStatusCostBasis = "no_estimate"
+	InitiativeListedStatusCostBasisPastMedian      InitiativeListedStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedStatusCostBasis enum.
+func (e InitiativeListedStatusCostBasis) Valid() bool {
+	switch e {
+	case InitiativeListedStatusCostBasisEstimate:
+		return true
+	case InitiativeListedStatusCostBasisMedianOfAllOpen:
+		return true
+	case InitiativeListedStatusCostBasisMedianOfOpen:
+		return true
+	case InitiativeListedStatusCostBasisNoEstimate:
+		return true
+	case InitiativeListedStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeListedStatusEffectiveBand.
+const (
+	InitiativeListedStatusEffectiveBandLonger    InitiativeListedStatusEffectiveBand = "longer"
+	InitiativeListedStatusEffectiveBandMonth     InitiativeListedStatusEffectiveBand = "month"
+	InitiativeListedStatusEffectiveBandNoBenefit InitiativeListedStatusEffectiveBand = "no_benefit"
+	InitiativeListedStatusEffectiveBandQuarter   InitiativeListedStatusEffectiveBand = "quarter"
+	InitiativeListedStatusEffectiveBandUnscored  InitiativeListedStatusEffectiveBand = "unscored"
+	InitiativeListedStatusEffectiveBandWeek      InitiativeListedStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedStatusEffectiveBand enum.
+func (e InitiativeListedStatusEffectiveBand) Valid() bool {
+	switch e {
+	case InitiativeListedStatusEffectiveBandLonger:
+		return true
+	case InitiativeListedStatusEffectiveBandMonth:
+		return true
+	case InitiativeListedStatusEffectiveBandNoBenefit:
+		return true
+	case InitiativeListedStatusEffectiveBandQuarter:
+		return true
+	case InitiativeListedStatusEffectiveBandUnscored:
+		return true
+	case InitiativeListedStatusEffectiveBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeListedStatusStage0.
+const (
+	InitiativeListedStatusStage0Idea InitiativeListedStatusStage0 = "idea"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedStatusStage0 enum.
+func (e InitiativeListedStatusStage0) Valid() bool {
+	switch e {
+	case InitiativeListedStatusStage0Idea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeListedStatusStage1.
+const (
+	InitiativeListedStatusStage1Build     InitiativeListedStatusStage1 = "build"
+	InitiativeListedStatusStage1Design    InitiativeListedStatusStage1 = "design"
+	InitiativeListedStatusStage1Preflight InitiativeListedStatusStage1 = "preflight"
+	InitiativeListedStatusStage1Retro     InitiativeListedStatusStage1 = "retro"
+	InitiativeListedStatusStage1Shape     InitiativeListedStatusStage1 = "shape"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeListedStatusStage1 enum.
+func (e InitiativeListedStatusStage1) Valid() bool {
+	switch e {
+	case InitiativeListedStatusStage1Build:
+		return true
+	case InitiativeListedStatusStage1Design:
+		return true
+	case InitiativeListedStatusStage1Preflight:
+		return true
+	case InitiativeListedStatusStage1Retro:
+		return true
+	case InitiativeListedStatusStage1Shape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeQueueRowResourceBand.
+const (
+	InitiativeQueueRowResourceBandLonger    InitiativeQueueRowResourceBand = "longer"
+	InitiativeQueueRowResourceBandMonth     InitiativeQueueRowResourceBand = "month"
+	InitiativeQueueRowResourceBandNoBenefit InitiativeQueueRowResourceBand = "no_benefit"
+	InitiativeQueueRowResourceBandQuarter   InitiativeQueueRowResourceBand = "quarter"
+	InitiativeQueueRowResourceBandUnscored  InitiativeQueueRowResourceBand = "unscored"
+	InitiativeQueueRowResourceBandWeek      InitiativeQueueRowResourceBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeQueueRowResourceBand enum.
+func (e InitiativeQueueRowResourceBand) Valid() bool {
+	switch e {
+	case InitiativeQueueRowResourceBandLonger:
+		return true
+	case InitiativeQueueRowResourceBandMonth:
+		return true
+	case InitiativeQueueRowResourceBandNoBenefit:
+		return true
+	case InitiativeQueueRowResourceBandQuarter:
+		return true
+	case InitiativeQueueRowResourceBandUnscored:
+		return true
+	case InitiativeQueueRowResourceBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeQueueRowResourceKind.
+const (
+	InitiativeQueueRowResourceKindInitiative InitiativeQueueRowResourceKind = "initiative"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeQueueRowResourceKind enum.
+func (e InitiativeQueueRowResourceKind) Valid() bool {
+	switch e {
+	case InitiativeQueueRowResourceKindInitiative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeQueueRowResourcePlacedBy.
+const (
+	InitiativeQueueRowResourcePlacedByInitiative InitiativeQueueRowResourcePlacedBy = "initiative"
+	InitiativeQueueRowResourcePlacedByOwn        InitiativeQueueRowResourcePlacedBy = "own"
+	InitiativeQueueRowResourcePlacedByParent     InitiativeQueueRowResourcePlacedBy = "parent"
+	InitiativeQueueRowResourcePlacedByPin        InitiativeQueueRowResourcePlacedBy = "pin"
+	InitiativeQueueRowResourcePlacedByWaiter     InitiativeQueueRowResourcePlacedBy = "waiter"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeQueueRowResourcePlacedBy enum.
+func (e InitiativeQueueRowResourcePlacedBy) Valid() bool {
+	switch e {
+	case InitiativeQueueRowResourcePlacedByInitiative:
+		return true
+	case InitiativeQueueRowResourcePlacedByOwn:
+		return true
+	case InitiativeQueueRowResourcePlacedByParent:
+		return true
+	case InitiativeQueueRowResourcePlacedByPin:
+		return true
+	case InitiativeQueueRowResourcePlacedByWaiter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeQueueRowResourceStep.
+const (
+	InitiativeQueueRowResourceStepBuild     InitiativeQueueRowResourceStep = "build"
+	InitiativeQueueRowResourceStepDecide    InitiativeQueueRowResourceStep = "decide"
+	InitiativeQueueRowResourceStepDesign    InitiativeQueueRowResourceStep = "design"
+	InitiativeQueueRowResourceStepDiscuss   InitiativeQueueRowResourceStep = "discuss"
+	InitiativeQueueRowResourceStepPreflight InitiativeQueueRowResourceStep = "preflight"
+	InitiativeQueueRowResourceStepRetro     InitiativeQueueRowResourceStep = "retro"
+	InitiativeQueueRowResourceStepShape     InitiativeQueueRowResourceStep = "shape"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeQueueRowResourceStep enum.
+func (e InitiativeQueueRowResourceStep) Valid() bool {
+	switch e {
+	case InitiativeQueueRowResourceStepBuild:
+		return true
+	case InitiativeQueueRowResourceStepDecide:
+		return true
+	case InitiativeQueueRowResourceStepDesign:
+		return true
+	case InitiativeQueueRowResourceStepDiscuss:
+		return true
+	case InitiativeQueueRowResourceStepPreflight:
+		return true
+	case InitiativeQueueRowResourceStepRetro:
+		return true
+	case InitiativeQueueRowResourceStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InitiativeRecordKind.
 const (
 	InitiativeRecordKindInitiative InitiativeRecordKind = "initiative"
@@ -1182,6 +1740,36 @@ const (
 func (e InitiativeRecordKind) Valid() bool {
 	switch e {
 	case InitiativeRecordKindInitiative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeResourceKind.
+const (
+	InitiativeResourceKindInitiative InitiativeResourceKind = "initiative"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeResourceKind enum.
+func (e InitiativeResourceKind) Valid() bool {
+	switch e {
+	case InitiativeResourceKindInitiative:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeResourceSchemaVersion.
+const (
+	InitiativeResourceSchemaVersionN1 InitiativeResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the InitiativeResourceSchemaVersion enum.
+func (e InitiativeResourceSchemaVersion) Valid() bool {
+	switch e {
+	case InitiativeResourceSchemaVersionN1:
 		return true
 	default:
 		return false
@@ -1287,6 +1875,132 @@ func (e InitiativeRowStep) Valid() bool {
 	case InitiativeRowStepRetro:
 		return true
 	case InitiativeRowStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeSpecNotPlannedSteps.
+const (
+	InitiativeSpecNotPlannedStepsBuild     InitiativeSpecNotPlannedSteps = "build"
+	InitiativeSpecNotPlannedStepsDesign    InitiativeSpecNotPlannedSteps = "design"
+	InitiativeSpecNotPlannedStepsPreflight InitiativeSpecNotPlannedSteps = "preflight"
+	InitiativeSpecNotPlannedStepsRetro     InitiativeSpecNotPlannedSteps = "retro"
+	InitiativeSpecNotPlannedStepsShape     InitiativeSpecNotPlannedSteps = "shape"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeSpecNotPlannedSteps enum.
+func (e InitiativeSpecNotPlannedSteps) Valid() bool {
+	switch e {
+	case InitiativeSpecNotPlannedStepsBuild:
+		return true
+	case InitiativeSpecNotPlannedStepsDesign:
+		return true
+	case InitiativeSpecNotPlannedStepsPreflight:
+		return true
+	case InitiativeSpecNotPlannedStepsRetro:
+		return true
+	case InitiativeSpecNotPlannedStepsShape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeStatusCostBasis.
+const (
+	InitiativeStatusCostBasisEstimate        InitiativeStatusCostBasis = "estimate"
+	InitiativeStatusCostBasisMedianOfAllOpen InitiativeStatusCostBasis = "median_of_all_open"
+	InitiativeStatusCostBasisMedianOfOpen    InitiativeStatusCostBasis = "median_of_open"
+	InitiativeStatusCostBasisNoEstimate      InitiativeStatusCostBasis = "no_estimate"
+	InitiativeStatusCostBasisPastMedian      InitiativeStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeStatusCostBasis enum.
+func (e InitiativeStatusCostBasis) Valid() bool {
+	switch e {
+	case InitiativeStatusCostBasisEstimate:
+		return true
+	case InitiativeStatusCostBasisMedianOfAllOpen:
+		return true
+	case InitiativeStatusCostBasisMedianOfOpen:
+		return true
+	case InitiativeStatusCostBasisNoEstimate:
+		return true
+	case InitiativeStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeStatusEffectiveBand.
+const (
+	InitiativeStatusEffectiveBandLonger    InitiativeStatusEffectiveBand = "longer"
+	InitiativeStatusEffectiveBandMonth     InitiativeStatusEffectiveBand = "month"
+	InitiativeStatusEffectiveBandNoBenefit InitiativeStatusEffectiveBand = "no_benefit"
+	InitiativeStatusEffectiveBandQuarter   InitiativeStatusEffectiveBand = "quarter"
+	InitiativeStatusEffectiveBandUnscored  InitiativeStatusEffectiveBand = "unscored"
+	InitiativeStatusEffectiveBandWeek      InitiativeStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeStatusEffectiveBand enum.
+func (e InitiativeStatusEffectiveBand) Valid() bool {
+	switch e {
+	case InitiativeStatusEffectiveBandLonger:
+		return true
+	case InitiativeStatusEffectiveBandMonth:
+		return true
+	case InitiativeStatusEffectiveBandNoBenefit:
+		return true
+	case InitiativeStatusEffectiveBandQuarter:
+		return true
+	case InitiativeStatusEffectiveBandUnscored:
+		return true
+	case InitiativeStatusEffectiveBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeStatusStage0.
+const (
+	InitiativeStatusStage0Idea InitiativeStatusStage0 = "idea"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeStatusStage0 enum.
+func (e InitiativeStatusStage0) Valid() bool {
+	switch e {
+	case InitiativeStatusStage0Idea:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InitiativeStatusStage1.
+const (
+	InitiativeStatusStage1Build     InitiativeStatusStage1 = "build"
+	InitiativeStatusStage1Design    InitiativeStatusStage1 = "design"
+	InitiativeStatusStage1Preflight InitiativeStatusStage1 = "preflight"
+	InitiativeStatusStage1Retro     InitiativeStatusStage1 = "retro"
+	InitiativeStatusStage1Shape     InitiativeStatusStage1 = "shape"
+)
+
+// Valid indicates whether the value is a known member of the InitiativeStatusStage1 enum.
+func (e InitiativeStatusStage1) Valid() bool {
+	switch e {
+	case InitiativeStatusStage1Build:
+		return true
+	case InitiativeStatusStage1Design:
+		return true
+	case InitiativeStatusStage1Preflight:
+		return true
+	case InitiativeStatusStage1Retro:
+		return true
+	case InitiativeStatusStage1Shape:
 		return true
 	default:
 		return false
@@ -1467,6 +2181,198 @@ func (e IssueDetailEffectiveBand) Valid() bool {
 	}
 }
 
+// Defines values for IssueListedResourceKind.
+const (
+	IssueListedResourceKindIssue IssueListedResourceKind = "issue"
+)
+
+// Valid indicates whether the value is a known member of the IssueListedResourceKind enum.
+func (e IssueListedResourceKind) Valid() bool {
+	switch e {
+	case IssueListedResourceKindIssue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListedResourceSchemaVersion.
+const (
+	IssueListedResourceSchemaVersionN1 IssueListedResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the IssueListedResourceSchemaVersion enum.
+func (e IssueListedResourceSchemaVersion) Valid() bool {
+	switch e {
+	case IssueListedResourceSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListedStatusCostBasis.
+const (
+	IssueListedStatusCostBasisEstimate        IssueListedStatusCostBasis = "estimate"
+	IssueListedStatusCostBasisMedianOfAllOpen IssueListedStatusCostBasis = "median_of_all_open"
+	IssueListedStatusCostBasisMedianOfOpen    IssueListedStatusCostBasis = "median_of_open"
+	IssueListedStatusCostBasisNoEstimate      IssueListedStatusCostBasis = "no_estimate"
+	IssueListedStatusCostBasisPastMedian      IssueListedStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the IssueListedStatusCostBasis enum.
+func (e IssueListedStatusCostBasis) Valid() bool {
+	switch e {
+	case IssueListedStatusCostBasisEstimate:
+		return true
+	case IssueListedStatusCostBasisMedianOfAllOpen:
+		return true
+	case IssueListedStatusCostBasisMedianOfOpen:
+		return true
+	case IssueListedStatusCostBasisNoEstimate:
+		return true
+	case IssueListedStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueListedStatusEffectiveBand.
+const (
+	IssueListedStatusEffectiveBandLonger    IssueListedStatusEffectiveBand = "longer"
+	IssueListedStatusEffectiveBandMonth     IssueListedStatusEffectiveBand = "month"
+	IssueListedStatusEffectiveBandNoBenefit IssueListedStatusEffectiveBand = "no_benefit"
+	IssueListedStatusEffectiveBandQuarter   IssueListedStatusEffectiveBand = "quarter"
+	IssueListedStatusEffectiveBandUnscored  IssueListedStatusEffectiveBand = "unscored"
+	IssueListedStatusEffectiveBandWeek      IssueListedStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IssueListedStatusEffectiveBand enum.
+func (e IssueListedStatusEffectiveBand) Valid() bool {
+	switch e {
+	case IssueListedStatusEffectiveBandLonger:
+		return true
+	case IssueListedStatusEffectiveBandMonth:
+		return true
+	case IssueListedStatusEffectiveBandNoBenefit:
+		return true
+	case IssueListedStatusEffectiveBandQuarter:
+		return true
+	case IssueListedStatusEffectiveBandUnscored:
+		return true
+	case IssueListedStatusEffectiveBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueQueueRowResourceBand.
+const (
+	IssueQueueRowResourceBandLonger    IssueQueueRowResourceBand = "longer"
+	IssueQueueRowResourceBandMonth     IssueQueueRowResourceBand = "month"
+	IssueQueueRowResourceBandNoBenefit IssueQueueRowResourceBand = "no_benefit"
+	IssueQueueRowResourceBandQuarter   IssueQueueRowResourceBand = "quarter"
+	IssueQueueRowResourceBandUnscored  IssueQueueRowResourceBand = "unscored"
+	IssueQueueRowResourceBandWeek      IssueQueueRowResourceBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IssueQueueRowResourceBand enum.
+func (e IssueQueueRowResourceBand) Valid() bool {
+	switch e {
+	case IssueQueueRowResourceBandLonger:
+		return true
+	case IssueQueueRowResourceBandMonth:
+		return true
+	case IssueQueueRowResourceBandNoBenefit:
+		return true
+	case IssueQueueRowResourceBandQuarter:
+		return true
+	case IssueQueueRowResourceBandUnscored:
+		return true
+	case IssueQueueRowResourceBandWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueQueueRowResourceKind.
+const (
+	IssueQueueRowResourceKindIssue IssueQueueRowResourceKind = "issue"
+)
+
+// Valid indicates whether the value is a known member of the IssueQueueRowResourceKind enum.
+func (e IssueQueueRowResourceKind) Valid() bool {
+	switch e {
+	case IssueQueueRowResourceKindIssue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueQueueRowResourcePlacedBy.
+const (
+	IssueQueueRowResourcePlacedByInitiative IssueQueueRowResourcePlacedBy = "initiative"
+	IssueQueueRowResourcePlacedByOwn        IssueQueueRowResourcePlacedBy = "own"
+	IssueQueueRowResourcePlacedByParent     IssueQueueRowResourcePlacedBy = "parent"
+	IssueQueueRowResourcePlacedByPin        IssueQueueRowResourcePlacedBy = "pin"
+	IssueQueueRowResourcePlacedByWaiter     IssueQueueRowResourcePlacedBy = "waiter"
+)
+
+// Valid indicates whether the value is a known member of the IssueQueueRowResourcePlacedBy enum.
+func (e IssueQueueRowResourcePlacedBy) Valid() bool {
+	switch e {
+	case IssueQueueRowResourcePlacedByInitiative:
+		return true
+	case IssueQueueRowResourcePlacedByOwn:
+		return true
+	case IssueQueueRowResourcePlacedByParent:
+		return true
+	case IssueQueueRowResourcePlacedByPin:
+		return true
+	case IssueQueueRowResourcePlacedByWaiter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueQueueRowResourceStep.
+const (
+	IssueQueueRowResourceStepBuild     IssueQueueRowResourceStep = "build"
+	IssueQueueRowResourceStepDecide    IssueQueueRowResourceStep = "decide"
+	IssueQueueRowResourceStepDesign    IssueQueueRowResourceStep = "design"
+	IssueQueueRowResourceStepDiscuss   IssueQueueRowResourceStep = "discuss"
+	IssueQueueRowResourceStepPreflight IssueQueueRowResourceStep = "preflight"
+	IssueQueueRowResourceStepRetro     IssueQueueRowResourceStep = "retro"
+	IssueQueueRowResourceStepShape     IssueQueueRowResourceStep = "shape"
+)
+
+// Valid indicates whether the value is a known member of the IssueQueueRowResourceStep enum.
+func (e IssueQueueRowResourceStep) Valid() bool {
+	switch e {
+	case IssueQueueRowResourceStepBuild:
+		return true
+	case IssueQueueRowResourceStepDecide:
+		return true
+	case IssueQueueRowResourceStepDesign:
+		return true
+	case IssueQueueRowResourceStepDiscuss:
+		return true
+	case IssueQueueRowResourceStepPreflight:
+		return true
+	case IssueQueueRowResourceStepRetro:
+		return true
+	case IssueQueueRowResourceStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for IssueRecordKind.
 const (
 	IssueRecordKindIssue IssueRecordKind = "issue"
@@ -1476,6 +2382,36 @@ const (
 func (e IssueRecordKind) Valid() bool {
 	switch e {
 	case IssueRecordKindIssue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueResourceKind.
+const (
+	IssueResourceKindIssue IssueResourceKind = "issue"
+)
+
+// Valid indicates whether the value is a known member of the IssueResourceKind enum.
+func (e IssueResourceKind) Valid() bool {
+	switch e {
+	case IssueResourceKindIssue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueResourceSchemaVersion.
+const (
+	IssueResourceSchemaVersionN1 IssueResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the IssueResourceSchemaVersion enum.
+func (e IssueResourceSchemaVersion) Valid() bool {
+	switch e {
+	case IssueResourceSchemaVersionN1:
 		return true
 	default:
 		return false
@@ -1581,6 +2517,63 @@ func (e IssueRowStep) Valid() bool {
 	case IssueRowStepRetro:
 		return true
 	case IssueRowStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueStatusCostBasis.
+const (
+	IssueStatusCostBasisEstimate        IssueStatusCostBasis = "estimate"
+	IssueStatusCostBasisMedianOfAllOpen IssueStatusCostBasis = "median_of_all_open"
+	IssueStatusCostBasisMedianOfOpen    IssueStatusCostBasis = "median_of_open"
+	IssueStatusCostBasisNoEstimate      IssueStatusCostBasis = "no_estimate"
+	IssueStatusCostBasisPastMedian      IssueStatusCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the IssueStatusCostBasis enum.
+func (e IssueStatusCostBasis) Valid() bool {
+	switch e {
+	case IssueStatusCostBasisEstimate:
+		return true
+	case IssueStatusCostBasisMedianOfAllOpen:
+		return true
+	case IssueStatusCostBasisMedianOfOpen:
+		return true
+	case IssueStatusCostBasisNoEstimate:
+		return true
+	case IssueStatusCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IssueStatusEffectiveBand.
+const (
+	IssueStatusEffectiveBandLonger    IssueStatusEffectiveBand = "longer"
+	IssueStatusEffectiveBandMonth     IssueStatusEffectiveBand = "month"
+	IssueStatusEffectiveBandNoBenefit IssueStatusEffectiveBand = "no_benefit"
+	IssueStatusEffectiveBandQuarter   IssueStatusEffectiveBand = "quarter"
+	IssueStatusEffectiveBandUnscored  IssueStatusEffectiveBand = "unscored"
+	IssueStatusEffectiveBandWeek      IssueStatusEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the IssueStatusEffectiveBand enum.
+func (e IssueStatusEffectiveBand) Valid() bool {
+	switch e {
+	case IssueStatusEffectiveBandLonger:
+		return true
+	case IssueStatusEffectiveBandMonth:
+		return true
+	case IssueStatusEffectiveBandNoBenefit:
+		return true
+	case IssueStatusEffectiveBandQuarter:
+		return true
+	case IssueStatusEffectiveBandUnscored:
+		return true
+	case IssueStatusEffectiveBandWeek:
 		return true
 	default:
 		return false
@@ -1716,6 +2709,36 @@ func (e PathOverlapKind) Valid() bool {
 	}
 }
 
+// Defines values for PursuitListedResourceKind.
+const (
+	PursuitListedResourceKindPursuit PursuitListedResourceKind = "pursuit"
+)
+
+// Valid indicates whether the value is a known member of the PursuitListedResourceKind enum.
+func (e PursuitListedResourceKind) Valid() bool {
+	switch e {
+	case PursuitListedResourceKindPursuit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PursuitListedResourceSchemaVersion.
+const (
+	PursuitListedResourceSchemaVersionN1 PursuitListedResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the PursuitListedResourceSchemaVersion enum.
+func (e PursuitListedResourceSchemaVersion) Valid() bool {
+	switch e {
+	case PursuitListedResourceSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PursuitRecordKind.
 const (
 	PursuitRecordKindPursuit PursuitRecordKind = "pursuit"
@@ -1725,6 +2748,36 @@ const (
 func (e PursuitRecordKind) Valid() bool {
 	switch e {
 	case PursuitRecordKindPursuit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PursuitResourceKind.
+const (
+	PursuitResourceKindPursuit PursuitResourceKind = "pursuit"
+)
+
+// Valid indicates whether the value is a known member of the PursuitResourceKind enum.
+func (e PursuitResourceKind) Valid() bool {
+	switch e {
+	case PursuitResourceKindPursuit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PursuitResourceSchemaVersion.
+const (
+	PursuitResourceSchemaVersionN1 PursuitResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the PursuitResourceSchemaVersion enum.
+func (e PursuitResourceSchemaVersion) Valid() bool {
+	switch e {
+	case PursuitResourceSchemaVersionN1:
 		return true
 	default:
 		return false
@@ -1905,6 +2958,45 @@ func (e RecordDependencyCreateHolds) Valid() bool {
 	case RecordDependencyCreateHoldsMerge:
 		return true
 	case RecordDependencyCreateHoldsStart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordListedResourceKind.
+const (
+	RecordListedResourceKindIdea       RecordListedResourceKind = "idea"
+	RecordListedResourceKindInitiative RecordListedResourceKind = "initiative"
+	RecordListedResourceKindIssue      RecordListedResourceKind = "issue"
+	RecordListedResourceKindPursuit    RecordListedResourceKind = "pursuit"
+)
+
+// Valid indicates whether the value is a known member of the RecordListedResourceKind enum.
+func (e RecordListedResourceKind) Valid() bool {
+	switch e {
+	case RecordListedResourceKindIdea:
+		return true
+	case RecordListedResourceKindInitiative:
+		return true
+	case RecordListedResourceKindIssue:
+		return true
+	case RecordListedResourceKindPursuit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecordListedResourceSchemaVersion.
+const (
+	RecordListedResourceSchemaVersionN1 RecordListedResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the RecordListedResourceSchemaVersion enum.
+func (e RecordListedResourceSchemaVersion) Valid() bool {
+	switch e {
+	case RecordListedResourceSchemaVersionN1:
 		return true
 	default:
 		return false
@@ -2433,6 +3525,63 @@ func (e WorklogLinkAddKind) Valid() bool {
 	}
 }
 
+// Defines values for WorklogResourceKind.
+const (
+	WorklogResourceKindWorklog WorklogResourceKind = "worklog"
+)
+
+// Valid indicates whether the value is a known member of the WorklogResourceKind enum.
+func (e WorklogResourceKind) Valid() bool {
+	switch e {
+	case WorklogResourceKindWorklog:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorklogResourceSchemaVersion.
+const (
+	WorklogResourceSchemaVersionN1 WorklogResourceSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the WorklogResourceSchemaVersion enum.
+func (e WorklogResourceSchemaVersion) Valid() bool {
+	switch e {
+	case WorklogResourceSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorklogSpecStep.
+const (
+	WorklogSpecStepBuild     WorklogSpecStep = "build"
+	WorklogSpecStepDesign    WorklogSpecStep = "design"
+	WorklogSpecStepPreflight WorklogSpecStep = "preflight"
+	WorklogSpecStepRetro     WorklogSpecStep = "retro"
+	WorklogSpecStepShape     WorklogSpecStep = "shape"
+)
+
+// Valid indicates whether the value is a known member of the WorklogSpecStep enum.
+func (e WorklogSpecStep) Valid() bool {
+	switch e {
+	case WorklogSpecStepBuild:
+		return true
+	case WorklogSpecStepDesign:
+		return true
+	case WorklogSpecStepPreflight:
+		return true
+	case WorklogSpecStepRetro:
+		return true
+	case WorklogSpecStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorklogStartStep.
 const (
 	WorklogStartStepBuild     WorklogStartStep = "build"
@@ -2454,6 +3603,54 @@ func (e WorklogStartStep) Valid() bool {
 	case WorklogStartStepRetro:
 		return true
 	case WorklogStartStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorklogStatusStage.
+const (
+	WorklogStatusStageCommitted   WorklogStatusStage = "committed"
+	WorklogStatusStageLanded      WorklogStatusStage = "landed"
+	WorklogStatusStagePlanned     WorklogStatusStage = "planned"
+	WorklogStatusStagePullRequest WorklogStatusStage = "pull_request"
+	WorklogStatusStageStarted     WorklogStatusStage = "started"
+)
+
+// Valid indicates whether the value is a known member of the WorklogStatusStage enum.
+func (e WorklogStatusStage) Valid() bool {
+	switch e {
+	case WorklogStatusStageCommitted:
+		return true
+	case WorklogStatusStageLanded:
+		return true
+	case WorklogStatusStagePlanned:
+		return true
+	case WorklogStatusStagePullRequest:
+		return true
+	case WorklogStatusStageStarted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorklogStatusState.
+const (
+	WorklogStatusStateEnded   WorklogStatusState = "ended"
+	WorklogStatusStateExpired WorklogStatusState = "expired"
+	WorklogStatusStateLive    WorklogStatusState = "live"
+)
+
+// Valid indicates whether the value is a known member of the WorklogStatusState enum.
+func (e WorklogStatusState) Valid() bool {
+	switch e {
+	case WorklogStatusStateEnded:
+		return true
+	case WorklogStatusStateExpired:
+		return true
+	case WorklogStatusStateLive:
 		return true
 	default:
 		return false
@@ -3454,6 +4651,20 @@ type CommentWritten struct {
 	Warnings    []WriteEffect `json:"warnings"`
 }
 
+// Condition One condition, derived on every read. `reason` is one of the reasons resource-condition-types-schema.json lists for `type`.
+type Condition struct {
+	Message *string         `json:"message,omitempty"`
+	Reason  string          `json:"reason"`
+	Status  ConditionStatus `json:"status"`
+	Type    ConditionType   `json:"type"`
+}
+
+// ConditionStatus defines model for Condition.Status.
+type ConditionStatus string
+
+// ConditionType defines model for Condition.Type.
+type ConditionType string
+
 // DepthHistory The completed issues nearest this one that were taken at one depth, and what they cost.
 type DepthHistory struct {
 	// CostP50 The median cost of those with a recorded cost
@@ -3949,6 +5160,54 @@ type IdeaFold_Into struct {
 	union json.RawMessage
 }
 
+// IdeaListedResource defines model for IdeaListedResource.
+type IdeaListedResource struct {
+	Kind IdeaListedResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                `json:"metadata"`
+	Name          string                          `json:"name"`
+	SchemaVersion IdeaListedResourceSchemaVersion `json:"schema_version"`
+	Spec          IdeaSpec                        `json:"spec"`
+
+	// Status `state` is `open` until the idea ends, then how it ended, as `became.how` says.
+	Status IdeaListedStatus `json:"status"`
+}
+
+// IdeaListedResourceKind defines model for IdeaListedResource.Kind.
+type IdeaListedResourceKind string
+
+// IdeaListedResourceSchemaVersion defines model for IdeaListedResource.SchemaVersion.
+type IdeaListedResourceSchemaVersion int
+
+// IdeaListedStatus `state` is `open` until the idea ends, then how it ended, as `became.how` says.
+type IdeaListedStatus struct {
+	Became             *Became                       `json:"became"`
+	BenefitPerWeek     *float64                      `json:"benefit_per_week"`
+	BenefitUnit        *string                       `json:"benefit_unit"`
+	Claim              *Claim                        `json:"claim"`
+	Conditions         []Condition                   `json:"conditions"`
+	Cost               *float64                      `json:"cost"`
+	CostBasis          *IdeaListedStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                       `json:"cost_unit"`
+	EffectiveBand      IdeaListedStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                      `json:"effective_score"`
+	ID                 string                        `json:"id"`
+	PinnedBy           *string                       `json:"pinned_by"`
+	PinnedSession      *string                       `json:"pinned_session"`
+	PinnedTS           *time.Time                    `json:"pinned_ts"`
+	PlacedScore        *float64                      `json:"placed_score"`
+	Rank               *float64                      `json:"rank"`
+	ScoreInheritedFrom *int                          `json:"score_inherited_from"`
+	State              string                        `json:"state"`
+}
+
+// IdeaListedStatusCostBasis defines model for IdeaListedStatus.CostBasis.
+type IdeaListedStatusCostBasis string
+
+// IdeaListedStatusEffectiveBand defines model for IdeaListedStatus.EffectiveBand.
+type IdeaListedStatusEffectiveBand string
+
 // IdeaPromote A promotion: `kind`, an initiative by default or an issue, and the fields of that kind.
 //
 // An initiative needs `summary`, because an idea has none. A field left out keeps what the record
@@ -4011,6 +5270,39 @@ type IdeaPromote_Parent struct {
 // IdeaPromoteStatus defines model for IdeaPromote.Status.
 type IdeaPromoteStatus string
 
+// IdeaQueueRowResource defines model for IdeaQueueRowResource.
+type IdeaQueueRowResource struct {
+	Band               IdeaQueueRowResourceBand     `json:"band"`
+	HeldThrough        *int                         `json:"held_through"`
+	Holder             *string                      `json:"holder"`
+	Kind               IdeaQueueRowResourceKind     `json:"kind"`
+	Number             int                          `json:"number"`
+	Overlaps           []PathOverlap                `json:"overlaps"`
+	Pinned             bool                         `json:"pinned"`
+	PlacedBy           IdeaQueueRowResourcePlacedBy `json:"placed_by"`
+	RaisedBy           *int                         `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap               `json:"ready_overlaps"`
+	Resource           IdeaListedResource           `json:"resource"`
+	Round              *int                         `json:"round"`
+	Score              *float64                     `json:"score"`
+	ScoreInheritedFrom *int                         `json:"score_inherited_from"`
+	Step               IdeaQueueRowResourceStep     `json:"step"`
+	Title              string                       `json:"title"`
+	Unblocks           []int                        `json:"unblocks"`
+}
+
+// IdeaQueueRowResourceBand defines model for IdeaQueueRowResource.Band.
+type IdeaQueueRowResourceBand string
+
+// IdeaQueueRowResourceKind defines model for IdeaQueueRowResource.Kind.
+type IdeaQueueRowResourceKind string
+
+// IdeaQueueRowResourcePlacedBy defines model for IdeaQueueRowResource.PlacedBy.
+type IdeaQueueRowResourcePlacedBy string
+
+// IdeaQueueRowResourceStep defines model for IdeaQueueRowResource.Step.
+type IdeaQueueRowResourceStep string
+
 // IdeaRecord defines model for IdeaRecord.
 type IdeaRecord struct {
 	Estimate *RecordEstimates `json:"estimate"`
@@ -4024,6 +5316,36 @@ type IdeaRecord struct {
 
 // IdeaRecordKind defines model for IdeaRecord.Kind.
 type IdeaRecordKind string
+
+// IdeaResource defines model for IdeaResource.
+type IdeaResource struct {
+	Kind IdeaResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata          `json:"metadata"`
+	Name          string                    `json:"name"`
+	SchemaVersion IdeaResourceSchemaVersion `json:"schema_version"`
+	Spec          IdeaSpec                  `json:"spec"`
+	Status        IdeaStatus                `json:"status"`
+}
+
+// IdeaResourceKind defines model for IdeaResource.Kind.
+type IdeaResourceKind string
+
+// IdeaResourceSchemaVersion defines model for IdeaResource.SchemaVersion.
+type IdeaResourceSchemaVersion int
+
+// IdeaResourceList defines model for IdeaResourceList.
+type IdeaResourceList struct {
+	Items []IdeaListedResource `json:"items"`
+}
+
+// IdeaResourceWritten defines model for IdeaResourceWritten.
+type IdeaResourceWritten struct {
+	Resource    IdeaListedResource `json:"resource"`
+	SideEffects []WriteEffect      `json:"side_effects"`
+	Warnings    []WriteEffect      `json:"warnings"`
+}
 
 // IdeaRow defines model for IdeaRow.
 type IdeaRow struct {
@@ -4070,6 +5392,51 @@ type IdeaRowPlacedBy string
 
 // IdeaRowStep defines model for IdeaRow.Step.
 type IdeaRowStep string
+
+// IdeaSpec defines model for IdeaSpec.
+type IdeaSpec struct {
+	Description *string          `json:"description"`
+	Pursuits    []PursuitSummary `json:"pursuits"`
+	Refs        []RecordRef      `json:"refs"`
+	Tags        []string         `json:"tags"`
+	Title       string           `json:"title"`
+}
+
+// IdeaStatus defines model for IdeaStatus.
+type IdeaStatus struct {
+	Became             *Became                 `json:"became"`
+	BenefitPerWeek     *float64                `json:"benefit_per_week"`
+	BenefitUnit        *string                 `json:"benefit_unit"`
+	Changes            *RecordChangesRead      `json:"changes"`
+	Children           *[]string               `json:"children"`
+	Claim              *Claim                  `json:"claim"`
+	Claims             []Claim                 `json:"claims"`
+	Comments           []Comment               `json:"comments"`
+	Conditions         []Condition             `json:"conditions"`
+	Cost               *float64                `json:"cost"`
+	CostBasis          *IdeaStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                 `json:"cost_unit"`
+	Documents          []DocumentSummary       `json:"documents"`
+	EffectiveBand      IdeaStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                `json:"effective_score"`
+	Estimate           *RecordEstimates        `json:"estimate"`
+	ID                 string                  `json:"id"`
+	PinnedBy           *string                 `json:"pinned_by"`
+	PinnedSession      *string                 `json:"pinned_session"`
+	PinnedTS           *time.Time              `json:"pinned_ts"`
+	PlacedScore        *float64                `json:"placed_score"`
+	Rank               *float64                `json:"rank"`
+	RedirectedFrom     []RedirectedFrom        `json:"redirected_from"`
+	Score              *RecordScore            `json:"score"`
+	ScoreInheritedFrom *int                    `json:"score_inherited_from"`
+	State              string                  `json:"state"`
+}
+
+// IdeaStatusCostBasis defines model for IdeaStatus.CostBasis.
+type IdeaStatusCostBasis string
+
+// IdeaStatusEffectiveBand defines model for IdeaStatus.EffectiveBand.
+type IdeaStatusEffectiveBand string
 
 // IdeaUpdate `tags` and `pursuits` each replace the idea's whole set.
 type IdeaUpdate struct {
@@ -4314,6 +5681,76 @@ type InitiativeFold_Into struct {
 	union json.RawMessage
 }
 
+// InitiativeListedResource defines model for InitiativeListedResource.
+type InitiativeListedResource struct {
+	Kind InitiativeListedResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                      `json:"metadata"`
+	Name          string                                `json:"name"`
+	SchemaVersion InitiativeListedResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What an initiative's author set. `title` is its default answer's `name`, and `depends_on` each record its issues wait on.
+	Spec   InitiativeSpec         `json:"spec"`
+	Status InitiativeListedStatus `json:"status"`
+}
+
+// InitiativeListedResourceKind defines model for InitiativeListedResource.Kind.
+type InitiativeListedResourceKind string
+
+// InitiativeListedResourceSchemaVersion defines model for InitiativeListedResource.SchemaVersion.
+type InitiativeListedResourceSchemaVersion int
+
+// InitiativeListedStatus defines model for InitiativeListedStatus.
+type InitiativeListedStatus struct {
+	BenefitPerWeek     *float64                            `json:"benefit_per_week"`
+	BenefitUnit        *string                             `json:"benefit_unit"`
+	CanceledCount      int                                 `json:"canceled_count"`
+	CheckRequest       *CheckRequest                       `json:"check_request"`
+	Claim              *Claim                              `json:"claim"`
+	ClosedTS           *time.Time                          `json:"closed_ts"`
+	CompletedCount     int                                 `json:"completed_count"`
+	Conditions         []Condition                         `json:"conditions"`
+	Cost               *float64                            `json:"cost"`
+	CostBasis          *InitiativeListedStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                             `json:"cost_unit"`
+	EffectiveBand      InitiativeListedStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                            `json:"effective_score"`
+	ID                 string                              `json:"id"`
+	IssueCount         int                                 `json:"issue_count"`
+	LastCheck          *LastCheck                          `json:"last_check"`
+	OpenCount          int                                 `json:"open_count"`
+	PinnedBy           *string                             `json:"pinned_by"`
+	PinnedSession      *string                             `json:"pinned_session"`
+	PinnedTS           *time.Time                          `json:"pinned_ts"`
+	PlacedScore        *float64                            `json:"placed_score"`
+	Rank               float64                             `json:"rank"`
+	Repos              []string                            `json:"repos"`
+	ScoreInheritedFrom *int                                `json:"score_inherited_from"`
+	Stage              InitiativeListedStatus_Stage        `json:"stage"`
+	State              string                              `json:"state"`
+	StateReason        *string                             `json:"state_reason"`
+	Steps              []CheckedStep                       `json:"steps"`
+	WaitingInitiatives []RecordSummary                     `json:"waiting_initiatives"`
+}
+
+// InitiativeListedStatusCostBasis defines model for InitiativeListedStatus.CostBasis.
+type InitiativeListedStatusCostBasis string
+
+// InitiativeListedStatusEffectiveBand defines model for InitiativeListedStatus.EffectiveBand.
+type InitiativeListedStatusEffectiveBand string
+
+// InitiativeListedStatusStage0 defines model for InitiativeListedStatus.Stage.0.
+type InitiativeListedStatusStage0 string
+
+// InitiativeListedStatusStage1 defines model for InitiativeListedStatus.Stage.1.
+type InitiativeListedStatusStage1 string
+
+// InitiativeListedStatus_Stage defines model for InitiativeListedStatus.Stage.
+type InitiativeListedStatus_Stage struct {
+	union json.RawMessage
+}
+
 // InitiativeProgress Everything a progress view prints for one initiative, in one read.
 //
 // `running`, `waiting` and `blocked` hold the issues in that state, in queue order. `next` is the
@@ -4373,6 +5810,83 @@ type InitiativeProgress_Next_Item struct {
 	union json.RawMessage
 }
 
+// InitiativeProgressOfResources An initiative's progress with the initiative, each issue and each queued row's record as its resource.
+type InitiativeProgressOfResources struct {
+	Blocked     []IssueListedResource                     `json:"blocked"`
+	Burnup      []BurnupStep                              `json:"burnup"`
+	Closed      []IssueListedResource                     `json:"closed"`
+	ClosedSince *time.Time                                `json:"closed_since"`
+	ClosedUntil *time.Time                                `json:"closed_until"`
+	Initiative  InitiativeListedResource                  `json:"initiative"`
+	Next        []InitiativeProgressOfResources_Next_Item `json:"next"`
+	Running     []IssueListedResource                     `json:"running"`
+
+	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
+	//
+	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `open_children` is an open issue nothing else holds back but its open children.
+	States IssueStateCounts `json:"states"`
+
+	// Totals Worklogs, sessions, links, messages and amounts by kind over one scope.
+	//
+	// `docs/totals.md` says what each scope reaches and what each figure counts. `link_counts` holds
+	// every link kind, zero where the scope linked none. Each `amounts` holds every kind spent.
+	// `amounts` is null while no message in the scope was reported, so a scope nobody reported for
+	// never reads as having spent nothing. `amounts_outside_worklogs` is the part of `amounts` no
+	// worklog held. Only a scope naming no record, worklog or repo reaches that part, so it is null on
+	// every other scope.
+	//
+	// `by_step` splits the messages that a worklog held by that worklog's step, in the order shape,
+	// design, preflight, build, retro, with the worklogs naming no step last. Its amounts and
+	// `amounts_outside_worklogs` sum to `amounts`. `tokens_by_model` holds each model's messages and
+	// amounts.
+	Totals  WorkTotals            `json:"totals"`
+	Waiting []IssueListedResource `json:"waiting"`
+}
+
+// InitiativeProgressOfResources_Next_Item defines model for InitiativeProgressOfResources.next.Item.
+type InitiativeProgressOfResources_Next_Item struct {
+	union json.RawMessage
+}
+
+// InitiativeProgressResourceList defines model for InitiativeProgressResourceList.
+type InitiativeProgressResourceList struct {
+	Items []InitiativeProgressOfResources `json:"items"`
+}
+
+// InitiativeQueueRowResource defines model for InitiativeQueueRowResource.
+type InitiativeQueueRowResource struct {
+	Band               InitiativeQueueRowResourceBand     `json:"band"`
+	HeldThrough        *int                               `json:"held_through"`
+	Holder             *string                            `json:"holder"`
+	Kind               InitiativeQueueRowResourceKind     `json:"kind"`
+	Number             int                                `json:"number"`
+	Overlaps           []PathOverlap                      `json:"overlaps"`
+	Pinned             bool                               `json:"pinned"`
+	PlacedBy           InitiativeQueueRowResourcePlacedBy `json:"placed_by"`
+	RaisedBy           *int                               `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap                     `json:"ready_overlaps"`
+	Resource           InitiativeListedResource           `json:"resource"`
+	Round              *int                               `json:"round"`
+	Score              *float64                           `json:"score"`
+	ScoreInheritedFrom *int                               `json:"score_inherited_from"`
+	Step               InitiativeQueueRowResourceStep     `json:"step"`
+	Title              string                             `json:"title"`
+	Unblocks           []int                              `json:"unblocks"`
+}
+
+// InitiativeQueueRowResourceBand defines model for InitiativeQueueRowResource.Band.
+type InitiativeQueueRowResourceBand string
+
+// InitiativeQueueRowResourceKind defines model for InitiativeQueueRowResource.Kind.
+type InitiativeQueueRowResourceKind string
+
+// InitiativeQueueRowResourcePlacedBy defines model for InitiativeQueueRowResource.PlacedBy.
+type InitiativeQueueRowResourcePlacedBy string
+
+// InitiativeQueueRowResourceStep defines model for InitiativeQueueRowResource.Step.
+type InitiativeQueueRowResourceStep string
+
 // InitiativeRecord defines model for InitiativeRecord.
 type InitiativeRecord struct {
 	Estimate *RecordEstimates     `json:"estimate"`
@@ -4386,6 +5900,40 @@ type InitiativeRecord struct {
 
 // InitiativeRecordKind defines model for InitiativeRecord.Kind.
 type InitiativeRecordKind string
+
+// InitiativeResource defines model for InitiativeResource.
+type InitiativeResource struct {
+	Kind InitiativeResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                `json:"metadata"`
+	Name          string                          `json:"name"`
+	SchemaVersion InitiativeResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What an initiative's author set. `title` is its default answer's `name`, and `depends_on` each record its issues wait on.
+	Spec InitiativeSpec `json:"spec"`
+
+	// Status An initiative's status read whole. `issues` is each unclosed issue in it, in queue order.
+	Status InitiativeStatus `json:"status"`
+}
+
+// InitiativeResourceKind defines model for InitiativeResource.Kind.
+type InitiativeResourceKind string
+
+// InitiativeResourceSchemaVersion defines model for InitiativeResource.SchemaVersion.
+type InitiativeResourceSchemaVersion int
+
+// InitiativeResourceList defines model for InitiativeResourceList.
+type InitiativeResourceList struct {
+	Items []InitiativeListedResource `json:"items"`
+}
+
+// InitiativeResourceWritten defines model for InitiativeResourceWritten.
+type InitiativeResourceWritten struct {
+	Resource    InitiativeListedResource `json:"resource"`
+	SideEffects []WriteEffect            `json:"side_effects"`
+	Warnings    []WriteEffect            `json:"warnings"`
+}
 
 // InitiativeRow defines model for InitiativeRow.
 type InitiativeRow struct {
@@ -4433,6 +5981,81 @@ type InitiativeRowPlacedBy string
 
 // InitiativeRowStep defines model for InitiativeRow.Step.
 type InitiativeRowStep string
+
+// InitiativeSpec What an initiative's author set. `title` is its default answer's `name`, and `depends_on` each record its issues wait on.
+type InitiativeSpec struct {
+	Autofix         bool                            `json:"autofix"`
+	DependsOn       []RecordSummary                 `json:"depends_on"`
+	Description     *string                         `json:"description"`
+	NotPlannedSteps []InitiativeSpecNotPlannedSteps `json:"not_planned_steps"`
+	Pursuits        []PursuitSummary                `json:"pursuits"`
+	Refs            []RecordRef                     `json:"refs"`
+	Summary         string                          `json:"summary"`
+	Tags            []string                        `json:"tags"`
+	Title           string                          `json:"title"`
+}
+
+// InitiativeSpecNotPlannedSteps defines model for InitiativeSpec.NotPlannedSteps.
+type InitiativeSpecNotPlannedSteps string
+
+// InitiativeStatus An initiative's status read whole. `issues` is each unclosed issue in it, in queue order.
+type InitiativeStatus struct {
+	BenefitPerWeek     *float64                      `json:"benefit_per_week"`
+	BenefitUnit        *string                       `json:"benefit_unit"`
+	CanceledCount      int                           `json:"canceled_count"`
+	Changes            *RecordChangesRead            `json:"changes"`
+	CheckRequest       *CheckRequest                 `json:"check_request"`
+	Children           *[]string                     `json:"children"`
+	Claim              *Claim                        `json:"claim"`
+	Claims             []Claim                       `json:"claims"`
+	ClosedTS           *time.Time                    `json:"closed_ts"`
+	Comments           []Comment                     `json:"comments"`
+	CompletedCount     int                           `json:"completed_count"`
+	Conditions         []Condition                   `json:"conditions"`
+	Cost               *float64                      `json:"cost"`
+	CostBasis          *InitiativeStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                       `json:"cost_unit"`
+	Documents          []DocumentSummary             `json:"documents"`
+	EffectiveBand      InitiativeStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                      `json:"effective_score"`
+	Estimate           *RecordEstimates              `json:"estimate"`
+	ID                 string                        `json:"id"`
+	IssueCount         int                           `json:"issue_count"`
+	Issues             *[]IssueListedResource        `json:"issues"`
+	LastCheck          *LastCheck                    `json:"last_check"`
+	OpenCount          int                           `json:"open_count"`
+	PinnedBy           *string                       `json:"pinned_by"`
+	PinnedSession      *string                       `json:"pinned_session"`
+	PinnedTS           *time.Time                    `json:"pinned_ts"`
+	PlacedScore        *float64                      `json:"placed_score"`
+	Rank               float64                       `json:"rank"`
+	RedirectedFrom     []RedirectedFrom              `json:"redirected_from"`
+	Repos              []string                      `json:"repos"`
+	Score              *RecordScore                  `json:"score"`
+	ScoreInheritedFrom *int                          `json:"score_inherited_from"`
+	Stage              InitiativeStatus_Stage        `json:"stage"`
+	State              string                        `json:"state"`
+	StateReason        *string                       `json:"state_reason"`
+	Steps              []CheckedStep                 `json:"steps"`
+	WaitingInitiatives []RecordSummary               `json:"waiting_initiatives"`
+}
+
+// InitiativeStatusCostBasis defines model for InitiativeStatus.CostBasis.
+type InitiativeStatusCostBasis string
+
+// InitiativeStatusEffectiveBand defines model for InitiativeStatus.EffectiveBand.
+type InitiativeStatusEffectiveBand string
+
+// InitiativeStatusStage0 defines model for InitiativeStatus.Stage.0.
+type InitiativeStatusStage0 string
+
+// InitiativeStatusStage1 defines model for InitiativeStatus.Stage.1.
+type InitiativeStatusStage1 string
+
+// InitiativeStatus_Stage defines model for InitiativeStatus.Stage.
+type InitiativeStatus_Stage struct {
+	union json.RawMessage
+}
 
 // InitiativeStepRecommendations defines model for InitiativeStepRecommendations.
 type InitiativeStepRecommendations struct {
@@ -4791,6 +6414,109 @@ type IssueLabelWritten struct {
 	Warnings    []WriteEffect `json:"warnings"`
 }
 
+// IssueListedResource defines model for IssueListedResource.
+type IssueListedResource struct {
+	Kind IssueListedResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                 `json:"metadata"`
+	Name          string                           `json:"name"`
+	SchemaVersion IssueListedResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What an issue's author set.
+	//
+	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+	Spec IssueSpec `json:"spec"`
+
+	// Status What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
+	Status IssueListedStatus `json:"status"`
+}
+
+// IssueListedResourceKind defines model for IssueListedResource.Kind.
+type IssueListedResourceKind string
+
+// IssueListedResourceSchemaVersion defines model for IssueListedResource.SchemaVersion.
+type IssueListedResourceSchemaVersion int
+
+// IssueListedStatus What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
+type IssueListedStatus struct {
+	BenefitPerWeek     *float64                       `json:"benefit_per_week"`
+	BenefitUnit        *string                        `json:"benefit_unit"`
+	BlockedBy          []Blocker                      `json:"blocked_by"`
+	Blocks             []IssueDependencySummary       `json:"blocks"`
+	CheckRequest       *CheckRequest                  `json:"check_request"`
+	ChildCount         int                            `json:"child_count"`
+	Claim              *Claim                         `json:"claim"`
+	ClosedBy           *string                        `json:"closed_by"`
+	ClosedTS           *time.Time                     `json:"closed_ts"`
+	CommentCount       int                            `json:"comment_count"`
+	Conditions         []Condition                    `json:"conditions"`
+	Cost               *float64                       `json:"cost"`
+	CostBasis          *IssueListedStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                        `json:"cost_unit"`
+	EffectiveBand      IssueListedStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                       `json:"effective_score"`
+	EffectiveTags      []string                       `json:"effective_tags"`
+	ID                 string                         `json:"id"`
+	InitiativeWaitsOn  []RecordSummary                `json:"initiative_waits_on"`
+	IsAutofixable      bool                           `json:"is_autofixable"`
+	IsBlocked          bool                           `json:"is_blocked"`
+	IsReady            bool                           `json:"is_ready"`
+	LastCheck          *LastCheck                     `json:"last_check"`
+	MergeHeldBy        []IssueSummary                 `json:"merge_held_by"`
+	OpenChildCount     int                            `json:"open_child_count"`
+	PinnedBy           *string                        `json:"pinned_by"`
+	PinnedSession      *string                        `json:"pinned_session"`
+	PinnedTS           *time.Time                     `json:"pinned_ts"`
+	PinnedVia          *string                        `json:"pinned_via"`
+	PlacedScore        *float64                       `json:"placed_score"`
+	Pursuits           []PursuitSummary               `json:"pursuits"`
+	Rank               float64                        `json:"rank"`
+	ScoreInheritedFrom *int                           `json:"score_inherited_from"`
+	State              string                         `json:"state"`
+	StateReason        *string                        `json:"state_reason"`
+	WaitingInitiatives []RecordSummary                `json:"waiting_initiatives"`
+}
+
+// IssueListedStatusCostBasis defines model for IssueListedStatus.CostBasis.
+type IssueListedStatusCostBasis string
+
+// IssueListedStatusEffectiveBand defines model for IssueListedStatus.EffectiveBand.
+type IssueListedStatusEffectiveBand string
+
+// IssueQueueRowResource defines model for IssueQueueRowResource.
+type IssueQueueRowResource struct {
+	Band               IssueQueueRowResourceBand     `json:"band"`
+	HeldThrough        *int                          `json:"held_through"`
+	Holder             *string                       `json:"holder"`
+	Kind               IssueQueueRowResourceKind     `json:"kind"`
+	Number             int                           `json:"number"`
+	Overlaps           []PathOverlap                 `json:"overlaps"`
+	Pinned             bool                          `json:"pinned"`
+	PlacedBy           IssueQueueRowResourcePlacedBy `json:"placed_by"`
+	RaisedBy           *int                          `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap                `json:"ready_overlaps"`
+	Resource           IssueListedResource           `json:"resource"`
+	Round              *int                          `json:"round"`
+	Score              *float64                      `json:"score"`
+	ScoreInheritedFrom *int                          `json:"score_inherited_from"`
+	Step               IssueQueueRowResourceStep     `json:"step"`
+	Title              string                        `json:"title"`
+	Unblocks           []int                         `json:"unblocks"`
+}
+
+// IssueQueueRowResourceBand defines model for IssueQueueRowResource.Band.
+type IssueQueueRowResourceBand string
+
+// IssueQueueRowResourceKind defines model for IssueQueueRowResource.Kind.
+type IssueQueueRowResourceKind string
+
+// IssueQueueRowResourcePlacedBy defines model for IssueQueueRowResource.PlacedBy.
+type IssueQueueRowResourcePlacedBy string
+
+// IssueQueueRowResourceStep defines model for IssueQueueRowResource.Step.
+type IssueQueueRowResourceStep string
+
 // IssueRecord defines model for IssueRecord.
 type IssueRecord struct {
 	Estimate *RecordEstimates `json:"estimate"`
@@ -4804,6 +6530,42 @@ type IssueRecord struct {
 
 // IssueRecordKind defines model for IssueRecord.Kind.
 type IssueRecordKind string
+
+// IssueResource defines model for IssueResource.
+type IssueResource struct {
+	Kind IssueResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata           `json:"metadata"`
+	Name          string                     `json:"name"`
+	SchemaVersion IssueResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What an issue's author set.
+	//
+	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+	Spec IssueSpec `json:"spec"`
+
+	// Status An issue's status read whole. `child_issues` is its default answer's `children`.
+	Status IssueStatus `json:"status"`
+}
+
+// IssueResourceKind defines model for IssueResource.Kind.
+type IssueResourceKind string
+
+// IssueResourceSchemaVersion defines model for IssueResource.SchemaVersion.
+type IssueResourceSchemaVersion int
+
+// IssueResourceList defines model for IssueResourceList.
+type IssueResourceList struct {
+	Items []IssueListedResource `json:"items"`
+}
+
+// IssueResourceWritten defines model for IssueResourceWritten.
+type IssueResourceWritten struct {
+	Resource    IssueResource `json:"resource"`
+	SideEffects []WriteEffect `json:"side_effects"`
+	Warnings    []WriteEffect `json:"warnings"`
+}
 
 // IssueRow defines model for IssueRow.
 type IssueRow struct {
@@ -4861,6 +6623,28 @@ type IssueRowPlacedBy string
 // IssueRowStep defines model for IssueRow.Step.
 type IssueRowStep string
 
+// IssueSpec What an issue's author set.
+//
+// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+type IssueSpec struct {
+	Acceptance        *string                  `json:"acceptance"`
+	Autofix           bool                     `json:"autofix"`
+	DeferredUntilDate *string                  `json:"deferred_until_date"`
+	DependsOn         []IssueDependencySummary `json:"depends_on"`
+	Description       *string                  `json:"description"`
+	DiscoveredFrom    *IssueSummary            `json:"discovered_from"`
+	DuplicateOf       *IssueSummary            `json:"duplicate_of"`
+	Initiative        *InitiativeSummary       `json:"initiative"`
+	Labels            []string                 `json:"labels"`
+	Parent            *IssueSummary            `json:"parent"`
+	Paths             []string                 `json:"paths"`
+	Refs              []RecordRef              `json:"refs"`
+	Repo              *string                  `json:"repo"`
+	Tags              []string                 `json:"tags"`
+	Title             string                   `json:"title"`
+	Type              string                   `json:"type"`
+}
+
 // IssueStateCounts How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 //
 // `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
@@ -4877,6 +6661,61 @@ type IssueStateCounts struct {
 	Shelved      int `json:"shelved"`
 	Waiting      int `json:"waiting"`
 }
+
+// IssueStatus An issue's status read whole. `child_issues` is its default answer's `children`.
+type IssueStatus struct {
+	BenefitPerWeek     *float64                 `json:"benefit_per_week"`
+	BenefitUnit        *string                  `json:"benefit_unit"`
+	BlockedBy          []Blocker                `json:"blocked_by"`
+	Blocks             []IssueDependencySummary `json:"blocks"`
+	Changes            *RecordChangesRead       `json:"changes"`
+	CheckRequest       *CheckRequest            `json:"check_request"`
+	ChildCount         int                      `json:"child_count"`
+	ChildIssues        []IssueSummary           `json:"child_issues"`
+	Children           *[]string                `json:"children"`
+	Claim              *Claim                   `json:"claim"`
+	Claims             []Claim                  `json:"claims"`
+	ClosedBy           *string                  `json:"closed_by"`
+	ClosedTS           *time.Time               `json:"closed_ts"`
+	CommentCount       int                      `json:"comment_count"`
+	Comments           []Comment                `json:"comments"`
+	Conditions         []Condition              `json:"conditions"`
+	Cost               *float64                 `json:"cost"`
+	CostBasis          *IssueStatusCostBasis    `json:"cost_basis"`
+	CostUnit           *string                  `json:"cost_unit"`
+	Documents          []DocumentSummary        `json:"documents"`
+	EffectiveBand      IssueStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                 `json:"effective_score"`
+	EffectiveTags      []string                 `json:"effective_tags"`
+	Estimate           *RecordEstimates         `json:"estimate"`
+	ID                 string                   `json:"id"`
+	InitiativeWaitsOn  []RecordSummary          `json:"initiative_waits_on"`
+	IsAutofixable      bool                     `json:"is_autofixable"`
+	IsBlocked          bool                     `json:"is_blocked"`
+	IsReady            bool                     `json:"is_ready"`
+	LastCheck          *LastCheck               `json:"last_check"`
+	MergeHeldBy        []IssueSummary           `json:"merge_held_by"`
+	OpenChildCount     int                      `json:"open_child_count"`
+	PinnedBy           *string                  `json:"pinned_by"`
+	PinnedSession      *string                  `json:"pinned_session"`
+	PinnedTS           *time.Time               `json:"pinned_ts"`
+	PinnedVia          *string                  `json:"pinned_via"`
+	PlacedScore        *float64                 `json:"placed_score"`
+	Pursuits           []PursuitSummary         `json:"pursuits"`
+	Rank               float64                  `json:"rank"`
+	RedirectedFrom     []RedirectedFrom         `json:"redirected_from"`
+	Score              *RecordScore             `json:"score"`
+	ScoreInheritedFrom *int                     `json:"score_inherited_from"`
+	State              string                   `json:"state"`
+	StateReason        *string                  `json:"state_reason"`
+	WaitingInitiatives []RecordSummary          `json:"waiting_initiatives"`
+}
+
+// IssueStatusCostBasis defines model for IssueStatus.CostBasis.
+type IssueStatusCostBasis string
+
+// IssueStatusEffectiveBand defines model for IssueStatus.EffectiveBand.
+type IssueStatusEffectiveBand string
 
 // IssueSteps defines model for IssueSteps.
 type IssueSteps struct {
@@ -5233,6 +7072,37 @@ type PursuitFigures struct {
 	WorklogCount      int      `json:"worklog_count"`
 }
 
+// PursuitListedResource defines model for PursuitListedResource.
+type PursuitListedResource struct {
+	Kind PursuitListedResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                   `json:"metadata"`
+	Name          string                             `json:"name"`
+	SchemaVersion PursuitListedResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What a pursuit's author set. `title` is its default answer's `name`.
+	Spec   PursuitSpec         `json:"spec"`
+	Status PursuitListedStatus `json:"status"`
+}
+
+// PursuitListedResourceKind defines model for PursuitListedResource.Kind.
+type PursuitListedResourceKind string
+
+// PursuitListedResourceSchemaVersion defines model for PursuitListedResource.SchemaVersion.
+type PursuitListedResourceSchemaVersion int
+
+// PursuitListedStatus defines model for PursuitListedStatus.
+type PursuitListedStatus struct {
+	ClosedTS    *time.Time      `json:"closed_ts"`
+	Conditions  []Condition     `json:"conditions"`
+	ID          string          `json:"id"`
+	Ideas       []RecordSummary `json:"ideas"`
+	Initiatives []RecordSummary `json:"initiatives"`
+	State       string          `json:"state"`
+	StateReason *string         `json:"state_reason"`
+}
+
 // PursuitRecord defines model for PursuitRecord.
 type PursuitRecord struct {
 	Kind   PursuitRecordKind `json:"kind"`
@@ -5244,6 +7114,48 @@ type PursuitRecord struct {
 
 // PursuitRecordKind defines model for PursuitRecord.Kind.
 type PursuitRecordKind string
+
+// PursuitResource defines model for PursuitResource.
+type PursuitResource struct {
+	Kind PursuitResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata             `json:"metadata"`
+	Name          string                       `json:"name"`
+	SchemaVersion PursuitResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What a pursuit's author set. `title` is its default answer's `name`.
+	Spec PursuitSpec `json:"spec"`
+
+	// Status A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number.
+	Status PursuitStatus `json:"status"`
+}
+
+// PursuitResourceKind defines model for PursuitResource.Kind.
+type PursuitResourceKind string
+
+// PursuitResourceSchemaVersion defines model for PursuitResource.SchemaVersion.
+type PursuitResourceSchemaVersion int
+
+// PursuitResourceList defines model for PursuitResourceList.
+type PursuitResourceList struct {
+	Items []PursuitListedResource `json:"items"`
+}
+
+// PursuitResourceWritten defines model for PursuitResourceWritten.
+type PursuitResourceWritten struct {
+	Resource    PursuitListedResource `json:"resource"`
+	SideEffects []WriteEffect         `json:"side_effects"`
+	Warnings    []WriteEffect         `json:"warnings"`
+}
+
+// PursuitSpec What a pursuit's author set. `title` is its default answer's `name`.
+type PursuitSpec struct {
+	Description *string `json:"description"`
+	Measure     *string `json:"measure"`
+	Summary     string  `json:"summary"`
+	Title       string  `json:"title"`
+}
 
 // PursuitStanding Where one pursuit stands against its share of the work, with its name and status now.
 //
@@ -5261,6 +7173,22 @@ type PursuitStanding struct {
 	TouchedTS         *time.Time `json:"touched_ts"`
 	Usage             float64    `json:"usage"`
 	WorklogCount      int        `json:"worklog_count"`
+}
+
+// PursuitStatus A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number.
+type PursuitStatus struct {
+	Changes        *RecordChangesRead         `json:"changes"`
+	Claims         []Claim                    `json:"claims"`
+	ClosedTS       *time.Time                 `json:"closed_ts"`
+	Comments       []Comment                  `json:"comments"`
+	Conditions     []Condition                `json:"conditions"`
+	Documents      []DocumentSummary          `json:"documents"`
+	ID             string                     `json:"id"`
+	Ideas          []RecordSummary            `json:"ideas"`
+	Initiatives    []InitiativeListedResource `json:"initiatives"`
+	RedirectedFrom []RedirectedFrom           `json:"redirected_from"`
+	State          string                     `json:"state"`
+	StateReason    *string                    `json:"state_reason"`
 }
 
 // PursuitSummary A pursuit as a record in it reads it: the number a write sets, and the name a person knows.
@@ -5386,6 +7314,22 @@ type QueueMove struct {
 	Refused *string `json:"refused"`
 }
 
+// QueueOfResources The queue with each row's record as its resource, under `resource` where the default row holds `record`.
+type QueueOfResources struct {
+	Claimed []QueueOfResources_Claimed_Item `json:"claimed"`
+	Queue   []QueueOfResources_Queue_Item   `json:"queue"`
+}
+
+// QueueOfResources_Claimed_Item defines model for QueueOfResources.claimed.Item.
+type QueueOfResources_Claimed_Item struct {
+	union json.RawMessage
+}
+
+// QueueOfResources_Queue_Item defines model for QueueOfResources.queue.Item.
+type QueueOfResources_Queue_Item struct {
+	union json.RawMessage
+}
+
 // QueueRowMoves A queued row's move ahead of the row above it, and behind the row below it.
 type QueueRowMoves struct {
 	// Ahead Where one move takes a queued row, as the rank write's own rules decide it.
@@ -5454,6 +7398,12 @@ type RecordChange struct {
 
 // RecordChangeOperation defines model for RecordChange.Operation.
 type RecordChangeOperation string
+
+// RecordChangesRead A record's latest changes, newest first, as many as `?changes=` asked for. `older` says whether more exist.
+type RecordChangesRead struct {
+	Older bool           `json:"older"`
+	Rows  []RecordChange `json:"rows"`
+}
 
 // RecordCheck One check, as it was written. `checked_by` is a service's client id, or the actor of the person who made it.
 type RecordCheck struct {
@@ -5552,6 +7502,38 @@ type RecordListed struct {
 	Title       string    `json:"title"`
 }
 
+// RecordListedResource defines model for RecordListedResource.
+type RecordListedResource struct {
+	Kind RecordListedResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata                  `json:"metadata"`
+	Name          string                            `json:"name"`
+	SchemaVersion RecordListedResourceSchemaVersion `json:"schema_version"`
+	Spec          RecordListedSpec                  `json:"spec"`
+
+	// Status `state` is `open` on an idea, the only state an idea listed across kinds can be in.
+	Status RecordListedStatus `json:"status"`
+}
+
+// RecordListedResourceKind defines model for RecordListedResource.Kind.
+type RecordListedResourceKind string
+
+// RecordListedResourceSchemaVersion defines model for RecordListedResource.SchemaVersion.
+type RecordListedResourceSchemaVersion int
+
+// RecordListedSpec defines model for RecordListedSpec.
+type RecordListedSpec struct {
+	Title string `json:"title"`
+}
+
+// RecordListedStatus `state` is `open` on an idea, the only state an idea listed across kinds can be in.
+type RecordListedStatus struct {
+	Conditions  []Condition `json:"conditions"`
+	PlacedScore *float64    `json:"placed_score"`
+	State       string      `json:"state"`
+}
+
 // RecordParts `claims` is every claim the record has had, ended ones included, and `comments` every comment on
 // the record itself, each oldest first. `documents` is each of its documents, with its latest version.
 // `redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.
@@ -5626,6 +7608,28 @@ type RecordRefsLink struct {
 	Refs     []string `json:"refs"`
 }
 
+// RecordResource A record of any kind read by its number, whole. `kind` says which kind's resource it is.
+type RecordResource struct {
+	union json.RawMessage
+}
+
+// RecordResourceList defines model for RecordResourceList.
+type RecordResourceList struct {
+	Items []RecordListedResource `json:"items"`
+}
+
+// RecordResourceWritten A write whose record may be of more than one kind, such as a promotion. `resource.kind` says which.
+type RecordResourceWritten struct {
+	Resource    RecordResourceWritten_Resource `json:"resource"`
+	SideEffects []WriteEffect                  `json:"side_effects"`
+	Warnings    []WriteEffect                  `json:"warnings"`
+}
+
+// RecordResourceWritten_Resource defines model for RecordResourceWritten.Resource.
+type RecordResourceWritten_Resource struct {
+	union json.RawMessage
+}
+
 // RecordScore A record's score and how it was reached.
 //
 // `score` is the record's own: the weighted sum of `factors`, null while no benefit is judged.
@@ -5687,6 +7691,12 @@ type RedirectedFrom struct {
 // RedirectedFromReason defines model for RedirectedFrom.Reason.
 type RedirectedFromReason string
 
+// Relation Another resource this one points at, and how, such as `DiscoveredFrom`.
+type Relation struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
 // RepoBoard The board as of `read_ts`, its calendar in `zone`, oldest first.
 //
 // `days` are the days each `closes.by_day` counts, and `weeks` the Monday each `closes_by_week`
@@ -5719,6 +7729,25 @@ type RepoRollup struct {
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
+}
+
+// ResourceIdentifiers Each identity of the resource that another store joins on, under identifiers-shared-across-stores-schema.json's names.
+type ResourceIdentifiers struct {
+	Flow         *string `json:"flow,omitempty"`
+	Repo         *string `json:"repo,omitempty"`
+	SlateRecord  *int    `json:"slate-record,omitempty"`
+	SlateWorklog *string `json:"slate-worklog,omitempty"`
+}
+
+// ResourceMetadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+type ResourceMetadata struct {
+	Created *time.Time `json:"created,omitempty"`
+
+	// Identifiers Each identity of the resource that another store joins on, under identifiers-shared-across-stores-schema.json's names.
+	Identifiers ResourceIdentifiers `json:"identifiers"`
+	Owners      []string            `json:"owners"`
+	Relations   []Relation          `json:"relations"`
+	Updated     *time.Time          `json:"updated,omitempty"`
 }
 
 // RuleInForce The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.
@@ -6549,6 +8578,40 @@ type WorklogLinkAdd struct {
 // WorklogLinkAddKind defines model for WorklogLinkAdd.Kind.
 type WorklogLinkAddKind string
 
+// WorklogResource defines model for WorklogResource.
+type WorklogResource struct {
+	Kind WorklogResourceKind `json:"kind"`
+
+	// Metadata When the resource was created and last changed, what it belongs to and points at, and its identifiers.
+	Metadata      ResourceMetadata             `json:"metadata"`
+	Name          string                       `json:"name"`
+	SchemaVersion WorklogResourceSchemaVersion `json:"schema_version"`
+
+	// Spec What opened the worklog set: its record, and the step of its life it performs.
+	Spec WorklogSpec `json:"spec"`
+
+	// Status `children` names each pull request among its links.
+	Status WorklogStatus `json:"status"`
+}
+
+// WorklogResourceKind defines model for WorklogResource.Kind.
+type WorklogResourceKind string
+
+// WorklogResourceSchemaVersion defines model for WorklogResource.SchemaVersion.
+type WorklogResourceSchemaVersion int
+
+// WorklogResourceList defines model for WorklogResourceList.
+type WorklogResourceList struct {
+	Items []WorklogResource `json:"items"`
+}
+
+// WorklogResourceWritten defines model for WorklogResourceWritten.
+type WorklogResourceWritten struct {
+	Resource    WorklogResource `json:"resource"`
+	SideEffects []WriteEffect   `json:"side_effects"`
+	Warnings    []WriteEffect   `json:"warnings"`
+}
+
 // WorklogSpan One session's time in the worklog, and what it spent there.
 //
 // `ended_ts` is null while the session is still in it. `amounts` is each kind it spent there, and
@@ -6560,6 +8623,16 @@ type WorklogSpan struct {
 	Session   string         `json:"session"`
 	StartedTS time.Time      `json:"started_ts"`
 }
+
+// WorklogSpec What opened the worklog set: its record, and the step of its life it performs.
+type WorklogSpec struct {
+	// Record Enough of a record of any kind to print it on one line. `title` is an initiative's name.
+	Record RecordSummary    `json:"record"`
+	Step   *WorklogSpecStep `json:"step"`
+}
+
+// WorklogSpecStep defines model for WorklogSpec.Step.
+type WorklogSpecStep string
 
 // WorklogStart Open a worklog with no hold. `session` joins it, leaves any other worklog it was in, and takes the record's claim it holds.
 //
@@ -6586,6 +8659,35 @@ type WorklogStart_Record struct {
 
 // WorklogStartStep defines model for WorklogStart.Step.
 type WorklogStartStep string
+
+// WorklogStatus `children` names each pull request among its links.
+type WorklogStatus struct {
+	Amounts          *AmountsByKind       `json:"amounts"`
+	Children         []string             `json:"children"`
+	Claim            *Claim               `json:"claim"`
+	Conditions       []Condition          `json:"conditions"`
+	DocumentVersions []DocumentVersionRef `json:"document_versions"`
+	EndedBy          *string              `json:"ended_by"`
+	EndedTS          *time.Time           `json:"ended_ts"`
+	Estimate         *TokenEstimate       `json:"estimate"`
+	Follows          *string              `json:"follows"`
+	FormerNames      []string             `json:"former_names"`
+	HeldUntil        *time.Time           `json:"held_until"`
+	Links            []WorklogLink        `json:"links"`
+	OpenedBy         string               `json:"opened_by"`
+	Outcome          *string              `json:"outcome"`
+	Sequence         int                  `json:"sequence"`
+	Spans            []WorklogSpan        `json:"spans"`
+	Stage            WorklogStatusStage   `json:"stage"`
+	State            WorklogStatusState   `json:"state"`
+	Waits            []ClaimWait          `json:"waits"`
+}
+
+// WorklogStatusStage defines model for WorklogStatus.Stage.
+type WorklogStatusStage string
+
+// WorklogStatusState defines model for WorklogStatus.State.
+type WorklogStatusState string
 
 // WorklogStep One step of a record's life, at its `position` in the order a record goes through them.
 type WorklogStep struct {
@@ -6864,6 +8966,15 @@ type IdeasDeleteParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// IdeasReadOneParams defines parameters for IdeasReadOne.
+type IdeasReadOneParams struct {
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
+
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
 // IdeasUpdateParams defines parameters for IdeasUpdate.
 type IdeasUpdateParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
@@ -6996,6 +9107,15 @@ type InitiativesDeleteParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// InitiativesReadOneParams defines parameters for InitiativesReadOne.
+type InitiativesReadOneParams struct {
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
+
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
 // InitiativesUpdateParams defines parameters for InitiativesUpdate.
 type InitiativesUpdateParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
@@ -7120,6 +9240,9 @@ type IssuesDeleteParams struct {
 
 // IssuesReadOneParams defines parameters for IssuesReadOne.
 type IssuesReadOneParams struct {
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
+
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
@@ -7195,6 +9318,15 @@ type PursuitsReadManyParams struct {
 
 // PursuitsCreateParams defines parameters for PursuitsCreate.
 type PursuitsCreateParams struct {
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// PursuitsReadOneParams defines parameters for PursuitsReadOne.
+type PursuitsReadOneParams struct {
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
+
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
@@ -7291,6 +9423,9 @@ type RecordsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
 // RecordsReadPlacedScoresParams defines parameters for RecordsReadPlacedScores.
@@ -7307,6 +9442,9 @@ type RecordsReadPlacedScoresParams struct {
 
 // RecordsReadOneParams defines parameters for RecordsReadOne.
 type RecordsReadOneParams struct {
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
+
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
@@ -8840,6 +10978,85 @@ func (t *InitiativeFold_Into) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsInitiativeListedStatusStage0 returns the union data inside the InitiativeListedStatus_Stage as a InitiativeListedStatusStage0
+func (t InitiativeListedStatus_Stage) AsInitiativeListedStatusStage0() (InitiativeListedStatusStage0, error) {
+	var body InitiativeListedStatusStage0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeListedStatusStage0 overwrites any union data inside the InitiativeListedStatus_Stage as the provided InitiativeListedStatusStage0
+func (t *InitiativeListedStatus_Stage) FromInitiativeListedStatusStage0(v InitiativeListedStatusStage0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInitiativeListedStatusStage0 performs a merge with any union data inside the InitiativeListedStatus_Stage, using the provided InitiativeListedStatusStage0
+func (t *InitiativeListedStatus_Stage) MergeInitiativeListedStatusStage0(v InitiativeListedStatusStage0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeListedStatusStage1 returns the union data inside the InitiativeListedStatus_Stage as a InitiativeListedStatusStage1
+func (t InitiativeListedStatus_Stage) AsInitiativeListedStatusStage1() (InitiativeListedStatusStage1, error) {
+	var body InitiativeListedStatusStage1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeListedStatusStage1 overwrites any union data inside the InitiativeListedStatus_Stage as the provided InitiativeListedStatusStage1
+func (t *InitiativeListedStatus_Stage) FromInitiativeListedStatusStage1(v InitiativeListedStatusStage1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInitiativeListedStatusStage1 performs a merge with any union data inside the InitiativeListedStatus_Stage, using the provided InitiativeListedStatusStage1
+func (t *InitiativeListedStatus_Stage) MergeInitiativeListedStatusStage1(v InitiativeListedStatusStage1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *InitiativeListedStatus_Stage) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *InitiativeListedStatus_Stage) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t InitiativeListedStatus_Stage) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *InitiativeListedStatus_Stage) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsIssueRow returns the union data inside the InitiativeProgress_Next_Item as a IssueRow
 func (t InitiativeProgress_Next_Item) AsIssueRow() (IssueRow, error) {
 	var body IssueRow
@@ -8973,6 +11190,222 @@ func (t InitiativeProgress_Next_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *InitiativeProgress_Next_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssueQueueRowResource returns the union data inside the InitiativeProgressOfResources_Next_Item as a IssueQueueRowResource
+func (t InitiativeProgressOfResources_Next_Item) AsIssueQueueRowResource() (IssueQueueRowResource, error) {
+	var body IssueQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueQueueRowResource overwrites any union data inside the InitiativeProgressOfResources_Next_Item as the provided IssueQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) FromIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueQueueRowResource performs a merge with any union data inside the InitiativeProgressOfResources_Next_Item, using the provided IssueQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) MergeIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeQueueRowResource returns the union data inside the InitiativeProgressOfResources_Next_Item as a InitiativeQueueRowResource
+func (t InitiativeProgressOfResources_Next_Item) AsInitiativeQueueRowResource() (InitiativeQueueRowResource, error) {
+	var body InitiativeQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeQueueRowResource overwrites any union data inside the InitiativeProgressOfResources_Next_Item as the provided InitiativeQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) FromInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeQueueRowResource performs a merge with any union data inside the InitiativeProgressOfResources_Next_Item, using the provided InitiativeQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) MergeInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaQueueRowResource returns the union data inside the InitiativeProgressOfResources_Next_Item as a IdeaQueueRowResource
+func (t InitiativeProgressOfResources_Next_Item) AsIdeaQueueRowResource() (IdeaQueueRowResource, error) {
+	var body IdeaQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaQueueRowResource overwrites any union data inside the InitiativeProgressOfResources_Next_Item as the provided IdeaQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) FromIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaQueueRowResource performs a merge with any union data inside the InitiativeProgressOfResources_Next_Item, using the provided IdeaQueueRowResource
+func (t *InitiativeProgressOfResources_Next_Item) MergeIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t InitiativeProgressOfResources_Next_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t InitiativeProgressOfResources_Next_Item) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaQueueRowResource()
+	case "initiative":
+		return t.AsInitiativeQueueRowResource()
+	case "issue":
+		return t.AsIssueQueueRowResource()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t InitiativeProgressOfResources_Next_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *InitiativeProgressOfResources_Next_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsInitiativeStatusStage0 returns the union data inside the InitiativeStatus_Stage as a InitiativeStatusStage0
+func (t InitiativeStatus_Stage) AsInitiativeStatusStage0() (InitiativeStatusStage0, error) {
+	var body InitiativeStatusStage0
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeStatusStage0 overwrites any union data inside the InitiativeStatus_Stage as the provided InitiativeStatusStage0
+func (t *InitiativeStatus_Stage) FromInitiativeStatusStage0(v InitiativeStatusStage0) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInitiativeStatusStage0 performs a merge with any union data inside the InitiativeStatus_Stage, using the provided InitiativeStatusStage0
+func (t *InitiativeStatus_Stage) MergeInitiativeStatusStage0(v InitiativeStatusStage0) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeStatusStage1 returns the union data inside the InitiativeStatus_Stage as a InitiativeStatusStage1
+func (t InitiativeStatus_Stage) AsInitiativeStatusStage1() (InitiativeStatusStage1, error) {
+	var body InitiativeStatusStage1
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeStatusStage1 overwrites any union data inside the InitiativeStatus_Stage as the provided InitiativeStatusStage1
+func (t *InitiativeStatus_Stage) FromInitiativeStatusStage1(v InitiativeStatusStage1) error {
+	b, err := runtime.JSONMarshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInitiativeStatusStage1 performs a merge with any union data inside the InitiativeStatus_Stage, using the provided InitiativeStatusStage1
+func (t *InitiativeStatus_Stage) MergeInitiativeStatusStage1(v InitiativeStatusStage1) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// UnmarshalText sets the union from the text of a path, query, header or cookie
+// parameter, which carries no JSON type.
+// The text is taken as a string.
+func (t *InitiativeStatus_Stage) UnmarshalText(text []byte) error {
+	b, err := runtime.JSONMarshal(string(text))
+	if err != nil {
+		return err
+	}
+	t.union = b
+	return nil
+}
+
+// Bind implements runtime.Binder, which binds exploded query parameters; see UnmarshalText.
+func (t *InitiativeStatus_Stage) Bind(src string) error {
+	return t.UnmarshalText([]byte(src))
+}
+
+func (t InitiativeStatus_Stage) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *InitiativeStatus_Stage) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -10179,6 +12612,280 @@ func (t *Queue_Queue_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsIssueQueueRowResource returns the union data inside the QueueOfResources_Claimed_Item as a IssueQueueRowResource
+func (t QueueOfResources_Claimed_Item) AsIssueQueueRowResource() (IssueQueueRowResource, error) {
+	var body IssueQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueQueueRowResource overwrites any union data inside the QueueOfResources_Claimed_Item as the provided IssueQueueRowResource
+func (t *QueueOfResources_Claimed_Item) FromIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueQueueRowResource performs a merge with any union data inside the QueueOfResources_Claimed_Item, using the provided IssueQueueRowResource
+func (t *QueueOfResources_Claimed_Item) MergeIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeQueueRowResource returns the union data inside the QueueOfResources_Claimed_Item as a InitiativeQueueRowResource
+func (t QueueOfResources_Claimed_Item) AsInitiativeQueueRowResource() (InitiativeQueueRowResource, error) {
+	var body InitiativeQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeQueueRowResource overwrites any union data inside the QueueOfResources_Claimed_Item as the provided InitiativeQueueRowResource
+func (t *QueueOfResources_Claimed_Item) FromInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeQueueRowResource performs a merge with any union data inside the QueueOfResources_Claimed_Item, using the provided InitiativeQueueRowResource
+func (t *QueueOfResources_Claimed_Item) MergeInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaQueueRowResource returns the union data inside the QueueOfResources_Claimed_Item as a IdeaQueueRowResource
+func (t QueueOfResources_Claimed_Item) AsIdeaQueueRowResource() (IdeaQueueRowResource, error) {
+	var body IdeaQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaQueueRowResource overwrites any union data inside the QueueOfResources_Claimed_Item as the provided IdeaQueueRowResource
+func (t *QueueOfResources_Claimed_Item) FromIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaQueueRowResource performs a merge with any union data inside the QueueOfResources_Claimed_Item, using the provided IdeaQueueRowResource
+func (t *QueueOfResources_Claimed_Item) MergeIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t QueueOfResources_Claimed_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t QueueOfResources_Claimed_Item) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaQueueRowResource()
+	case "initiative":
+		return t.AsInitiativeQueueRowResource()
+	case "issue":
+		return t.AsIssueQueueRowResource()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t QueueOfResources_Claimed_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *QueueOfResources_Claimed_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssueQueueRowResource returns the union data inside the QueueOfResources_Queue_Item as a IssueQueueRowResource
+func (t QueueOfResources_Queue_Item) AsIssueQueueRowResource() (IssueQueueRowResource, error) {
+	var body IssueQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueQueueRowResource overwrites any union data inside the QueueOfResources_Queue_Item as the provided IssueQueueRowResource
+func (t *QueueOfResources_Queue_Item) FromIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueQueueRowResource performs a merge with any union data inside the QueueOfResources_Queue_Item, using the provided IssueQueueRowResource
+func (t *QueueOfResources_Queue_Item) MergeIssueQueueRowResource(v IssueQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeQueueRowResource returns the union data inside the QueueOfResources_Queue_Item as a InitiativeQueueRowResource
+func (t QueueOfResources_Queue_Item) AsInitiativeQueueRowResource() (InitiativeQueueRowResource, error) {
+	var body InitiativeQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeQueueRowResource overwrites any union data inside the QueueOfResources_Queue_Item as the provided InitiativeQueueRowResource
+func (t *QueueOfResources_Queue_Item) FromInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeQueueRowResource performs a merge with any union data inside the QueueOfResources_Queue_Item, using the provided InitiativeQueueRowResource
+func (t *QueueOfResources_Queue_Item) MergeInitiativeQueueRowResource(v InitiativeQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaQueueRowResource returns the union data inside the QueueOfResources_Queue_Item as a IdeaQueueRowResource
+func (t QueueOfResources_Queue_Item) AsIdeaQueueRowResource() (IdeaQueueRowResource, error) {
+	var body IdeaQueueRowResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaQueueRowResource overwrites any union data inside the QueueOfResources_Queue_Item as the provided IdeaQueueRowResource
+func (t *QueueOfResources_Queue_Item) FromIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaQueueRowResource performs a merge with any union data inside the QueueOfResources_Queue_Item, using the provided IdeaQueueRowResource
+func (t *QueueOfResources_Queue_Item) MergeIdeaQueueRowResource(v IdeaQueueRowResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t QueueOfResources_Queue_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t QueueOfResources_Queue_Item) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaQueueRowResource()
+	case "initiative":
+		return t.AsInitiativeQueueRowResource()
+	case "issue":
+		return t.AsIssueQueueRowResource()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t QueueOfResources_Queue_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *QueueOfResources_Queue_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsRecordDependencyCreateDependsOn0 returns the union data inside the RecordDependencyCreate_DependsOn as a RecordDependencyCreateDependsOn0
 func (t RecordDependencyCreate_DependsOn) AsRecordDependencyCreateDependsOn0() (RecordDependencyCreateDependsOn0, error) {
 	var body RecordDependencyCreateDependsOn0
@@ -10471,6 +13178,316 @@ func (t RecordRankMove_Before) MarshalJSON() ([]byte, error) {
 }
 
 func (t *RecordRankMove_Before) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssueResource returns the union data inside the RecordResource as a IssueResource
+func (t RecordResource) AsIssueResource() (IssueResource, error) {
+	var body IssueResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueResource overwrites any union data inside the RecordResource as the provided IssueResource
+func (t *RecordResource) FromIssueResource(v IssueResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueResource performs a merge with any union data inside the RecordResource, using the provided IssueResource
+func (t *RecordResource) MergeIssueResource(v IssueResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeResource returns the union data inside the RecordResource as a InitiativeResource
+func (t RecordResource) AsInitiativeResource() (InitiativeResource, error) {
+	var body InitiativeResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeResource overwrites any union data inside the RecordResource as the provided InitiativeResource
+func (t *RecordResource) FromInitiativeResource(v InitiativeResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeResource performs a merge with any union data inside the RecordResource, using the provided InitiativeResource
+func (t *RecordResource) MergeInitiativeResource(v InitiativeResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaResource returns the union data inside the RecordResource as a IdeaResource
+func (t RecordResource) AsIdeaResource() (IdeaResource, error) {
+	var body IdeaResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaResource overwrites any union data inside the RecordResource as the provided IdeaResource
+func (t *RecordResource) FromIdeaResource(v IdeaResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaResource performs a merge with any union data inside the RecordResource, using the provided IdeaResource
+func (t *RecordResource) MergeIdeaResource(v IdeaResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPursuitResource returns the union data inside the RecordResource as a PursuitResource
+func (t RecordResource) AsPursuitResource() (PursuitResource, error) {
+	var body PursuitResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPursuitResource overwrites any union data inside the RecordResource as the provided PursuitResource
+func (t *RecordResource) FromPursuitResource(v PursuitResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"pursuit"}`))
+	t.union = b
+	return err
+}
+
+// MergePursuitResource performs a merge with any union data inside the RecordResource, using the provided PursuitResource
+func (t *RecordResource) MergePursuitResource(v PursuitResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"pursuit"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RecordResource) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RecordResource) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaResource()
+	case "initiative":
+		return t.AsInitiativeResource()
+	case "issue":
+		return t.AsIssueResource()
+	case "pursuit":
+		return t.AsPursuitResource()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RecordResource) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RecordResource) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssueResource returns the union data inside the RecordResourceWritten_Resource as a IssueResource
+func (t RecordResourceWritten_Resource) AsIssueResource() (IssueResource, error) {
+	var body IssueResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueResource overwrites any union data inside the RecordResourceWritten_Resource as the provided IssueResource
+func (t *RecordResourceWritten_Resource) FromIssueResource(v IssueResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueResource performs a merge with any union data inside the RecordResourceWritten_Resource, using the provided IssueResource
+func (t *RecordResourceWritten_Resource) MergeIssueResource(v IssueResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeListedResource returns the union data inside the RecordResourceWritten_Resource as a InitiativeListedResource
+func (t RecordResourceWritten_Resource) AsInitiativeListedResource() (InitiativeListedResource, error) {
+	var body InitiativeListedResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeListedResource overwrites any union data inside the RecordResourceWritten_Resource as the provided InitiativeListedResource
+func (t *RecordResourceWritten_Resource) FromInitiativeListedResource(v InitiativeListedResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeListedResource performs a merge with any union data inside the RecordResourceWritten_Resource, using the provided InitiativeListedResource
+func (t *RecordResourceWritten_Resource) MergeInitiativeListedResource(v InitiativeListedResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaListedResource returns the union data inside the RecordResourceWritten_Resource as a IdeaListedResource
+func (t RecordResourceWritten_Resource) AsIdeaListedResource() (IdeaListedResource, error) {
+	var body IdeaListedResource
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaListedResource overwrites any union data inside the RecordResourceWritten_Resource as the provided IdeaListedResource
+func (t *RecordResourceWritten_Resource) FromIdeaListedResource(v IdeaListedResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaListedResource performs a merge with any union data inside the RecordResourceWritten_Resource, using the provided IdeaListedResource
+func (t *RecordResourceWritten_Resource) MergeIdeaListedResource(v IdeaListedResource) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RecordResourceWritten_Resource) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RecordResourceWritten_Resource) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaListedResource()
+	case "initiative":
+		return t.AsInitiativeListedResource()
+	case "issue":
+		return t.AsIssueResource()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RecordResourceWritten_Resource) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RecordResourceWritten_Resource) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

@@ -13,6 +13,7 @@ from fastapi import Query
 from fastapi import status
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
+from starlette.responses import Response
 
 from slate import models
 from slate import schemas
@@ -22,12 +23,19 @@ from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
 from slate.api.request_zone import RequestZone
+from slate.api.resource_answers import ChangesQuery
+from slate.api.resource_answers import Shape
+from slate.api.resource_answers import serves_resource
 from slate.models.record import Kind
 from slate.models.record_redirect import FOLDED
 from slate.schemas.idea import FIELDS_OF_KIND
 from slate.schemas.idea import SHARED_FIELDS
 from slate.schemas.idea import IdeaStateFilter
 from slate.schemas.idea import PromotedKind
+from slate.schemas.resource import IdeaResource
+from slate.schemas.resource import IdeaResourceList
+from slate.schemas.resource import IdeaResourceWritten
+from slate.schemas.resource import RecordResourceWritten
 from slate.services.claims import end_with_record
 from slate.services.idea_folds import fold_rows_into
 from slate.services.idea_folds import lock_fold
@@ -59,6 +67,8 @@ from slate.services.record_refs import link_refs
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
+from slate.services.resources import record_of
+from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffectCode
@@ -66,6 +76,8 @@ from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
+
+
 router = APIRouter()
 
 
@@ -82,9 +94,11 @@ IdeaFromPath = Annotated[models.Idea, Depends(path_idea)]
 
 
 @router.get('', response_model=list[schemas.Idea], status_code=status.HTTP_200_OK)
+@serves_resource(IdeaResourceList)
 def read_many(
     session: DbSession,
     groupings: GroupingsQuery,
+    shape: Shape,
     state: Annotated[IdeaStateFilter, Query(description='open is still an idea; ended was promoted or folded')] = 'open',
     limit: RowLimit = None,
 ):
@@ -97,11 +111,12 @@ def read_many(
     before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
     record `became` names, because the idea's rows moved there.
     """
-    return listed_ideas(session, groupings, state, limit)
+    return shape.answer(listed_ideas(session, groupings, state, limit))
 
 
 @router.post('', response_model=schemas.IdeaWritten, status_code=status.HTTP_201_CREATED)
-def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(IdeaResourceWritten)
+def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Record an idea last in the queue with its refs, warning about each open record whose title reads like it."""
     tags = resolve_tags(session, idea.tags)
     pursuits = resolve_pursuits(session, idea.pursuits)
@@ -115,34 +130,41 @@ def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, 
     warn_likely_duplicates(session, db_obj.number, db_obj.title, None, effects)
     session.commit()
     session.refresh(db_obj)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, db_obj))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, db_obj)))
 
 
 @router.post('/{id}/pin', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
-def pin(idea: IdeaFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(IdeaResourceWritten)
+def pin(idea: IdeaFromPath, request: schemas.RecordPin, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Hold this idea ahead of every score in the queue, a person's choice alone, until unpinned. A promotion keeps it on the number."""
     pin_record(session, idea.record, request, caller_actor(caller), effects)
     session.commit()
     session.refresh(idea)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
 
 
 @router.delete('/{id}/pin', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
-def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects):
+@serves_resource(IdeaResourceWritten)
+def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects, shape: Shape):
     """Return this idea to the place its placed score gives it."""
     unpin_record(idea.record, effects)
     session.commit()
     session.refresh(idea)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
 
 
 @router.get('/{id}', response_model=schemas.IdeaDetail, status_code=status.HTTP_200_OK)
-def read_one(idea: IdeaFromPath, session: DbSession):
+@serves_resource(IdeaResource)
+def read_one(idea: IdeaFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
+    """Under the resource media type, the idea whole, as `GET /records/{number}` answers it."""
+    if shape.asked:
+        return shape.resource(record_resource(session, record_of(session, idea.number), zone, changes))
     return idea_detail(session, idea)
 
 
 @router.patch('/{id}', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
-def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, effects: Effects):
+@serves_resource(IdeaResourceWritten)
+def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, effects: Effects, shape: Shape):
     update_data = changes.model_dump(exclude_unset=True)
     if 'tags' in update_data:
         set_record_tags(session, idea.number, resolve_tags(session, update_data.pop('tags')))
@@ -153,7 +175,7 @@ def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, 
     idea.updated_ts = dt.datetime.now(dt.UTC)
     session.commit()
     session.refresh(idea)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
@@ -168,20 +190,22 @@ def delete(idea: IdeaFromPath, session: DbSession, caller: CurrentCaller, effect
 
 
 @router.post('/{id}/refs', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
-def link(idea: IdeaFromPath, request: schemas.RecordRefsLink, session: DbSession, caller: CurrentCaller, effects: Effects):
+@serves_resource(IdeaResourceWritten)
+def link(idea: IdeaFromPath, request: schemas.RecordRefsLink, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Link each ref. A ref already linked keeps its note and linker, and the answer warns."""
     linker = signer_named_or_caller(caller, request.linked_by, Refusal.SCOPED_CLIENT_LINKS_REFS_AS_ITSELF)
     link_refs(session, idea.number, request.refs, request.note, linker, effects)
     idea.updated_ts = dt.datetime.now(dt.UTC)
     session.commit()
     session.refresh(idea)
-    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
 
 
 @router.post('/{id}/promote', response_model=schemas.InitiativeWritten | schemas.IssueWritten, status_code=status.HTTP_200_OK)
+@serves_resource(RecordResourceWritten)
 def promote(
-    id: str, request: schemas.IdeaPromote, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects
-) -> schemas.InitiativeWritten | schemas.IssueWritten:
+    id: str, request: schemas.IdeaPromote, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects, shape: Shape
+) -> schemas.InitiativeWritten | schemas.IssueWritten | Response:
     """Turn the idea into an initiative or an issue under its own number and `id`, in one transaction.
 
     Every row on the number stays: its comments, documents, refs, tags, checks and waits, and the
@@ -197,8 +221,8 @@ def promote(
     actor = caller_actor(caller)
     end_with_record(session, idea.number, 'promoted', now, actor, effects)
     if request.kind == 'issue':
-        return promote_to_issue(session, idea, request, zone, actor, now, effects)
-    return promote_to_initiative(session, idea, request, actor, now, effects)
+        return shape.answer(promote_to_issue(session, idea, request, zone, actor, now, effects))
+    return shape.answer(promote_to_initiative(session, idea, request, actor, now, effects))
 
 
 def create_fields(request: schemas.IdeaPromote, kind: PromotedKind, promoted: PromotedIdea) -> dict[str, object]:
@@ -258,7 +282,10 @@ FoldWritten = schemas.IdeaWritten | schemas.InitiativeWritten | schemas.IssueWri
 
 
 @router.post('/{id}/fold', response_model=FoldWritten, status_code=status.HTTP_200_OK)
-def fold(id: str, request: schemas.IdeaFold, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects) -> FoldWritten:
+@serves_resource(RecordResourceWritten)
+def fold(
+    id: str, request: schemas.IdeaFold, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects, shape: Shape
+) -> FoldWritten | Response:
     """Fold the idea into the idea, initiative or issue `into` names, which covers its work, in one transaction.
 
     Every row on the idea's number moves to the target: worklogs, renumbered after the target's
@@ -284,7 +311,7 @@ def fold(id: str, request: schemas.IdeaFold, session: DbSession, zone: RequestZo
     folded = fold_rows_into(session, idea_number, target_number, reason=FOLDED, redirected_ts=now, redirected_by=actor)
     name_folded_rows(folded, effects)
     session.commit()
-    return fold_target_written(session, target_number, zone, effects)
+    return shape.answer(fold_target_written(session, target_number, zone, effects))
 
 
 def fold_target_written(session: DbSession, number: int, zone: str, effects: WriteEffects) -> FoldWritten:

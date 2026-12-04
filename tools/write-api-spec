@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Write openapi.json from the API's own code, then the Go types, client and server interface
-# that oapi-codegen generates from it. Every path is absolute, because the generator runs inside
-# tools/'s own module, where `go -C tools` sets the working directory.
+# Write the condition types' Literals from slate's copy of the library's file, then openapi.json
+# from the API's own code, then the Go types, client and server interface that oapi-codegen
+# generates from it. Every path is absolute, because the generator runs inside tools/'s own
+# module, where `go -C tools` sets the working directory.
 #
 #   tools/write-api-spec           writes into the checkout
 #   tools/write-api-spec <dir>     writes the same files under <dir>, for a check to compare
@@ -9,7 +10,16 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 out=${1:-$root}
-mkdir -p "$out/client"
+mkdir -p "$out/client" "$out/src/slate/schemas"
+
+# The API's code imports the Literals, so they are written first. The writer runs by its path,
+# because importing slate.schemas would load the module it is about to replace.
+condition_types=src/slate/schemas/resource_condition_types.py
+written=$(mktemp)
+trap 'rm -f "$written"' EXIT
+(cd "$root" && uv run --frozen --quiet python src/slate/schemas/write_resource_condition_types.py \
+  | uv run --frozen --quiet ruff format --stdin-filename "$condition_types" -) >"$written"
+mv "$written" "$out/$condition_types"
 
 (cd "$root" && uv run --frozen --quiet python -m slate.api.openapi_document) >"$out/openapi.json"
 for part in types client server; do
