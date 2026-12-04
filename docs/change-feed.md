@@ -211,6 +211,10 @@ change-history-gap-fill (fleet, daily)
   the OTLP exporter directly and reads its answer, because the batch processor
   answers a flush the same whether or not the collector took the batch. A
   refusal answers 502, so the reader keeps its cursor and asks again.
+- **A re-sent record's instrumentation scope is `slate.changes.export`.** The
+  commit's export emits under `slate.resource_changed`. The attributes, body
+  and `service.name` match, so a stored row tells a re-send only by its
+  `ScopeName`.
 - **An id that names no event of the current epoch is answered under
   `unknown`.** A restore opens a new epoch, so an older id names nothing.
 - **It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or no

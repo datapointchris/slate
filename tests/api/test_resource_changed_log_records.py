@@ -33,6 +33,16 @@ def resource_changed_records(received: list[Received]) -> list[tuple[str, dict[s
     return found
 
 
+def scope_names(received: list[Received]) -> set[str]:
+    """The instrumentation scope of each record the collector took."""
+    names: set[str] = set()
+    for request in received:
+        body = gzip.decompress(request.body) if request.headers.get('content-encoding') == 'gzip' else request.body
+        for resource_logs in ExportLogsServiceRequest.FromString(body).resource_logs:
+            names.update(scope_logs.scope.name for scope_logs in resource_logs.scope_logs)
+    return names
+
+
 def test_a_committed_write_reaches_the_collector_with_its_cloudevents_attributes_and_flow(monkeypatch):
     monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
     settings = copy.copy(test_settings)
@@ -88,10 +98,12 @@ def test_an_export_sends_each_named_event_again_as_its_commit_did_and_answers_an
             exported = client.post('/changes/export', json={'ids': [*ids, unknown, ids[0]]})
             assert exported.status_code == status.HTTP_200_OK, show_status_and_response(exported)
             resent = resource_changed_records(collector[before:])
+            resent_scopes = scope_names(collector[before:])
         logger_provider.shutdown()
 
     assert exported.json() == {'sent': ids, 'unknown': [unknown]}
     assert resent == [('slate.resource_changed', live[event_id]) for event_id in ids]
+    assert resent_scopes == {'slate.changes.export'}
 
 
 def test_an_export_answers_502_where_the_collector_refuses_the_records(monkeypatch):

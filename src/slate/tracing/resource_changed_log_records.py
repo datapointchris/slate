@@ -53,6 +53,9 @@ logger = structlog.get_logger()
 WATCH = 'resource_changed_watch'
 # The version of this record's attributes, which a reader of the warehouse branches on.
 EVENT_SCHEMA_VERSION = '1'
+# The instrumentation scope of a record that `POST /changes/export` sends again. The commit's
+# export emits under `RESOURCE_CHANGED`.
+RESENT_SCOPE = 'slate.changes.export'
 
 IDENTIFIERS_COPY = Path(__file__).parents[1] / 'schemas' / 'fleet_library_copies' / 'identifiers-shared-across-stores-schema.json'
 IDENTIFIER_ATTRIBUTES: dict[str, str] = {
@@ -147,14 +150,16 @@ def emit_resource_changes(logs: Logger, changes: Sequence[ResourceChange]) -> No
 def export_resource_changes(changes: Sequence[ResourceChange], exporters: Sequence[LogRecordExporter]) -> bool:
     """Send each change to every exporter now, as the record its commit emitted, and answer whether every exporter took them.
 
-    The records are built by `emit_resource_changes` under slate's service resource, as the
-    commit's are. A batch processor answers its flush the same whether or not the receiver took
-    the batch, so the records go to each exporter directly and its answer is read.
+    `emit_resource_changes` builds the records under slate's service resource, as it builds the
+    commit's. Their instrumentation scope is `RESENT_SCOPE`, so a reader of the stored records
+    tells a re-send from the commit's export. A batch processor answers its flush the same whether
+    or not the receiver took the batch, so the records go to each exporter directly and its
+    answer is read.
     """
     built = InMemoryLogRecordExporter()
     provider = LoggerProvider(resource=service_resource())
     provider.add_log_record_processor(SimpleLogRecordProcessor(built))
-    emit_resource_changes(provider.get_logger(RESOURCE_CHANGED), changes)
+    emit_resource_changes(provider.get_logger(RESENT_SCOPE), changes)
     records = built.get_finished_logs()
     return all(exporter.export(records) is LogRecordExportResult.SUCCESS for exporter in exporters)
 
