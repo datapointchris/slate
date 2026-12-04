@@ -48,20 +48,12 @@ func recordResourceName(number int) string { return "slate/records/" + strconv.I
 
 func worklogResourceName(name string) string { return "slate/worklogs/" + name }
 
-// collectionName is the name of a collection as a whole: its name template without the id.
-func collectionName(collection gofleetresources.Collection) string {
-	return strings.TrimSuffix(collection.NameTemplate, "/{id}")
-}
-
 // parseShown reads what `slate show` was given: a number, #number or worklog name, a full name, or
 // a collection's name. A name outside the grammar, or one naming
 // another service's resource, is a usage error.
 func parseShown(raw string) (shown, error) {
-	collections := gofleetresources.DeclaredCollections()
-	for _, collection := range collections.All() {
-		if collection.Service == slateService && raw == collectionName(collection) {
-			return shown{name: raw, collection: collection.Key}, nil
-		}
+	if collection, found := gofleetresources.DeclaredCollections().LookupWholeName(raw); found && collection.Service == slateService {
+		return shown{name: raw, collection: collection.Key}, nil
 	}
 	if bare := strings.TrimPrefix(raw, "#"); isWorklogName(bare) {
 		return shown{name: "slate/worklogs/" + bare, collection: slateWorklogs, ref: bare}, nil
