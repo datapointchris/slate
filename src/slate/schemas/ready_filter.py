@@ -1,7 +1,8 @@
 from uuid import UUID
 
-from pydantic import BaseModel
 from pydantic import Field
+
+from slate.schemas.wire_model import WireModel
 
 AUTOFIXABLE_FILTER = "True for issues whose own, initiative's and parents' autofix are all on, false for the rest"
 
@@ -14,7 +15,7 @@ PURSUIT_FILTER = "A pursuit's number or exact name: only ideas and initiatives i
 REF_PREFIX_FILTER = "A ref prefix, such as 'capture/': only records carrying a ref that starts with it"
 
 
-class RecordGroupings(BaseModel):
+class RecordGroupings(WireModel):
     """The filters that narrow every kind of record: the tag it carries, the pursuit it is in and the refs it names.
 
     `narrowed_to_groupings` in `services/record_groupings.py` applies each field, and a queue filter

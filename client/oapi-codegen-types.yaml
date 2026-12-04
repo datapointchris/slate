@@ -1,0 +1,16 @@
+# The types of every request body and answer, generated from ../openapi.json by tools/write-api-spec.
+package: slateclient
+generate:
+  models: true
+output-options:
+  name-normalizer: ToCamelCaseWithInitialisms
+  additional-initialisms: [TS]
+  # A float64 keeps every digit the API sends. A UUID and a calendar day stay the strings
+  # the API sends, so a day never decodes as a time.Time, which refuses a bare day.
+  type-mapping:
+    number:
+      default: {type: float64}
+    string:
+      formats:
+        uuid: {type: string}
+        date: {type: string}

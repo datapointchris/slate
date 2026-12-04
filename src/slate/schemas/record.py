@@ -2,13 +2,13 @@ import datetime as dt
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import StringConstraints
 from pydantic import model_validator
 
 from slate.models.issue import HOLDS_START
 from slate.models.issue import DependencyHolds
+from slate.schemas.wire_model import WireModel
 
 # A record named by its number, as `42` or `#42`. A CLI forwards what was typed, so a number
 # arrives as a string as often as an int.
@@ -23,13 +23,13 @@ SUMMARY_CHARS = 240
 SummaryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=SUMMARY_CHARS, pattern=r'^[^\r\n]+$')]
 
 
-class RecordModel(BaseModel):
+class RecordModel(WireModel):
     """A schema read from a model row's attributes, which every schema of a record is."""
 
     model_config = ConfigDict(from_attributes=True)
 
 
-class RecordDependencyCreate(BaseModel):
+class RecordDependencyCreate(WireModel):
     """The record waited on: an issue by number or UUID, or, for an initiative, an initiative or an issue, an initiative also by name.
 
     `holds` is what an issue's edge holds until that record closes: the issue's `start`, or only

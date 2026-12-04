@@ -8,17 +8,17 @@ import datetime as dt
 from typing import Any
 from typing import Literal
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 
 from slate.models.upkeep_pass import FindingKind
 from slate.models.upkeep_pass import FindingState
 from slate.models.upkeep_pass import PassState
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 
-class UpkeepPassRead(BaseModel):
+class UpkeepPassRead(WireModel):
     """One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.
 
     `restored` says the pass before it read an older epoch of the feed, so this one opened at its
@@ -44,7 +44,7 @@ class UpkeepPassRead(BaseModel):
     owed: int
 
 
-class UpkeepFinding(BaseModel):
+class UpkeepFinding(WireModel):
     """Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
 
     `numbers` are the records it names, and a stamped write to any of them settles it. `found_pass`
@@ -65,7 +65,7 @@ class UpkeepFinding(BaseModel):
     note: str | None
 
 
-class ChangedRecord(BaseModel):
+class ChangedRecord(WireModel):
     """Every change the pass read on one record, its own rows and the rows hanging off it together.
 
     `number` is null for a row no record holds any more. `filed` says the record was created in the
@@ -84,7 +84,7 @@ class ChangedRecord(BaseModel):
     rows: int
 
 
-class HeldField(BaseModel):
+class HeldField(WireModel):
     """A field upkeep may not write: a person wrote it after a pass did, or an undo wrote it back."""
 
     number: int
@@ -95,7 +95,7 @@ class HeldField(BaseModel):
     by_undo: bool
 
 
-class HeldRecord(BaseModel):
+class HeldRecord(WireModel):
     """A record upkeep may not write, because another holder's claim on it, or on the plan holding it, is live."""
 
     number: int
@@ -104,7 +104,7 @@ class HeldRecord(BaseModel):
     through: int | None = None
 
 
-class UnscoredSlot(BaseModel):
+class UnscoredSlot(WireModel):
     """A slot with no benefit judged, for the agent to judge with `--benefit-per-week` and `--benefit-reason`.
 
     `listed_because` is `changed` where a change since the last pass touched it, a filing included.
@@ -121,7 +121,7 @@ class UnscoredSlot(BaseModel):
     judged: bool
 
 
-class UpkeepBrief(BaseModel):
+class UpkeepBrief(WireModel):
     """What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
 
     `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
@@ -144,7 +144,7 @@ class UpkeepBrief(BaseModel):
     more_waiting: int
 
 
-class UpkeepPending(BaseModel):
+class UpkeepPending(WireModel):
     """What a pass would act on now, read before any model starts.
 
     `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
@@ -174,7 +174,7 @@ class UpkeepPending(BaseModel):
     watermark_age_seconds: float
 
 
-class UpkeepRun(BaseModel):
+class UpkeepRun(WireModel):
     """How a runner opens a pass. `unscored` asks for up to that many more unscored slots, head of today's order first."""
 
     model_config = ConfigDict(extra='forbid')
@@ -186,7 +186,7 @@ class UpkeepPassOpened(Written):
     brief: UpkeepBrief
 
 
-class UpkeepWrite(BaseModel):
+class UpkeepWrite(WireModel):
     """One trail row that the pass stamped, with the record it reached and what it changed."""
 
     number: int | None
@@ -196,14 +196,14 @@ class UpkeepWrite(BaseModel):
     changed_ts: dt.datetime
 
 
-class UpkeepLine(BaseModel):
+class UpkeepLine(WireModel):
     """One line of the notification: what kind of write or finding it is, and its words."""
 
     label: str
     text: str
 
 
-class PlacedSlot(BaseModel):
+class PlacedSlot(WireModel):
     """A record the finish placed at a new effective score, null where it lost its score."""
 
     number: int
@@ -211,7 +211,7 @@ class PlacedSlot(BaseModel):
     placed_at: float | None
 
 
-class UpkeepSummary(BaseModel):
+class UpkeepSummary(WireModel):
     """What a pass did: its changes read, its stamped writes, its placements, and its findings settled and still owed.
 
     `lines` are the notification's lines after its head, one per write or finding a person reads.
@@ -234,7 +234,7 @@ class UpkeepPassFinished(Written):
     summary: UpkeepSummary
 
 
-class UpkeepPassShown(BaseModel):
+class UpkeepPassShown(WireModel):
     """One pass whole: its summary as of now, and every finding it computed or carried."""
 
     summary: UpkeepSummary
@@ -245,7 +245,7 @@ class UpkeepPassRenewed(Written):
     upkeep_pass: UpkeepPassRead
 
 
-class UpkeepLeave(BaseModel):
+class UpkeepLeave(WireModel):
     findings: list[int] = Field(min_length=1, description='The ids of the findings judged and left as they are')
     note: str | None = Field(None, description='Why they are left')
 
@@ -254,7 +254,7 @@ class UpkeepFindingsLeft(Written):
     left: list[UpkeepFinding]
 
 
-class UndoneField(BaseModel):
+class UndoneField(WireModel):
     """A field undo reached: written back where the pass's value still held, else left and named."""
 
     number: int | None

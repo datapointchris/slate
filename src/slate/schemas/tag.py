@@ -1,13 +1,13 @@
 import datetime as dt
 from typing import Annotated
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import StringConstraints
 
 from slate.models.tag import TAG_NAME_PATTERN
 from slate.schemas.not_null import NotNull
 from slate.schemas.record import RecordModel
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 TAG_DESCRIPTION_CHARS = 240
@@ -19,7 +19,7 @@ TagDescription = Annotated[
 ]
 
 
-class TagCreate(BaseModel):
+class TagCreate(WireModel):
     """A tag and when it applies, on one line. A misspelled field is refused rather than dropped."""
 
     model_config = ConfigDict(extra='forbid')
@@ -28,7 +28,7 @@ class TagCreate(BaseModel):
     description: TagDescription
 
 
-class TagUpdate(BaseModel):
+class TagUpdate(WireModel):
     """A rename, a new description, or both. Every record carrying the tag keeps it under the new name."""
 
     model_config = ConfigDict(extra='forbid')

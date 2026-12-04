@@ -1,0 +1,16 @@
+# The strict server interface and its router, generated from ../openapi.json by tools/write-api-spec.
+# They sit in the client's package, so a server answers with the structs a reader decodes.
+package: slateclient
+generate:
+  std-http-server: true
+  strict-server: true
+output-options:
+  name-normalizer: ToCamelCaseWithInitialisms
+  additional-initialisms: [TS]
+  type-mapping:
+    number:
+      default: {type: float64}
+    string:
+      formats:
+        uuid: {type: string}
+        date: {type: string}

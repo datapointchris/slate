@@ -8,11 +8,11 @@ before applying it against what the API accepts. `docs/weights.md` says what eac
 import datetime as dt
 from typing import Annotated
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
 
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 # Each constraint is one the generated JSON Schema can state, so the schema refuses what the API refuses.
@@ -22,7 +22,7 @@ Weight = Annotated[float, Field(ge=0, strict=True, allow_inf_nan=False)]
 Digest = Annotated[str, StringConstraints(pattern=r'^[0-9a-f]{64}$')]
 
 
-class CostDeclaration(BaseModel):
+class CostDeclaration(WireModel):
     """The unit cost is counted in, where the weights came from, and each kind's weight into one cost."""
 
     model_config = ConfigDict(extra='forbid')
@@ -32,15 +32,14 @@ class CostDeclaration(BaseModel):
     kinds: dict[KindName, Weight] = Field(min_length=1, json_schema_extra={'additionalProperties': False})
 
 
-class ScoreWeights(BaseModel):
+class ScoreWeights(WireModel):
     """Each factor's weight in a slot's score, and how far a score moves before its slot is placed again.
 
     `replace_threshold` is in log2 units, so 1.0 places a slot again once its payback rate doubles or halves.
     `FactorName` in `schemas/record_scores.py` names the same factors, and an import of the scores refuses a mismatch.
     """
 
-    # The API always sends every weight, so the schema of an answer requires each one a file may omit.
-    model_config = ConfigDict(extra='forbid', json_schema_serialization_defaults_required=True)
+    model_config = ConfigDict(extra='forbid')
 
     delay_cost_over_cost: Weight = 1.0
     focus: Weight = 0.5
@@ -48,14 +47,14 @@ class ScoreWeights(BaseModel):
     replace_threshold: Annotated[float, Field(gt=0, strict=True, allow_inf_nan=False)] = 1.0
 
 
-class WeightsFile(BaseModel):
+class WeightsFile(WireModel):
     model_config = ConfigDict(extra='forbid')
 
     cost: CostDeclaration
     score: ScoreWeights = ScoreWeights()
 
 
-class WeightsSet(BaseModel):
+class WeightsSet(WireModel):
     """A weights file's text, whose UTF-8 bytes slate hashes as the file's digest."""
 
     model_config = ConfigDict(extra='forbid')
@@ -63,7 +62,7 @@ class WeightsSet(BaseModel):
     file: str = Field(min_length=1)
 
 
-class Weights(BaseModel):
+class Weights(WireModel):
     """The weights in force: the newest applied row, or slate's defaults where none was applied.
 
     `id`, `applied_ts`, `applied_by` and `digest` are null on the defaults. `digest` is the sha256
@@ -83,7 +82,7 @@ class Weights(BaseModel):
     score: ScoreWeights
 
 
-class UndeclaredKind(BaseModel):
+class UndeclaredKind(WireModel):
     """A kind some session reported that the weights in force do not declare, so it counts at weight 0, and its amount in all."""
 
     model_config = ConfigDict(extra='forbid')

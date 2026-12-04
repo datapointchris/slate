@@ -3,11 +3,12 @@
 import datetime as dt
 from typing import Annotated
 
-from pydantic import BaseModel
 from pydantic import Field
 
+from slate.schemas.wire_model import WireModel
 
-class RecordPlacedScores(BaseModel):
+
+class RecordPlacedScores(WireModel):
     """One record's placed score by day."""
 
     number: int
@@ -17,7 +18,7 @@ class RecordPlacedScores(BaseModel):
     ]
 
 
-class PlacedScoreDays(BaseModel):
+class PlacedScoreDays(WireModel):
     """Every open idea, initiative and issue whose placed score is set or was written inside the window.
 
     An upkeep finish writes a record's placed score, and the audit trail keeps each write, so a

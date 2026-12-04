@@ -2,19 +2,19 @@ import datetime as dt
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
 
 from slate.schemas.pursuit import PursuitSummary
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 Fraction = Annotated[Decimal, Field(ge=0, le=1, description='A fraction of the work, from 0 to 1')]
 Statement = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class FocusShareSet(BaseModel):
+class FocusShareSet(WireModel):
     """The share of the work a focus names for one pursuit, by the pursuit's number."""
 
     model_config = ConfigDict(extra='forbid')
@@ -23,7 +23,7 @@ class FocusShareSet(BaseModel):
     share: Fraction
 
 
-class FocusSet(BaseModel):
+class FocusSet(WireModel):
     """A new focus, which ends the one in force.
 
     `until_date` is the last day it holds, today or later in the request's `timezone`. `shares` names
@@ -38,20 +38,20 @@ class FocusSet(BaseModel):
     shares: list[FocusShareSet] = []
 
 
-class FocusEnd(BaseModel):
+class FocusEnd(WireModel):
     model_config = ConfigDict(extra='forbid')
 
     reason: Statement
 
 
-class FocusShare(BaseModel):
+class FocusShare(WireModel):
     """A share as the focus named it."""
 
     pursuit: PursuitSummary
     share: float
 
 
-class Focus(BaseModel):
+class Focus(WireModel):
     """A focus as it was set, and whether it is in force.
 
     `active` is derived on read: nothing ended it, and its `until_date` is today or later in the
@@ -78,7 +78,7 @@ class FocusWritten(Written):
     focus: Focus | None
 
 
-class FocusWindow(BaseModel):
+class FocusWindow(WireModel):
     """The window usage is counted over.
 
     It opens at the later of the focus's start and `USAGE_WINDOW` in `services/focus_standing.py`
@@ -90,7 +90,7 @@ class FocusWindow(BaseModel):
     until: dt.datetime
 
 
-class PursuitFigures(BaseModel):
+class PursuitFigures(WireModel):
     """One pursuit's share, cost, usage and factor over one window.
 
     `split_cost` is the pursuit's part of the cost of every worklog in the window whose record
@@ -127,7 +127,7 @@ class PursuitStanding(PursuitFigures):
     touched_ts: dt.datetime | None
 
 
-class UnattributedUsage(BaseModel):
+class UnattributedUsage(WireModel):
     """The window's cost that reached no pursuit.
 
     `cost`, `output_tokens` and `worklog_count` are the worklogs whose record reaches none.
@@ -141,7 +141,7 @@ class UnattributedUsage(BaseModel):
     outside_worklogs_output_tokens: int
 
 
-class FocusStanding(BaseModel):
+class FocusStanding(WireModel):
     """The focus in force, and each pursuit's standing against it, as of `window.until`.
 
     `focus` is null where none is in force. `unit` is what each cost counts in, from the weights in
@@ -173,7 +173,7 @@ class PursuitUsageOnDay(PursuitFigures):
     split_output_tokens_on_day: float
 
 
-class FocusUsageDay(BaseModel):
+class FocusUsageDay(WireModel):
     """One day of a focus, and each pursuit's figures over the window ending at its end.
 
     `window` ends at the day's midnight in the request's `timezone`, or where the focus stopped
@@ -187,7 +187,7 @@ class FocusUsageDay(BaseModel):
     pursuits: list[PursuitUsageOnDay]
 
 
-class FocusUsage(BaseModel):
+class FocusUsage(WireModel):
     """Each day of a focus, oldest first, with each pursuit's cost, usage, share and factor.
 
     `focus` is null where the read named none and none is in force, and the days are then the last
