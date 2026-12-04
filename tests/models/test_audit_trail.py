@@ -3,7 +3,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
-from slate.models.record_change import bind_actor
+from slate.database.writer_settings import bind_actor
 
 
 def test_a_write_outside_a_request_is_audited_under_its_actor_and_run(txn_api):

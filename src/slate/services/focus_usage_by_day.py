@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import datetime as dt
 from dataclasses import dataclass
+from itertools import chain
 from zoneinfo import ZoneInfo
 
 import structlog
@@ -97,10 +98,10 @@ def focus_usage_by_day(session: Session, now: dt.datetime, zone: str, focus_id: 
     stopped = now if focus is None else min(held_until(focus, zone), now)
     days = focus_days(None if focus is None else focus.started_ts.astimezone(dt.UTC), stopped, ZoneInfo(zone))
     weights = focus_weights(session)
-    bounds = sorted({bound for day in days for bound in (day.window.since, day.spent_since, day.window.until)})
+    bounds = sorted(set(chain.from_iterable((day.window.since, day.spent_since, day.window.until) for day in days)))
     spent = CostByStretch(session, bounds, weights.kinds)
     drawn = [(day, spent.drawn(day.window.since, day.window.until), spent.drawn(day.spent_since, day.window.until)) for day in days]
-    pursuits = pursuits_listed(session, {number for _, window, _ in drawn for number in window.cost})
+    pursuits = pursuits_listed(session, set(chain.from_iterable(window.cost for _, window, _ in drawn)))
     shares = filled_shares(focus, pursuits)
     answered = []
     for day, window, on_day in drawn:
@@ -121,7 +122,9 @@ def focus_usage_by_day(session: Session, now: dt.datetime, zone: str, focus_id: 
                 pursuits=sorted(rows, key=furthest_under_first),
             )
         )
-    named = {row.number for day in answered for row in day.pursuits}
+    named: set[int] = set()
+    for usage_day in answered:
+        named.update(row.number for row in usage_day.pursuits)
     days_in_focus = None
     if focus is not None and days:
         days_in_focus = (days[-1].day - focus.started_ts.astimezone(ZoneInfo(zone)).date()).days + 1

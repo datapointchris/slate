@@ -17,9 +17,9 @@ from sqlalchemy.orm import SessionTransaction
 from sqlalchemy.orm import UOWTransaction
 
 from slate import models
+from slate.database.writer_settings import FLOW
 from slate.hard_to_read_sentence_checks.sender import DOOR
 from slate.hard_to_read_sentence_checks.sender import CheckSender
-from slate.models.record_change import FLOW
 
 WATCH = 'hard_to_read_sentence_checks_watch'
 

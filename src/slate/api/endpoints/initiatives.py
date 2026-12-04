@@ -29,9 +29,9 @@ from slate.api.resource_answers import serves_resource
 from slate.api.time_window import TimeWindowQuery
 from slate.config import Settings
 from slate.config import get_settings
+from slate.database.writer_settings import STAMP
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.record import Kind
-from slate.models.record_change import STAMP
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.worklog import ReviewedStep
 from slate.schemas.resource import InitiativeProgressResourceList

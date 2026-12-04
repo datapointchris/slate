@@ -36,9 +36,9 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate.config import get_settings
-from slate.models.record_change import STAMP
+from slate.database.writer_settings import STAMP
+from slate.database.writer_settings import writing_session
 from slate.models.record_change import TOUCHED_FIELDS
-from slate.models.record_change import writing_session
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.upkeep_pass import UNDO_STAMP
 from slate.services.held_plans import holding_claims

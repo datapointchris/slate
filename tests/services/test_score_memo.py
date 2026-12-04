@@ -72,5 +72,6 @@ def test_readers_holding_every_pooled_connection_still_get_their_scores(committe
 def test_every_opt_out_from_the_trail_says_why_no_held_score_goes_stale():
     tables = Base.metadata.sorted_tables
     opted_out = {table.name for table in tables if not table.info.get(RECORDED, True)}
-    opted_out |= {f'{table.name}.{column.name}' for table in tables for column in table.columns if not column.info.get(RECORDED, True)}
+    for table in tables:
+        opted_out |= {f'{table.name}.{column.name}' for column in table.columns if not column.info.get(RECORDED, True)}
     assert opted_out == set(UNRECORDED_WRITES), 'list each opt-out in UNRECORDED_WRITES with why its writes leave no held score stale'

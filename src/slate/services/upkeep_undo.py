@@ -27,8 +27,8 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.database.base import Base
+from slate.database.writer_settings import bind_writer_stamp
 from slate.models.record_change import TOUCHED_FIELDS
-from slate.models.record_change import bind_writer_stamp
 from slate.models.upkeep_pass import undo_stamp
 from slate.services.initiative_folds import undo_fold
 from slate.services.record_changes import key_parts

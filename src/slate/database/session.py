@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 
 from slate.config import Settings
 from slate.config import get_settings
+from slate.database import writer_settings  # noqa: F401  registers the listener that names each transaction's writer
 
 
 @functools.lru_cache(maxsize=4)

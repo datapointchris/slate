@@ -23,7 +23,7 @@ from slate.api.oidc_auth import ScopedClient
 from slate.api.oidc_auth import get_oidc_identity
 from slate.api.request_zone import CALENDAR_FALLBACK_ZONE
 from slate.database.session import get_sqlalchemy_session
-from slate.models.record_change import bind_actor
+from slate.database.writer_settings import bind_actor
 from slate.services.record_lookup import mark_request
 
 # The methods that read and never write, as RFC 9110 calls them safe.
