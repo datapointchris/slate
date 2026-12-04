@@ -114,7 +114,7 @@ def flagged_answer(request: dict[str, Any]) -> dict[str, Any]:
 
 
 def collected_records(received: list[Received]) -> list[tuple[dict[str, str], str]]:
-    """Each OTLP log record the collector took, as its string attributes and its Body."""
+    """Each sentence check's OTLP log record the collector took, as its string attributes and its Body."""
     records = []
     for request in received:
         body = gzip.decompress(request.body) if request.headers.get('content-encoding') == 'gzip' else request.body
@@ -123,7 +123,8 @@ def collected_records(received: list[Received]) -> list[tuple[dict[str, str], st
             for scope_logs in resource_logs.scope_logs:
                 for record in scope_logs.log_records:
                     attributes = {kv.key: kv.value.string_value for kv in record.attributes}
-                    records.append((attributes, record.body.string_value))
+                    if attributes.get('fleet.kind') == 'hard_to_read_sentences.check':
+                        records.append((attributes, record.body.string_value))
     return records
 
 

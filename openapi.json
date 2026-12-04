@@ -9,7 +9,7 @@
     "/api/v1/changes": {
       "get": {
         "summary": "Read",
-        "description": "Each trail row after `after`, oldest commit first, up to `limit`.\n\nA row is served once every transaction older than its own has ended, so a write that commits\nlate is still served after a cursor past a later row. Rows written before the feed existed are\nnever served. A cursor read before the trail was restored from a dump answers 410 with\n`code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.",
+        "description": "Each trail row after `after`, oldest commit first, up to `limit`.\n\nA row is served once every transaction older than its own has ended, so a write that commits\nlate is still served after a cursor past a later row. Rows written before the feed existed are\nnever served. A cursor read before the trail was restored from a dump answers 410 with\n`code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.\n\nUnder `Accept: application/cloudevents-batch+json` it answers each row as a\n`slate.resource_changed` event on each record or worklog the row changed, and leaves out a row\nthat changed none. `Slate-Feed-Cursor` is then the `next` cursor, which moves past every row\nread, and each event's `feedcursor` is the cursor after its own row. The default answer carries\n`next` in that header too.",
         "operationId": "changes_read",
         "parameters": [
           {
@@ -51,6 +51,32 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChangesRead"
+                }
+              },
+              "application/cloudevents-batch+json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ResourceChangedEvent"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Slate-Feed-Cursor": {
+                "description": "The `next` cursor, after every row this read went past, under either media type",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The cursor was read before the trail was restored from a dump",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedRestored"
                 }
               }
             }
@@ -5471,7 +5497,7 @@
     "/api/v1/records": {
       "get": {
         "summary": "Read Many",
-        "description": "Records of every kind and every status, in this order.\n\nA record a word names by number comes first, then the unclosed, then the highest placed score\nwith the unscored last, then the newest.\n\nNo status is left out, because the record a reader remembers may be the one that closed. An\nidea has no status, so it lists among the unclosed.",
+        "description": "Records of every kind and every status, in this order.\n\nA record a word names by number comes first, then the unclosed, then the highest placed score\nwith the unscored last, then the newest.\n\nNo status is left out, because the record a reader remembers may be the one that closed. An\nidea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change\nfeed stood before the read, and the resource list carries it as `feed_cursor` too.",
         "operationId": "records_read_many",
         "parameters": [
           {
@@ -5564,6 +5590,14 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordResourceList"
+                }
+              }
+            },
+            "headers": {
+              "Slate-Feed-Cursor": {
+                "description": "Where the change feed stood before this read, which `GET /changes` takes as `after`",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -5671,7 +5705,7 @@
     "/api/v1/records/{number}": {
       "get": {
         "summary": "Read One",
-        "description": "The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.\n\nEach kind's read is the one its own route answers, with the record's whole claim history. Under\nthe resource media type it answers the record's resource, with its score, estimate and\n`changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.",
+        "description": "The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.\n\nEach kind's read is the one its own route answers, with the record's whole claim history. Under\nthe resource media type it answers the record's resource, with its score, estimate and\n`changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.\n`Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.",
         "operationId": "records_read_one",
         "parameters": [
           {
@@ -5756,6 +5790,14 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecordResource"
+                }
+              }
+            },
+            "headers": {
+              "Slate-Feed-Cursor": {
+                "description": "Where the change feed stood before this read, which `GET /changes` takes as `after`",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -7527,7 +7569,7 @@
     "/api/v1/worklogs": {
       "get": {
         "summary": "Read Many",
-        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.",
+        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.\n`Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list\ncarries it as `feed_cursor` too.",
         "operationId": "worklogs_read_many",
         "parameters": [
           {
@@ -7620,6 +7662,14 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorklogResourceList"
+                }
+              }
+            },
+            "headers": {
+              "Slate-Feed-Cursor": {
+                "description": "Where the change feed stood before this read, which `GET /changes` takes as `after`",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -7763,7 +7813,7 @@
     "/api/v1/worklogs/{name}": {
       "get": {
         "summary": "Read One",
-        "description": "One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.",
+        "description": "One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.\n\n`Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.",
         "operationId": "worklogs_read_one",
         "parameters": [
           {
@@ -7788,6 +7838,14 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorklogResource"
+                }
+              }
+            },
+            "headers": {
+              "Slate-Feed-Cursor": {
+                "description": "Where the change feed stood before this read, which `GET /changes` takes as `after`",
+                "schema": {
+                  "type": "string"
                 }
               }
             }
@@ -11483,6 +11541,41 @@
         ],
         "title": "Estimate",
         "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty."
+      },
+      "FeedRestored": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "code": {
+            "type": "string",
+            "const": "feed_restored",
+            "title": "Code"
+          },
+          "epoch": {
+            "type": "integer",
+            "title": "Epoch"
+          },
+          "start": {
+            "type": "string",
+            "title": "Start"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "code",
+          "epoch",
+          "start"
+        ],
+        "title": "FeedRestored",
+        "description": "The 410 that a cursor from before a restore answers. A reader reads the record again, then the feed from `start`."
       },
       "Focus": {
         "properties": {
@@ -27434,13 +27527,19 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "feed_cursor": {
+            "type": "string",
+            "title": "Feed Cursor"
           }
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "feed_cursor"
         ],
-        "title": "RecordResourceList"
+        "title": "RecordResourceList",
+        "description": "Records of every kind as resources, and `feed_cursor`, where the change feed stood before they were read."
       },
       "RecordResourceWritten": {
         "properties": {
@@ -27624,13 +27723,19 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "feed_cursor": {
+            "type": "string",
+            "title": "Feed Cursor"
           }
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "feed_cursor"
         ],
-        "title": "WorklogResourceList"
+        "title": "WorklogResourceList",
+        "description": "The worklogs as resources, and `feed_cursor`, where the change feed stood before they were read."
       },
       "WorklogResourceWritten": {
         "properties": {
@@ -27886,6 +27991,69 @@
         ],
         "title": "WorklogStatus",
         "description": "`children` names each pull request among its links."
+      },
+      "ResourceChangedEvent": {
+        "properties": {
+          "specversion": {
+            "type": "string",
+            "const": "1.0",
+            "title": "Specversion",
+            "default": "1.0"
+          },
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "const": "slate",
+            "title": "Source",
+            "default": "slate"
+          },
+          "type": {
+            "type": "string",
+            "const": "slate.resource_changed",
+            "title": "Type",
+            "default": "slate.resource_changed"
+          },
+          "subject": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/([A-Za-z0-9._~-]|%[0-9A-F]{2})+){2,}$",
+            "title": "Subject"
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Time"
+          },
+          "datacontenttype": {
+            "type": "string",
+            "const": "application/json",
+            "title": "Datacontenttype",
+            "default": "application/json"
+          },
+          "feedcursor": {
+            "type": "string",
+            "title": "Feedcursor"
+          },
+          "data": {
+            "$ref": "#/components/schemas/RecordChange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "specversion",
+          "id",
+          "source",
+          "type",
+          "subject",
+          "time",
+          "datacontenttype",
+          "feedcursor",
+          "data"
+        ],
+        "title": "ResourceChangedEvent",
+        "description": "One write to one of slate's resources, as a CloudEvents 1.0 event in its JSON format.\n\n`subject` names the resource written. A trail row that two resources hold, such as a dependency\nbetween two issues, is an event on each, so `id` is the row's id and the resource's name.\n`data` is the trail row as `GET /changes` answers it by default, with `is_own_row` true where\nthe row is the resource's own rather than one hanging off it. `feedcursor` is the cursor after\nthe row, which a reader passes back as `after` to resume after this event."
       }
     }
   }

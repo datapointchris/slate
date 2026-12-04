@@ -470,7 +470,7 @@ names the media type it holds. Each answer keeps one shape per media type:
 | Answer | Under the resource media type |
 | --- | --- |
 | One record | the resource |
-| A list | `{"items": […]}`, and for ideas `{"items": […], "ended": […]}` |
+| A list | `{"items": […]}`, for ideas `{"items": […], "ended": […]}`, and for records and worklogs `{"items": […], "feed_cursor": "…"}`, the change feed's cursor before the read, as [change-feed.md](change-feed.md) says |
 | A write | `{"resource", "side_effects", "warnings"}` |
 | One embedding whole records, such as `GET /queue` | its own keys, with each record as a resource under `resource` |
 | One embedding a record summary, such as a claim | unchanged, with the summary under `record` |

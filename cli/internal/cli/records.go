@@ -26,97 +26,182 @@ func newShowCommand() *cobra.Command {
 	var (
 		asJSON      bool
 		changeCount int
+		follow      bool
+		since       string
+		limit       int
 	)
 	cmd := &cobra.Command{
-		Use:        "show <number>",
+		Use:        "show <number, name or collection>",
 		SuggestFor: []string{"get", "view", "record", "records"},
-		Short:      "Show the idea, initiative, issue, pursuit or worklog a number names",
+		Short:      "Show the idea, initiative, issue, pursuit, worklog or collection a number or name names",
 		Long: "Ideas, initiatives, issues and pursuits share one number sequence, so a\n" +
 			"number names one record whatever its kind. A worklog is named under its\n" +
-			"record's number, so 412.2 is the second worklog on #412. It prints what that\n" +
-			"kind's own show prints: `slate show 412` and `slate issues show 412` read the\n" +
-			"same. An issue, initiative or idea shows its score, each factor with its\n" +
-			"weight, its payback band, and its cost estimate. A record's show ends with its\n" +
-			"latest changes, newest first: each write to the record and to the rows hanging\n" +
-			"off it. --json prints the record's resource, which carries the score,\n" +
-			"the estimate, an initiative's issues and a pursuit's initiatives, and its\n" +
-			"changes only when --changes is set. The text adds the record's conditions.",
-		Example:     "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2",
+			"record's number, so 412.2 is the second worklog on #412. A full name reads the\n" +
+			"same: slate/records/412 and slate/worklogs/412.2. slate/records and\n" +
+			"slate/worklogs name each collection whole, and print its list.\n\n" +
+			"A record prints what its kind's own show prints: `slate show 412` and\n" +
+			"`slate issues show 412` read the same. An issue, initiative or idea shows its\n" +
+			"score, each factor with its weight, its payback band, and its cost estimate.\n" +
+			"--changes ends a record's show with its latest changes, newest first: each\n" +
+			"write to the record and to the rows hanging off it. --json prints the\n" +
+			"resource, which carries the score, the estimate, an initiative's issues and a\n" +
+			"pursuit's initiatives, and its changes only when --changes is set.\n\n" +
+			"--follow prints the read, then one line per change to what it names, as the\n" +
+			"change feed serves it, until interrupted. With --json the read and each\n" +
+			"change print as one JSON line each, a change as its CloudEvent. Each event's\n" +
+			"feedcursor is where the feed stood after it. --since <cursor> prints the\n" +
+			"changes after that cursor and exits once none is newer; with --follow it\n" +
+			"goes on. A restore of slate's database ends every cursor, so a follow reads\n" +
+			"its subject again, prints one line saying so, and goes on. A feed that stops\n" +
+			"answering exits 4.",
+		Example: "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2\n" +
+			"  slate show slate/records/412 --follow\n  slate show slate/records --follow --json\n" +
+			"  slate show slate/worklogs --since 3.81234.5501",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
+			target, err := parseShown(args[0])
+			if err != nil {
+				return err
+			}
+			if err := checkFollowFlags(cmd, target, since); err != nil {
+				return err
+			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			out, now := cmd.OutOrStdout(), time.Now()
-			if name := strings.TrimPrefix(args[0], "#"); isWorklogName(name) {
-				if asJSON {
-					return printResource(cmd, func(ctx context.Context) error {
-						_, err := client.GetWorklog(ctx, name)
-						return err
-					})
-				}
-				worklog, err := client.GetWorklog(cmd.Context(), name)
+			watch := feedWatch{cmd: cmd, client: client, target: target, asJSON: asJSON}
+			switch {
+			case since != "":
+				return watch.follow(since, follow, limitFlag(cmd))
+			case follow && asJSON:
+				cursor, err := watch.printRead(limitFlag(cmd))
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
-				if worklog.Name != name {
-					_, _ = fmt.Fprintf(out, "Worklog %s is now %s.\n", name, worklog.Name)
-				}
-				printWorklogDetail(out, worklog, readWorklogConditions(cmd, client, worklog.Name), now)
-				return nil
-			}
-			if asJSON {
-				return printResource(cmd, func(ctx context.Context) error {
-					_, err := client.GetRecord(ctx, args[0], issueZone(), changesAsked(cmd, changeCount))
-					return err
-				})
-			}
-			record, err := client.GetRecord(cmd.Context(), args[0], issueZone(), nil)
-			if err != nil {
-				return handleArgumentAPIError(err)
-			}
-			if line := leadsToLine(args[0], record); line != "" {
-				_, _ = fmt.Fprintln(out, line)
-			}
-			changes, err := readChanges(cmd, client, record.Number, changeCount)
-			if err != nil {
-				return err
-			}
-			defer noteChanges(cmd, changes)
-			scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
-			switch record.Kind {
-			case api.RecordKindIdea:
-				printIdeaDetail(out, *record.Idea, readConditions(cmd, client, record.Number), now)
-				printScoring(out, scoring)
-				printChanges(out, changes, now)
-			case api.RecordKindInitiative:
-				initiative, err := readInitiativeIssues(cmd, client, *record.Initiative)
+				return watch.follow(cursor, true, limitFlag(cmd))
+			case follow:
+				cursor, err := watch.startCursor(func() error { return showOnce(cmd, client, target, false, changeCount) })
 				if err != nil {
 					return err
 				}
-				initiative.Changes = changes
-				initiative.recordScoring = scoring
-				printInitiativeShown(cmd, initiative, readConditions(cmd, client, record.Number))
-			case api.RecordKindIssue:
-				printIssueDetail(out, *record.Issue, readConditions(cmd, client, record.Number), now)
-				printScoring(out, scoring)
-				printChanges(out, changes, now)
-			case api.RecordKindPursuit:
-				pursuit := readPursuitShown(cmd, client, *record.Pursuit)
-				defer noteInitiativeRows(cmd, pursuit)
-				pursuit.Changes = changes
-				printPursuitShown(out, pursuit, readConditions(cmd, client, record.Number), now)
+				return watch.follow(cursor, true, limitFlag(cmd))
 			default:
-				return fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
+				return showOnce(cmd, client, target, asJSON, changeCount)
 			}
-			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the record or worklog as its resource, as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the record, worklog or list as its resource, as JSON to stdout; with --follow or --since, one JSON line each")
 	addChangesFlag(cmd, &changeCount)
+	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "After the read, print each change to what it names as the change feed serves it, until interrupted")
+	cmd.Flags().StringVar(&since, "since", "", "Print the changes after this feed cursor, then exit, or with --follow go on; prints no read first")
+	addLimitFlag(cmd, &limit)
 	return goclikit.WithRecoveryHints(cmd, searchHint, worklogHints[0])
+}
+
+// showOnce prints what is shown once: a record or a worklog as its kind's show prints it, or a
+// collection as its list.
+func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool, changeCount int) error {
+	out, now := cmd.OutOrStdout(), time.Now()
+	switch {
+	case target.isCollection() && target.isWorklog():
+		if asJSON {
+			return printResource(cmd, func(ctx context.Context) error {
+				_, err := client.ListWorklogs(ctx, api.WorklogFilter{}, limitFlag(cmd))
+				return err
+			})
+		}
+		worklogs, err := client.ListWorklogs(cmd.Context(), api.WorklogFilter{}, limitFlag(cmd))
+		if err != nil {
+			return handleArgumentAPIError(err)
+		}
+		printWorklogsTable(out, worklogs, now)
+		return nil
+	case target.isCollection():
+		if asJSON {
+			return printResource(cmd, func(ctx context.Context) error {
+				_, err := client.ListRecords(ctx, api.RecordFilter{}, limitFlag(cmd))
+				return err
+			})
+		}
+		records, err := client.ListRecords(cmd.Context(), api.RecordFilter{}, limitFlag(cmd))
+		if err != nil {
+			return handleArgumentAPIError(err)
+		}
+		if len(records) == 0 {
+			_, _ = fmt.Fprintln(out, "No records.")
+			return nil
+		}
+		printRecordsTable(out, records)
+		return nil
+	case target.isWorklog():
+		return showWorklog(cmd, client, target.ref, asJSON)
+	}
+	if asJSON {
+		return printResource(cmd, func(ctx context.Context) error {
+			_, err := client.GetRecord(ctx, target.ref, issueZone(), changesAsked(cmd, changeCount))
+			return err
+		})
+	}
+	record, err := client.GetRecord(cmd.Context(), target.ref, issueZone(), nil)
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	if line := leadsToLine(target.ref, record); line != "" {
+		_, _ = fmt.Fprintln(out, line)
+	}
+	changes, err := readChanges(cmd, client, record.Number, changeCount)
+	if err != nil {
+		return err
+	}
+	defer noteChanges(cmd, changes)
+	scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
+	switch record.Kind {
+	case api.RecordKindIdea:
+		printIdeaDetail(out, *record.Idea, readConditions(cmd, client, record.Number), now)
+		printScoring(out, scoring)
+		printChanges(out, changes, now)
+	case api.RecordKindInitiative:
+		initiative, err := readInitiativeIssues(cmd, client, *record.Initiative)
+		if err != nil {
+			return err
+		}
+		initiative.Changes = changes
+		initiative.recordScoring = scoring
+		printInitiativeShown(cmd, initiative, readConditions(cmd, client, record.Number))
+	case api.RecordKindIssue:
+		printIssueDetail(out, *record.Issue, readConditions(cmd, client, record.Number), now)
+		printScoring(out, scoring)
+		printChanges(out, changes, now)
+	case api.RecordKindPursuit:
+		pursuit := readPursuitShown(cmd, client, *record.Pursuit)
+		defer noteInitiativeRows(cmd, pursuit)
+		pursuit.Changes = changes
+		printPursuitShown(out, pursuit, readConditions(cmd, client, record.Number), now)
+	default:
+		return fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
+	}
+	return nil
+}
+
+func showWorklog(cmd *cobra.Command, client *api.Client, name string, asJSON bool) error {
+	if asJSON {
+		return printResource(cmd, func(ctx context.Context) error {
+			_, err := client.GetWorklog(ctx, name)
+			return err
+		})
+	}
+	worklog, err := client.GetWorklog(cmd.Context(), name)
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	out := cmd.OutOrStdout()
+	if worklog.Name != name {
+		_, _ = fmt.Fprintf(out, "Worklog %s is now %s.\n", name, worklog.Name)
+	}
+	printWorklogDetail(out, worklog, readWorklogConditions(cmd, client, worklog.Name), time.Now())
+	return nil
 }
 
 // leadsToLine says which retired number a read followed to the record, or

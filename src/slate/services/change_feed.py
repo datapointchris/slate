@@ -101,8 +101,16 @@ def current_epoch(session: Session) -> models.FeedEpoch:
 
 
 def trail_is_ahead(session: Session, epoch: models.FeedEpoch) -> bool:
-    ahead = select(Change.id).where(Change.id > epoch.after_row_id, Change.xact_id >= server_next_xact()).limit(1)
-    return session.scalar(ahead) is not None
+    """Whether a row of the epoch came from another server.
+
+    The reader's own transaction is still running, so its id can sit at the snapshot's `xmax`, and
+    the rows it wrote are left out: a read after a write in one transaction is no restore.
+    """
+    own = func.pg_current_xact_id_if_assigned()
+    ahead = select(Change.id).where(
+        Change.id > epoch.after_row_id, Change.xact_id >= server_next_xact(), Change.xact_id.is_distinct_from(own)
+    )
+    return session.scalar(ahead.limit(1)) is not None
 
 
 def epoch_start(epoch: models.FeedEpoch) -> Cursor:
@@ -162,6 +170,20 @@ def read_feed(session: Session, start: Cursor | None, limit: int) -> FeedPage:
     rows = session.scalars(visible_rows(epoch, cursor).limit(limit + 1)).all()
     page = rows[:limit]
     return FeedPage(epoch=epoch, rows=page, next=cursor_of(epoch, page[-1]) if page else cursor, more=len(rows) > limit)
+
+
+def feed_position(session: Session) -> Cursor:
+    """Where the feed stands now: its newest row below the watermark, or the epoch's start where none is.
+
+    A read that takes this before anything else answers a state holding every row up to the
+    cursor, because each of those rows committed before the read's own statements began. So a
+    follower reading the feed from it misses no write. A row that commits between this and the
+    read is served after the cursor too, and the follower reads it as a change it already holds.
+    """
+    epoch = current_epoch(session)
+    newest = select(Change.xact_id, Change.id).where(in_epoch(epoch), Change.xact_id < watermark())
+    row = session.execute(newest.order_by(Change.xact_id.desc(), Change.id.desc()).limit(1)).first()
+    return epoch_start(epoch) if row is None else Cursor(epoch.id, int(row.xact_id), row.id)
 
 
 def watermark_age(session: Session, now: dt.datetime) -> dt.timedelta:

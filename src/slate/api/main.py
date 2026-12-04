@@ -55,9 +55,11 @@ from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
-from slate.api.openapi_field_groups import APIPublishingFieldGroupsAndResourceAnswers
+from slate.api.openapi_field_groups import APIPublishingFieldGroupsAndMediaTypeAnswers
 from slate.api.protected_resource import add_protected_resource_route
 from slate.api.request_logging import RequestLoggingMiddleware
+from slate.api.resource_changed_log_records import resource_changed_logs
+from slate.api.resource_changed_log_records import watch_resource_changed
 from slate.api.retired_record_refusal import refusal_behind_a_fold
 from slate.api.upkeep_pass_header import stamp_upkeep_pass
 from slate.config import Settings
@@ -281,7 +283,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
             shut_down_log_export(logger_provider)
         logger.info('api_stopped')
 
-    api = APIPublishingFieldGroupsAndResourceAnswers(
+    api = APIPublishingFieldGroupsAndMediaTypeAnswers(
         title=settings.fastapi.title,
         description=settings.fastapi.description,
         lifespan=lifespan,
@@ -297,6 +299,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
         Depends(get_current_caller),
         Depends(stamp_upkeep_pass),
         Depends(watch_text_written),
+        Depends(watch_resource_changed),
     ]
     v1 = APIRouter(prefix=API_PREFIX)
     for prefix, router in RESOURCE_ROUTERS:
@@ -304,6 +307,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
     api.include_router(v1)
     api.state.route_templates = route_templates(RESOURCE_ROUTERS)
     api.state.hard_to_read_sentence_checks = sentence_checks
+    api.state.resource_changed_logs = resource_changed_logs(logger_provider)
     add_probe_routes(api, settings)
     if settings.fastapi.public_url:
         add_protected_resource_route(api, settings.fastapi.public_url, settings.oidc.issuer)

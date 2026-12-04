@@ -76,7 +76,7 @@ func (a recordedAnswers) RecordsReadOne(_ context.Context, r slateclient.Records
 	for _, kind := range []string{"idea", "initiative", "issue", "pursuit"} {
 		key := "GET /records/{number} " + kind
 		if recorded[struct{ Name string }](a, key).Name == "slate/records/"+r.Number {
-			return slateclient.RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResource](a, key)), nil
+			return slateclient.RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.RecordResource](a, key)}, nil
 		}
 	}
 	a.t.Errorf("no recorded record is named slate/records/%s", r.Number)
@@ -100,7 +100,7 @@ func (a recordedAnswers) PursuitsReadOne(context.Context, slateclient.PursuitsRe
 }
 
 func (a recordedAnswers) WorklogsReadOne(context.Context, slateclient.WorklogsReadOneRequestObject) (slateclient.WorklogsReadOneResponseObject, error) {
-	return slateclient.WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResource](a, "GET /worklogs/{name}")), nil
+	return slateclient.WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.WorklogResource](a, "GET /worklogs/{name}")}, nil
 }
 
 func (a recordedAnswers) WorklogsReadCurrent(context.Context, slateclient.WorklogsReadCurrentRequestObject) (slateclient.WorklogsReadCurrentResponseObject, error) {
@@ -124,11 +124,11 @@ func (a recordedAnswers) PursuitsReadMany(context.Context, slateclient.PursuitsR
 }
 
 func (a recordedAnswers) WorklogsReadMany(context.Context, slateclient.WorklogsReadManyRequestObject) (slateclient.WorklogsReadManyResponseObject, error) {
-	return slateclient.WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.WorklogResourceList](a, "GET /worklogs")), nil
+	return slateclient.WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.WorklogResourceList](a, "GET /worklogs")}, nil
 }
 
 func (a recordedAnswers) RecordsReadMany(context.Context, slateclient.RecordsReadManyRequestObject) (slateclient.RecordsReadManyResponseObject, error) {
-	return slateclient.RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.RecordResourceList](a, "GET /records")), nil
+	return slateclient.RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.RecordResourceList](a, "GET /records")}, nil
 }
 
 func (a recordedAnswers) InitiativesReadProgress(context.Context, slateclient.InitiativesReadProgressRequestObject) (slateclient.InitiativesReadProgressResponseObject, error) {

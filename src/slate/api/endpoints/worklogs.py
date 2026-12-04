@@ -22,6 +22,7 @@ from fastapi import Query
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from starlette.responses import Response
 
 from slate import models
 from slate import schemas
@@ -31,6 +32,9 @@ from slate.api.callers import refuse_acting_for_another
 from slate.api.client_scopes import WORKLOGS_OBSERVE
 from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
+from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
+from slate.api.feed_cursor import FeedCursorNow
+from slate.api.feed_cursor import with_feed_cursor
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.resource_answers import Shape
@@ -108,10 +112,12 @@ def refuse_joining_unless_live(worklog: models.Worklog, now: dt.datetime, effect
     )
 
 
-@router.get('', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK)
+@router.get('', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(WorklogResourceList)
 def read_many(
+    cursor: FeedCursorNow,
     session: DbSession,
+    response: Response,
     shape: Shape,
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
@@ -122,6 +128,8 @@ def read_many(
 
     The default reads the live ones: what is under way now. Under a limit, the expired and ended
     reads keep the worklogs that most recently ran out or ended, however long ago each started.
+    `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
+    carries it as `feed_cursor` too.
     """
     now = dt.datetime.now(dt.UTC)
     latest_first = models.Worklog.held_until(now) if state in ('expired', 'ended') else models.Worklog.started_ts
@@ -143,7 +151,8 @@ def read_many(
         query = query.where(models.Worklog.is_expired(now))
     elif state == 'ended':
         query = query.where(models.Worklog.is_ended)
-    return shape.answer(worklog_views(session, list(session.scalars(apply_row_limit(query, limit)).all()), now))
+    worklogs = worklog_views(session, list(session.scalars(apply_row_limit(query, limit)).all()), now)
+    return with_feed_cursor(shape.answer(worklogs, feed_cursor=str(cursor)), response, cursor)
 
 
 @router.get('/current', response_model=schemas.Worklog | None, status_code=status.HTTP_200_OK)
@@ -164,11 +173,14 @@ def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='
     return shape.answer(worklog_views(session, [worklog], now)[0])
 
 
-@router.get('/{name}', response_model=schemas.Worklog, status_code=status.HTTP_200_OK)
+@router.get('/{name}', response_model=schemas.Worklog, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(WorklogResource)
-def read_one(worklog: WorklogFromPath, session: DbSession, shape: Shape):
-    """One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits."""
-    return shape.answer(worklog_views(session, [worklog], dt.datetime.now(dt.UTC))[0])
+def read_one(cursor: FeedCursorNow, worklog: WorklogFromPath, session: DbSession, response: Response, shape: Shape):
+    """One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
+
+    `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
+    """
+    return with_feed_cursor(shape.answer(worklog_views(session, [worklog], dt.datetime.now(dt.UTC))[0]), response, cursor)
 
 
 @router.post('', response_model=schemas.WorklogWritten, status_code=status.HTTP_201_CREATED)

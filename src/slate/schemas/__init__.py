@@ -2,6 +2,8 @@ from slate.schemas.agent_session import AgentSession
 from slate.schemas.agent_session import SessionSpan
 from slate.schemas.agent_session import SessionWritten
 from slate.schemas.change_feed import ChangesRead
+from slate.schemas.change_feed import FeedRestored
+from slate.schemas.change_feed import ResourceChangedEvent
 from slate.schemas.claim import Claim
 from slate.schemas.claim import ClaimAdopt
 from slate.schemas.claim import ClaimAdvance
@@ -417,6 +419,8 @@ __all__ = [
     'UpkeepSummary',
     'UpkeepWrite',
     'ChangesRead',
+    'FeedRestored',
+    'ResourceChangedEvent',
     'InitiativeFold',
     'BenefitJudgment',
     'BenefitWritten',

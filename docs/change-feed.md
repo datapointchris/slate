@@ -83,6 +83,92 @@ rows may repeat changes that an earlier pass read.
 `test_a_cursor_from_before_a_restore_answers_feed_restored` moves every row
 past the server's ids and reads again.
 
+## Under `Accept: application/cloudevents-batch+json` the feed answers an event for each resource that a row changed
+
+The default answer above is unchanged. Asked for
+`application/cloudevents-batch+json`, the same read answers a JSON array of
+CloudEvents 1.0 in batch mode, one `ResourceChangedEvent` for each record or
+worklog that a row changed:
+
+| Attribute | What it holds |
+| --- | --- |
+| `specversion` | `1.0` |
+| `id` | `<trail row id>/<resource name>`, because one row can change two records, as a dependency does |
+| `source` | `slate` |
+| `type` | `slate.resource_changed` |
+| `subject` | the resource's name, such as `slate/records/4048` or `slate/worklogs/4941.3` |
+| `time` | when the row was written |
+| `datacontenttype` | `application/json` |
+| `feedcursor` | the cursor after this event's row. A reader stores it to resume there |
+| `data` | the `RecordChange`, with `is_own_row` set for that resource |
+
+A worklog's span rows are events on the worklog alone, never on its record.
+Every claim writes several spans, and a record's own changes already leave
+them out. The array leaves out each row that changed no record or worklog.
+So the `Slate-Feed-Cursor` header carries the `next` cursor. That cursor moves
+past every row read, events or not. The default answer carries the header
+too. The event is CloudEvents because fleet and its daemon read one envelope
+from every service.
+
+## A read answers where the feed stood before it, so a follower misses no write
+
+`GET /records`, `GET /records/{number}`, `GET /worklogs` and
+`GET /worklogs/{name}` each answer `Slate-Feed-Cursor`, under every media type.
+A resource list carries the same cursor as `feed_cursor` beside `items`, so a
+saved list holds its own place in the feed.
+
+The handler reads the cursor before anything else, in the same transaction as
+the read. Every row up to it committed before the read began, so the read
+holds it. A row committed after that sorts after the cursor, so a follower
+reads it from the feed. When a row commits between the two reads, it lands in
+both. The follower then sees a change that it already holds. That repeat is
+the price of never missing one.
+
+- *Rejected:* reading the cursor after the handler's reads. When a row
+  committed between the read and the cursor, it would sit behind the cursor
+  and in no read.
+
+## `slate show --follow` prints the read, then each event on what it names
+
+```bash
+slate show 4048 --follow                     # or slate/records/4048
+slate show slate/worklogs/4941.3 --follow
+slate show slate/records --follow --json     # the list, then one CloudEvent a line
+slate show slate/records --since 3.81234.5501            # the events after it, then exits
+slate show slate/records --since 3.81234.5501 --follow   # resumes there
+```
+
+The CLI reads the feed from the read's `Slate-Feed-Cursor` and keeps each
+event whose `subject` is the one record, or sits under the collection. It
+polls every two seconds once caught up. A human line reads:
+
+```text
+14:02:11 EST  slate/records/4048  issues update  status: open → in-progress  chris by hand  flow 3f2a9c1e
+```
+
+A 410 `feed_restored` reads the subject again and prints one line, then goes
+on from the cursor that read answered:
+
+```text
+08:52:03 EST  feed restored on slate; read slate/records again (212 rows), following from 4.0.98812
+```
+
+With `--json` the read again prints as one JSON line instead. When a feed read
+gets no answer, the CLI tries it three times in all, as `cli-design.md` asks
+of a client. It then exits 4 and names the cursor to resume at. An interrupt
+prints that cursor too.
+
+## Each committed write exports `slate.resource_changed` to the OTLP collector
+
+After a write commits, slate emits one OpenTelemetry log record per event that
+the feed would serve for its rows. The event name and `fleet.kind` are
+`slate.resource_changed`, and the body is the `RecordChange` JSON. The
+attributes are the CloudEvents semantic convention's `cloudevents.event_id`,
+`event_source`, `event_spec_version`, `event_type` and `event_subject`, plus
+`fleet.schema_version`, `fleet.flow.id`, `fleet.actor` and the record's or
+worklog's identifier. A rolled-back write emits nothing. The listeners sit in
+`tracing/resource_changed_log_records.py`, so no write path calls them.
+
 ## Each trail row names the session and the pass that wrote it
 
 - **`session_id`** is the agent session the request names in its baggage

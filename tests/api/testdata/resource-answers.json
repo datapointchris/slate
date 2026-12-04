@@ -3465,7 +3465,8 @@
     "schema": "WorklogResourceList",
     "content_type": "application/vnd.fleet.resource+json",
     "body": {
-      "items": []
+      "items": [],
+      "feed_cursor": "1.0.0"
     }
   },
   {
@@ -4343,7 +4344,8 @@
             "placed_score": null
           }
         }
-      ]
+      ],
+      "feed_cursor": "1.0.0"
     }
   },
   {

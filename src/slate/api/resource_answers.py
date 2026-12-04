@@ -14,6 +14,7 @@ both media types under the route's status.
 import json
 from collections.abc import AsyncIterator
 from collections.abc import Callable
+from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -119,18 +120,22 @@ class AnswerShape:
         body = b'null' if resource is None else resource_bytes(resource)
         return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
 
-    def answer[T](self, default: T) -> T | Response:
-        """`default` unchanged, or its resource where the request asked for one."""
+    def answer[T](self, default: T, **beside: object) -> T | Response:
+        """`default` unchanged, or its resource where the request asked for one.
+
+        `beside` holds each field of a listed resource that the default answer lacks, such as a
+        list's `feed_cursor`, by its attribute's name.
+        """
         if not self.asked or self.declared is None:
             return default
-        listed = listed_fields(self.declared.schema)
+        listed = listed_fields(self.declared.schema, beside)
         if listed is None:
             resource = resource_answer(default, self.declared.schema)
             body = b'null' if resource is None else resource_bytes(resource)
             return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
         # Written whole before the handler returns, so the default answer is freed before a slow
         # reader is sent the body, and sent chunk by chunk, so the body is never joined.
-        chunks = list(listed_chunks(default, listed))
+        chunks = list(listed_chunks(default, listed, beside))
         return StreamingResponse(sent(chunks), status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
 
 
@@ -145,43 +150,56 @@ CHUNK_BYTES = 256 * 1024
 
 @dataclass(frozen=True)
 class ListedField:
-    """One field of an answer that lists records: the attribute it reads, its JSON key, and the type of each item."""
+    """One field of an answer that lists records: the attribute it reads, its JSON key, and the type of each item.
+
+    `item` is None for a field beside the lists, such as `feed_cursor`, which the handler passes in whole.
+    """
 
     attribute: str
     key: str
     item: Any
 
 
-def listed_fields(schema: type[BaseModel]) -> list[ListedField] | None:
-    """Each field of `schema`, where every one of them is a list, else None.
+def listed_fields(schema: type[BaseModel], beside: Collection[str] = ()) -> list[ListedField] | None:
+    """Each field of `schema`, where each is a list or is named in `beside`, else None.
 
-    An answer whose fields all list records, such as `{"items": [...]}` or the queue's two lists,
-    is written one record at a time. Any other answer is written whole.
+    An answer listing records, such as `{"items": [...]}` or the queue's two lists, is written one
+    record at a time. A field the handler passes beside the lists, such as `feed_cursor`, is
+    written whole. Any other answer is written whole.
     """
     fields = []
     for attribute, field in schema.model_fields.items():
+        key = field.serialization_alias or field.alias or attribute
         if get_origin(field.annotation) is not list:
-            return None
+            if attribute not in beside:
+                return None
+            fields.append(ListedField(attribute, key, None))
+            continue
         (item,) = get_args(field.annotation)
         if get_origin(item) is Annotated:
             item = get_args(item)[0]
-        fields.append(ListedField(attribute, field.serialization_alias or field.alias or attribute, item))
-    return fields or None
+        fields.append(ListedField(attribute, key, item))
+    return fields if any(field.item is not None for field in fields) else None
 
 
-def listed_chunks(default: object, listed: list[ListedField]) -> Iterator[bytes]:
-    """The listed answer as JSON, read from the default answer's attribute of each field, or from the list it is.
+def listed_chunks(default: object, listed: list[ListedField], beside: dict[str, object]) -> Iterator[bytes]:
+    """The listed answer as JSON, each list read from the default answer's attribute, or from the list it is.
 
     Each record's resource is built, written to bytes and dropped in turn, so no two resources are
-    live at once. The bytes come in chunks of about `CHUNK_BYTES`, and the caller decides how many
-    it holds.
+    live at once. A field beside the lists is written from `beside`. The bytes come in chunks of
+    about `CHUNK_BYTES`, and the caller decides how many it holds.
     """
-    if isinstance(default, list) and len(listed) != 1:
-        raise TypeError(f'a list answers one listed field, and the route declares {len(listed)}')
+    lists = [field for field in listed if field.item is not None]
+    if isinstance(default, list) and len(lists) != 1:
+        raise TypeError(f'a list answers one listed field, and the route declares {len(lists)}')
     yield b'{'
     for index, field in enumerate(listed):
+        separator = (b',' if index else b'') + json.dumps(field.key).encode() + b':'
+        if field.item is None:
+            yield separator + json.dumps(jsonable_encoder(beside[field.attribute])).encode()
+            continue
         rows = default if isinstance(default, list) else getattr(default, field.attribute)
-        yield (b',' if index else b'') + json.dumps(field.key).encode() + b':['
+        yield separator + b'['
         yield from comma_separated(listed_item(row, field.item) for row in rows)
         yield b']'
     yield b'}'

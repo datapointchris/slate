@@ -21,6 +21,9 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
+from slate.api.feed_cursor import FeedCursorNow
+from slate.api.feed_cursor import with_feed_cursor
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -73,10 +76,12 @@ from slate.tracing.named_work import name_record
 router = APIRouter()
 
 
-@router.get('', response_model=list[schemas.RecordListed], status_code=status.HTTP_200_OK)
+@router.get('', response_model=list[schemas.RecordListed], status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResourceList)
 def read_many(
+    cursor: FeedCursorNow,
     session: DbSession,
+    response: Response,
     zone: RequestZone,
     shape: Shape,
     search: Annotated[
@@ -92,12 +97,13 @@ def read_many(
     with the unscored last, then the newest.
 
     No status is left out, because the record a reader remembers may be the one that closed. An
-    idea has no status, so it lists among the unclosed.
+    idea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change
+    feed stood before the read, and the resource list carries it as `feed_cursor` too.
     """
     rows = listed_records(session, search, list(Kind) if kind is None else [kind], limit)
     if shape.asked:
-        return shape.resource(listed_record_resources(session, rows, zone))
-    return rows
+        return with_feed_cursor(shape.resource(listed_record_resources(session, rows, zone, str(cursor))), response, cursor)
+    return with_feed_cursor(rows, response, cursor)
 
 
 @router.get('/placed-scores', response_model=schemas.PlacedScoreDays, status_code=status.HTTP_200_OK)
@@ -120,19 +126,33 @@ def scored(session: Session, record: models.Record, scores: Scores) -> dict[str,
     return {'score': score_view(scores, record.number), 'estimate': record_estimates(session, record.number)}
 
 
-@router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK)
+@router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResource)
-def read_one(number: str, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None) -> RecordRead | Response:
+def read_one(
+    cursor: FeedCursorNow,
+    number: str,
+    session: DbSession,
+    response: Response,
+    zone: RequestZone,
+    shape: Shape,
+    changes: ChangesQuery = None,
+) -> RecordRead | Response:
     """The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 
     Each kind's read is the one its own route answers, with the record's whole claim history. Under
     the resource media type it answers the record's resource, with its score, estimate and
     `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+    `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
     """
     record = resolve_record(session, number)
     name_record(record.number)
     if shape.asked:
-        return shape.resource(RecordResource(record_resource(session, record, zone, changes)))
+        return with_feed_cursor(shape.resource(RecordResource(record_resource(session, record, zone, changes))), response, cursor)
+    return with_feed_cursor(record_read(session, record, zone), response, cursor)
+
+
+def record_read(session: Session, record: models.Record, zone: str) -> RecordRead:
+    """The record as its kind's own route reads it, with its score and estimate where its kind has them."""
     match record.kind:
         case Kind.ISSUE:
             scores = score_all(session, calendar_now(zone)[1], zone)

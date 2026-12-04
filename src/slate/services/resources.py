@@ -302,7 +302,9 @@ def worklog_resource(worklog: schemas.Worklog) -> shape.WorklogResource:
 # A record of any kind in a list across kinds
 
 
-def listed_record_resources(session: Session, rows: Sequence[schemas.RecordListed], zone: str) -> shape.RecordResourceList:
+def listed_record_resources(
+    session: Session, rows: Sequence[schemas.RecordListed], zone: str, feed_cursor: str
+) -> shape.RecordResourceList:
     conditions = listed_record_conditions(session, rows, zone)
     items = [
         {
@@ -319,7 +321,7 @@ def listed_record_resources(session: Session, rows: Sequence[schemas.RecordListe
         }
         for row in rows
     ]
-    return shape.RecordResourceList.model_validate({'items': items})
+    return shape.RecordResourceList.model_validate({'items': items, 'feed_cursor': feed_cursor})
 
 
 # Answers that embed records
