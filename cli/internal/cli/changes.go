@@ -36,16 +36,17 @@ func newChangesExportCommand() *cobra.Command {
 			"or <epoch>.<row id>/worklogs/<worklog id>. slate sends each event's record again,\n" +
 			"as its commit's export built it, and answers once the collector took them all.\n" +
 			"An id that names no event of the feed's current epoch is sent nothing and\n" +
-			"printed as unknown. A warehouse keyed on the event id counts an event sent\n" +
-			"twice once. One run names at most " + fmt.Sprint(changesExportMax) + " ids.\n" +
+			"printed as unknown. A store keyed on the event's source and id holds an event\n" +
+			"sent twice once. The API caps the ids one run names and refuses a longer list.\n" +
 			"\n" +
 			"It fails where the deployment exports no records, and where the collector\n" +
-			"refused them, so a caller keeps its place and asks again.\n" +
+			"refused them or did not answer in time, so a caller keeps its place and asks\n" +
+			"again.\n" +
 			"\n" +
 			"--json prints the keys\n" +
 			"  " + jsonKeys(exported),
 		Example:     "  slate changes export 3.81244/records/412 3.81250/worklogs/77 --json",
-		Args:        cobra.RangeArgs(1, changesExportMax),
+		Args:        cobra.MinimumNArgs(1),
 		Annotations: scopesForService(scopeChangesExport),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client, err := newAPIClient(cmd)
@@ -70,6 +71,3 @@ func newChangesExportCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output what was sent and what is unknown as JSON to stdout")
 	return cmd
 }
-
-// changesExportMax is the most ids one export names, as the API caps it.
-const changesExportMax = 1000
