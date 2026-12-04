@@ -22607,6 +22607,382 @@
         ],
         "title": "WriteEffect",
         "description": "One thing a write did beyond what it was asked, or one thing it found worth a look.\n\n`code` is the stable key a client branches on, and `message` the sentence it prints. `record`\nis the number of the record the effect names, where it names one."
+      },
+      "BoardCounts": {
+        "properties": {
+          "issue_count": {
+            "type": "integer",
+            "title": "Issue Count"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "states": {
+            "$ref": "#/components/schemas/IssueStateCounts"
+          },
+          "closes": {
+            "$ref": "#/components/schemas/BoardCloses"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_count",
+          "open_count",
+          "states",
+          "closes"
+        ],
+        "title": "BoardCounts",
+        "description": "A row's issues. `states` partitions `issue_count`, and `open_count` is those neither completed nor canceled."
+      },
+      "BoardGroupingRollup": {
+        "properties": {
+          "issue_count": {
+            "type": "integer",
+            "title": "Issue Count"
+          },
+          "open_count": {
+            "type": "integer",
+            "title": "Open Count"
+          },
+          "states": {
+            "$ref": "#/components/schemas/IssueStateCounts"
+          },
+          "closes": {
+            "$ref": "#/components/schemas/BoardCloses"
+          },
+          "initiative_count": {
+            "type": "integer",
+            "title": "Initiative Count"
+          },
+          "members": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Members"
+          },
+          "untouched_longest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BoardUntouched"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "issue_count",
+          "open_count",
+          "states",
+          "closes",
+          "initiative_count",
+          "members",
+          "untouched_longest"
+        ],
+        "title": "BoardGroupingRollup",
+        "description": "The board's initiatives in one pursuit, or carrying one tag, with the group's closes over every initiative in it.\n\n`members` is the number of each initiative the board holds in the group, in the board's order,\nand `initiative_count` and the issue counts cover those. Every count in `closes` adds the issues\ncompleted in the group's other initiatives, whatever their status, so one completed inside the\nwindow still counts. `untouched_longest` is the active initiative among the members touched\nlongest ago, null where none is active."
+      },
+      "OwnBenefitAndCost": {
+        "properties": {
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis"
+        ],
+        "title": "OwnBenefitAndCost",
+        "description": "The record's own judged benefit, and the cost that its own score divides that benefit by.\n\n`benefit_unit` names the unit of the judged benefit. `cost` is what is left to spend in the\nunit in force, and `cost_basis` says which edge case set it. Where `benefit_unit` differs from\nthe unit in force, the record is unscored until it is judged again, so `cost` and `cost_basis`\nread null. They read null too while no benefit is judged."
+      },
+      "PursuitFigures": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "share_named": {
+            "type": "boolean",
+            "title": "Share Named"
+          },
+          "split_cost": {
+            "type": "number",
+            "title": "Split Cost"
+          },
+          "split_output_tokens": {
+            "type": "number",
+            "title": "Split Output Tokens"
+          },
+          "worklog_count": {
+            "type": "integer",
+            "title": "Worklog Count"
+          },
+          "usage": {
+            "type": "number",
+            "title": "Usage"
+          },
+          "factor": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Factor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "share",
+          "share_named",
+          "split_cost",
+          "split_output_tokens",
+          "worklog_count",
+          "usage",
+          "factor"
+        ],
+        "title": "PursuitFigures",
+        "description": "One pursuit's share, cost, usage and factor over one window.\n\n`split_cost` is the pursuit's part of the cost of every worklog in the window whose record\nreaches it, in the unit the weights in force declare. Each worklog's cost splits evenly across\nthe pursuits it reaches, so it may hold a fraction. `usage` is that over the cost every pursuit\ndrew, so the pursuits' usages sum to 1 where any drew some. `split_output_tokens` is the same\nsplit of the worklogs' output tokens alone.\n\n`share` is null where no focus is in force, or the pursuit is not active. `share_named` says\nthe focus named it, rather than the pursuit taking its part of what the named shares left.\n`factor` is `2 ** (-usage / share)`: 0.5 at its share, toward 1 under it and toward 0 over it,\nand 0 where its share is 0. It is null where `share` is."
+      },
+      "RecordParts": {
+        "properties": {
+          "claims": {
+            "items": {
+              "$ref": "#/components/schemas/Claim"
+            },
+            "type": "array",
+            "title": "Claims",
+            "default": []
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments",
+            "default": []
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummary"
+            },
+            "type": "array",
+            "title": "Documents",
+            "default": []
+          },
+          "redirected_from": {
+            "items": {
+              "$ref": "#/components/schemas/RedirectedFrom"
+            },
+            "type": "array",
+            "title": "Redirected From",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "claims",
+          "comments",
+          "documents",
+          "redirected_from"
+        ],
+        "title": "RecordParts",
+        "description": "`claims` is every claim the record has had, ended ones included, and `comments` every comment on\nthe record itself, each oldest first. `documents` is each of its documents, with its latest version.\n`redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.\nA read through one of them answers this record, so its `number` differs from the one asked for."
+      },
+      "ScoreStanding": {
+        "properties": {
+          "benefit_per_week": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Per Week"
+          },
+          "benefit_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benefit Unit"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          },
+          "cost_basis": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "estimate",
+                  "median_of_open",
+                  "median_of_all_open",
+                  "no_estimate",
+                  "past_median"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Basis"
+          },
+          "placed_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placed Score"
+          },
+          "effective_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Score"
+          },
+          "effective_band": {
+            "type": "string",
+            "enum": [
+              "week",
+              "month",
+              "quarter",
+              "longer",
+              "no_benefit",
+              "unscored"
+            ],
+            "title": "Effective Band",
+            "default": "unscored"
+          },
+          "score_inherited_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Inherited From"
+          },
+          "cost_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "benefit_per_week",
+          "benefit_unit",
+          "cost",
+          "cost_basis",
+          "placed_score",
+          "effective_score",
+          "effective_band",
+          "score_inherited_from",
+          "cost_unit"
+        ],
+        "title": "ScoreStanding",
+        "description": "Where the score places a record now, carried on its read for the views that name and color it by band.\n\n`placed_score` is the record's own placed score, which an upkeep finish writes, and the queue\nsorts its slot by it. `effective_score` and `effective_band` are its effective score now and that\nscore's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record\nwhose score it took, where that is not its own. The benefit and the cost are the record's own,\nas `RecordScore` serves them. `cost` counts in `cost_unit`, the unit in force. Where\n`score_inherited_from` is set, the order ranks the record by that record's score, so its own\nbenefit and cost can read null. A closed or shelved record keeps its `placed_score`, and reads\n`unscored` and null for the rest."
       }
     }
   }

@@ -19,18 +19,6 @@ const (
 // moves through them, then the pursuit the work serves.
 var RecordKinds = []string{RecordKindIdea, RecordKindInitiative, RecordKindIssue, RecordKindPursuit}
 
-// RecordParts is what every kind's read carries beside its own fields: every
-// claim the record has had and every comment on it, oldest first, and its
-// documents.
-type RecordParts struct {
-	Claims    []Claim           `json:"claims"`
-	Comments  []Comment         `json:"comments"`
-	Documents []DocumentSummary `json:"documents"`
-	// RedirectedFrom is each retired number leading to the record, oldest
-	// first. An API from before folds sends none.
-	RedirectedFrom []RedirectedFrom `json:"redirected_from"`
-}
-
 // RedirectOf is the redirect in from that led asked to the record, or nil
 // where asked is the record's own number.
 func RedirectOf(from []RedirectedFrom, asked int) *RedirectedFrom {
@@ -45,18 +33,6 @@ func RedirectOf(from []RedirectedFrom, asked int) *RedirectedFrom {
 // Bands is every band of a score, the fastest payback first, as --band takes
 // them and the views name and color rows by them.
 var Bands = []string{"week", "month", "quarter", "longer", "no_benefit", "unscored"}
-
-// OwnBenefitAndCost is the record's own judged benefit, and the cost that its
-// own score divides that benefit by. BenefitUnit names the unit of the judged
-// benefit. Cost is what is left to spend in the unit in force, and CostBasis
-// names the edge case that set it. Where BenefitUnit differs from the unit in
-// force, the record is unscored, so Cost and CostBasis are nil.
-type OwnBenefitAndCost struct {
-	BenefitPerWeek *float64 `json:"benefit_per_week"`
-	BenefitUnit    *string  `json:"benefit_unit"`
-	Cost           *float64 `json:"cost"`
-	CostBasis      *string  `json:"cost_basis"`
-}
 
 // Record is the read of any record by its number. Kind says which of Idea,
 // Initiative, Issue and Pursuit holds it, and the others are nil. Score is nil
@@ -78,13 +54,13 @@ type Record struct {
 func (r Record) Parts() RecordParts {
 	switch {
 	case r.Idea != nil:
-		return RecordParts{r.Idea.Claims, r.Idea.Comments, r.Idea.Documents, r.Idea.RedirectedFrom}
+		return RecordParts{Claims: r.Idea.Claims, Comments: r.Idea.Comments, Documents: r.Idea.Documents, RedirectedFrom: r.Idea.RedirectedFrom}
 	case r.Initiative != nil:
-		return RecordParts{r.Initiative.Claims, r.Initiative.Comments, r.Initiative.Documents, r.Initiative.RedirectedFrom}
+		return RecordParts{Claims: r.Initiative.Claims, Comments: r.Initiative.Comments, Documents: r.Initiative.Documents, RedirectedFrom: r.Initiative.RedirectedFrom}
 	case r.Issue != nil:
-		return RecordParts{r.Issue.Claims, r.Issue.Comments, r.Issue.Documents, r.Issue.RedirectedFrom}
+		return RecordParts{Claims: r.Issue.Claims, Comments: r.Issue.Comments, Documents: r.Issue.Documents, RedirectedFrom: r.Issue.RedirectedFrom}
 	case r.Pursuit != nil:
-		return RecordParts{r.Pursuit.Claims, r.Pursuit.Comments, r.Pursuit.Documents, r.Pursuit.RedirectedFrom}
+		return RecordParts{Claims: r.Pursuit.Claims, Comments: r.Pursuit.Comments, Documents: r.Pursuit.Documents, RedirectedFrom: r.Pursuit.RedirectedFrom}
 	}
 	return RecordParts{}
 }
@@ -130,22 +106,6 @@ func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone) (Recor
 		return Record{}, err
 	}
 	return record, nil
-}
-
-// ScoreStanding is where the score places a record now. PlacedScore is the
-// one an upkeep finish placed it at, which the queue sorts its slot by.
-// EffectiveScore and EffectiveBand are its effective score now and that
-// score's band. ScoreInheritedFrom names the record whose score it took, where
-// that is not its own, and then its own benefit and cost can be nil. Cost
-// counts in CostUnit, the unit in force. A closed record reads unscored and nil
-// for all but PlacedScore.
-type ScoreStanding struct {
-	OwnBenefitAndCost
-	PlacedScore        *float64 `json:"placed_score"`
-	EffectiveScore     *float64 `json:"effective_score"`
-	EffectiveBand      string   `json:"effective_band"`
-	ScoreInheritedFrom *int     `json:"score_inherited_from"`
-	CostUnit           *string  `json:"cost_unit"`
 }
 
 // RecordFilter narrows a list across kinds. A zero field narrows nothing.

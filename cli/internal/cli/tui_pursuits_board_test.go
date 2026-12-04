@@ -49,9 +49,11 @@ func usageDay(day int, figures ...api.PursuitFigures) api.FocusUsageDay {
 	}
 	listed := api.FocusUsageDay{Day: onDay(day).Format(time.DateOnly), Window: api.FocusWindow{Since: onDay(21), Until: until}}
 	for _, f := range figures {
-		onDay := api.Project[api.PursuitUsageOnDay](f)
-		onDay.SplitCostOnDay, onDay.SplitOutputTokensOnDay = f.SplitCost/3, f.SplitOutputTokens/3
-		listed.Pursuits = append(listed.Pursuits, onDay)
+		listed.Pursuits = append(listed.Pursuits, api.PursuitUsageOnDay{
+			Number: f.Number, Share: f.Share, ShareNamed: f.ShareNamed, SplitCost: f.SplitCost, SplitOutputTokens: f.SplitOutputTokens,
+			WorklogCount: f.WorklogCount, Usage: f.Usage, Factor: f.Factor,
+			SplitCostOnDay: f.SplitCost / 3, SplitOutputTokensOnDay: f.SplitOutputTokens / 3,
+		})
 	}
 	return listed
 }
@@ -107,9 +109,11 @@ func (s *pursuitsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 			if figures.Number == 2992 {
 				status = "completed"
 			}
-			pursuit := api.Project[api.PursuitStanding](figures)
-			pursuit.Name, pursuit.Status, pursuit.TouchedTS = names[figures.Number], status, new(onDay(23).Add(9*time.Hour))
-			standing.Pursuits = append(standing.Pursuits, pursuit)
+			standing.Pursuits = append(standing.Pursuits, api.PursuitStanding{
+				Number: figures.Number, Share: figures.Share, ShareNamed: figures.ShareNamed, SplitCost: figures.SplitCost,
+				SplitOutputTokens: figures.SplitOutputTokens, WorklogCount: figures.WorklogCount, Usage: figures.Usage, Factor: figures.Factor,
+				Name: names[figures.Number], Status: status, TouchedTS: new(onDay(23).Add(9 * time.Hour)),
+			})
 		}
 		answer = standing
 	case "/api/v1/pursuits":

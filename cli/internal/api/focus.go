@@ -25,21 +25,6 @@ type focusEndInput struct {
 	Reason string `json:"reason"`
 }
 
-// PursuitFigures is one pursuit's share, cost, output, usage and factor over
-// one window. Share and Factor are nil where no focus is in force or the
-// pursuit is not active. SplitCost and SplitOutputTokens may hold a fraction,
-// because a worklog reaching two pursuits gives each half of each.
-type PursuitFigures struct {
-	Number            int      `json:"number"`
-	Share             *float64 `json:"share"`
-	ShareNamed        bool     `json:"share_named"`
-	SplitCost         float64  `json:"split_cost"`
-	SplitOutputTokens float64  `json:"split_output_tokens"`
-	WorklogCount      int      `json:"worklog_count"`
-	Usage             float64  `json:"usage"`
-	Factor            *float64 `json:"factor"`
-}
-
 // GetFocusStanding reads the focus in force and each pursuit's standing.
 func (c *Client) GetFocusStanding(ctx context.Context, zone DayZone) (FocusStanding, error) {
 	var standing FocusStanding

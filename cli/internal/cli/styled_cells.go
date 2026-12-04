@@ -82,7 +82,7 @@ func bandCell(band string, inheritedFrom *int) string {
 // scoreLine is a record's band and effective score, whose score it is where
 // not its own, and the score it was placed at where that prints otherwise.
 func scoreLine(standing api.ScoreStanding) string {
-	line := bandCell(standing.EffectiveBand, nil)
+	line := bandCell(string(standing.EffectiveBand), nil)
 	effective := ""
 	if standing.EffectiveScore != nil {
 		effective = strconv.FormatFloat(*standing.EffectiveScore, 'f', 2, 64)

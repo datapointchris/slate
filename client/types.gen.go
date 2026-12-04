@@ -1671,6 +1671,33 @@ func (e LaneForecastLane) Valid() bool {
 	}
 }
 
+// Defines values for OwnBenefitAndCostCostBasis.
+const (
+	OwnBenefitAndCostCostBasisEstimate        OwnBenefitAndCostCostBasis = "estimate"
+	OwnBenefitAndCostCostBasisMedianOfAllOpen OwnBenefitAndCostCostBasis = "median_of_all_open"
+	OwnBenefitAndCostCostBasisMedianOfOpen    OwnBenefitAndCostCostBasis = "median_of_open"
+	OwnBenefitAndCostCostBasisNoEstimate      OwnBenefitAndCostCostBasis = "no_estimate"
+	OwnBenefitAndCostCostBasisPastMedian      OwnBenefitAndCostCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the OwnBenefitAndCostCostBasis enum.
+func (e OwnBenefitAndCostCostBasis) Valid() bool {
+	switch e {
+	case OwnBenefitAndCostCostBasisEstimate:
+		return true
+	case OwnBenefitAndCostCostBasisMedianOfAllOpen:
+		return true
+	case OwnBenefitAndCostCostBasisMedianOfOpen:
+		return true
+	case OwnBenefitAndCostCostBasisNoEstimate:
+		return true
+	case OwnBenefitAndCostCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PathOverlapKind.
 const (
 	PathOverlapKindInitiative PathOverlapKind = "initiative"
@@ -2022,6 +2049,63 @@ func (e ScoreFactorName) Valid() bool {
 	case ScoreFactorNameDelayCostOverCost:
 		return true
 	case ScoreFactorNameFocus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScoreStandingCostBasis.
+const (
+	ScoreStandingCostBasisEstimate        ScoreStandingCostBasis = "estimate"
+	ScoreStandingCostBasisMedianOfAllOpen ScoreStandingCostBasis = "median_of_all_open"
+	ScoreStandingCostBasisMedianOfOpen    ScoreStandingCostBasis = "median_of_open"
+	ScoreStandingCostBasisNoEstimate      ScoreStandingCostBasis = "no_estimate"
+	ScoreStandingCostBasisPastMedian      ScoreStandingCostBasis = "past_median"
+)
+
+// Valid indicates whether the value is a known member of the ScoreStandingCostBasis enum.
+func (e ScoreStandingCostBasis) Valid() bool {
+	switch e {
+	case ScoreStandingCostBasisEstimate:
+		return true
+	case ScoreStandingCostBasisMedianOfAllOpen:
+		return true
+	case ScoreStandingCostBasisMedianOfOpen:
+		return true
+	case ScoreStandingCostBasisNoEstimate:
+		return true
+	case ScoreStandingCostBasisPastMedian:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScoreStandingEffectiveBand.
+const (
+	ScoreStandingEffectiveBandLonger    ScoreStandingEffectiveBand = "longer"
+	ScoreStandingEffectiveBandMonth     ScoreStandingEffectiveBand = "month"
+	ScoreStandingEffectiveBandNoBenefit ScoreStandingEffectiveBand = "no_benefit"
+	ScoreStandingEffectiveBandQuarter   ScoreStandingEffectiveBand = "quarter"
+	ScoreStandingEffectiveBandUnscored  ScoreStandingEffectiveBand = "unscored"
+	ScoreStandingEffectiveBandWeek      ScoreStandingEffectiveBand = "week"
+)
+
+// Valid indicates whether the value is a known member of the ScoreStandingEffectiveBand enum.
+func (e ScoreStandingEffectiveBand) Valid() bool {
+	switch e {
+	case ScoreStandingEffectiveBandLonger:
+		return true
+	case ScoreStandingEffectiveBandMonth:
+		return true
+	case ScoreStandingEffectiveBandNoBenefit:
+		return true
+	case ScoreStandingEffectiveBandQuarter:
+		return true
+	case ScoreStandingEffectiveBandUnscored:
+		return true
+	case ScoreStandingEffectiveBandWeek:
 		return true
 	default:
 		return false
@@ -2712,6 +2796,49 @@ type BoardCloses struct {
 	Last30D      int        `json:"last_30d"`
 	Last7D       int        `json:"last_7d"`
 	LastClosedTS *time.Time `json:"last_closed_ts"`
+}
+
+// BoardCounts A row's issues. `states` partitions `issue_count`, and `open_count` is those neither completed nor canceled.
+type BoardCounts struct {
+	// Closes The issues completed inside each window, ending at the read.
+	//
+	// A canceled issue never counts as a close, and a completed one whose close has no recorded time
+	// counts in no window. `by_day` holds one count per day of `InitiativeBoard.days`, in that order.
+	Closes     BoardCloses `json:"closes"`
+	IssueCount int         `json:"issue_count"`
+	OpenCount  int         `json:"open_count"`
+
+	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
+	//
+	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `open_children` is an open issue nothing else holds back but its open children.
+	States IssueStateCounts `json:"states"`
+}
+
+// BoardGroupingRollup The board's initiatives in one pursuit, or carrying one tag, with the group's closes over every initiative in it.
+//
+// `members` is the number of each initiative the board holds in the group, in the board's order,
+// and `initiative_count` and the issue counts cover those. Every count in `closes` adds the issues
+// completed in the group's other initiatives, whatever their status, so one completed inside the
+// window still counts. `untouched_longest` is the active initiative among the members touched
+// longest ago, null where none is active.
+type BoardGroupingRollup struct {
+	// Closes The issues completed inside each window, ending at the read.
+	//
+	// A canceled issue never counts as a close, and a completed one whose close has no recorded time
+	// counts in no window. `by_day` holds one count per day of `InitiativeBoard.days`, in that order.
+	Closes          BoardCloses `json:"closes"`
+	InitiativeCount int         `json:"initiative_count"`
+	IssueCount      int         `json:"issue_count"`
+	Members         []int       `json:"members"`
+	OpenCount       int         `json:"open_count"`
+
+	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
+	//
+	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `open_children` is an open issue nothing else holds back but its open children.
+	States           IssueStateCounts `json:"states"`
+	UntouchedLongest *BoardUntouched  `json:"untouched_longest"`
 }
 
 // BoardInitiative One initiative on the board. `issues` holds every issue in it: the unclosed in queue order, then the closed, latest first.
@@ -4962,6 +5089,22 @@ type MomentAmounts struct {
 	Subagent *string `json:"subagent"`
 }
 
+// OwnBenefitAndCost The record's own judged benefit, and the cost that its own score divides that benefit by.
+//
+// `benefit_unit` names the unit of the judged benefit. `cost` is what is left to spend in the
+// unit in force, and `cost_basis` says which edge case set it. Where `benefit_unit` differs from
+// the unit in force, the record is unscored until it is judged again, so `cost` and `cost_basis`
+// read null. They read null too while no benefit is judged.
+type OwnBenefitAndCost struct {
+	BenefitPerWeek *float64                    `json:"benefit_per_week"`
+	BenefitUnit    *string                     `json:"benefit_unit"`
+	Cost           *float64                    `json:"cost"`
+	CostBasis      *OwnBenefitAndCostCostBasis `json:"cost_basis"`
+}
+
+// OwnBenefitAndCostCostBasis defines model for OwnBenefitAndCost.CostBasis.
+type OwnBenefitAndCostCostBasis string
+
 // PathOverlap Held work changing paths this row's work changes: who holds it, until when, and each path the two share.
 //
 // `kind` is `initiative` for a claimed plan, whose every open issue counts, and `issue` for one
@@ -5065,6 +5208,29 @@ type PursuitDetail struct {
 	Status         string            `json:"status"`
 	StatusReason   *string           `json:"status_reason"`
 	Summary        string            `json:"summary"`
+}
+
+// PursuitFigures One pursuit's share, cost, usage and factor over one window.
+//
+// `split_cost` is the pursuit's part of the cost of every worklog in the window whose record
+// reaches it, in the unit the weights in force declare. Each worklog's cost splits evenly across
+// the pursuits it reaches, so it may hold a fraction. `usage` is that over the cost every pursuit
+// drew, so the pursuits' usages sum to 1 where any drew some. `split_output_tokens` is the same
+// split of the worklogs' output tokens alone.
+//
+// `share` is null where no focus is in force, or the pursuit is not active. `share_named` says
+// the focus named it, rather than the pursuit taking its part of what the named shares left.
+// `factor` is `2 ** (-usage / share)`: 0.5 at its share, toward 1 under it and toward 0 over it,
+// and 0 where its share is 0. It is null where `share` is.
+type PursuitFigures struct {
+	Factor            *float64 `json:"factor"`
+	Number            int      `json:"number"`
+	Share             *float64 `json:"share"`
+	ShareNamed        bool     `json:"share_named"`
+	SplitCost         float64  `json:"split_cost"`
+	SplitOutputTokens float64  `json:"split_output_tokens"`
+	Usage             float64  `json:"usage"`
+	WorklogCount      int      `json:"worklog_count"`
 }
 
 // PursuitRecord defines model for PursuitRecord.
@@ -5386,6 +5552,17 @@ type RecordListed struct {
 	Title       string    `json:"title"`
 }
 
+// RecordParts `claims` is every claim the record has had, ended ones included, and `comments` every comment on
+// the record itself, each oldest first. `documents` is each of its documents, with its latest version.
+// `redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.
+// A read through one of them answers this record, so its `number` differs from the one asked for.
+type RecordParts struct {
+	Claims         []Claim           `json:"claims"`
+	Comments       []Comment         `json:"comments"`
+	Documents      []DocumentSummary `json:"documents"`
+	RedirectedFrom []RedirectedFrom  `json:"redirected_from"`
+}
+
 // RecordPin Pin a record ahead of every score. `session` is the agent session pinning it, where one is.
 type RecordPin struct {
 	Host    *string `json:"host"`
@@ -5560,6 +5737,34 @@ type ScoreFactor struct {
 
 // ScoreFactorName defines model for ScoreFactor.Name.
 type ScoreFactorName string
+
+// ScoreStanding Where the score places a record now, carried on its read for the views that name and color it by band.
+//
+// `placed_score` is the record's own placed score, which an upkeep finish writes, and the queue
+// sorts its slot by it. `effective_score` and `effective_band` are its effective score now and that
+// score's band, as `GET /records/{number}` reads them. `score_inherited_from` names the record
+// whose score it took, where that is not its own. The benefit and the cost are the record's own,
+// as `RecordScore` serves them. `cost` counts in `cost_unit`, the unit in force. Where
+// `score_inherited_from` is set, the order ranks the record by that record's score, so its own
+// benefit and cost can read null. A closed or shelved record keeps its `placed_score`, and reads
+// `unscored` and null for the rest.
+type ScoreStanding struct {
+	BenefitPerWeek     *float64                   `json:"benefit_per_week"`
+	BenefitUnit        *string                    `json:"benefit_unit"`
+	Cost               *float64                   `json:"cost"`
+	CostBasis          *ScoreStandingCostBasis    `json:"cost_basis"`
+	CostUnit           *string                    `json:"cost_unit"`
+	EffectiveBand      ScoreStandingEffectiveBand `json:"effective_band"`
+	EffectiveScore     *float64                   `json:"effective_score"`
+	PlacedScore        *float64                   `json:"placed_score"`
+	ScoreInheritedFrom *int                       `json:"score_inherited_from"`
+}
+
+// ScoreStandingCostBasis defines model for ScoreStanding.CostBasis.
+type ScoreStandingCostBasis string
+
+// ScoreStandingEffectiveBand defines model for ScoreStanding.EffectiveBand.
+type ScoreStandingEffectiveBand string
 
 // ScoreWeights Each factor's weight in a slot's score, and how far a score moves before its slot is placed again.
 //

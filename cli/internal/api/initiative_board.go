@@ -14,27 +14,6 @@ const (
 	BoardStateOpenChildren = "open_children"
 )
 
-// BoardCounts is a row's issues. States partitions IssueCount, and OpenCount is
-// those neither completed nor canceled.
-type BoardCounts struct {
-	IssueCount int              `json:"issue_count"`
-	OpenCount  int              `json:"open_count"`
-	States     IssueStateCounts `json:"states"`
-	Closes     BoardCloses      `json:"closes"`
-}
-
-// BoardGroupingRollup is the board's initiatives in one pursuit, or carrying one
-// tag. Members is the number of each one the board holds in the group, and
-// InitiativeCount and the issue counts cover those. Every count in Closes adds the
-// issues completed in the group's other initiatives, whatever their status, so one
-// completed inside the window still counts. UntouchedLongest is nil where none of the
-// members is active.
-type BoardGroupingRollup struct {
-	BoardRollup
-	Members          []int           `json:"members"`
-	UntouchedLongest *BoardUntouched `json:"untouched_longest"`
-}
-
 func boardQuery(initiativeStatus string) url.Values {
 	query := url.Values{}
 	if initiativeStatus != "" {

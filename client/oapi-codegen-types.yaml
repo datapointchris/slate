@@ -5,6 +5,9 @@ generate:
 output-options:
   name-normalizer: ToCamelCaseWithInitialisms
   additional-initialisms: [TS]
+  # The field groups that answers carry flat are schemas that no route names, and the CLI's
+  # views decode into their types.
+  skip-prune: true
   # A float64 keeps every digit the API sends. A UUID and a calendar day stay the strings
   # the API sends, so a day never decodes as a time.Time, which refuses a bare day.
   type-mapping:

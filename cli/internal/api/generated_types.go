@@ -1,5 +1,6 @@
-// The answers the CLI decodes, each named here for the type oapi-codegen generates from
-// slate's openapi.json, so a field that the API drops fails this module's build.
+// Each answer that the CLI decodes, and each field group that it reads out of one, is named here
+// for the type that oapi-codegen generates from slate's openapi.json. When the API drops a field
+// that CLI code names, this module's build fails once client/ is regenerated.
 package api
 
 import slateclient "github.com/datapointchris/slate/client"
@@ -11,6 +12,8 @@ type (
 	Blocker                       = slateclient.Blocker
 	BoardBand                     = slateclient.BoardBand
 	BoardCloses                   = slateclient.BoardCloses
+	BoardCounts                   = slateclient.BoardCounts
+	BoardGroupingRollup           = slateclient.BoardGroupingRollup
 	BoardInitiative               = slateclient.BoardInitiative
 	BoardInitiativeText           = slateclient.BoardInitiativeText
 	BoardIssue                    = slateclient.BoardIssue
@@ -83,12 +86,14 @@ type (
 	LastCheck                     = slateclient.LastCheck
 	ListedDocument                = slateclient.ListedDocument
 	ModelTokens                   = slateclient.ModelTokens
+	OwnBenefitAndCost             = slateclient.OwnBenefitAndCost
 	PathOverlap                   = slateclient.PathOverlap
 	PlacedComment                 = slateclient.PlacedComment
 	PlacedScoreDays               = slateclient.PlacedScoreDays
 	PlacedSlot                    = slateclient.PlacedSlot
 	Pursuit                       = slateclient.Pursuit
 	PursuitDetail                 = slateclient.PursuitDetail
+	PursuitFigures                = slateclient.PursuitFigures
 	PursuitStanding               = slateclient.PursuitStanding
 	PursuitSummary                = slateclient.PursuitSummary
 	PursuitUsageOnDay             = slateclient.PursuitUsageOnDay
@@ -105,6 +110,7 @@ type (
 	RecordDeleted                 = slateclient.RecordDeleted
 	RecordEstimates               = slateclient.RecordEstimates
 	RecordListed                  = slateclient.RecordListed
+	RecordParts                   = slateclient.RecordParts
 	RecordPlacedScores            = slateclient.RecordPlacedScores
 	RecordRef                     = slateclient.RecordRef
 	RecordScore                   = slateclient.RecordScore
@@ -114,6 +120,7 @@ type (
 	RepoRollup                    = slateclient.RepoRollup
 	RuleInForce                   = slateclient.RuleInForce
 	ScoreFactor                   = slateclient.ScoreFactor
+	ScoreStanding                 = slateclient.ScoreStanding
 	SessionSpan                   = slateclient.SessionSpan
 	SessionWritten                = slateclient.SessionWritten
 	SharedPaths                   = slateclient.SharedPaths

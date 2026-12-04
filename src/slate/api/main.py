@@ -55,6 +55,7 @@ from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
+from slate.api.openapi_field_groups import APIPublishingFieldGroups
 from slate.api.protected_resource import add_protected_resource_route
 from slate.api.request_logging import RequestLoggingMiddleware
 from slate.api.retired_record_refusal import refusal_behind_a_fold
@@ -280,7 +281,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
             shut_down_log_export(logger_provider)
         logger.info('api_stopped')
 
-    api = FastAPI(
+    api = APIPublishingFieldGroups(
         title=settings.fastapi.title,
         description=settings.fastapi.description,
         lifespan=lifespan,
