@@ -689,25 +689,40 @@ jobs:
 
       # > custom:after:hooks - openapi.json breaks no reader, and every generated copy is current
       #
-      # BASE is the base of the pull request, or the commit before the push, as the hook-scope
-      # step sets it. The checkout is shallow, so the base is fetched. oasdiff exits 0 on a
-      # breaking change unless --fail-on names a level. Where the base holds no openapi.json,
-      # nothing reads it yet. The client names each request function after its operation id.
-      # oasdiff rates a renamed operation id as info, so the severity levels raise it to an error.
+      # BASE is the base of the pull request, or the commit before the push. A hand-run release
+      # and a branch's first push name none, so the newest client release stands in: its
+      # openapi.json is the contract that readers import. The checkout is shallow, so the base is
+      # fetched, and a failed fetch fails the step rather than skipping the check. Only a base
+      # that holds no openapi.json, or no client release yet, has nothing to compare.
+      #
+      # oasdiff exits 0 on a breaking change unless --fail-on names a level. The client names
+      # each request function after its operation id. The severity levels therefore raise a
+      # renamed operation id to an error. They raise a removed request field too, because the
+      # API drops an unknown key without a word.
       - name: Refuse a change to openapi.json that breaks a reader
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [ -n "$BASE" ] && git fetch --quiet --no-tags --depth=1 origin "$BASE" 2>/dev/null &&
-            git cat-file -e "$BASE:openapi.json" 2>/dev/null; then
-            git show "$BASE:openapi.json" > "$RUNNER_TEMP/base-openapi.json"
-            go -C tools tool oasdiff breaking --fail-on ERR \
-              --severity-levels "$GITHUB_WORKSPACE/tools/oasdiff-severity-levels" \
-              "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
+          set -o pipefail
+          if [ -z "$BASE" ] || [ "$BASE" = 0000000000000000000000000000000000000000 ]; then
+            BASE=$(git ls-remote --tags --refs origin 'refs/tags/client/v*' | cut -f2 | sort -V | sed -n '$s|^refs/tags/||p')
+            if [ -z "$BASE" ]; then
+              echo "::notice::no client release exists yet, so no breaking change is checked"
+              exit 0
+            fi
+            git fetch --quiet --no-tags --depth=1 origin "refs/tags/$BASE:refs/tags/$BASE"
           else
-            echo "::notice::${BASE:0:12} holds no openapi.json, so no breaking change is checked"
+            git fetch --quiet --no-tags --depth=1 origin "$BASE"
           fi
+          if ! git cat-file -e "$BASE:openapi.json" 2>/dev/null; then
+            echo "::notice::$BASE holds no openapi.json, so no breaking change is checked"
+            exit 0
+          fi
+          git show "$BASE:openapi.json" >"$RUNNER_TEMP/base-openapi.json"
+          go -C tools tool oasdiff breaking --fail-on ERR \
+            --severity-levels "$GITHUB_WORKSPACE/tools/oasdiff-severity-levels" \
+            "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
 
-      # forge's hooks job runs no hook in a custom section, so the api-spec-check hook runs here.
+      # The hooks job above has no step for the api-spec-check hook, so it runs here.
       - name: Refuse a stale openapi.json, client or server interface
         run: tools/check-api-spec-is-current
