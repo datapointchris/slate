@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/datapointchris/terminal-library-fleet/resource-condition-types-schema.json",
   "title": "Resource condition types",
-  "description": "Every type of condition a resource carries under `status.conditions`, in the shape resource-shape-schema.json gives a condition. A condition validates here where its type is one listed under `$defs` and its reason is one that type lists. Each type gives its meaning as its description, the status a view treats as unremarkable as `x-normal`, the resource kinds that carry it as `x-kinds`, and its reasons in order. A view colors a condition whose status differs from its type's `x-normal`. A consumer copies this file byte for byte under this `$id`, and the catalog's copied-values fails a copy whose bytes differ.",
+  "description": "Every type of condition a resource carries under `status.conditions`, in the shape resource-shape-schema.json gives a condition. A condition validates here where its type is one listed under `$defs` and its reason is one that type lists. Each type gives its meaning as its description, the status a view treats as unremarkable as `x-normal`, the resource kinds that carry it as `x-kinds`, and its reasons in order. Where only some of those kinds carry a reason, the reason lists them as its own `x-kinds`. A view colors a condition whose status differs from its type's `x-normal`. A consumer copies this file byte for byte under this `$id`, and the catalog's copied-values fails a copy whose bytes differ.",
   "type": "object",
   "additionalProperties": false,
   "required": ["type", "status", "reason"],
@@ -28,7 +28,8 @@
     {"$ref": "#/$defs/Ready"},
     {"$ref": "#/$defs/Held"},
     {"$ref": "#/$defs/StillHolds"},
-    {"$ref": "#/$defs/NeedsPerson"}
+    {"$ref": "#/$defs/NeedsPerson"},
+    {"$ref": "#/$defs/Admitted"}
   ],
   "$defs": {
     "Ready": {
@@ -86,15 +87,47 @@
       }
     },
     "NeedsPerson": {
-      "description": "Whether the work on the record waits on a person.",
+      "description": "Whether the work on the resource waits on a person.",
       "x-normal": "False",
-      "x-kinds": ["idea", "initiative", "issue"],
+      "x-kinds": ["idea", "initiative", "issue", "run", "inbox-row"],
       "properties": {
         "type": {"const": "NeedsPerson"},
         "reason": {
           "oneOf": [
-            {"const": "ClaimWaitsOnPerson", "description": "The claim holding the record waits on a person, and the message says on what."},
-            {"const": "NothingAsked", "description": "Nothing on the record waits on a person."}
+            {"const": "ClaimWaitsOnPerson", "description": "The claim holding the record waits on a person, and the message says on what.", "x-kinds": ["idea", "initiative", "issue"]},
+            {"const": "SessionWaitsOnPerson", "description": "The run's session waits on a person, and the message says since when.", "x-kinds": ["run"]},
+            {"const": "RowWaitsOnPerson", "description": "The inbox row moves only once a person acts, and the message says what it waits on, such as an answer or a review.", "x-kinds": ["inbox-row"]},
+            {"const": "NothingAsked", "description": "Nothing on the resource waits on a person."}
+          ]
+        }
+      }
+    },
+    "Admitted": {
+      "description": "Whether admission started the run's newest attempt. Its reasons are an order, and the first that holds is the condition's reason. A queued run reads False with the gate that admission last held it at, and the message gives admission's own words for the hold.",
+      "x-normal": "True",
+      "x-kinds": ["run"],
+      "properties": {
+        "type": {"const": "Admitted"},
+        "reason": {
+          "oneOf": [
+            {"const": "Started", "description": "Admission started the run's newest attempt, and the message says when."},
+            {"const": "EndedUnadmitted", "description": "The run ended before any admission started it: a person canceled it, or its dispatch stopped taking work."},
+            {"const": "NotBefore", "description": "The run waits for the time its schedule booked it at."},
+            {"const": "QuietBackOff", "description": "The run waits out its job's back-off after runs that ended quietly."},
+            {"const": "After", "description": "The run waits on runs it declared it goes after."},
+            {"const": "Paused", "description": "A pause holds runs of its kind."},
+            {"const": "TrackedRecord", "description": "The tracker does not yet read the record the run is for as ready."},
+            {"const": "Registry", "description": "The repo registry does not yet hold what the run needs."},
+            {"const": "RepoFindings", "description": "Open finding rows on the run's repo hold it."},
+            {"const": "RoleAccount", "description": "No account its place starts the run under is free."},
+            {"const": "ClaudeProfile", "description": "The Claude Code profile the run pulls is not yet resolved."},
+            {"const": "CaptureScreen", "description": "The capture screenshot the run reads has not yet reached the warehouse."},
+            {"const": "Budget", "description": "The model budget leaves no room for the run."},
+            {"const": "Kind", "description": "Its kind already runs as many runs at once as its limit allows."},
+            {"const": "Dispatch", "description": "Its dispatch already runs as many runs at once as its limit allows."},
+            {"const": "Room", "description": "No place has room for the run."},
+            {"const": "Lease", "description": "Another run holds a lease the run needs."},
+            {"const": "AwaitsNextPass", "description": "No gate holds the queued run, so the next admission pass may start it."}
           ]
         }
       }
@@ -104,6 +137,7 @@
     {"type": "Ready", "status": "False", "reason": "DependencyOpen", "message": "waits on 4946, 2478, 4947"},
     {"type": "Held", "status": "False", "reason": "NoClaim"},
     {"type": "StillHolds", "status": "True", "reason": "Holds", "message": "checked 2026-11-23"},
-    {"type": "NeedsPerson", "status": "False", "reason": "NothingAsked"}
+    {"type": "NeedsPerson", "status": "False", "reason": "NothingAsked"},
+    {"type": "Admitted", "status": "True", "reason": "Started", "message": "admitted 2026-12-03 23:19:38 EST"}
   ]
 }
