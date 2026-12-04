@@ -53,7 +53,7 @@ func newShowCommand() *cobra.Command {
 			"changes after that cursor and exits once none is newer; with --follow it\n" +
 			"goes on. A restore of slate's database ends every cursor, so a follow reads\n" +
 			"its subject again, prints one line saying so, and goes on. A feed that stops\n" +
-			"answering exits 4.",
+			"answering exits 4. An interrupt prints the cursor to resume at, then exits 130.",
 		Example: "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2\n" +
 			"  slate show slate/records/412 --follow\n  slate show slate/records --follow --json\n" +
 			"  slate show slate/worklogs --since 3.81234.5501",
@@ -71,9 +71,14 @@ func newShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			watch := feedWatch{cmd: cmd, client: client, target: target, asJSON: asJSON}
+			watch := &feedWatch{cmd: cmd, client: client, target: target, asJSON: asJSON}
 			switch {
 			case since != "":
+				if !target.isCollection() {
+					if _, _, _, err := watch.readShown(cmd.Context(), nil); err != nil {
+						return handleArgumentAPIError(err)
+					}
+				}
 				return watch.follow(since, follow, limitFlag(cmd))
 			case follow && asJSON:
 				cursor, err := watch.printRead(limitFlag(cmd))
@@ -82,13 +87,14 @@ func newShowCommand() *cobra.Command {
 				}
 				return watch.follow(cursor, true, limitFlag(cmd))
 			case follow:
-				cursor, err := watch.startCursor(func() error { return showOnce(cmd, client, target, false, changeCount) })
+				cursor, err := watch.startCursor(func() (string, error) { return showOnce(cmd, client, target, false, changeCount) })
 				if err != nil {
 					return err
 				}
 				return watch.follow(cursor, true, limitFlag(cmd))
 			default:
-				return showOnce(cmd, client, target, asJSON, changeCount)
+				_, err := showOnce(cmd, client, target, asJSON, changeCount)
+				return err
 			}
 		},
 	}
@@ -101,59 +107,61 @@ func newShowCommand() *cobra.Command {
 }
 
 // showOnce prints what is shown once: a record or a worklog as its kind's show prints it, or a
-// collection as its list.
-func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool, changeCount int) error {
+// collection as its list. It answers the name of what it printed, which a retired number leaves
+// for the record it leads to.
+func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool, changeCount int) (string, error) {
 	out, now := cmd.OutOrStdout(), time.Now()
 	switch {
 	case target.isCollection() && target.isWorklog():
 		if asJSON {
-			return printResource(cmd, func(ctx context.Context) error {
+			return target.name, printResource(cmd, func(ctx context.Context) error {
 				_, err := client.ListWorklogs(ctx, api.WorklogFilter{}, limitFlag(cmd))
 				return err
 			})
 		}
 		worklogs, err := client.ListWorklogs(cmd.Context(), api.WorklogFilter{}, limitFlag(cmd))
 		if err != nil {
-			return handleArgumentAPIError(err)
+			return "", handleArgumentAPIError(err)
 		}
 		printWorklogsTable(out, worklogs, now)
-		return nil
+		return target.name, nil
 	case target.isCollection():
 		if asJSON {
-			return printResource(cmd, func(ctx context.Context) error {
+			return target.name, printResource(cmd, func(ctx context.Context) error {
 				_, err := client.ListRecords(ctx, api.RecordFilter{}, limitFlag(cmd))
 				return err
 			})
 		}
 		records, err := client.ListRecords(cmd.Context(), api.RecordFilter{}, limitFlag(cmd))
 		if err != nil {
-			return handleArgumentAPIError(err)
+			return "", handleArgumentAPIError(err)
 		}
 		if len(records) == 0 {
 			_, _ = fmt.Fprintln(out, "No records.")
-			return nil
+			return target.name, nil
 		}
 		printRecordsTable(out, records)
-		return nil
+		return target.name, nil
 	case target.isWorklog():
 		return showWorklog(cmd, client, target.ref, asJSON)
 	}
 	if asJSON {
-		return printResource(cmd, func(ctx context.Context) error {
+		return target.name, printResource(cmd, func(ctx context.Context) error {
 			_, err := client.GetRecord(ctx, target.ref, issueZone(), changesAsked(cmd, changeCount))
 			return err
 		})
 	}
 	record, err := client.GetRecord(cmd.Context(), target.ref, issueZone(), nil)
 	if err != nil {
-		return handleArgumentAPIError(err)
+		return "", handleArgumentAPIError(err)
 	}
+	name := recordResourceName(record.Number)
 	if line := leadsToLine(target.ref, record); line != "" {
 		_, _ = fmt.Fprintln(out, line)
 	}
 	changes, err := readChanges(cmd, client, record.Number, changeCount)
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer noteChanges(cmd, changes)
 	scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
@@ -165,7 +173,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 	case api.RecordKindInitiative:
 		initiative, err := readInitiativeIssues(cmd, client, *record.Initiative)
 		if err != nil {
-			return err
+			return "", err
 		}
 		initiative.Changes = changes
 		initiative.recordScoring = scoring
@@ -180,28 +188,28 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 		pursuit.Changes = changes
 		printPursuitShown(out, pursuit, readConditions(cmd, client, record.Number), now)
 	default:
-		return fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
+		return "", fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
 	}
-	return nil
+	return name, nil
 }
 
-func showWorklog(cmd *cobra.Command, client *api.Client, name string, asJSON bool) error {
+func showWorklog(cmd *cobra.Command, client *api.Client, name string, asJSON bool) (string, error) {
 	if asJSON {
-		return printResource(cmd, func(ctx context.Context) error {
+		return worklogResourceName(name), printResource(cmd, func(ctx context.Context) error {
 			_, err := client.GetWorklog(ctx, name)
 			return err
 		})
 	}
 	worklog, err := client.GetWorklog(cmd.Context(), name)
 	if err != nil {
-		return handleArgumentAPIError(err)
+		return "", handleArgumentAPIError(err)
 	}
 	out := cmd.OutOrStdout()
 	if worklog.Name != name {
 		_, _ = fmt.Fprintf(out, "Worklog %s is now %s.\n", name, worklog.Name)
 	}
 	printWorklogDetail(out, worklog, readWorklogConditions(cmd, client, worklog.Name), time.Now())
-	return nil
+	return worklogResourceName(worklog.Name), nil
 }
 
 // leadsToLine says which retired number a read followed to the record, or

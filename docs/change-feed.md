@@ -85,22 +85,32 @@ past the server's ids and reads again.
 
 ## Under `Accept: application/cloudevents-batch+json` the feed answers an event for each resource that a row changed
 
-The default answer above is unchanged. Asked for
-`application/cloudevents-batch+json`, the same read answers a JSON array of
+Asked for `application/cloudevents-batch+json`, the same read answers a JSON array of
 CloudEvents 1.0 in batch mode, one `ResourceChangedEvent` for each record or
 worklog that a row changed:
 
 | Attribute | What it holds |
 | --- | --- |
 | `specversion` | `1.0` |
-| `id` | `<trail row id>/<resource name>`, because one row can change two records, as a dependency does |
+| `id` | `<epoch>.<trail row id>/records/<number>` or `<epoch>.<trail row id>/worklogs/<worklog id>` |
 | `source` | `slate` |
 | `type` | `slate.resource_changed` |
-| `subject` | the resource's name, such as `slate/records/4048` or `slate/worklogs/4941.3` |
+| `subject` | the resource's name as it stands, such as `slate/records/4048` or `slate/worklogs/4941.3` |
 | `time` | when the row was written |
 | `datacontenttype` | `application/json` |
 | `feedcursor` | the cursor after this event's row. A reader stores it to resume there |
 | `data` | the `RecordChange`, with `is_own_row` set for that resource |
+
+One row can change two records, as a dependency does, so `id` names the
+resource beside the row. It names a record by its number and a worklog by its
+own id, which no rename changes. The epoch keeps a row id reused after a
+restore from repeating an id. So one row answers one id, from the feed and
+from its commit's log record, before a fold and after it. A reader drops a
+repeated event by its `source` and `id`.
+
+A fold renumbers an idea's worklogs under the record they fold into. Every
+event of that worklog, its creation included, then carries the new name as
+its `subject`.
 
 A worklog's span rows are events on the worklog alone, never on its record.
 Every claim writes several spans, and a record's own changes already leave
@@ -139,8 +149,10 @@ slate show slate/records --since 3.81234.5501 --follow   # resumes there
 ```
 
 The CLI reads the feed from the read's `Slate-Feed-Cursor` and keeps each
-event whose `subject` is the one record, or sits under the collection. It
-polls every two seconds once caught up. A human line reads:
+event whose `subject` is the one record, or sits under the collection. A
+retired number names the record that it leads to, so the follow takes the
+name that its read answered. Once caught up, it waits `feedPollInterval`
+between polls. A human line reads:
 
 ```text
 14:02:11 EST  slate/records/4048  issues update  status: open → in-progress  chris by hand  flow 3f2a9c1e
@@ -154,20 +166,28 @@ on from the cursor that read answered:
 ```
 
 With `--json` the read again prints as one JSON line instead. When a feed read
-gets no answer, the CLI tries it three times in all, as `cli-design.md` asks
-of a client. It then exits 4 and names the cursor to resume at. An interrupt
-prints that cursor too.
+gets no answer, the CLI retries it under `cli-design.md`'s retry rule, bounded
+by `feedReadAttempts`. It then exits 4 and names the cursor to resume at. An
+interrupt prints that cursor too, then exits 130. So a script that bounds
+`--since` with `timeout` tells a cut-off read from a whole one.
 
 ## Each committed write exports `slate.resource_changed` to the OTLP collector
 
-After a write commits, slate emits one OpenTelemetry log record per event that
-the feed would serve for its rows. The event name and `fleet.kind` are
-`slate.resource_changed`, and the body is the `RecordChange` JSON. The
-attributes are the CloudEvents semantic convention's `cloudevents.event_id`,
-`event_source`, `event_spec_version`, `event_type` and `event_subject`, plus
-`fleet.schema_version`, `fleet.flow.id`, `fleet.actor` and the record's or
-worklog's identifier. A rolled-back write emits nothing. The listeners sit in
-`tracing/resource_changed_log_records.py`, so no write path calls them.
+Where `EXPORT_RESOURCE_CHANGED_LOGS` is `true`, slate emits one OpenTelemetry
+log record after each commit for each event that the feed would serve for its
+rows. The event name and `fleet.kind` are `slate.resource_changed`, and the
+body is the `RecordChange` JSON. The attributes are the CloudEvents semantic
+convention's `cloudevents.*`, `fleet.kind` and `fleet.schema_version`. Each
+shared identifier that the row carries is added too: the flow, the record or
+worklog, the agent session and the actor. Each takes the name that its
+`x-otel-attribute` gives it. `log_record_attributes` in
+`tracing/resource_changed_log_records.py` builds the set. A rolled-back write
+emits nothing. The listeners sit in that module, so no write path calls them.
+
+The export is off by default. A collector stores a kind that it routes nowhere
+in its general log table, with full-text indexes and no masking. Each body
+holds a row's old and new values, record text included. So a deployment turns
+the export on once its collector routes the kind to a table of its own.
 
 ## Each trail row names the session and the pass that wrote it
 

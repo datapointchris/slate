@@ -35,11 +35,14 @@ var (
 	feedRetryUnit = time.Second
 )
 
-// feedReadAttempts bounds the attempts at one feed read, per cli-design.md's retry rule: three in
-// all, waiting a jittered 2^(n-1) units between them, capped at 20.
+// feedReadAttempts bounds the attempts at one feed read, under cli-design.md's retry rule. The
+// waits between attempts grow by powers of two of feedRetryUnit, jittered, up to feedRetryCap.
 const feedReadAttempts = 3
 
 const feedRetryCap = 20 * time.Second
+
+// statusInterrupted is the status of a follow stopped by SIGINT or SIGTERM, wherever it landed.
+const statusInterrupted = 130
 
 var cursorShape = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 
@@ -47,7 +50,9 @@ var cursorShape = regexp.MustCompile(`^\d+\.\d+\.\d+$`)
 // change feed's CloudEvents.
 var errNoFeedCursor = errors.New("the API answered no Slate-Feed-Cursor, so it predates following a read; --follow needs a newer API")
 
-// feedWatch is one `slate show` that follows what it shows.
+// feedWatch is one `slate show` that follows what it shows. Each read sets the target's name to
+// the name that the API answered. A retired number or a renumbered worklog reads the record it
+// leads to, and the feed names that record, not the name typed.
 type feedWatch struct {
 	cmd    *cobra.Command
 	client *api.Client
@@ -67,14 +72,17 @@ func checkFollowFlags(cmd *cobra.Command, target shown, since string) error {
 }
 
 // startCursor runs show, the read a follow prints first, and answers where the feed stood before it.
-func (w feedWatch) startCursor(show func() error) (string, error) {
+// show answers the name of what it printed.
+func (w *feedWatch) startCursor(show func() (string, error)) (string, error) {
 	before := w.cmd.Context()
 	ctx, kept := transport.KeepAnsweredHeader(before)
 	w.cmd.SetContext(ctx)
 	defer w.cmd.SetContext(before)
-	if err := show(); err != nil {
+	name, err := show()
+	if err != nil {
 		return "", err
 	}
+	w.answeredName(name)
 	cursor := kept.Get(api.FeedCursorHeader)
 	if cursor == "" {
 		return "", errNoFeedCursor
@@ -82,16 +90,21 @@ func (w feedWatch) startCursor(show func() error) (string, error) {
 	return cursor, nil
 }
 
-// readAgain reads what is shown once more after a restore, and answers the feed's new cursor and
-// how many rows the read held. With --json it prints the read as one line, so a reader replaces
-// what it held with it.
-func (w feedWatch) readAgain(ctx context.Context, limit *int) (string, int, error) {
+func (w *feedWatch) answeredName(name string) {
+	if name != "" && !w.target.isCollection() {
+		w.target.name = name
+	}
+}
+
+// readShown reads what is shown once and prints nothing. It answers the feed's cursor, how many
+// rows the read held, and under --json the resource body. It keeps the name that the read answered.
+func (w *feedWatch) readShown(ctx context.Context, limit *int) (string, int, json.RawMessage, error) {
 	ctx, kept := transport.KeepAnsweredHeader(ctx)
 	var answer *transport.ResourceAnswer
 	if w.asJSON {
 		ctx, answer = transport.AskForResource(ctx)
 	}
-	count := 1
+	count, name := 1, ""
 	var err error
 	switch {
 	case w.target.isCollection() && w.target.isWorklog():
@@ -103,25 +116,47 @@ func (w feedWatch) readAgain(ctx context.Context, limit *int) (string, int, erro
 		records, err = w.client.ListRecords(ctx, api.RecordFilter{}, limit)
 		count = len(records)
 	case w.target.isWorklog():
-		_, err = w.client.GetWorklog(ctx, w.target.ref)
+		var worklog api.Worklog
+		worklog, err = w.client.GetWorklog(ctx, w.target.ref)
+		name = worklogResourceName(worklog.Name)
 	default:
-		_, err = w.client.GetRecord(ctx, w.target.ref, issueZone(), nil)
+		var record api.Record
+		record, err = w.client.GetRecord(ctx, w.target.ref, issueZone(), nil)
+		name = recordResourceName(record.Number)
 	}
 	if err != nil {
-		return "", 0, err
+		return "", 0, nil, err
 	}
 	cursor := kept.Get(api.FeedCursorHeader)
 	if cursor == "" {
-		return "", 0, errNoFeedCursor
+		return "", 0, nil, errNoFeedCursor
 	}
-	if answer != nil {
-		return cursor, count, printLine(w.cmd.OutOrStdout(), answer.Body)
+	if answer == nil {
+		w.answeredName(name)
+		return cursor, count, nil, nil
 	}
-	return cursor, count, nil
+	var named struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(answer.Body, &named) == nil {
+		w.answeredName(named.Name)
+	}
+	return cursor, count, answer.Body, nil
+}
+
+// readAgain reads what is shown once more after a restore, and answers the feed's new cursor and
+// how many rows the read held. With --json it prints the read as one line, so a reader replaces
+// what it held with it.
+func (w *feedWatch) readAgain(ctx context.Context, limit *int) (string, int, error) {
+	cursor, count, body, err := w.readShown(ctx, limit)
+	if err != nil || body == nil {
+		return cursor, count, err
+	}
+	return cursor, count, printLine(w.cmd.OutOrStdout(), body)
 }
 
 // printRead prints a --json follow's first read as one line, and answers the feed's cursor.
-func (w feedWatch) printRead(limit *int) (string, error) {
+func (w *feedWatch) printRead(limit *int) (string, error) {
 	cursor, _, err := w.readAgain(w.cmd.Context(), limit)
 	return cursor, err
 }
@@ -129,7 +164,7 @@ func (w feedWatch) printRead(limit *int) (string, error) {
 // follow prints each event on what is shown after cursor. Without keepGoing it stops once the feed
 // has nothing newer, as journalctl --since does. A 410 feed_restored reads what is shown again,
 // prints one line, and goes on from the cursor that read answered.
-func (w feedWatch) follow(cursor string, keepGoing bool, limit *int) error {
+func (w *feedWatch) follow(cursor string, keepGoing bool, limit *int) error {
 	ctx, stop := signal.NotifyContext(w.cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	out, errs := w.cmd.OutOrStdout(), w.cmd.ErrOrStderr()
@@ -143,7 +178,9 @@ func (w feedWatch) follow(cursor string, keepGoing bool, limit *int) error {
 			return w.stopped(cursor)
 		case isFeedRestored(err):
 			restored, count, err := w.readAgain(ctx, limit)
-			if err != nil {
+			if ctx.Err() != nil {
+				return w.stopped(cursor)
+			} else if err != nil {
 				return handleAPIError(err)
 			}
 			if !w.asJSON {
@@ -180,13 +217,13 @@ func (w feedWatch) follow(cursor string, keepGoing bool, limit *int) error {
 	}
 }
 
-// stopped says where an interrupted follow stood, so the next one resumes there.
-func (w feedWatch) stopped(cursor string) error {
+// stopped says where an interrupted follow stood, so the next one resumes there, and exits 130.
+func (w *feedWatch) stopped(cursor string) error {
 	_, _ = fmt.Fprintf(w.cmd.ErrOrStderr(), "Stopped at cursor %s; slate show %s --since %s --follow resumes here.\n", cursor, w.target.name, cursor)
-	return nil
+	return exitCode(statusInterrupted)
 }
 
-func (w feedWatch) printEvent(out io.Writer, event api.FeedEvent) error {
+func (w *feedWatch) printEvent(out io.Writer, event api.FeedEvent) error {
 	if w.asJSON {
 		return printLine(out, event.Raw)
 	}

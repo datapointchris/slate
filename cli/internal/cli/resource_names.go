@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/datapointchris/goclikit"
@@ -9,8 +10,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// A record or worklog is named by its number as slate always took it, or by its full name, such
-// as slate/records/4048 or slate/worklogs/4941.2. gofleetresources parses a full name against
+// A record or worklog is named by its number, its worklog name, or its full name, such as
+// slate/records/4048 or slate/worklogs/4941.2. gofleetresources parses a full name against
 // the library's service-resource-collections-schema.json, so slate and fleet read one grammar.
 
 const slateService = "slate"
@@ -43,13 +44,17 @@ const (
 	slateWorklogs = "slate-worklogs"
 )
 
+func recordResourceName(number int) string { return "slate/records/" + strconv.Itoa(number) }
+
+func worklogResourceName(name string) string { return "slate/worklogs/" + name }
+
 // collectionName is the name of a collection as a whole: its name template without the id.
 func collectionName(collection gofleetresources.Collection) string {
 	return strings.TrimSuffix(collection.NameTemplate, "/{id}")
 }
 
-// parseShown reads what `slate show` was given: a number, #number or worklog name as slate always
-// took them, a full name, or a collection's name. A name outside the grammar, or one naming
+// parseShown reads what `slate show` was given: a number, #number or worklog name, a full name, or
+// a collection's name. A name outside the grammar, or one naming
 // another service's resource, is a usage error.
 func parseShown(raw string) (shown, error) {
 	collections := gofleetresources.DeclaredCollections()
