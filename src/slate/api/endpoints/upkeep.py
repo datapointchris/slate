@@ -19,7 +19,7 @@ from slate.api.callers import caller_actor
 from slate.api.request_zone import RequestZone
 from slate.config import Settings
 from slate.config import get_settings
-from slate.models.record_change import writing_session
+from slate.database.writer_settings import writing_session
 from slate.services import upkeep_passes
 from slate.services import upkeep_undo
 from slate.services.row_limit import CappedRowLimit

@@ -22,6 +22,8 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import func
 from sqlalchemy import literal
 
+from slate.models.worklog import held_worklog_flow
+
 FLOW_ID_MEMBER = 'fleet.flow.id'
 SESSION_ID_MEMBER = 'fleet.session.id'
 
@@ -45,9 +47,6 @@ def request_trace_flow() -> str:
 
 def writers_flow() -> ColumnElement[str]:
     """The SQL that resolves the current request's flow, by the order this module names."""
-    # Imported here because `models.record_change`, which the models import, calls this module.
-    from slate.models.worklog import held_worklog_flow
-
     fallback = flow_or_none(baggage.get_baggage(FLOW_ID_MEMBER)) or request_trace_flow()
     session_id = baggage.get_baggage(SESSION_ID_MEMBER)
     if isinstance(session_id, str) and session_id:

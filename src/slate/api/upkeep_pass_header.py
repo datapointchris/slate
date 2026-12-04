@@ -17,7 +17,7 @@ from slate.api.callers import SAFE_METHODS
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
-from slate.models.record_change import bind_writer_stamp
+from slate.database.writer_settings import bind_writer_stamp
 from slate.services.upkeep_holds import note_claims_at_admission
 from slate.services.upkeep_passes import admit
 

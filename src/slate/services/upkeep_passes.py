@@ -48,9 +48,9 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.config import Settings
+from slate.database.writer_settings import writes_stamped
 from slate.models.record import Kind
 from slate.models.record_change import TOUCHED_FIELDS
-from slate.models.record_change import writes_stamped
 from slate.models.upkeep_pass import FINDING_KINDS
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.upkeep_pass import pass_stamp
