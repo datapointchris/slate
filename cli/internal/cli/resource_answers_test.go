@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	slateclient "github.com/datapointchris/slate/client"
@@ -195,9 +196,9 @@ type editedWithBenefit struct {
 	Benefit slateclient.BenefitWritten `json:"benefit"`
 }
 
-// Each row of the cutover's table prints the API's resource answer unchanged, so
-// client/'s generated type decodes it. A record summary keeps its shape, and a
-// write's warnings still reach stderr.
+// Each --json command prints the API's resource answer unchanged, so client/'s
+// generated type decodes it. A record summary keeps its shape, and a write's
+// warnings still reach stderr.
 func TestJSONPrintsEachAnswerAsTheAPIServesIt(t *testing.T) {
 	answers := readRecordedAnswers(t)
 	server := slatefake.Serve(t, answers)
@@ -276,7 +277,7 @@ func runCapturing(t *testing.T, args ...string) (string, string, error) {
 }
 
 // An API older than the resource answers answers JSON under either Accept, so --json fails with
-// exit 1 naming the release it needs, rather than printing the old shape.
+// exit 1 naming the release it needs, and prints nothing.
 func TestJSONRefusesAnAPIOlderThanTheResourceAnswers(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -289,5 +290,28 @@ func TestJSONRefusesAnAPIOlderThanTheResourceAnswers(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), transport.FirstReleaseServingResources) || exitCodeFor(err) != 1 || out != "" {
 		t.Errorf("show 412 --json against an older API = %q, %v (exit %d); want exit 1 naming %s and nothing printed",
 			out, err, exitCodeFor(err), transport.FirstReleaseServingResources)
+	}
+}
+
+// `slate ideas create --json` sent to an API older than the resource answers: the API files the
+// idea before it answers JSON, so the error names the idea it filed, and a rerun would file another.
+func TestJSONWriteToAnOlderAPISaysTheWriteTookEffect(t *testing.T) {
+	var writes atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writes.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"idea":{"number":501,"title":"Ideas land once"},"side_effects":[],"warnings":[]}`))
+	}))
+	t.Cleanup(server.Close)
+	handToken(t, server.URL, "handed-access-token")
+
+	out, _, err := runCapturing(t, "ideas", "create", "--title", "Ideas land once", "--json")
+	if err == nil || !strings.Contains(err.Error(), "The write took effect on #501") || exitCodeFor(err) != 1 || out != "" {
+		t.Errorf("ideas create --json against an older API = %q, %v (exit %d); want exit 1 saying the write took effect on #501",
+			out, err, exitCodeFor(err))
+	}
+	if writes.Load() != 1 {
+		t.Errorf("the older API took %d requests, want the one write", writes.Load())
 	}
 }

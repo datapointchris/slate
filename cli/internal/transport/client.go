@@ -193,7 +193,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		return nil, decodeAPIError(resp)
 	}
 	if askedForResource {
-		return resp.Header, answer.keep(c.baseURL, resp)
+		return resp.Header, answer.keep(c.baseURL, req.Method, resp)
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, resp.Body)
@@ -229,22 +229,40 @@ func AskForResource(ctx context.Context) (context.Context, *ResourceAnswer) {
 }
 
 // NoResourceError is a 2xx answer in a media type other than ResourceMediaType, from an API
-// released before FirstReleaseServingResources, such as one rolled back.
+// released before FirstReleaseServingResources, such as one rolled back. Such an API carries out a
+// write before it answers, so Wrote marks a request other than a read, and Record is the record
+// number that its plain answer names, or 0.
 type NoResourceError struct {
 	BaseURL     string
 	ContentType string
+	Wrote       bool
+	Record      int
 }
 
 func (e *NoResourceError) Error() string {
-	return fmt.Sprintf("the slate API at %s answered %s rather than %s, so it is older than %s, the release that serves records as resources, and this CLI's --json prints only the resource",
+	older := fmt.Sprintf("the slate API at %s answered %s rather than %s, so it is older than %s, the release that serves records as resources",
 		e.BaseURL, e.ContentType, ResourceMediaType, FirstReleaseServingResources)
+	switch {
+	case !e.Wrote:
+		return older + ", and this CLI's --json prints only the resource"
+	case e.Record > 0:
+		return fmt.Sprintf("%s. The write took effect on #%d, so read it with `slate show %d` rather than sending it again", older, e.Record, e.Record)
+	default:
+		return older + ". The write took effect, so read the record with `slate show` rather than sending it again"
+	}
 }
 
-func (a *ResourceAnswer) keep(baseURL string, resp *http.Response) error {
+func (a *ResourceAnswer) keep(baseURL, method string, resp *http.Response) error {
 	contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
 	if contentType != ResourceMediaType {
+		refused := &NoResourceError{BaseURL: baseURL, ContentType: cmp.Or(contentType, "no content type")}
+		if method != http.MethodGet && method != http.MethodHead {
+			refused.Wrote = true
+			plain, _ := io.ReadAll(io.LimitReader(resp.Body, plainAnswerLimit))
+			refused.Record = recordNamed(plain)
+		}
 		_, _ = io.Copy(io.Discard, resp.Body)
-		return &NoResourceError{BaseURL: baseURL, ContentType: cmp.Or(contentType, "no content type")}
+		return refused
 	}
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
@@ -252,6 +270,30 @@ func (a *ResourceAnswer) keep(baseURL string, resp *http.Response) error {
 	}
 	a.Body = body
 	return nil
+}
+
+// plainAnswerLimit bounds how much of an older API's plain write answer recordNamed reads.
+const plainAnswerLimit = 1 << 20
+
+// recordNamed is the number of the record that an older API's plain write answer holds under its
+// kind's key, as {"issue": {"number": 501, ...}, "side_effects": [...]}, or 0 where it holds none.
+func recordNamed(plain []byte) int {
+	var answer map[string]json.RawMessage
+	if json.Unmarshal(plain, &answer) != nil {
+		return 0
+	}
+	for key, value := range answer {
+		if key == "side_effects" || key == "warnings" {
+			continue
+		}
+		var record struct {
+			Number int `json:"number"`
+		}
+		if json.Unmarshal(value, &record) == nil && record.Number > 0 {
+			return record.Number
+		}
+	}
+	return 0
 }
 
 // decodeAPIError builds an *APIError from a non-2xx response, best-effort
