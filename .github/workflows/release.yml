@@ -1,7 +1,7 @@
 name: Release
 
-# slate's three release streams, each cut by a push to main whose commits touch
-# its own paths:
+# slate's release streams. A push to main cuts a stream when its commits touch
+# that stream's paths:
 #
 # - The CLI, tagged cli/vX.Y.Z, as a `slate` binary per platform on the GitHub
 #   release. `slate update` reads releases under the cli/ prefix, so a bare
@@ -67,6 +67,7 @@ jobs:
     outputs:
       cli-tag: ${{ steps.cli.outputs.tag }}
       cli-previous: ${{ steps.cli.outputs.previous }}
+      cli-paths: ${{ steps.cli.outputs.paths }}
       api-tag: ${{ steps.api.outputs.tag }}
       api-version: ${{ steps.api.outputs.version }}
       api-previous: ${{ steps.api.outputs.previous }}
@@ -86,9 +87,22 @@ jobs:
           release/install-tools "$RUNNER_TEMP/bin" svu
           echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
 
+      # The CLI compiles each local module that cli/go.mod reaches through a
+      # replace, such as ../client. When a commit changes one of those modules,
+      # the binary changes, so the commit releases the CLI too.
       - name: Resolve the CLI version
         id: cli
-        run: release/resolve-version --prefix cli/v --path cli >>"$GITHUB_OUTPUT"
+        run: |
+          paths=(cli)
+          while read -r module; do
+            paths+=("$module")
+          done < <(sed -n 's|^replace .* => \.\./\([^ ]*\)$|\1|p' cli/go.mod)
+          arguments=()
+          for path in "${paths[@]}"; do
+            arguments+=(--path "$path")
+          done
+          echo "paths=${paths[*]}" >>"$GITHUB_OUTPUT"
+          release/resolve-version --prefix cli/v "${arguments[@]}" >>"$GITHUB_OUTPUT"
 
       # The image is built from .dockerignore's allowlist, so that list, the
       # files that build it and the manifests are what release the API. A
@@ -179,6 +193,7 @@ jobs:
     env:
       TAG: ${{ needs.versions.outputs.cli-tag }}
       PREVIOUS: ${{ needs.versions.outputs.cli-previous }}
+      PATHS: ${{ needs.versions.outputs.cli-paths }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -202,10 +217,11 @@ jobs:
       - name: Build release notes
         run: |
           range="${PREVIOUS:+${PREVIOUS}..}HEAD"
+          read -ra paths <<<"$PATHS"
           {
             echo '## Changes'
             echo
-            git log --no-merges --pretty='- %s (%h)' "$range" -- cli
+            git log --no-merges --pretty='- %s (%h)' "$range" -- "${paths[@]}"
             if [ -n "$PREVIOUS" ]; then
               echo
               echo "**Full changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${PREVIOUS}...${TAG}"
