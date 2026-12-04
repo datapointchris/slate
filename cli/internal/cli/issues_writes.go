@@ -320,6 +320,12 @@ func newIssuesCreateCommand() *cobra.Command {
 				in.PinFor, in.PinVia = &pinFor, &pinVia
 			}
 
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.CreateIssue(ctx, in, issueZone())
+					return err
+				})
+			}
 			written, err := client.CreateIssue(cmd.Context(), in, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -329,7 +335,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if issue.DiscoveredFrom != nil {
 				summary += fmt.Sprintf(", found in #%d", issue.DiscoveredFrom.Number)
 			}
-			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary); err != nil {
+			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, issue.Number, issue.Tags); err != nil {
@@ -360,7 +366,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
 	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, under slate.pins.carry alone (needs --pin-via)")
 	f.StringVar(&pinVia, "pin-via", "", "Ref that carried the person's pin, such as capture/<id> (needs --pin-for)")
-	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -466,9 +472,9 @@ func newIssuesEditCommand() *cobra.Command {
 			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0; {
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
-					issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
-					return issue.Number, api.IssueWritten{Issue: issue, SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
+				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
+					issue, err := client.GetIssue(ctx, args[0], issueZone(), nil)
+					return issue.Number, err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, append(editGrant(in, clear), scopeRecordsJudge)...)
@@ -599,6 +605,12 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	if err != nil {
 		return handleAPIError(err)
 	}
+	if asJSON {
+		return printEditedWrite(cmd, client, judgment, func(ctx context.Context) error {
+			_, err := client.UpdateIssue(ctx, ref, in, clear, issueZone())
+			return err
+		})
+	}
 	written, err := client.UpdateIssue(cmd.Context(), ref, in, clear, issueZone())
 	if err != nil {
 		return handleArgumentAPIError(err)
@@ -606,18 +618,13 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	issue := written.Issue
 	judged, judgeErr := judgeAfter(cmd, client, issue.Number, judgment)
 	summary := fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status)
-	if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
+	if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
 		return judgeErr
 	}
 	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
-}
-
-func reportIssueWrite(cmd *cobra.Command, asJSON bool, written api.IssueWritten, verb string) error {
-	issue := written.Issue
-	return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status))
 }
 
 func newIssuesDeleteCommand() *cobra.Command {
@@ -644,7 +651,7 @@ func newIssuesDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
+				issue, err := client.GetIssue(cmd.Context(), args[0], issueZone(), nil)
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
@@ -681,7 +688,7 @@ func runIssueTransition(cmd *cobra.Command, ref string, from []string, in api.Is
 	if err != nil {
 		return handleAPIError(err)
 	}
-	current, err := client.GetIssue(cmd.Context(), ref, issueZone())
+	current, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
@@ -689,11 +696,18 @@ func runIssueTransition(cmd *cobra.Command, ref string, from []string, in api.Is
 		return fmt.Errorf("#%d is %s — %s applies to an issue that is %s",
 			current.Number, current.Status, cmd.Name(), strings.Join(from, " or "))
 	}
+	if asJSON {
+		return printWrittenResource(cmd, func(ctx context.Context) error {
+			_, err := client.UpdateIssue(ctx, ref, in, nil, issueZone())
+			return err
+		})
+	}
 	written, err := client.UpdateIssue(cmd.Context(), ref, in, nil, issueZone())
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	return reportIssueWrite(cmd, asJSON, written, verb)
+	issue := written.Issue
+	return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status))
 }
 
 func newIssuesAcceptCommand() *cobra.Command {
@@ -710,7 +724,7 @@ func newIssuesAcceptCommand() *cobra.Command {
 			return runIssueTransition(cmd, args[0], []string{api.IssueStatusIncoming}, api.IssueUpdateInput{Status: &open}, asJSON, "Accepted")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -750,7 +764,7 @@ func newIssuesCompleteCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&closedBy, "closed-by", actorIdentity(), closedByHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -789,7 +803,7 @@ func newIssuesCancelCommand() *cobra.Command {
 	cmd.Flags().StringVar(&reason, "reason", "", "Why it will not be done")
 	cmd.Flags().StringVar(&duplicateOf, "duplicate-of", "", "The issue this one duplicates")
 	cmd.Flags().StringVar(&closedBy, "closed-by", actorIdentity(), closedByHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -810,7 +824,7 @@ func newIssuesReopenCommand() *cobra.Command {
 			return runIssueTransition(cmd, args[0], closed, api.IssueUpdateInput{Status: &open}, asJSON, "Reopened")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -845,7 +859,14 @@ func newIssuesReorderCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, effects, moved, err := queuePlaceWrites["issue"].rank(cmd.Context(), client, args[0], api.RankMove{Before: before, After: after})
+			move := api.RankMove{Before: before, After: after}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, _, _, err := queuePlaceWrites["issue"].rank(ctx, client, args[0], move)
+					return err
+				})
+			}
+			written, effects, moved, err := queuePlaceWrites["issue"].rank(cmd.Context(), client, args[0], move)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -853,12 +874,12 @@ func newIssuesReorderCommand() *cobra.Command {
 			if after != "" {
 				where = "after " + issueRefLabel(after)
 			}
-			return reportWrite(cmd, asJSON, written, effects, fmt.Sprintf("Moved %s %s", moved, where))
+			return reportWrite(cmd, false, written, effects, fmt.Sprintf("Moved %s %s", moved, where))
 		},
 	}
 	cmd.Flags().StringVar(&before, "before", "", "Issue to place it directly ahead of, in the same initiative")
 	cmd.Flags().StringVar(&after, "after", "", "Issue to place it directly behind, in the same initiative")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

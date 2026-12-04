@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -29,11 +28,18 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 		"/api/v1/records/2950":   `{"kind":"pursuit","number":2950,"record":{"number":2950,"name":"Data Warehouse","summary":"All data flows through the warehouse","status":"active","created_ts":"2026-10-01T00:00:00Z","initiatives":[{"number":1501,"kind":"initiative","title":"Ship the tracker","status":"active"}]}}`,
 		"/api/v1/worklogs/412.2": `{"name":"412.2","record_number":412,"sequence":2,"record":{"number":412,"kind":"issue","title":"Routing drops issues"},"opened_by":"claude-code/s","started_ts":"2026-10-01T00:00:00Z","state":"live","stage":"build"}`,
 	}
+	// Only the resource carries the conditions, so the show reads it again for its conditions line.
+	conditions := `{"status":{"conditions":[` +
+		`{"type":"Ready","status":"False","reason":"DependencyOpen","message":"#411 is open","last_transition_time":"2026-10-01T00:00:00Z"},` +
+		`{"type":"Held","status":"False","reason":"NotHeld","last_transition_time":"2026-10-01T00:00:00Z"}]}}`
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
+		answerAsAsked(w, r)
 		body, ok := records[r.URL.Path]
 		if !ok {
 			body = `[]`
+		}
+		if r.Header.Get("Accept") == transport.ResourceMediaType {
+			body = conditions
 		}
 		_, _ = w.Write([]byte(body))
 	}))
@@ -43,9 +49,9 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 	cases := []struct{ arg, kind, want string }{
 		{"1860", api.RecordKindIdea, "Ideas nobody took on"},
 		{"1501", api.RecordKindInitiative, "Unclosed issues (0)"},
-		{"412", api.RecordKindIssue, "Routing drops issues"},
+		{"412", api.RecordKindIssue, "conditions:  Ready ✗ DependencyOpen (#411 is open) · Held – NotHeld\n"},
 		{"2950", api.RecordKindPursuit, "#1501 Ship the tracker (active)"},
-		{"412.2", recordKindWorklog, "412.2  #412 Routing drops issues"},
+		{"412.2", "worklog", "412.2  #412 Routing drops issues"},
 	}
 	for _, kind := range api.RecordKinds {
 		if !slices.ContainsFunc(cases, func(c struct{ arg, kind, want string }) bool { return c.kind == kind }) {
@@ -54,20 +60,9 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 	}
 	for _, c := range cases {
 		out, err := runService(t, "show", c.arg)
-		if err != nil || !strings.Contains(out, c.want) {
-			t.Errorf("slate show %s = %q, %v; want it to print %q", c.arg, out, err, c.want)
+		if err != nil || !strings.Contains(out, c.want) || !strings.Contains(out, "conditions: ") {
+			t.Errorf("slate show %s = %q, %v; want it to print %q and its conditions", c.arg, out, err, c.want)
 		}
-	}
-
-	// A script re-reading what it was shown passes the envelope's identifier
-	// back to `slate show`, so a worklog's is its name, never its record's number.
-	out, err := runService(t, "show", "412.2", "--json")
-	var envelope map[string]any
-	if err != nil || json.Unmarshal([]byte(out), &envelope) != nil {
-		t.Fatalf("slate show 412.2 --json = %q, %v", out, err)
-	}
-	if _, hasNumber := envelope["number"]; envelope["name"] != "412.2" || hasNumber {
-		t.Errorf("slate show 412.2 --json names it %v and carries number %v; want name 412.2 and no number", envelope["name"], envelope["number"])
 	}
 }
 

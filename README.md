@@ -23,8 +23,9 @@ These parts share this repository:
 - **The API**, in `src/slate/`: FastAPI over PostgreSQL, with Alembic
   migrations. It trusts bearer tokens from one OpenID Connect provider.
 - **The CLI**, in `cli/`: a Go client over the API, `slate <noun> <verb>`, with
-  `--json` on every read and write. A write prints everything it did beyond
-  the request, and each warning it went through despite.
+  `--json` on every read and write. A record's `--json` prints the API's
+  resource answer unchanged. A write prints everything it did beyond the
+  request, and each warning it went through despite.
 - **The Go client**, in `client/`: the module
   `github.com/datapointchris/slate/client`. oapi-codegen generates it from
   `openapi.json`, the API's OpenAPI document. The API's code writes that

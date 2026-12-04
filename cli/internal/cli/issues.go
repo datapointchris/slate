@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -292,6 +293,15 @@ func newIssuesListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if !cmd.Flags().Changed("status") {
+				defer noteHiddenByStatus(cmd, "Completed and canceled issues")
+			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListIssues(ctx, filter, window, issueZone(), limitFlag(cmd))
+					return err
+				})
+			}
 			issues, err := client.ListIssues(cmd.Context(), filter, window, issueZone(), limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -305,12 +315,6 @@ func newIssuesListCommand() *cobra.Command {
 			if err := honoredGroupings(groupingFilter{filter.Tag, filter.Pursuit, filter.Ref}, issues, issueGrouped); err != nil {
 				return err
 			}
-			if !cmd.Flags().Changed("status") {
-				defer noteHiddenByStatus(cmd, "Completed and canceled issues")
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), issues)
-			}
 			printIssuesTable(cmd.OutOrStdout(), issues, time.Now())
 			noteInheritedScore(cmd.ErrOrStderr(), slices.ContainsFunc(issues, isScoreInherited))
 			return nil
@@ -318,7 +322,7 @@ func newIssuesListCommand() *cobra.Command {
 	}
 	filters.register(cmd)
 	addWindowFlags(cmd, "issues closed")
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output issues as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -341,37 +345,32 @@ func newIssuesShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			issue, err := client.GetIssue(cmd.Context(), args[0], issueZone())
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetIssue(ctx, args[0], issueZone(), changesAsked(cmd, changeCount))
+					return err
+				})
+			}
+			issue, err := client.GetIssue(cmd.Context(), args[0], issueZone(), nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			changes, err := readChanges(cmd, client, issue.Number, changeCount, asJSON)
+			changes, err := readChanges(cmd, client, issue.Number, changeCount)
 			if err != nil {
 				return err
 			}
 			defer noteChanges(cmd, changes)
 			scoring := readScoring(cmd, client, issue.Number)
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), issueShown{IssueDetail: issue, recordScoring: scoring, Changes: changes})
-			}
 			out, now := cmd.OutOrStdout(), time.Now()
-			printIssueDetail(out, issue, now)
+			printIssueDetail(out, issue, nil, now)
 			printScoring(out, scoring)
 			printChanges(out, changes, now)
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the issue as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceJSONHelp)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
-}
-
-// issueShown is what every show of an issue prints as JSON: the issue, with
-// the changes the show read beside its own fields.
-type issueShown struct {
-	api.IssueDetail
-	recordScoring
-	Changes *recordChanges `json:"changes,omitempty"`
 }
 
 // --- Rendering ---
@@ -539,7 +538,7 @@ func summaryMark(status string) string {
 	}
 }
 
-func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
+func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Condition, now time.Time) {
 	_, _ = fmt.Fprintf(out, "#%d %s\n", issue.Number, issue.Title)
 	field := func(label, value string) {
 		if value != "" {
@@ -556,6 +555,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 		status += " — " + strings.Join(notes, "; ")
 	}
 	field("status", status)
+	field("conditions", conditionsLine(gotermstyle.PaletteFor(out), conditions))
 	field("closed", closedNote(api.Project[api.Issue](issue), now))
 	field("reason", strValue(issue.StatusReason))
 	if issue.DuplicateOf != nil {

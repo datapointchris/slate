@@ -770,7 +770,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 						t.Errorf("a service wrote %s as %q (%v), want its client id %s", r.URL.Path, named, err, serviceClientID)
 					}
 				}
-				w.Header().Set("Content-Type", "application/json")
+				answerAsAsked(w, r)
 				body, ok := call.byPath[r.URL.Path]
 				if !ok {
 					body = call.body

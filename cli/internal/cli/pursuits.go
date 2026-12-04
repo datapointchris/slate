@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -52,7 +53,7 @@ func pursuitNumbers(cmd *cobra.Command, client *api.Client, refs []string) ([]in
 			numbers = append(numbers, number)
 			continue
 		}
-		pursuit, err := client.GetPursuit(cmd.Context(), ref)
+		pursuit, err := client.GetPursuit(cmd.Context(), ref, nil)
 		if err != nil {
 			return nil, handleArgumentAPIError(err)
 		}
@@ -199,12 +200,15 @@ func newPursuitsListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListPursuits(ctx, pursuitStatus, limitFlag(cmd))
+					return err
+				})
+			}
 			pursuits, err := client.ListPursuits(cmd.Context(), pursuitStatus, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), pursuits)
 			}
 			if !cmd.Flags().Changed("status") {
 				defer noteHiddenByStatus(cmd, "Pursuits that are not active")
@@ -215,7 +219,7 @@ func newPursuitsListCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&pursuitStatus, "status", "", "One of: "+strings.Join(api.PursuitStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", api.PursuitStatuses...)
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output pursuits as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -225,9 +229,9 @@ func newPursuitsListCommand() *cobra.Command {
 // nil where its read failed, and InitiativeRowsError says why.
 type pursuitShown struct {
 	api.PursuitDetail
-	InitiativeRows      []api.Initiative `json:"initiative_rows"`
-	InitiativeRowsError string           `json:"initiative_rows_error,omitempty"`
-	Changes             *recordChanges   `json:"changes,omitempty"`
+	InitiativeRows      []api.Initiative
+	InitiativeRowsError string
+	Changes             *recordChanges
 }
 
 // readPursuitShown reads the row of each initiative in the pursuit, whatever its
@@ -276,24 +280,27 @@ func newPursuitsShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			pursuit, err := client.GetPursuit(cmd.Context(), args[0])
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetPursuit(ctx, args[0], changesAsked(cmd, changeCount))
+					return err
+				})
+			}
+			pursuit, err := client.GetPursuit(cmd.Context(), args[0], nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			shown := readPursuitShown(cmd, client, pursuit)
 			defer noteInitiativeRows(cmd, shown)
-			if shown.Changes, err = readChanges(cmd, client, pursuit.Number, changeCount, asJSON); err != nil {
+			if shown.Changes, err = readChanges(cmd, client, pursuit.Number, changeCount); err != nil {
 				return err
 			}
 			defer noteChanges(cmd, shown.Changes)
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), shown)
-			}
-			printPursuitShown(cmd.OutOrStdout(), shown, time.Now())
+			printPursuitShown(cmd.OutOrStdout(), shown, nil, time.Now())
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the pursuit as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the pursuit as its resource, its initiatives under status.initiatives, as JSON to stdout")
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }
@@ -333,11 +340,17 @@ func newPursuitsCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.CreatePursuit(ctx, in)
+					return err
+				})
+			}
 			written, err := client.CreatePursuit(cmd.Context(), in)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine("Named", written.Pursuit))
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine("Named", written.Pursuit))
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Pursuit name, unique among active ones (required)")
@@ -346,7 +359,7 @@ func newPursuitsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&measure, "measure", "", "The command that reads where it stands, on one line")
 	cmd.Flags().StringVar(&pursuitStatus, "status", "", "One of: "+strings.Join(pursuitCreateStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", pursuitCreateStatuses...)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -390,7 +403,7 @@ func newPursuitsEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&summary, "summary", "", "What the condition means, on one line")
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
 	cmd.Flags().StringVar(&measure, "measure", "", "The command that reads where it stands, on one line (empty clears)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -410,7 +423,7 @@ func newPursuitsShelveCommand() *cobra.Command {
 			return runPursuitUpdate(cmd, args[0], api.PursuitUpdateInput{Status: &someday}, nil, asJSON, "Shelved")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -428,7 +441,7 @@ func newPursuitsReopenCommand() *cobra.Command {
 			return runPursuitUpdate(cmd, args[0], api.PursuitUpdateInput{Status: &active}, nil, asJSON, "Reopened")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -446,7 +459,7 @@ func newPursuitsCompleteCommand() *cobra.Command {
 			return runPursuitUpdate(cmd, args[0], api.PursuitUpdateInput{Status: &completed}, nil, asJSON, "Completed")
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -471,7 +484,7 @@ func newPursuitsDropCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "Why it is dropped (required)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -480,11 +493,17 @@ func runPursuitUpdate(cmd *cobra.Command, ref string, in api.PursuitUpdateInput,
 	if err != nil {
 		return handleAPIError(err)
 	}
+	if asJSON {
+		return printWrittenResource(cmd, func(ctx context.Context) error {
+			_, err := client.UpdatePursuit(ctx, ref, in, clear)
+			return err
+		})
+	}
 	written, err := client.UpdatePursuit(cmd.Context(), ref, in, clear)
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine(verb, written.Pursuit))
+	return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine(verb, written.Pursuit))
 }
 
 func pursuitLine(verb string, pursuit api.Pursuit) string {
@@ -517,13 +536,13 @@ func printPursuits(out io.Writer, pursuits []api.Pursuit) {
 }
 
 // printPursuitShown is what every show of a pursuit prints.
-func printPursuitShown(out io.Writer, shown pursuitShown, now time.Time) {
-	printPursuitDetail(out, api.Project[api.Pursuit](shown.PursuitDetail), shown.InitiativeRows)
+func printPursuitShown(out io.Writer, shown pursuitShown, conditions []api.Condition, now time.Time) {
+	printPursuitDetail(out, api.Project[api.Pursuit](shown.PursuitDetail), shown.InitiativeRows, conditions)
 	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	printChanges(out, shown.Changes, now)
 }
 
-func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initiative) {
+func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initiative, conditions []api.Condition) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(pursuit.Number)), p.Bold(pursuit.Name))
 	_, _ = fmt.Fprintf(out, "  summary:      %s\n", pursuit.Summary)
@@ -539,6 +558,9 @@ func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initia
 	_, _ = fmt.Fprintf(out, "  status:       %s\n", status)
 	if reason := strValue(pursuit.StatusReason); reason != "" {
 		_, _ = fmt.Fprintf(out, "  reason:       %s\n", reason)
+	}
+	if len(conditions) > 0 {
+		_, _ = fmt.Fprintf(out, "  conditions:   %s\n", conditionsLine(p, conditions))
 	}
 	printMembers(out, "initiatives:", pursuit.Initiatives, initiativeCountsLines(p, counted))
 	printMembers(out, "ideas:", pursuit.Ideas, nil)

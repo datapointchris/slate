@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -21,23 +22,6 @@ const (
 	searchHint    = "Search every kind by number, title or description: slate search <words>"
 )
 
-// recordShown is `slate show <number> --json`: the kind, the number, and the
-// JSON that kind's own show prints.
-type recordShown struct {
-	Kind   string `json:"kind"`
-	Number int    `json:"number"`
-	Record any    `json:"record"`
-}
-
-// worklogShown is `slate show <number>.<seq> --json`. A worklog is not a
-// record, so its envelope names it by the name it is read back with, and
-// record.record_number holds the record it sits under.
-type worklogShown struct {
-	Kind   string      `json:"kind"`
-	Name   string      `json:"name"`
-	Record api.Worklog `json:"record"`
-}
-
 func newShowCommand() *cobra.Command {
 	var (
 		asJSON      bool
@@ -54,7 +38,9 @@ func newShowCommand() *cobra.Command {
 			"same. An issue, initiative or idea shows its score, each factor with its\n" +
 			"weight, its payback band, and its cost estimate. A record's show ends with its\n" +
 			"latest changes, newest first: each write to the record and to the rows hanging\n" +
-			"off it.",
+			"off it. --json prints the record's resource, which carries the score,\n" +
+			"the estimate, an initiative's issues and a pursuit's initiatives, and its\n" +
+			"changes only when --changes is set. The text adds the record's conditions.",
 		Example:     "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
@@ -65,42 +51,46 @@ func newShowCommand() *cobra.Command {
 			}
 			out, now := cmd.OutOrStdout(), time.Now()
 			if name := strings.TrimPrefix(args[0], "#"); isWorklogName(name) {
+				if asJSON {
+					return printResource(cmd, func(ctx context.Context) error {
+						_, err := client.GetWorklog(ctx, name)
+						return err
+					})
+				}
 				worklog, err := client.GetWorklog(cmd.Context(), name)
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
-				if asJSON {
-					return encodeJSON(out, worklogShown{Kind: recordKindWorklog, Name: worklog.Name, Record: worklog})
-				}
 				if worklog.Name != name {
 					_, _ = fmt.Fprintf(out, "Worklog %s is now %s.\n", name, worklog.Name)
 				}
-				printWorklogDetail(out, worklog, now)
+				printWorklogDetail(out, worklog, readWorklogConditions(cmd, client, worklog.Name), now)
 				return nil
 			}
-			record, err := client.GetRecord(cmd.Context(), args[0], issueZone())
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.GetRecord(ctx, args[0], issueZone(), changesAsked(cmd, changeCount))
+					return err
+				})
+			}
+			record, err := client.GetRecord(cmd.Context(), args[0], issueZone(), nil)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if line := leadsToLine(args[0], record); line != "" && !asJSON {
+			if line := leadsToLine(args[0], record); line != "" {
 				_, _ = fmt.Fprintln(out, line)
 			}
-			changes, err := readChanges(cmd, client, record.Number, changeCount, asJSON)
+			changes, err := readChanges(cmd, client, record.Number, changeCount)
 			if err != nil {
 				return err
 			}
 			defer noteChanges(cmd, changes)
-			shown := recordShown{Kind: record.Kind, Number: record.Number}
 			scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
-			var print func()
 			switch record.Kind {
 			case api.RecordKindIdea:
-				shown.Record = ideaShown{IdeaDetail: *record.Idea, recordScoring: scoring, Changes: changes}
-				print = func() {
-					printIdeaDetail(out, *record.Idea, now)
-					printScoring(out, scoring)
-					printChanges(out, changes, now)
-				}
+				printIdeaDetail(out, *record.Idea, readConditions(cmd, client, record.Number), now)
+				printScoring(out, scoring)
+				printChanges(out, changes, now)
 			case api.RecordKindInitiative:
 				initiative, err := readInitiativeIssues(cmd, client, *record.Initiative)
 				if err != nil {
@@ -108,32 +98,23 @@ func newShowCommand() *cobra.Command {
 				}
 				initiative.Changes = changes
 				initiative.recordScoring = scoring
-				shown.Record = initiative
-				print = func() { printInitiativeShown(cmd, initiative) }
+				printInitiativeShown(cmd, initiative, readConditions(cmd, client, record.Number))
 			case api.RecordKindIssue:
-				shown.Record = issueShown{IssueDetail: *record.Issue, recordScoring: scoring, Changes: changes}
-				print = func() {
-					printIssueDetail(out, *record.Issue, now)
-					printScoring(out, scoring)
-					printChanges(out, changes, now)
-				}
+				printIssueDetail(out, *record.Issue, readConditions(cmd, client, record.Number), now)
+				printScoring(out, scoring)
+				printChanges(out, changes, now)
 			case api.RecordKindPursuit:
 				pursuit := readPursuitShown(cmd, client, *record.Pursuit)
 				defer noteInitiativeRows(cmd, pursuit)
 				pursuit.Changes = changes
-				shown.Record = pursuit
-				print = func() { printPursuitShown(out, pursuit, now) }
+				printPursuitShown(out, pursuit, readConditions(cmd, client, record.Number), now)
 			default:
 				return fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
 			}
-			if asJSON {
-				return encodeJSON(out, shown)
-			}
-			print()
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the kind, the number and the record as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the record or worklog as its resource, as JSON to stdout")
 	addChangesFlag(cmd, &changeCount)
 	return goclikit.WithRecoveryHints(cmd, searchHint, worklogHints[0])
 }
@@ -151,10 +132,6 @@ func leadsToLine(asked string, record api.Record) string {
 	}
 	return from.Sentence + "."
 }
-
-// recordKindWorklog is the kind `slate show --json` names for a worklog, which
-// is not a record but is named under one.
-const recordKindWorklog = "worklog"
 
 func isWorklogName(s string) bool {
 	number, seq, found := strings.Cut(s, ".")
@@ -190,12 +167,15 @@ func newSearchCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			filter := api.RecordFilter{Search: strings.Join(args, " "), Kind: kind}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListRecords(ctx, filter, limitFlag(cmd))
+					return err
+				})
+			}
 			records, err := client.ListRecords(cmd.Context(), filter, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), records)
 			}
 			printRecordsTable(cmd.OutOrStdout(), records)
 			return nil
@@ -203,7 +183,7 @@ func newSearchCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&kind, "kind", "", "Only records of this kind: "+strings.Join(api.RecordKinds, ", "))
 	withFlagValues(cmd, "kind", api.RecordKinds...)
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output records as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }

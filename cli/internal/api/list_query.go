@@ -54,6 +54,15 @@ func repoQuery(repo *string) url.Values {
 	return query
 }
 
+// changesQuery asks a read of one record for its latest `changes`, which only
+// its resource answer carries, as status.changes. Nil asks for none.
+func changesQuery(query url.Values, changes *int) url.Values {
+	if changes != nil {
+		query.Set("changes", strconv.Itoa(*changes))
+	}
+	return query
+}
+
 func withQuery(path string, query url.Values) string {
 	if len(query) == 0 {
 		return path

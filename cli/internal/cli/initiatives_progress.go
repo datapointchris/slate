@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strconv"
@@ -38,7 +39,8 @@ func newInitiativesProgressCommand() *cobra.Command {
 			"An issue under a live claim counts as running, or as waiting where its holder\n" +
 			"parked it, whatever else holds it back. Given neither --since nor --until, the\n" +
 			"closes are those since --since's default. --since= lists every close. --json\n" +
-			"prints an array, one entry per initiative, carrying every figure the text shows.",
+			"prints {\"items\": [...]}, one entry per initiative, carrying every figure the\n" +
+			"text shows, with the initiative as its resource under initiative.",
 		Example: "  slate initiatives progress\n" +
 			"  slate initiatives progress 2072 \"Ship the tracker\"\n" +
 			"  slate initiatives progress 2072 --since 2026-10-26 --json",
@@ -57,12 +59,15 @@ func newInitiativesProgressCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printResource(cmd, func(ctx context.Context) error {
+					_, err := client.ListInitiativesProgress(ctx, args, window, issueZone())
+					return err
+				})
+			}
 			all, err := client.ListInitiativesProgress(cmd.Context(), args, window, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
-			}
-			if asJSON {
-				return encodeJSON(cmd.OutOrStdout(), all)
 			}
 			printInitiativesProgress(cmd.OutOrStdout(), all, time.Now())
 			return nil
@@ -70,7 +75,7 @@ func newInitiativesProgressCommand() *cobra.Command {
 	}
 	addWindowFlags(cmd, "issues closed")
 	cmd.Flags().Lookup("since").DefValue = recentCloses
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output each initiative's progress as a JSON array to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"items": [...]}, each initiative's progress with the initiative as its resource, as JSON to stdout`)
 	return goclikit.WithRecoveryHints(cmd, initiativeHints...)
 }
 

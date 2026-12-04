@@ -195,7 +195,7 @@ func heldHonorsFilter(cmd *cobra.Command, client *api.Client, filter api.ReadyFi
 		return nil
 	}
 	number := strconv.Itoa(written.Claim.RecordNumber)
-	held, err := client.GetIssue(cmd.Context(), number, issueZone())
+	held, err := client.GetIssue(cmd.Context(), number, issueZone(), nil)
 	if err != nil {
 		return fmt.Errorf("#%s is held, but reading back whether it honors --tag and --pursuit failed: %w", number, handleAPIError(err))
 	}

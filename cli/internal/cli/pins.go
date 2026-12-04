@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -35,15 +36,22 @@ func newPinCommand(kind, closes, example string) *cobra.Command {
 				return handleAPIError(err)
 			}
 			place := agentPlace(session)
-			written, effects, pinned, err := queuePlaceWrites[kind].pin(cmd.Context(), client, args[0], api.PinInput{Session: place.Session, Host: place.Host})
+			pin := api.PinInput{Session: place.Session, Host: place.Host}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, _, _, err := queuePlaceWrites[kind].pin(ctx, client, args[0], pin)
+					return err
+				})
+			}
+			written, effects, pinned, err := queuePlaceWrites[kind].pin(cmd.Context(), client, args[0], pin)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, effects, fmt.Sprintf("Pinned %s", pinned))
+			return reportWrite(cmd, false, written, effects, fmt.Sprintf("Pinned %s", pinned))
 		},
 	}
 	addActingSessionFlag(cmd.Flags(), &session, agentSessionHelp)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -61,14 +69,20 @@ func newUnpinCommand(kind, example string) *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, _, _, err := queuePlaceWrites[kind].unpin(ctx, client, args[0])
+					return err
+				})
+			}
 			written, effects, unpinned, err := queuePlaceWrites[kind].unpin(cmd.Context(), client, args[0])
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, effects, fmt.Sprintf("Unpinned %s", unpinned))
+			return reportWrite(cmd, false, written, effects, fmt.Sprintf("Unpinned %s", unpinned))
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

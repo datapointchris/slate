@@ -32,27 +32,32 @@ func addChangesFlag(cmd *cobra.Command, target *int) {
 }
 
 // recordChanges is what a show read of a record's latest changes: the rows,
-// whether older ones exist, and why the read failed when it did. --json
-// carries it as `changes`, and leaves the key out when the show read none.
-// --json reads changes only when --changes is set, and then a failure fails
-// the command, so Error never reaches the JSON.
+// whether older ones exist, and why the read failed when it did.
 type recordChanges struct {
-	Rows  []api.RecordChange `json:"rows"`
-	Older bool               `json:"older"`
-	Error string             `json:"-"`
+	Rows  []api.RecordChange
+	Older bool
+	Error string
+}
+
+// changesAsked is the count of latest changes a --json show asks its resource
+// for: --changes where it is set, else none.
+func changesAsked(cmd *cobra.Command, count int) *int {
+	if !cmd.Flags().Changed("changes") {
+		return nil
+	}
+	return &count
 }
 
 // readChanges reads the latest `count` changes to record `number`, unless the
-// show reads none: --changes 0, or --json with --changes left unset. It asks
-// for one more than it keeps, so more changes are told apart from exactly
-// `count` without counting every row.
+// show reads none with --changes 0. It asks for one more than it keeps, so
+// more changes are told apart from exactly `count` without counting every row.
 //
 // The changes are one section of a show, so a failed read leaves the record
 // shown and says why. Only a --changes the caller set fails the command,
 // because then the changes are what was asked for.
-func readChanges(cmd *cobra.Command, client *api.Client, number, count int, asJSON bool) (*recordChanges, error) {
+func readChanges(cmd *cobra.Command, client *api.Client, number, count int) (*recordChanges, error) {
 	asked := cmd.Flags().Changed("changes")
-	if count == 0 || (asJSON && !asked) {
+	if count == 0 {
 		return nil, nil
 	}
 	limit := count + 1

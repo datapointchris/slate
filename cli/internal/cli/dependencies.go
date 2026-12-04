@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"slices"
@@ -86,6 +87,12 @@ func newDependenciesAddCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.AddDependency(ctx, args[0], dependsOn, holds, issueZone())
+					return err
+				})
+			}
 			written, err := client.AddDependency(cmd.Context(), args[0], dependsOn, holds, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -94,13 +101,13 @@ func newDependenciesAddCommand() *cobra.Command {
 				return err
 			}
 			number, name, waitsOn := dependencyWaiter(written)
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, fmt.Sprintf("#%d %s now waits on %s", number, name, strings.Join(waitsOn, ", ")))
+			return reportWrite(cmd, false, written, written.WriteEffects, fmt.Sprintf("#%d %s now waits on %s", number, name, strings.Join(waitsOn, ", ")))
 		},
 	}
 	cmd.Flags().StringVar(&dependsOn, "depends-on", "", "Record it waits on: an issue, or for an initiative an initiative or an issue (required)")
 	cmd.Flags().StringVar(&holds, "holds", api.HoldsStart, "What an issue's edge holds until the other closes: "+strings.Join(api.DependencyHolds, ", "))
 	withFlagValues(cmd, "holds", api.DependencyHolds...)
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
@@ -125,6 +132,12 @@ func newDependenciesRemoveCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.RemoveDependency(ctx, args[0], dependsOn, issueZone())
+					return err
+				})
+			}
 			written, err := client.RemoveDependency(cmd.Context(), args[0], dependsOn, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -134,11 +147,11 @@ func newDependenciesRemoveCommand() *cobra.Command {
 			if len(waitsOn) > 0 {
 				summary += ", and still waits on " + strings.Join(waitsOn, ", ")
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, false, written, written.WriteEffects, summary)
 		},
 	}
 	cmd.Flags().StringVar(&dependsOn, "depends-on", "", "Record it no longer waits on (required)")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,7 +55,7 @@ func (b *benefitFlags) judgment(cmd *cobra.Command) (*api.BenefitJudgment, error
 }
 
 // editedJSONHelp is the --json help of every edit that takes the benefit flags.
-const editedJSONHelp = "Output the record written, with its side effects and warnings, and any benefit judged under `benefit`, as JSON to stdout"
+const editedJSONHelp = `Output {"resource", "side_effects", "warnings"}, the record written as its resource, and any benefit judged under "benefit", as JSON to stdout`
 
 // judgmentGrant is what an edit that only judges asks a service grant for. It
 // reads the record for the answer it prints, then judges it.
@@ -64,27 +66,50 @@ func judgedLine(judged api.BenefitWritten) string {
 }
 
 // runJudgment writes a judgment that an edit carried with no other field. read
-// returns the record's number and its kind's written answer, which --json
-// prints with the judgment under `benefit`, as an edit with fields does. A
-// judgment writes no field of the kind's own row, so the record read before it
-// is the record after it.
-func runJudgment(cmd *cobra.Command, judgment api.BenefitJudgment, asJSON bool, read func(*api.Client) (int, any, error)) error {
+// reads the record the edit names and answers its number. --json prints that
+// read's resource as an edit's write answers it, read before the judgment, so
+// its status shows the benefit and score from before it. The judgment's own
+// answer is under `benefit`.
+func runJudgment(cmd *cobra.Command, judgment api.BenefitJudgment, asJSON bool, read func(context.Context, *api.Client) (int, error)) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
 	}
-	number, written, err := read(client)
-	if err != nil {
-		return handleArgumentAPIError(err)
-	}
-	judged, err := client.JudgeBenefit(cmd.Context(), strconv.Itoa(number), judgment)
-	if err != nil {
-		return handleArgumentAPIError(err)
-	}
 	if !asJSON {
+		number, err := read(cmd.Context(), client)
+		if err != nil {
+			return handleArgumentAPIError(err)
+		}
+		judged, err := client.JudgeBenefit(cmd.Context(), strconv.Itoa(number), judgment)
+		if err != nil {
+			return handleArgumentAPIError(err)
+		}
 		return reportWrite(cmd, false, nil, api.Effects(judged.SideEffects, judged.Warnings), judgedLine(judged))
 	}
-	return reportEdit(cmd, true, written, api.WriteEffects{}, "", &judged)
+	resource, err := askForResource(cmd, func(ctx context.Context) error {
+		_, err := read(ctx, client)
+		return err
+	})
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	body, err := json.Marshal(struct {
+		Resource    json.RawMessage   `json:"resource"`
+		SideEffects []api.WriteEffect `json:"side_effects"`
+		Warnings    []api.WriteEffect `json:"warnings"`
+	}{resource, noEffects.SideEffects, noEffects.Warnings})
+	if err != nil {
+		return err
+	}
+	written, err := readWritten(body)
+	if err != nil {
+		return err
+	}
+	judged, err := client.JudgeBenefit(cmd.Context(), strconv.Itoa(written.number()), judgment)
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	return printEditedResource(cmd, body, written, &judged)
 }
 
 // noEffects is the effects of a record an edit only read, as the API writes an empty list.
@@ -105,39 +130,51 @@ func judgeAfter(cmd *cobra.Command, client *api.Client, number int, judgment *ap
 }
 
 // reportEdit prints an edit's answer as reportWrite does. Where a judgment was
-// written after it, the text adds the judgment's line and effects, and --json
-// adds its whole answer under `benefit`.
-func reportEdit(cmd *cobra.Command, asJSON bool, written any, effects api.WriteEffects, summary string, judged *api.BenefitWritten) error {
+// written after it, the text adds the judgment's line and effects.
+func reportEdit(cmd *cobra.Command, written any, effects api.WriteEffects, summary string, judged *api.BenefitWritten) error {
 	if judged == nil {
-		return reportWrite(cmd, asJSON, written, effects, summary)
+		return reportWrite(cmd, false, written, effects, summary)
 	}
 	effects = api.WriteEffects{
 		SideEffects: slices.Concat(effects.SideEffects, judged.SideEffects),
 		Warnings:    slices.Concat(effects.Warnings, judged.Warnings),
 	}
-	if !asJSON {
-		return reportWrite(cmd, false, written, effects, summary+"\n"+judgedLine(*judged))
+	return reportWrite(cmd, false, written, effects, summary+"\n"+judgedLine(*judged))
+}
+
+// printEditedWrite sends an edit asking for its resource answer, writes the
+// judgment the edit carried, and prints both as printEditedResource does. The
+// resource is the edit's answer, so its status shows the benefit from before
+// the judgment.
+func printEditedWrite(cmd *cobra.Command, client *api.Client, judgment *api.BenefitJudgment, send func(context.Context) error) error {
+	body, err := askForResource(cmd, send)
+	if err != nil {
+		return handleArgumentAPIError(err)
 	}
-	answer, err := withBenefit(written, *judged)
+	written, err := readWritten(body)
 	if err != nil {
 		return err
 	}
-	return reportWrite(cmd, true, answer, api.WriteEffects{Warnings: effects.Warnings}, "")
+	judged, judgeErr := judgeAfter(cmd, client, written.number(), judgment)
+	if err := printEditedResource(cmd, body, written, judged); err != nil {
+		return err
+	}
+	return judgeErr
 }
 
-// withBenefit is an edit's JSON answer with the judgment's answer beside its
-// own keys under `benefit`.
-func withBenefit(written any, judged api.BenefitWritten) (map[string]json.RawMessage, error) {
-	encoded, err := json.Marshal(written)
+// printEditedResource prints an edit's resource answer as printWrittenResource
+// does. Where a judgment was written after it, the judgment's warnings go to
+// stderr too, and its whole answer follows the API's keys under `benefit`.
+func printEditedResource(cmd *cobra.Command, body json.RawMessage, written writtenResource, judged *api.BenefitWritten) error {
+	if judged == nil {
+		return printWritten(cmd, body, written)
+	}
+	benefit, err := json.Marshal(judged)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	answer := map[string]json.RawMessage{}
-	if err := json.Unmarshal(encoded, &answer); err != nil {
-		return nil, err
-	}
-	if answer["benefit"], err = json.Marshal(judged); err != nil {
-		return nil, err
-	}
-	return answer, nil
+	object := bytes.TrimSuffix(bytes.TrimSpace(body), []byte("}"))
+	joined := slices.Concat(object, []byte(`,"benefit":`), benefit, []byte("}"))
+	written.Warnings = slices.Concat(written.Warnings, judged.Warnings)
+	return printWritten(cmd, joined, written)
 }

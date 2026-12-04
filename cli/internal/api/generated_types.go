@@ -38,6 +38,9 @@ type (
 	Comment                       = slateclient.Comment
 	CommentDeleted                = slateclient.CommentDeleted
 	CommentLine                   = slateclient.CommentLine
+	Condition                     = slateclient.Condition
+	ConditionStatus               = slateclient.ConditionStatus
+	ConditionType                 = slateclient.ConditionType
 	CommentWritten                = slateclient.CommentWritten
 	DepthHistory                  = slateclient.DepthHistory
 	Document                      = slateclient.Document
@@ -118,6 +121,7 @@ type (
 	RedirectedFrom                = slateclient.RedirectedFrom
 	RepoBoard                     = slateclient.RepoBoard
 	RepoRollup                    = slateclient.RepoRollup
+	ResourceMetadata              = slateclient.ResourceMetadata
 	RuleInForce                   = slateclient.RuleInForce
 	ScoreFactor                   = slateclient.ScoreFactor
 	ScoreStanding                 = slateclient.ScoreStanding

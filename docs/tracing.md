@@ -177,9 +177,9 @@ insert. The request keeps that flow to its end. A hold moves the session's span
 mid-request, and the rows written after it are still the work of the flow under
 which the request arrived.
 
-`slate show <number> --json` answers a record's flow at `.record.flow_id`, and
-`slate worklogs current --json` its worklog's at `.flow_id`. Every read of the
-rows above answers it too.
+`slate show <number> --json` answers a record's flow at
+`.metadata.identifiers.flow`, and `slate worklogs current --json` its
+worklog's at the same path. Every read of the rows above answers it too.
 
 ## The CLI forwards its parent's trace and makes no span
 

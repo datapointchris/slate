@@ -94,10 +94,11 @@ func (c *Client) ListInitiatives(ctx context.Context, filter InitiativeFilter, l
 }
 
 // GetInitiative returns one initiative by any reference the API resolves, with
-// its claim history.
-func (c *Client) GetInitiative(ctx context.Context, ref string) (InitiativeDetail, error) {
+// its claim history. Its resource answer carries the initiative's latest
+// `changes`.
+func (c *Client) GetInitiative(ctx context.Context, ref string, changes *int) (InitiativeDetail, error) {
 	var initiative InitiativeDetail
-	if err := c.Get(ctx, initiativePath(ref), &initiative); err != nil {
+	if err := c.Get(ctx, withQuery(initiativePath(ref), changesQuery(url.Values{}, changes)), &initiative); err != nil {
 		return InitiativeDetail{}, err
 	}
 	return initiative, nil

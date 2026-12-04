@@ -19,6 +19,8 @@ type QueueFilter struct {
 	Step string
 	// For reads one record's work and everything it transitively waits on, when set.
 	For int
+	// Limit caps the queue, never the claimed work, when set.
+	Limit *int
 }
 
 // QueueScore is the placed score a queue row sorts at, nil for an unscored
@@ -131,6 +133,7 @@ func (c *Client) GetQueue(ctx context.Context, filter QueueFilter, zone DayZone)
 	if filter.For != 0 {
 		query.Set("for_record", strconv.Itoa(filter.For))
 	}
+	applyLimit(query, filter.Limit)
 	setZone(query, zone)
 	var queue Queue
 	if err := c.Get(ctx, withQuery("/queue", query), &queue); err != nil {

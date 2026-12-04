@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "urn:slate:tui:worklogs:v1",
   "title": "The live, expired and newest ended worklogs that the worklogs tab of slate tui draws",
-  "description": "What `slate tui --view worklogs --json` prints: the live worklogs, the expired ones whose claim ran out, and the newest ended, each under the names and values that `slate worklogs list --json` gives it. Each read names its state and a limit, so a list that reached its limit leaves older worklogs unread. A worklog that changed state between two reads sits once, under the read that landed last. cursor_worklog names the worklog under the cursor, and cursor_record_totals is what the panel draws of its record. This read writes nothing.",
+  "description": "What `slate tui --view worklogs --json` prints: the live worklogs, the expired ones whose claim ran out, and the newest ended, each under the names and values that `GET /worklogs` gives it. Each read names its state and a limit, so a list that reached its limit leaves older worklogs unread. A worklog that changed state between two reads sits once, under the read that landed last. cursor_worklog names the worklog under the cursor, and cursor_record_totals is what the panel draws of its record. This read writes nothing.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "taken_at", "tab", "live", "expired", "ended", "cursor_worklog", "cursor_record_totals", "reads"],

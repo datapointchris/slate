@@ -99,10 +99,11 @@ func (r *Record) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(envelope.Record, target)
 }
 
-// GetRecord returns the record holding a number, whatever its kind.
-func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone) (Record, error) {
+// GetRecord returns the record holding a number, whatever its kind. Its
+// resource answer carries the record's latest `changes`.
+func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone, changes *int) (Record, error) {
 	var record Record
-	if err := c.Get(ctx, withQuery("/records/"+url.PathEscape(ref), zoneQuery(zone)), &record); err != nil {
+	if err := c.Get(ctx, withQuery("/records/"+url.PathEscape(ref), changesQuery(zoneQuery(zone), changes)), &record); err != nil {
 		return Record{}, err
 	}
 	return record, nil

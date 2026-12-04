@@ -128,10 +128,11 @@ func (c *Client) ListIdeas(ctx context.Context, filter IdeaFilter, limit *int) (
 	return ideas, nil
 }
 
-// GetIdea returns one idea by number or UUID, with its claim history.
-func (c *Client) GetIdea(ctx context.Context, ref string) (IdeaDetail, error) {
+// GetIdea returns one idea by number or UUID, with its claim history. Its
+// resource answer carries the idea's latest `changes`.
+func (c *Client) GetIdea(ctx context.Context, ref string, changes *int) (IdeaDetail, error) {
 	var idea IdeaDetail
-	if err := c.Get(ctx, ideaPath(ref), &idea); err != nil {
+	if err := c.Get(ctx, withQuery(ideaPath(ref), changesQuery(url.Values{}, changes)), &idea); err != nil {
 		return IdeaDetail{}, err
 	}
 	return idea, nil

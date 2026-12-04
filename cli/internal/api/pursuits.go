@@ -56,10 +56,11 @@ func (c *Client) ListPursuits(ctx context.Context, status string, limit *int) ([
 	return pursuits, nil
 }
 
-// GetPursuit returns one pursuit by its number or its exact name.
-func (c *Client) GetPursuit(ctx context.Context, ref string) (PursuitDetail, error) {
+// GetPursuit returns one pursuit by its number or its exact name. Its resource
+// answer carries the pursuit's latest `changes`.
+func (c *Client) GetPursuit(ctx context.Context, ref string, changes *int) (PursuitDetail, error) {
 	var pursuit PursuitDetail
-	if err := c.Get(ctx, pursuitPath(ref), &pursuit); err != nil {
+	if err := c.Get(ctx, withQuery(pursuitPath(ref), changesQuery(url.Values{}, changes)), &pursuit); err != nil {
 		return PursuitDetail{}, err
 	}
 	return pursuit, nil

@@ -79,17 +79,23 @@ func newRefsLinkCommand(kind, example string) *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := refLinkWrites[kind](ctx, client, args[0], in)
+					return err
+				})
+			}
 			linked, err := refLinkWrites[kind](cmd.Context(), client, args[0], in)
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("%s carries %d %s", linked.label, linked.count, plural(linked.count, "ref", "refs"))
-			return reportWrite(cmd, asJSON, linked.written, linked.effects, summary)
+			return reportWrite(cmd, false, linked.written, linked.effects, summary)
 		},
 	}
 	cmd.Flags().StringVar(&note, "note", "", "What the refs show")
 	cmd.Flags().StringVar(&linkedBy, "linked-by", actorIdentity(), "Who linked them")
-	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 

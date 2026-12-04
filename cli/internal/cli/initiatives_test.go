@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -105,9 +104,8 @@ const initiativeProgressAnswer = `[{
     "amounts_outside_worklogs": null, "tokens_by_model": []}
 }]`
 
-// `slate initiatives progress 2072` prints every part of the view in one read,
-// and its --json is an array a summary or a TUI reads the same way.
-func TestInitiativesProgressPrintsEveryPartAndItsJSONCarriesThem(t *testing.T) {
+// `slate initiatives progress 2072` prints every part of the view in one read.
+func TestInitiativesProgressPrintsEveryPartInOneRead(t *testing.T) {
 	var asked []url.Values
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query := r.URL.Query()
@@ -142,26 +140,20 @@ func TestInitiativesProgressPrintsEveryPartAndItsJSONCarriesThem(t *testing.T) {
 		}
 	}
 
-	out, err = runService(t, "initiatives", "progress", "2072", "--json")
-	var printed []api.InitiativeProgress
-	if err != nil || json.Unmarshal([]byte(out), &printed) != nil || len(printed) != 1 {
-		t.Fatalf("--json printed %q, %v; want an array of one", out, err)
-	}
-
 	// Asked for the closes before a day, the window runs from the first close.
 	if _, err := runService(t, "initiatives", "progress", "2072", "--until", "2026-10-01"); err != nil {
 		t.Fatalf("slate initiatives progress 2072 --until 2026-10-01: %v", err)
 	}
-	if len(asked) != 3 {
-		t.Fatalf("asked the API %d times for three runs, want one read each", len(asked))
+	if len(asked) != 2 {
+		t.Fatalf("asked the API %d times for two runs, want one read each", len(asked))
 	}
-	for _, query := range asked[:2] {
+	for _, query := range asked[:1] {
 		since, err := time.Parse(time.RFC3339Nano, query.Get("since"))
 		if err != nil || time.Since(since) < 6*24*time.Hour || time.Since(since) > 8*24*time.Hour {
 			t.Errorf("since=%q (%v), want the 7 days back --since defaults to", query.Get("since"), err)
 		}
 	}
-	if until := asked[2]; until.Has("since") || until.Get("until") == "" {
+	if until := asked[1]; until.Has("since") || until.Get("until") == "" {
 		t.Errorf("--until alone sent %v, want an until and no since", until)
 	}
 }

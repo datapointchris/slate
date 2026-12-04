@@ -21,7 +21,7 @@ func TestNextForAPlanShowsEveryRowAndWhatEachUnblocks(t *testing.T) {
 		if r.URL.Path != "/api/v1/queue" || r.URL.Query().Get("for_record") != "1544" {
 			t.Errorf("asked %s, want the queue for 1544", r.URL)
 		}
-		w.Header().Set("Content-Type", "application/json")
+		answerAsAsked(w, r)
 		_, _ = w.Write([]byte(`{"queue": [` + strings.Join(rows, ",") + `], "claimed": []}`))
 	}))
 	t.Cleanup(server.Close)

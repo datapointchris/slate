@@ -8,14 +8,15 @@ import (
 )
 
 // The upkeep agent judges a benefit through an edit and reads the record from
-// its --json, so an edit that only judges answers as one that writes fields.
+// its --json, so an edit that only judges answers as one that writes fields:
+// the record as its resource under resource, and the benefit beside it.
 func TestEdit_JudgingAloneAnswersWithTheRecordAndTheBenefit(t *testing.T) {
 	for _, kind := range []string{"issue", "initiative", "idea"} {
 		t.Run(kind, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
+				answerAsAsked(w, r)
 				if r.Method == http.MethodGet {
-					_, _ = w.Write([]byte(`{"number":412,"title":"t","name":"t","status":"open"}`))
+					_, _ = w.Write([]byte(`{"schema_version":1,"name":"slate/records/412","metadata":{"identifiers":{"slate-record":412}}}`))
 					return
 				}
 				if r.Method != http.MethodPut || r.URL.Path != "/api/v1/records/412/benefit" {
@@ -34,13 +35,17 @@ func TestEdit_JudgingAloneAnswersWithTheRecordAndTheBenefit(t *testing.T) {
 			if err := json.Unmarshal([]byte(out), &printed); err != nil {
 				t.Fatalf("decode %s: %v", out, err)
 			}
-			for _, key := range []string{kind, "benefit"} {
-				var member struct {
-					Number int `json:"number"`
-				}
-				if err := json.Unmarshal(printed[key], &member); err != nil || member.Number != 412 {
-					t.Errorf("printed %s, want #412 under %q", out, key)
-				}
+			var resource struct {
+				Name string `json:"name"`
+			}
+			if err := json.Unmarshal(printed["resource"], &resource); err != nil || resource.Name != "slate/records/412" {
+				t.Errorf("printed %s, want slate/records/412 under resource", out)
+			}
+			var benefit struct {
+				Number int `json:"number"`
+			}
+			if err := json.Unmarshal(printed["benefit"], &benefit); err != nil || benefit.Number != 412 {
+				t.Errorf("printed %s, want #412 under benefit", out)
 			}
 		})
 	}

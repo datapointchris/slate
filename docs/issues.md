@@ -722,8 +722,9 @@ The bar spans the done and open issues and leaves out the canceled ones, as
 the bar in `slate initiatives list` does. Done fills it in green. Its empty
 cells are yellow for the work under way and red for the blocked, drawn by the
 same `TallyBar` as `slate tui`'s bar. So without color it still reads as done
-over done and open, with the blocked marked. `--json` prints an array,
-one entry per initiative, carrying every figure that the text shows.
+over done and open, with the blocked marked. `--json` prints
+`{"items": […]}`, one entry per initiative, carrying every figure that the text
+shows, with the initiative as its resource under `initiative`.
 
 ## The board read answers every initiative's counts, closes and issues, cheap enough to poll
 
