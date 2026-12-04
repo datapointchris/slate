@@ -67,9 +67,9 @@ func judgedLine(judged api.BenefitWritten) string {
 
 // runJudgment writes a judgment that an edit carried with no other field. read
 // reads the record the edit names and answers its number. --json prints that
-// read's resource as an edit's write answers it, with the judgment's answer
-// under `benefit`. A judgment writes no field of the kind's own row, so the
-// record read before it is the record after it.
+// read's resource as an edit's write answers it, read before the judgment, so
+// its status shows the benefit and score from before it. The judgment's own
+// answer is under `benefit`.
 func runJudgment(cmd *cobra.Command, judgment api.BenefitJudgment, asJSON bool, read func(context.Context, *api.Client) (int, error)) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
@@ -143,7 +143,9 @@ func reportEdit(cmd *cobra.Command, written any, effects api.WriteEffects, summa
 }
 
 // printEditedWrite sends an edit asking for its resource answer, writes the
-// judgment the edit carried, and prints both as printEditedResource does.
+// judgment the edit carried, and prints both as printEditedResource does. The
+// resource is the edit's answer, so its status shows the benefit from before
+// the judgment.
 func printEditedWrite(cmd *cobra.Command, client *api.Client, judgment *api.BenefitJudgment, send func(context.Context) error) error {
 	body, err := askForResource(cmd, send)
 	if err != nil {
