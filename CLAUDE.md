@@ -28,7 +28,8 @@ it and its settings. `docs/index.md` lists the design pages, and
   from `openapi.json`.
   `slatefake` serves the API in another repo's test.
 - `tools/` — `write-api-spec` and `check-api-spec-is-current`. Its `go.mod`
-  pins the generators that both run as `go -C tools tool <tool>`.
+  pins oapi-codegen for `write-api-spec`, and oasdiff for CI's
+  breaking-change step. Each runs as `go -C tools tool <tool>`.
 - `tests/` — pytest, against a Postgres it starts itself
 - `deploy/` — the kustomize base each API release publishes, `migrate/`
   applied before `app/`
@@ -167,12 +168,14 @@ A new command takes a noun unless no one noun owns what it reads.
 ## The OpenAPI document is written from the code
 
 - **When a change touches a route or a schema, commit what `task
-  api-spec-write` writes**: `openapi.json` and the three `client/*.gen.go`
-  files. The pre-commit hook and CI run
-  `tools/check-api-spec-is-current`. That script refuses a stale copy.
+  api-spec-write` writes**: `openapi.json` and every `client/*.gen.go` file.
+  The pre-commit hook and CI run `tools/check-api-spec-is-current`. That
+  script refuses a stale copy.
 - **CI runs `oasdiff breaking --fail-on ERR` against the base's
   `openapi.json`.** A published client decodes what it was generated from, so
-  a removed field or route fails the pull request. Adding one passes.
+  a removed answer field or route fails the pull request. Adding one passes.
+  Where no base is named, as on a hand-run release, the newest `client/v*`
+  tag's document is the base. A base that cannot be fetched fails the step.
 - **Every request body and answer derives from `WireModel`**, directly or
   through `RecordModel`. Each answer's schema then requires every field that
   has a default. The generated client decodes such a field as a value rather
@@ -181,13 +184,22 @@ A new command takes a noun unless no one noun owns what it reads.
   `issues_read_many`, set by `operation_id` in `api/main.py`. The generated
   client names each request function after it. oasdiff alone rates a renamed
   operation id as info. `tools/oasdiff-severity-levels` raises it to an error,
-  so the breaking-change check fails a renamed handler. Renaming a schema class
-  renames its Go type too. No check fails that rename.
+  so the breaking-change check fails a renamed handler. The levels raise a
+  removed request field too, because the API drops an unknown key without a
+  word.
+- **oasdiff passes a renamed schema class, though its Go type is renamed with
+  it.** A Go reader in another repo breaks on that rename. The CLI's build
+  fails only where `generated_types.go` names the type.
+- **`FIELD_GROUPS` in `api/openapi_field_groups.py` publishes each base class
+  that many answers carry flat as a schema of its own.** `ScoreStanding` and
+  `BoardCounts` are two such groups. No route names one, so
+  `client/oapi-codegen-types.yaml` sets `skip-prune` to keep its type.
 - **The CLI decodes into the generated types**, aliased under the CLI's names
-  in `cli/internal/api/generated_types.go`. The API's answers carry some
-  mixins flat, and the CLI reads them through views of its own.
-  `api.Project` fills each view from the generated answer. Request bodies stay
-  hand written.
+  in `cli/internal/api/generated_types.go`. `api.Project` reads a field group
+  out of an answer by copying each JSON key. Project panics where the group
+  names a key that the answer's type lacks, so a rename fails a test rather
+  than decoding as zero. Request bodies stay hand written, so a body sends
+  only the keys that the CLI sets.
 
 ## Schema rules
 
@@ -227,15 +239,18 @@ a handler that raised included. A line written under a span carries its
 `trace_id` and `span_id`.
 A client's 4xx logs at warning and only a 5xx at error.
 
-## Releases are three tag streams, each moved by its own paths
+## Each release stream is a tag prefix moved by its own paths
 
-`release/resolve-version` versions both with svu, from conventional commits.
+`release/resolve-version` versions each stream with svu, from conventional
+commits.
 Only a `feat:`, a `fix:` or a breaking change releases. Any other type,
 `refactor:` included, releases nothing on its own, so a migration under one
 reaches the cluster with the next commit that does release.
 
-- **`cli/vX.Y.Z` moves on commits touching `cli/`.** `slate update` reads only
-  that prefix.
+- **`cli/vX.Y.Z` moves on commits touching `cli/`, or a module that
+  `cli/go.mod` replaces with a local path, such as `client/`.** The binary
+  compiles that module, so a change to it changes the CLI. `slate update`
+  reads only the `cli/` prefix.
 - **`client/vX.Y.Z` moves on commits touching `client/`.** The Go module proxy
   reads a subdirectory's module from a tag under that prefix. Its GitHub
   release is never marked Latest.

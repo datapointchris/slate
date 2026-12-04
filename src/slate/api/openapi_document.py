@@ -1,7 +1,7 @@
 """Print the OpenAPI document that the API serves at `/api/v1/openapi.json`, built from its code with no server.
 
-`tools/write-api-spec` commits what this prints as `openapi.json`, and the Go client and its fake
-are generated from that file. The document reads no setting, so each one that `Settings` refuses
+`tools/write-api-spec` commits what this prints as `openapi.json`, and the Go client and its server
+interface are generated from that file. The document reads no setting, so each one that `Settings` refuses
 to start without gets a placeholder. The sentence checks and the metadata route stay off.
 """
 
