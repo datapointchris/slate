@@ -35,6 +35,13 @@ func (c *Client) SetWeights(ctx context.Context, file string, zone DayZone) (Wei
 	return written, err
 }
 
+// BenefitJudgment is what having a record done is worth per week, in the cost
+// unit of the weights in force, and why.
+type BenefitJudgment struct {
+	BenefitPerWeek float64 `json:"benefit_per_week"`
+	BenefitReason  string  `json:"benefit_reason"`
+}
+
 // JudgeBenefit sets a record's benefit and its reason, replacing an earlier judgment.
 func (c *Client) JudgeBenefit(ctx context.Context, ref string, judgment BenefitJudgment) (BenefitWritten, error) {
 	var written BenefitWritten

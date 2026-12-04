@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"time"
 
 	slateclient "github.com/datapointchris/slate/client"
 )
@@ -19,6 +20,23 @@ type Amounts = slateclient.AmountsByKind
 // EstimateByKind is each kind's estimate, in TokenKinds' order, nil where the kind is not estimated.
 func EstimateByKind(e TokenEstimate) []*int {
 	return []*int{e.UncachedInput, e.CacheWrite, e.CacheRead, e.Output}
+}
+
+// MomentAmounts is one moment a session spent at, with its amount in each
+// kind. Key is the reporter's key for the moment, unique across sessions.
+type MomentAmounts struct {
+	Key      string    `json:"key"`
+	SpentTS  time.Time `json:"spent_ts"`
+	Model    *string   `json:"model,omitempty"`
+	Subagent *string   `json:"subagent,omitempty"`
+	Amounts  Amounts   `json:"amounts"`
+}
+
+// SessionAmountsReport is every moment a session has spent at so far. It
+// replaces whatever the session reported before.
+type SessionAmountsReport struct {
+	Host    *string         `json:"host,omitempty"`
+	Moments []MomentAmounts `json:"moments"`
 }
 
 func sessionPath(id, action string) string {

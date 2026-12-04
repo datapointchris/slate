@@ -127,7 +127,7 @@ func newSessionsReportCommand() *cobra.Command {
 func momentsReport(host *string, messages []transcript.Message) api.SessionAmountsReport {
 	report := api.SessionAmountsReport{Host: host, Moments: make([]api.MomentAmounts, 0, len(messages))}
 	for _, m := range messages {
-		amounts := map[string]any{
+		amounts := api.Amounts{
 			"uncached_input": float64(m.Tokens.UncachedInput), "cache_write": float64(m.Tokens.CacheWrite),
 			"cache_read": float64(m.Tokens.CacheRead), "output": float64(m.Tokens.Output),
 		}

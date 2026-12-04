@@ -7,7 +7,6 @@ import slateclient "github.com/datapointchris/slate/client"
 type (
 	AgentSession                  = slateclient.AgentSession
 	Became                        = slateclient.Became
-	BenefitJudgment               = slateclient.BenefitJudgment
 	BenefitWritten                = slateclient.BenefitWritten
 	Blocker                       = slateclient.Blocker
 	BoardBand                     = slateclient.BoardBand
@@ -84,7 +83,6 @@ type (
 	LastCheck                     = slateclient.LastCheck
 	ListedDocument                = slateclient.ListedDocument
 	ModelTokens                   = slateclient.ModelTokens
-	MomentAmounts                 = slateclient.MomentAmounts
 	PathOverlap                   = slateclient.PathOverlap
 	PlacedComment                 = slateclient.PlacedComment
 	PlacedScoreDays               = slateclient.PlacedScoreDays
@@ -116,7 +114,6 @@ type (
 	RepoRollup                    = slateclient.RepoRollup
 	RuleInForce                   = slateclient.RuleInForce
 	ScoreFactor                   = slateclient.ScoreFactor
-	SessionAmountsReport          = slateclient.SessionAmountsReport
 	SessionSpan                   = slateclient.SessionSpan
 	SessionWritten                = slateclient.SessionWritten
 	SharedPaths                   = slateclient.SharedPaths
