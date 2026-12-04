@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"net/url"
 
 	"github.com/datapointchris/slate/cli/internal/transport"
@@ -52,4 +53,14 @@ func (c *Client) ReadFeedEvents(ctx context.Context, cursor string, limit *int) 
 		return FeedPage{}, fmt.Errorf("the change feed answered no %s header, so it predates following", FeedCursorHeader)
 	}
 	return page, nil
+}
+
+// ExportChanges sends the log collector each slate.resource_changed record that ids names again,
+// and answers which it sent and which name no event of the feed's current epoch.
+func (c *Client) ExportChanges(ctx context.Context, ids []string) (ChangesExported, error) {
+	var exported ChangesExported
+	if err := c.Send(ctx, http.MethodPost, "/changes/export", map[string][]string{"ids": ids}, &exported); err != nil {
+		return ChangesExported{}, err
+	}
+	return exported, nil
 }

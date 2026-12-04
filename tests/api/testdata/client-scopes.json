@@ -1,4 +1,7 @@
 {
+  "slate.changes.export": [
+    "POST /api/v1/changes/export"
+  ],
   "slate.checks.request": [
     "DELETE /api/v1/records/{number}/check-request",
     "PUT /api/v1/records/{number}/check-request"

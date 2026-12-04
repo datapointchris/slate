@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
 from fastapi.utils import is_body_allowed_for_status_code
 from opentelemetry.sdk._logs import LoggerProvider
+from opentelemetry.sdk._logs.export import LogRecordExporter
 from opentelemetry.sdk.trace import TracerProvider
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
@@ -68,6 +69,7 @@ from slate.database.session import get_db_engine
 from slate.database.unavailable import postgres_unavailable
 from slate.logger import initialize_log_export
 from slate.logger import initialize_logging
+from slate.logger import otlp_log_exporters
 from slate.logger import shut_down_log_export
 from slate.tracing.tracer_provider import initialize_tracing
 from slate.tracing.tracer_provider import instrument_api
@@ -264,8 +266,16 @@ def add_probe_routes(api: FastAPI, settings: Settings) -> None:
     api.add_api_route('/ready', ready, methods=['GET'], include_in_schema=False)
 
 
-def create_api(settings: Settings, tracer_provider: TracerProvider | None = None, logger_provider: LoggerProvider | None = None) -> FastAPI:
-    """The API, its spans and log records made by the providers given, else by whichever the process installed."""
+def create_api(
+    settings: Settings,
+    tracer_provider: TracerProvider | None = None,
+    logger_provider: LoggerProvider | None = None,
+    resend_exporters: Sequence[LogRecordExporter] = (),
+) -> FastAPI:
+    """The API, its spans and log records made by the providers given, else by whichever the process installed.
+
+    `resend_exporters` take each `slate.resource_changed` record that `POST /changes/export` sends again.
+    """
     sentence_checks = check_sender(settings, logger_provider)
 
     @asynccontextmanager
@@ -307,7 +317,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
     api.include_router(v1)
     api.state.route_templates = route_templates(RESOURCE_ROUTERS)
     api.state.hard_to_read_sentence_checks = sentence_checks
-    api.state.resource_changed_logs = resource_changed_logs(settings.resource_changed_logs, logger_provider)
+    api.state.resource_changed_logs = resource_changed_logs(settings.resource_changed_logs, logger_provider, resend_exporters)
     add_probe_routes(api, settings)
     if settings.fastapi.public_url:
         add_protected_resource_route(api, settings.fastapi.public_url, settings.oidc.issuer)
@@ -323,4 +333,4 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
 def create_app() -> FastAPI:
     """The uvicorn factory: `uvicorn --factory slate.api.main:create_app`."""
     initialize_logging()
-    return create_api(get_settings(), initialize_tracing(), initialize_log_export())
+    return create_api(get_settings(), initialize_tracing(), initialize_log_export(), otlp_log_exporters())

@@ -183,7 +183,8 @@ func TestTheClassifierReportsOnlyABodiedNotFound(t *testing.T) {
 }
 
 // The setup commands reach no record, and search, vocabulary, forecast and tui
-// name none, so none of them has a missing record to recover from.
+// name none, so none of them has a missing record to recover from. changes
+// export answers an id that names no event in its answer, never as a 404.
 var resourceExempt = map[string]bool{
 	"auth":       true,
 	"config":     true,
@@ -192,6 +193,7 @@ var resourceExempt = map[string]bool{
 	"vocabulary": true,
 	"forecast":   true,
 	"tui":        true,
+	"changes":    true,
 }
 
 // A resource added without hints is the way this regresses: the code keeps

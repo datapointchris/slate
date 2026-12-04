@@ -98,13 +98,18 @@ def new_logger_provider(exporters: list[OTLPLogExporter]) -> LoggerProvider:
     return provider
 
 
+def otlp_log_exporters() -> list[OTLPLogExporter]:
+    """An OTLP/HTTP exporter to the receiver the environment names, or none where it names no receiver."""
+    return [OTLPLogExporter()] if any(os.environ.get(variable) for variable in OTLP_LOG_ENDPOINT_VARIABLES) else []
+
+
 @functools.cache
 def initialize_log_export() -> LoggerProvider:
     """Install the process's logger provider, exporting over OTLP/HTTP only where an endpoint is set."""
-    exporting = any(os.environ.get(variable) for variable in OTLP_LOG_ENDPOINT_VARIABLES)
-    provider = new_logger_provider([OTLPLogExporter()] if exporting else [])
+    exporters = otlp_log_exporters()
+    provider = new_logger_provider(exporters)
     set_logger_provider(provider)
-    structlog.get_logger().info('log_export_initialized', exporting=exporting)
+    structlog.get_logger().info('log_export_initialized', exporting=bool(exporters))
     return provider
 
 

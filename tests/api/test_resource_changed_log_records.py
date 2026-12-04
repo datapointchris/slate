@@ -68,3 +68,51 @@ def test_a_committed_write_reaches_the_collector_with_its_cloudevents_attributes
         'fleet.issue': number,
         'fleet.flow.id': trail_row['flow_id'],
     }
+
+
+def test_an_export_sends_each_named_event_again_as_its_commit_did_and_answers_an_unknown_id_unsent(monkeypatch):
+    monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
+    settings = copy.copy(test_settings)
+    settings.resource_changed_logs = ResourceChangedLogSettings()
+    with serving({('POST', '/v1/logs'): lambda _r: (200, b'')}) as (collector_url, collector):
+        logger_provider = new_logger_provider([OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')])
+        api = create_api(settings, logger_provider=logger_provider, resend_exporters=[OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')])
+        with transactional_api_client(api, caller=lambda: TEST_PERSON) as (client, _session):
+            numbers = [client.post('/issues', json={'title': title}).json()['issue']['number'] for title in ('Send it', 'Send it again')]
+            epoch = Cursor.parse(client.get('/records').headers['slate-feed-cursor']).epoch
+            logger_provider.force_flush()
+            live = {str(attributes['cloudevents.event_id']): attributes for _, attributes in resource_changed_records(collector)}
+            ids = [next(event_id for event_id, attributes in live.items() if attributes['fleet.issue'] == number) for number in numbers]
+            unknown = f'{epoch}.999999999/records/{numbers[0]}'
+            before = len(collector)
+            exported = client.post('/changes/export', json={'ids': [*ids, unknown, ids[0]]})
+            assert exported.status_code == status.HTTP_200_OK, show_status_and_response(exported)
+            resent = resource_changed_records(collector[before:])
+        logger_provider.shutdown()
+
+    assert exported.json() == {'sent': ids, 'unknown': [unknown]}
+    assert resent == [('slate.resource_changed', live[event_id]) for event_id in ids]
+
+
+def test_an_export_answers_502_where_the_collector_refuses_the_records(monkeypatch):
+    monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
+    settings = copy.copy(test_settings)
+    settings.resource_changed_logs = ResourceChangedLogSettings()
+    with serving({('POST', '/v1/logs'): lambda _r: (400, b'')}) as (collector_url, _collector):
+        logger_provider = new_logger_provider([])
+        api = create_api(settings, logger_provider=logger_provider, resend_exporters=[OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')])
+        with transactional_api_client(api, caller=lambda: TEST_PERSON) as (client, _session):
+            number = client.post('/issues', json={'title': 'Refused downstream'}).json()['issue']['number']
+            epoch = Cursor.parse(client.get('/records').headers['slate-feed-cursor']).epoch
+            [trail_row] = [row for row in client.get(f'/records/{number}/changes').json() if row['table_name'] == 'issues']
+            refused = client.post('/changes/export', json={'ids': [f'{epoch}.{trail_row["id"]}/records/{number}']})
+        logger_provider.shutdown()
+
+    assert refused.status_code == status.HTTP_502_BAD_GATEWAY, show_status_and_response(refused)
+
+
+def test_an_export_answers_409_naming_the_setting_where_the_export_is_off(txn_api_logged_in):
+    client, _session = txn_api_logged_in
+    refused = client.post('/changes/export', json={'ids': ['1.1/records/1']})
+    assert refused.status_code == status.HTTP_409_CONFLICT, show_status_and_response(refused)
+    assert 'EXPORT_RESOURCE_CHANGED_LOGS' in refused.json()['message']

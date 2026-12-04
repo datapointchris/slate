@@ -26,7 +26,9 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.database.base import Base
+from slate.services.change_feed import current_epoch
 from slate.services.change_feed import cursor_of
+from slate.services.change_feed import in_epoch
 from slate.services.record_changes import FORMER_KIND_TABLES
 from slate.services.record_changes import HANGING
 from slate.services.record_changes import KIND_TABLES
@@ -137,6 +139,25 @@ def resource_changes(session: Session, rows: Sequence[models.RecordChange], epoc
         for row, data in zip(rows, served, strict=True)
         for resource in resources[row.id]
     ]
+
+
+def named_changes(session: Session, ids: Sequence[str]) -> list[ResourceChange]:
+    """Each change of the feed's current epoch that one of `ids` names, in the order of `ids`.
+
+    An id names its epoch and its row, so only the named rows of the current epoch are read. An id
+    from another epoch, of a row that is gone, or of a resource the row never changed names none.
+    """
+    epoch = current_epoch(session)
+    named_rows = set()
+    for event_id in ids:
+        epoch_id, row_id = event_id.split('/', 1)[0].split('.')
+        if int(epoch_id) == epoch.id:
+            named_rows.add(int(row_id))
+    rows = session.scalars(
+        select(models.RecordChange).where(in_epoch(epoch), models.RecordChange.id.in_(named_rows)).order_by(models.RecordChange.id)
+    ).all()
+    found = {change.event_id: change for change in resource_changes(session, rows, epoch.id)}
+    return [found[event_id] for event_id in dict.fromkeys(ids) if event_id in found]
 
 
 def resource_changed_events(

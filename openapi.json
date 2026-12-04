@@ -94,6 +94,45 @@
         }
       }
     },
+    "/api/v1/changes/export": {
+      "post": {
+        "summary": "Export",
+        "description": "Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.\n\nA reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id\nback here. It answers once the collector took every record, under `sent`. `unknown` is each id\nthat names no event of the feed's current epoch. It writes nothing.\n\nIt answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is\nset, because nothing would leave. It answers 502 where the collector refused the records, so\nthe reader keeps its place and asks again.",
+        "operationId": "changes_export",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangesExport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesExported"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/checks/due": {
       "get": {
         "summary": "Read Due",
@@ -9510,6 +9549,52 @@
         ],
         "title": "ChangedRecord",
         "description": "Every change the pass read on one record, its own rows and the rows hanging off it together.\n\n`number` is null for a row no record holds any more. `filed` says the record was created in the\nrange. `fields` names each column written, and `writers` each actor, with `@<session>` where a\nsession wrote."
+      },
+      "ChangesExport": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string",
+              "pattern": "^\\d+\\.\\d+/(records|worklogs)/\\d+$"
+            },
+            "type": "array",
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Ids",
+            "description": "Each `<epoch>.<row id>/records/<number>` or `<epoch>.<row id>/worklogs/<worklog id>`"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "title": "ChangesExport",
+        "description": "The events to send the log collector again, by their CloudEvents ids as the feed answered them."
+      },
+      "ChangesExported": {
+        "properties": {
+          "sent": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sent"
+          },
+          "unknown": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Unknown"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sent",
+          "unknown"
+        ],
+        "title": "ChangesExported",
+        "description": "Which ids went to the log collector, and which name no event of the feed's current epoch, each in the order asked."
       },
       "ChangesRead": {
         "properties": {

@@ -214,6 +214,7 @@ reaches only the routes its scopes list:
 | `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
 | `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
 | `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |
+| `slate.changes.export` | sending named change events to the log collector again, as a job filling the warehouse's gaps does. It writes nothing |
 
 No scope deletes anything. None promotes or folds an idea, and none edits an
 idea's fields other than its benefit. A service

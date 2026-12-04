@@ -48,6 +48,7 @@ UPKEEP = 'slate.upkeep.run'
 FOLD = 'slate.initiatives.fold'
 WEIGHTS = 'slate.weights.write'
 JUDGE = 'slate.records.judge'
+EXPORT = 'slate.changes.export'
 CAPTURE_REF = 'capture/01a1b689-a5d6-7852-b675-6acbd13ece24'
 RUN_POD_SESSION = 'run-pod-session'
 CLOSER = 'worker/close-job@service-box'
@@ -273,6 +274,8 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'into': '{successor}'},
         status.HTTP_200_OK,
     ),
+    # The test's API exports no record, so the route answers 409 once the scope lets the request in.
+    (EXPORT, 'POST', f'{API_PREFIX}/changes/export'): ('/changes/export', {'ids': ['1.1/records/{issue}']}, status.HTTP_409_CONFLICT),
 }
 
 
@@ -429,6 +432,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         (IDEAS, 'DELETE', '/ideas/{idea}'),
         (REFS, 'POST', '/issues'),
         (REFS, 'POST', '/ideas'),
+        (READ, 'POST', '/changes/export'),
     ],
     ids=[
         'read-create',
@@ -472,6 +476,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'ideas-delete',
         'refs-issue-create',
         'refs-idea-create',
+        'read-changes-export',
     ],
 )
 def test_a_scoped_client_is_refused_off_its_scopes(as_caller, scope, method, url):

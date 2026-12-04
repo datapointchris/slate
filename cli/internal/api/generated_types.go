@@ -27,6 +27,7 @@ type (
 	BoardUntouched                = slateclient.BoardUntouched
 	BurnupStep                    = slateclient.BurnupStep
 	ChangedRecord                 = slateclient.ChangedRecord
+	ChangesExported               = slateclient.ChangesExported
 	CheckCite                     = slateclient.CheckCite
 	CheckedStep                   = slateclient.CheckedStep
 	CheckRequest                  = slateclient.CheckRequest
