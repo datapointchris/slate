@@ -23,6 +23,7 @@ from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from itertools import chain
 from typing import Any
 from uuid import UUID
 
@@ -223,7 +224,7 @@ def pass_reads(session: Session, passes: Sequence[Pass]) -> list[schemas.UpkeepP
     writes = dict(
         session.execute(
             select(Change.job_run_id, func.count())
-            .where(Change.job_run_id.in_([stamp for stamps in stamps_of.values() for stamp in stamps]), a_write())
+            .where(Change.job_run_id.in_(list(chain.from_iterable(stamps_of.values()))), a_write())
             .group_by(Change.job_run_id)
         ).all()
     )
@@ -478,7 +479,7 @@ def summarize_by_record(session: Session, rows: Sequence[Any], reached: dict[int
                 filed=any(row.operation == 'insert' and row.table_name in BRIEF_FIELDS for row in written),
                 tables=sorted({row.table_name for row in written}),
                 operations=sorted({row.operation for row in written}),
-                fields=sorted({column for row in written if row.operation == 'update' for column in row.changes}),
+                fields=sorted(set(chain.from_iterable(row.changes for row in written if row.operation == 'update'))),
                 writers=sorted({f'{row.actor}@{row.session_id}' if row.session_id else (row.actor or '') for row in written}),
                 rows=len(written),
             )
@@ -813,7 +814,7 @@ def assemble_brief(
     ]
     new, carried = persist_findings(session, upkeep, computed, now)
     held_by_person = person_holds(session, touched)
-    held_by_claim = claim_holds(session, touched | {number for finding in carried for number in finding.numbers}, now)
+    held_by_claim = claim_holds(session, touched | set(chain.from_iterable(finding.numbers for finding in carried)), now)
     upkeep.summary = {
         'held_by_person': [hold.model_dump(mode='json') for hold in held_by_person],
         'held_by_claim': [hold.model_dump(mode='json') for hold in held_by_claim],

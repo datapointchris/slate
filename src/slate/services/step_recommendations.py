@@ -29,6 +29,7 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain
 from typing import Literal
 from typing import cast
 
@@ -205,7 +206,7 @@ def initiative_step_recommendations(
         cost = costs.get((outcome.initiative_number, outcome.step), 0.0)
         if cost > 0:
             observed[outcome.step].append(Observed(outcome.initiative_number, outcome.caught, cost, sizes[outcome.initiative_number]))
-    every = [seen for step_seen in observed.values() for seen in step_seen]
+    every = list(chain.from_iterable(observed.values()))
     pooled_cost = sum(seen.cost for seen in every)
     baseline = sum(seen.caught for seen in every) / pooled_cost if pooled_cost else None
     size = sizes[initiative.number]

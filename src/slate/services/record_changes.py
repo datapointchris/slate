@@ -27,6 +27,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain
 from typing import Any
 from uuid import UUID
 
@@ -212,7 +213,8 @@ def record_numbers(session: Session, nodes: set[Node], written: dict[Node, list[
                 found[(table, key)] = {number}
                 continue
             deleted = (changes.get('number') or {} for changes in written.get((table, key), []))
-            found[(table, key)] = {int(value) for sides in deleted for value in sides.values() if value is not None}
+            values = chain.from_iterable(sides.values() for sides in deleted)
+            found[(table, key)] = {int(value) for value in values if value is not None}
     return found
 
 

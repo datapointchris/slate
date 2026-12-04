@@ -10,6 +10,7 @@ import datetime as dt
 from collections import defaultdict
 from dataclasses import dataclass
 from dataclasses import field
+from itertools import chain
 
 from sqlalchemy.orm import Session
 
@@ -40,7 +41,7 @@ class SyntheticRecords:
 
     @property
     def issues(self) -> list[int]:
-        return sorted(number for numbers in self.ready.values() for number in numbers)
+        return sorted(chain.from_iterable(self.ready.values()))
 
 
 @dataclass
@@ -160,7 +161,7 @@ def write_synthetic_records(session: Session, scale: int, now: dt.datetime | Non
     now = now or dt.datetime.now(dt.UTC)
     units = [unit_rows(index, now.date()) for index in range(scale)]
     for unit in units:
-        session.add_all([*unit.initiatives, *unit.ideas, unit.pursuit, *(row for rows in unit.ready.values() for row in rows)])
+        session.add_all([*unit.initiatives, *unit.ideas, unit.pursuit, *chain.from_iterable(unit.ready.values())])
     session.flush()
     for unit in units:
         unit_links(session, unit, now)

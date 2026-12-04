@@ -41,6 +41,7 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from itertools import chain
 from typing import NamedTuple
 from typing import get_args
 from uuid import UUID
@@ -329,7 +330,7 @@ def open_medians(
     for number, record in records.items():
         if (stand_in := estimate_stand_in(estimates.get(number), weights)) is not None:
             by_kind[record.kind].append(stand_in)
-    every = [stand_in for found in by_kind.values() for stand_in in found]
+    every = list(chain.from_iterable(by_kind.values()))
     return (
         {kind: median_of(found, 'median_of_open') for kind, found in by_kind.items()},
         median_of(every, 'median_of_all_open') if every else None,

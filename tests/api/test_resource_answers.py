@@ -8,6 +8,7 @@ agree with the flags the default answer derives. The answers' table is written t
 import json
 import re
 from collections.abc import Iterator
+from itertools import chain
 from pathlib import Path
 from typing import Any
 from typing import get_args
@@ -179,7 +180,7 @@ def test_every_resource_validates_against_the_library_shape_and_carries_each_con
         resource_read(client, '/queue'),
         resource_read(client, '/initiatives/progress'),
     ]
-    resources = [resource for answer in answers for resource in resources_in(answer)]
+    resources = list(chain.from_iterable(resources_in(answer) for answer in answers))
     assert {resource['kind'] for resource in resources} == {'idea', 'initiative', 'issue', 'pursuit', 'worklog'}
     reasons: dict[str, set[str]] = {}
     for resource in resources:
@@ -275,7 +276,9 @@ def test_each_key_of_a_shown_record_lands_at_one_resource_path(synthetic):
 
 
 def resource_paths(resource: dict[str, Any]) -> set[str]:
-    paths = {'kind', 'name', 'schema_version', *(f'{part}.{key}' for part in ('spec', 'status') for key in resource[part])}
+    paths = {'kind', 'name', 'schema_version'}
+    for part in ('spec', 'status'):
+        paths |= {f'{part}.{key}' for key in resource[part]}
     paths |= {f'metadata.{key}' for key in resource['metadata'] if key != 'identifiers'}
     return paths | {f'metadata.identifiers.{key}' for key in resource['metadata']['identifiers']}
 

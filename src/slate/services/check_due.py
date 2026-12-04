@@ -155,7 +155,9 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
         elif last.checked_ts < cutoff:
             rungs['stale'].append(((last.checked_ts, candidate.number), candidate))
 
-    due = [(rung, candidate) for rung, placed in rungs.items() for _, candidate in sorted(placed, key=lambda pair: pair[0])]
+    due: list[tuple[DueBecause, Candidate]] = []
+    for rung, placed in rungs.items():
+        due.extend((rung, candidate) for _, candidate in sorted(placed, key=lambda pair: pair[0]))
     if limit is not None:
         due = due[:limit]
     duplicates = likely_duplicates_of_open(session, [candidate.number for _, candidate in due])

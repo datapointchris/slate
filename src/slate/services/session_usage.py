@@ -27,6 +27,7 @@ from collections import defaultdict
 from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Sequence
+from itertools import chain
 
 import structlog
 from sqlalchemy import Text
@@ -133,7 +134,7 @@ def replace_amounts(
     if short:
         effects.warn(WriteEffectCode.USAGE_STALE, stale_message(agent.id, short, read_through, effects))
         return agent
-    warn_undeclared(session, {kind for moment in report.moments for kind in moment.amounts}, effects)
+    warn_undeclared(session, set(chain.from_iterable(moment.amounts for moment in report.moments)), effects)
     span_holding = span_placer(session_spans(session, session_id), now)
     moments = [
         {
