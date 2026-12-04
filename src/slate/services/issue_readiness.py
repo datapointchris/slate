@@ -4,7 +4,8 @@ Readiness is derived on every read and never stored, because every input to it
 changes elsewhere: a blocker closing, a claim expiring, a deferral day arriving,
 a child closing. A stored flag would be wrong the moment any of them moved.
 
-An issue is ready when all of these hold:
+An issue is ready when `first_ready_reason` finds nothing holding it back. That
+means all of these hold:
 
 - it is `open`, and no live claim holds it; an expired claim holds nothing
 - its deferral day, if any, has arrived in the reader's calendar
@@ -147,6 +148,42 @@ class Blocking(NamedTuple):
     through_initiative: int | None
 
 
+def first_ready_reason(
+    issue_id: UUID,
+    number: int,
+    status: str,
+    *,
+    shelved: Collection[UUID],
+    blocked_by: Mapping[UUID, tuple[Blocking, ...]],
+    open_child_count: Mapping[UUID, int],
+    deferred: Collection[UUID],
+    held: Collection[int],
+) -> ReadyReason:
+    """The first reason, in the order resource-condition-types-schema.json lists them, that holds the issue back.
+
+    `NothingBlocks` is what makes an issue ready, so `measure_readiness` builds `ready` from this.
+    A merge edge blocks nothing, so it names no reason.
+    """
+    if status in CLOSED_ISSUE_STATUSES:
+        return 'Closed'
+    if status != 'open':
+        return 'Incoming'
+    if issue_id in shelved:
+        return 'InitiativeShelved'
+    blocking = blocked_by.get(issue_id, ())
+    if any(blocker.through_initiative is None for blocker in blocking):
+        return 'DependencyOpen'
+    if blocking:
+        return 'InitiativeWaits'
+    if open_child_count.get(issue_id):
+        return 'ChildrenOpen'
+    if issue_id in deferred:
+        return 'Deferred'
+    if number in held:
+        return 'Claimed'
+    return 'NothingBlocks'
+
+
 @dataclass(frozen=True)
 class IssueReadiness:
     blocked: frozenset[UUID]
@@ -177,29 +214,17 @@ class IssueReadiness:
     slot_key_by_number: dict[int, QueueKey]
 
     def ready_reason(self, issue_id: UUID, number: int, status: str) -> ReadyReason:
-        """The first reason, in the order resource-condition-types-schema.json lists them, that holds for the issue.
-
-        It reads the sets that `ready` is built from, so `NothingBlocks` answers exactly the ready
-        issues. A merge edge blocks nothing, so it names no reason.
-        """
-        if status in CLOSED_ISSUE_STATUSES:
-            return 'Closed'
-        if status != 'open':
-            return 'Incoming'
-        if issue_id in self.shelved:
-            return 'InitiativeShelved'
-        blocking = self.blocked_by.get(issue_id, ())
-        if any(blocker.through_initiative is None for blocker in blocking):
-            return 'DependencyOpen'
-        if blocking:
-            return 'InitiativeWaits'
-        if self.open_child_count.get(issue_id):
-            return 'ChildrenOpen'
-        if issue_id in self.deferred:
-            return 'Deferred'
-        if number in self.held:
-            return 'Claimed'
-        return 'NothingBlocks'
+        """The first reason that holds the issue back, as `first_ready_reason` reads this pass's sets."""
+        return first_ready_reason(
+            issue_id,
+            number,
+            status,
+            shelved=self.shelved,
+            blocked_by=self.blocked_by,
+            open_child_count=self.open_child_count,
+            deferred=self.deferred,
+            held=self.held,
+        )
 
     def sort_key(self, issue: models.Issue) -> QueueKey:
         """A closed issue, or one this pass never read, stands alone at its own placed score."""
@@ -401,18 +426,21 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
     shelved = {issue_id for issue_id in unclosed if is_shelved(issue_id)}
 
     held = live_claim_numbers(session, now)
-    ready = set()
-    for issue_id in unclosed:
-        row = rows[issue_id]
-        if (
-            row.status == 'open'
-            and row.number not in held
-            and issue_id not in deferred
-            and issue_id not in blocked
-            and not open_child_count.get(issue_id)
-            and issue_id not in shelved
-        ):
-            ready.add(issue_id)
+    ready = {
+        issue_id
+        for issue_id in unclosed
+        if first_ready_reason(
+            issue_id,
+            rows[issue_id].number,
+            rows[issue_id].status,
+            shelved=shelved,
+            blocked_by=blocked_by,
+            open_child_count=open_child_count,
+            deferred=deferred,
+            held=held,
+        )
+        == 'NothingBlocks'
+    }
 
     withheld_memo: dict[UUID, bool] = {}
 
