@@ -220,6 +220,7 @@ func NewRootCommand() *cobra.Command {
 		withAPIFlag(newLabelsCommand()),
 		withAPIFlag(newTagsCommand()),
 		withAPIFlag(newVocabularyCommand()),
+		withAPIFlag(newChangesCommand()),
 		newAuthCommand(),
 		newConfigCommand(),
 		newUpdateCommand(),

@@ -4408,6 +4408,18 @@ type ChangedRecord struct {
 	Writers    []string `json:"writers"`
 }
 
+// ChangesExport The events to send the log collector again, by their CloudEvents ids as the feed answered them.
+type ChangesExport struct {
+	// Ids Each `<epoch>.<row id>/records/<number>` or `<epoch>.<row id>/worklogs/<worklog id>`
+	Ids []string `json:"ids"`
+}
+
+// ChangesExported Which ids went to the log collector, and which name no event of the feed's current epoch, each in the order asked.
+type ChangesExported struct {
+	Sent    []string `json:"sent"`
+	Unknown []string `json:"unknown"`
+}
+
 // ChangesRead `changes` after the cursor asked for, oldest commit first. `next` is the cursor to ask for after them.
 //
 // `more` says another row waits after `next`. `epoch` is the stretch of the trail the cursor reads,
@@ -9872,6 +9884,9 @@ type WorklogsLinkToWorklogParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
+
+// ChangesExportJSONRequestBody defines body for ChangesExport for application/json ContentType.
+type ChangesExportJSONRequestBody = ChangesExport
 
 // ClaimsHoldClaimJSONRequestBody defines body for ClaimsHoldClaim for application/json ContentType.
 type ClaimsHoldClaimJSONRequestBody = ClaimHold

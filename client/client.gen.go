@@ -106,6 +106,40 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
 	ChangesRead(ctx context.Context, params *ChangesReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ChangesExportWithBody Export
+	//
+	// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+	//
+	// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+	// that names no event of the feed's current epoch. It writes nothing.
+	//
+	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+	ChangesExportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangesExport Export
+	//
+	// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+	//
+	// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+	// that names no event of the feed's current epoch. It writes nothing.
+	//
+	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+	ChangesExport(ctx context.Context, body ChangesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ChecksReadDue Read Due
 	//
 	// Each open issue and initiative due a check, first due first, with why and its likely duplicates.
@@ -1739,6 +1773,60 @@ type ClientInterface interface {
 // Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
 func (c *Client) ChangesRead(ctx context.Context, params *ChangesReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewChangesReadRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangesExportWithBody Export
+//
+// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+//
+// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+// that names no event of the feed's current epoch. It writes nothing.
+//
+// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+func (c *Client) ChangesExportWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangesExportRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangesExport Export
+//
+// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+//
+// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+// that names no event of the feed's current epoch. It writes nothing.
+//
+// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+func (c *Client) ChangesExport(ctx context.Context, body ChangesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangesExportRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5025,6 +5113,46 @@ func NewChangesReadRequest(server string, params *ChangesReadParams) (*http.Requ
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewChangesExportRequest calls the generic ChangesExport builder with application/json body
+func NewChangesExportRequest(server string, body ChangesExportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangesExportRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewChangesExportRequestWithBody constructs an http.Request for the ChangesExport method, with any body, and a specified content type
+func NewChangesExportRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/changes/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -12819,6 +12947,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
 	ChangesReadWithResponse(ctx context.Context, params *ChangesReadParams, reqEditors ...RequestEditorFn) (*ChangesReadResponse, error)
 
+	// ChangesExportWithBodyWithResponse Export
+	//
+	// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+	//
+	// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+	// that names no event of the feed's current epoch. It writes nothing.
+	//
+	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+	ChangesExportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangesExportResponse, error)
+
+	// ChangesExportWithResponse Export
+	//
+	// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+	//
+	// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+	// that names no event of the feed's current epoch. It writes nothing.
+	//
+	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// set, because nothing would leave. It answers 502 where the collector refused the records or
+	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+	ChangesExportWithResponse(ctx context.Context, body ChangesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangesExportResponse, error)
+
 	// ChecksReadDueWithResponse Read Due
 	//
 	// Each open issue and initiative due a check, first due first, with why and its likely duplicates.
@@ -14626,6 +14788,59 @@ func (r ChangesReadResponse) Bytes() []byte {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ChangesReadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ChangesExportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChangesExported
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangesExportResponse) GetJSON200() *ChangesExported {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ChangesExportResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangesExportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangesExportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangesExportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r ChangesExportResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangesExportResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -20877,6 +21092,52 @@ func (c *ClientWithResponses) ChangesReadWithResponse(ctx context.Context, param
 	return ParseChangesReadResponse(rsp)
 }
 
+// ChangesExportWithBodyWithResponse Export
+//
+// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+//
+// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+// that names no event of the feed's current epoch. It writes nothing.
+//
+// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+func (c *ClientWithResponses) ChangesExportWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangesExportResponse, error) {
+	rsp, err := c.ChangesExportWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangesExportResponse(rsp)
+}
+
+// ChangesExportWithResponse Export
+//
+// Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+//
+// A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+// that names no event of the feed's current epoch. It writes nothing.
+//
+// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// set, because nothing would leave. It answers 502 where the collector refused the records or
+// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/changes/export (the `ChangesExport` operationId).
+func (c *ClientWithResponses) ChangesExportWithResponse(ctx context.Context, body ChangesExportJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangesExportResponse, error) {
+	rsp, err := c.ChangesExport(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangesExportResponse(rsp)
+}
+
 // ChecksReadDueWithResponse Read Due
 //
 // Each open issue and initiative due a check, first due first, with why and its likely duplicates.
@@ -23630,6 +23891,39 @@ func ParseChangesReadResponse(rsp *http.Response) (*ChangesReadResponse, error) 
 			headers.SlateFeedCursor = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseChangesExportResponse parses an HTTP response from a ChangesExportWithResponse call
+func ParseChangesExportResponse(rsp *http.Response) (*ChangesExportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangesExportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangesExported
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
 	}
 
 	return response, nil

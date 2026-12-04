@@ -21,6 +21,9 @@ type ServerInterface interface {
 	// ChangesRead Read
 	// (GET /api/v1/changes)
 	ChangesRead(w http.ResponseWriter, r *http.Request, params ChangesReadParams)
+	// ChangesExport Export
+	// (POST /api/v1/changes/export)
+	ChangesExport(w http.ResponseWriter, r *http.Request)
 	// ChecksReadDue Read Due
 	// (GET /api/v1/checks/due)
 	ChecksReadDue(w http.ResponseWriter, r *http.Request, params ChecksReadDueParams)
@@ -402,6 +405,20 @@ func (siw *ServerInterfaceWrapper) ChangesRead(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangesRead(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangesExport operation middleware
+func (siw *ServerInterfaceWrapper) ChangesExport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangesExport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5614,6 +5631,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/changes", wrapper.ChangesRead)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/changes/export", wrapper.ChangesExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/checks/due", wrapper.ChecksReadDue)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/claims", wrapper.ClaimsReadMany)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/claims", wrapper.ClaimsHoldClaim)
@@ -5810,6 +5828,42 @@ func (response ChangesRead410JSONResponse) VisitChangesReadResponse(w http.Respo
 type ChangesRead422JSONResponse HTTPValidationError
 
 func (response ChangesRead422JSONResponse) VisitChangesReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangesExportRequestObject struct {
+	Body *ChangesExportJSONRequestBody
+}
+
+type ChangesExportResponseObject interface {
+	VisitChangesExportResponse(w http.ResponseWriter) error
+}
+
+type ChangesExport200JSONResponse ChangesExported
+
+func (response ChangesExport200JSONResponse) VisitChangesExportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangesExport422JSONResponse HTTPValidationError
+
+func (response ChangesExport422JSONResponse) VisitChangesExportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -10662,6 +10716,9 @@ type StrictServerInterface interface {
 	// ChangesRead Read
 	// (GET /api/v1/changes)
 	ChangesRead(ctx context.Context, request ChangesReadRequestObject) (ChangesReadResponseObject, error)
+	// ChangesExport Export
+	// (POST /api/v1/changes/export)
+	ChangesExport(ctx context.Context, request ChangesExportRequestObject) (ChangesExportResponseObject, error)
 	// ChecksReadDue Read Due
 	// (GET /api/v1/checks/due)
 	ChecksReadDue(ctx context.Context, request ChecksReadDueRequestObject) (ChecksReadDueResponseObject, error)
@@ -11058,6 +11115,37 @@ func (sh *strictHandler) ChangesRead(w http.ResponseWriter, r *http.Request, par
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangesReadResponseObject); ok {
 		if err := validResponse.VisitChangesReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangesExport operation middleware
+func (sh *strictHandler) ChangesExport(w http.ResponseWriter, r *http.Request) {
+	var request ChangesExportRequestObject
+
+	var body ChangesExportJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ChangesExport(ctx, request.(ChangesExportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangesExport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangesExportResponseObject); ok {
+		if err := validResponse.VisitChangesExportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

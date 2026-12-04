@@ -1,8 +1,15 @@
-"""`GET /changes`: the audit trail after a cursor, in commit order, as trail rows or as CloudEvents."""
+"""`GET /changes`: the audit trail after a cursor, in commit order, as trail rows or as CloudEvents.
+
+`POST /changes/export` sends named events to the log collector again.
+"""
 
 import datetime as dt
+from typing import Annotated
 from typing import Final
 from typing import Literal
+
+from pydantic import Field
+from pydantic import StringConstraints
 
 from slate.schemas.record_change import RecordChange
 from slate.schemas.resource import ResourceName
@@ -12,6 +19,10 @@ from slate.schemas.wire_model import WireModel
 SPEC_VERSION: Final = '1.0'
 EVENT_SOURCE: Final = 'slate'
 RESOURCE_CHANGED: Final = 'slate.resource_changed'
+# The rows a read of the feed answers unless it asks for fewer, and the most event ids one export names.
+FEED_PAGE: Final = 1000
+
+EventId = Annotated[str, StringConstraints(pattern=r'^\d+\.\d+/(records|worklogs)/\d+$')]
 
 
 class ChangesRead(WireModel):
@@ -57,3 +68,23 @@ class ResourceChangedEvent(WireModel):
     datacontenttype: Literal['application/json'] = 'application/json'
     feedcursor: str
     data: RecordChange
+
+
+class ChangesExport(WireModel):
+    """The events to send the log collector again, by their CloudEvents ids as the feed answered them."""
+
+    ids: Annotated[
+        list[EventId],
+        Field(
+            min_length=1,
+            max_length=FEED_PAGE,
+            description='Each `<epoch>.<row id>/records/<number>` or `<epoch>.<row id>/worklogs/<worklog id>`',
+        ),
+    ]
+
+
+class ChangesExported(WireModel):
+    """Which ids went to the log collector, and which name no event of the feed's current epoch, each in the order asked."""
+
+    sent: list[str]
+    unknown: list[str]

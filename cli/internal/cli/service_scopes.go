@@ -45,6 +45,9 @@ const (
 	// No command declares it. A job holding it reaches `worklogs join` on a
 	// token its token_command hands, which asks no grant.
 	scopeWorklogsObserve = "slate.worklogs.observe"
+	// scopeChangesExport sends named change events to the log collector
+	// again, for a job that finds an event missing downstream.
+	scopeChangesExport = "slate.changes.export"
 )
 
 // serviceScopes is every scope the API lists, in the order auth status answers for them.
@@ -52,7 +55,7 @@ var serviceScopes = []string{
 	scopeRecordsRead, scopeRecordsPlan, scopeClaimsHold, scopeIssuesClose,
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
 	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
-	scopeWeightsWrite, scopeRecordsJudge, scopePinsCarry,
+	scopeWeightsWrite, scopeRecordsJudge, scopePinsCarry, scopeChangesExport,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value

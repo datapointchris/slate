@@ -4,7 +4,9 @@ from typing import Annotated
 from typing import Any
 
 from fastapi import APIRouter
+from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Request
 from fastapi import status
 from starlette.responses import Response
 
@@ -15,14 +17,17 @@ from slate.api.cloudevents_answers import cloudevents_answer
 from slate.api.cloudevents_answers import serves_cloudevents
 from slate.api.feed_cursor import FEED_CURSOR_HEADER
 from slate.api.feed_cursor import feed_cursor_answered
+from slate.api.resource_changed_log_records import ResourceChangedLogs
+from slate.logger import OTLP_LOG_ENDPOINT_VARIABLES
+from slate.schemas.change_feed import FEED_PAGE
 from slate.services.change_feed import Cursor
 from slate.services.change_feed import read_feed
+from slate.services.resource_change_events import named_changes
 from slate.services.resource_change_events import resource_changed_events
 from slate.services.row_limit import CappedRowLimit
+from slate.tracing.resource_changed_log_records import export_resource_changes
 
 router = APIRouter()
-
-FEED_PAGE = 1000
 
 
 NEXT_CURSOR_ANSWERED = feed_cursor_answered('The `next` cursor, after every row this read went past, under either media type')
@@ -64,3 +69,35 @@ def read(
         more=page.more,
         epoch=page.epoch.id,
     )
+
+
+@router.post('/export', response_model=schemas.ChangesExported, status_code=status.HTTP_200_OK)
+def export(body: schemas.ChangesExport, session: DbSession, request: Request) -> schemas.ChangesExported:
+    """Send the log collector each `slate.resource_changed` record that `ids` names again, as its commit's export built it.
+
+    A reader that finds an event missing downstream, such as the warehouse's gap fill, hands its id
+    back here. It answers once the collector took every record, under `sent`. `unknown` is each id
+    that names no event of the feed's current epoch. It writes nothing.
+
+    It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+    set, because nothing would leave. It answers 502 where the collector refused the records or
+    took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
+    """
+    logs: ResourceChangedLogs | None = request.app.state.resource_changed_logs
+    if logs is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, 'EXPORT_RESOURCE_CHANGED_LOGS is not true here, so slate exports no slate.resource_changed record'
+        )
+    if not logs.resend_exporters:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f'no OTLP log endpoint is set here, so nothing would leave; set {" or ".join(OTLP_LOG_ENDPOINT_VARIABLES)}',
+        )
+    changes = named_changes(session, body.ids)
+    # The export waits on the collector, so the connection goes back to the pool first.
+    session.close()
+    if changes and not export_resource_changes(changes, logs.resend_exporters):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, f'the log collector refused the {len(changes)} records; ask again')
+    sent = {change.event_id for change in changes}
+    asked = list(dict.fromkeys(body.ids))
+    return schemas.ChangesExported(sent=[i for i in asked if i in sent], unknown=[i for i in asked if i not in sent])

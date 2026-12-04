@@ -1,6 +1,8 @@
 from slate.schemas.agent_session import AgentSession
 from slate.schemas.agent_session import SessionSpan
 from slate.schemas.agent_session import SessionWritten
+from slate.schemas.change_feed import ChangesExport
+from slate.schemas.change_feed import ChangesExported
 from slate.schemas.change_feed import ChangesRead
 from slate.schemas.change_feed import FeedRestored
 from slate.schemas.change_feed import ResourceChangedEvent
@@ -418,6 +420,8 @@ __all__ = [
     'UpkeepPending',
     'UpkeepSummary',
     'UpkeepWrite',
+    'ChangesExport',
+    'ChangesExported',
     'ChangesRead',
     'FeedRestored',
     'ResourceChangedEvent',
