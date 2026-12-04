@@ -8993,6 +8993,20 @@ func (response RecordsJudgeBenefit200JSONResponse) VisitRecordsJudgeBenefitRespo
 	return err
 }
 
+type RecordsJudgeBenefit200ApplicationVndFleetResourcePlusJSONResponse RecordResourceWritten
+
+func (response RecordsJudgeBenefit200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsJudgeBenefitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RecordsJudgeBenefit422JSONResponse HTTPValidationError
 
 func (response RecordsJudgeBenefit422JSONResponse) VisitRecordsJudgeBenefitResponse(w http.ResponseWriter) error {

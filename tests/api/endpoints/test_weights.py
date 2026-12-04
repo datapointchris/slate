@@ -6,6 +6,7 @@ import pytest
 from fastapi import status
 from sqlalchemy import text
 
+from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from tests.api.endpoints.test_upkeep import PERSON
 from tests.api.endpoints.test_upkeep import file
 from tests.api.endpoints.test_upkeep import finished
@@ -115,7 +116,14 @@ def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_i
     assert (promoted['latest']['record_kind'], promoted['latest']['cost_p50']) == ('issue', 275.0)
 
     spend(client, fresh, 'fresh', uncached_input=300, output=0)
-    ok(client.put(f'/records/{fresh}/benefit', json={'benefit_per_week': 10.0, 'benefit_reason': 'Every sync after it starts clean'}))
+    judgment = {'benefit_per_week': 10.0, 'benefit_reason': 'Every sync after it starts clean'}
+    judged = ok(client.put(f'/records/{fresh}/benefit', json=judgment, headers={'Accept': RESOURCE_MEDIA_TYPE}))['resource']['status']
+    assert (judged['benefit_per_week'], judged['cost_basis'], judged['cost'], judged['effective_band']) == (
+        10.0,
+        'past_median',
+        37.5,
+        'month',
+    )
     score = ok(client.get(f'/records/{fresh}'))['score']
     assert (score['cost_basis'], score['cost'], score['band']) == ('past_median', 37.5, 'month')
     assert fresh in [row['number'] for row in ok(client.get('/queue'))['queue']]

@@ -1187,6 +1187,7 @@ type ClientInterface interface {
 	// Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 	//
 	// It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1198,6 +1199,7 @@ type ClientInterface interface {
 	// Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 	//
 	// It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -3886,6 +3888,7 @@ func (c *Client) RecordsReadOne(ctx context.Context, number string, params *Reco
 // Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 //
 // It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3907,6 +3910,7 @@ func (c *Client) RecordsJudgeBenefitWithBody(ctx context.Context, number string,
 // Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 //
 // It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13950,6 +13954,7 @@ type ClientWithResponsesInterface interface {
 	// Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 	//
 	// It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13961,6 +13966,7 @@ type ClientWithResponsesInterface interface {
 	// Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 	//
 	// It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -18688,6 +18694,8 @@ type RecordsJudgeBenefitResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *BenefitWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceWritten
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18695,6 +18703,11 @@ type RecordsJudgeBenefitResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RecordsJudgeBenefitResponse) GetJSON200() *BenefitWritten {
 	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r RecordsJudgeBenefitResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -22580,6 +22593,7 @@ func (c *ClientWithResponses) RecordsReadOneWithResponse(ctx context.Context, nu
 // Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 //
 // It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22597,6 +22611,7 @@ func (c *ClientWithResponses) RecordsJudgeBenefitWithBodyWithResponse(ctx contex
 // Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 //
 // It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+// Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26170,12 +26185,19 @@ func ParseRecordsJudgeBenefitResponse(rsp *http.Response) (*RecordsJudgeBenefitR
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest BenefitWritten
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError

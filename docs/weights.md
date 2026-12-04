@@ -297,8 +297,10 @@ order on every pass.
 
 `PUT /records/{number}/benefit` takes `benefit_per_week` and `benefit_reason`.
 It records the cost unit in force beside them as `benefit_unit`, and `slate
-show` prints the benefit in that unit. The CLI sends it from the edits of an
-issue, an initiative and an idea:
+show` prints the benefit in that unit. Its default answer is the judgment
+alone. Under the resource media type it answers the record as its kind's
+writes do, read after the judgment, so `status` carries the new benefit and
+score. The CLI sends it from the edits of an issue, an initiative and an idea:
 
 ```bash
 slate issues edit 412 --benefit-per-week 2 --benefit-reason "Every sync after it starts clean"

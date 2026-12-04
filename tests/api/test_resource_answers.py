@@ -414,6 +414,8 @@ def test_each_answer_in_the_table_reads_under_the_resource_media_type_and_defaul
     answer('a write', 'PATCH', '/ideas/{id}', f'/ideas/{idea}', body={'title': 'An idea retitled'})
     answer('a write', 'PATCH', '/pursuits/{ref}', f'/pursuits/{records.pursuits[0]}', body={'summary': 'Gathers it again.'})
     answer('a write', 'POST', '/records/{ref}/dependencies', f'/records/{issue}/dependencies', 201, {'depends_on': free})
+    judgment = {'benefit_per_week': 2.0, 'benefit_reason': 'It saves a review a week'}
+    answer('a write', 'PUT', '/records/{number}/benefit', f'/records/{issue}/benefit', body=judgment)
     answer('a write', 'POST', '/ideas/{id}/promote', f'/ideas/{other_idea}/promote', body={'kind': 'issue'})
     answer('a write', 'POST', '/worklogs', '/worklogs', 201, {'record': free, 'opened_by': 'test-person'})
     hold = {'record': initiative, 'holder': 'test-person'}

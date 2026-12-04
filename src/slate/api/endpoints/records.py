@@ -37,6 +37,7 @@ from slate.schemas.resource import RecordResourceList
 from slate.schemas.resource import RecordResourceWritten
 from slate.services.estimates import record_estimates
 from slate.services.idea_views import idea_detail
+from slate.services.idea_views import idea_view
 from slate.services.initiative_views import counted
 from slate.services.initiative_views import initiative_detail
 from slate.services.issue_views import calendar_now
@@ -255,16 +256,38 @@ def check_request_written(session: Session, record: models.Record, effects: Writ
     return effects.answer(schemas.CheckRequestWritten, number=record.number, check_request=check_request_of(record))
 
 
+JudgedWritten = schemas.IssueWritten | schemas.InitiativeWritten | schemas.IdeaWritten
+
+
+def judged_written(session: Session, record: models.Record, zone: str, effects: WriteEffects) -> JudgedWritten:
+    """The judged record as its own kind's writes answer it, read after the commit, so its score counts the judgment."""
+    match record.kind:
+        case Kind.ISSUE:
+            issue = session.scalars(select(models.Issue).where(models.Issue.number == record.number)).one()
+            return effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone))
+        case Kind.INITIATIVE:
+            initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
+            return effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative))
+    idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
+    return effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea))
+
+
 @router.put('/{number}/benefit', response_model=schemas.BenefitWritten, status_code=status.HTTP_200_OK)
-def judge_benefit(number: str, body: schemas.BenefitJudgment, session: DbSession, effects: Effects) -> schemas.BenefitWritten:
+@serves_resource(RecordResourceWritten)
+def judge_benefit(
+    number: str, body: schemas.BenefitJudgment, session: DbSession, zone: RequestZone, effects: Effects, shape: Shape
+) -> schemas.BenefitWritten | JudgedWritten | Response:
     """Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.
 
     It replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+    Under the resource media type it answers the record as its kind's writes do, so `status` carries the new score.
     """
     record = resolve_record(session, number)
     name_record(record.number)
     judge(record, body, weights_in_force(session).unit, effects)
     session.commit()
+    if shape.asked:
+        return shape.answer(judged_written(session, record, zone, effects))
     session.refresh(record)
     return effects.answer(
         schemas.BenefitWritten,

@@ -7206,6 +7206,148 @@
   },
   {
     "row": "a write",
+    "request": "PUT /records/{number}/benefit",
+    "schema": "RecordResourceWritten",
+    "content_type": "application/vnd.fleet.resource+json",
+    "body": {
+      "side_effects": [],
+      "warnings": [],
+      "resource": {
+        "schema_version": 1,
+        "name": "slate/records/5",
+        "metadata": {
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-01T00:00:00Z",
+          "owners": [
+            "slate/records/6"
+          ],
+          "relations": [
+            {
+              "type": "DependsOn",
+              "name": "slate/records/22"
+            }
+          ],
+          "identifiers": {
+            "slate-record": 5,
+            "flow": "00000000000000000000000000000000",
+            "repo": "synthetic"
+          }
+        },
+        "kind": "issue",
+        "spec": {
+          "title": "Retitled under the resource media type",
+          "description": null,
+          "acceptance": null,
+          "repo": "synthetic",
+          "paths": [],
+          "type": "task",
+          "deferred_until_date": null,
+          "autofix": false,
+          "initiative": {
+            "id": "00000000-0000-0000-0000-000000000000",
+            "number": 6,
+            "name": "Home initiative 0",
+            "status": "active",
+            "autofix": false
+          },
+          "parent": null,
+          "discovered_from": null,
+          "duplicate_of": null,
+          "labels": [],
+          "tags": [],
+          "refs": [],
+          "depends_on": [
+            {
+              "id": "00000000-0000-0000-0000-000000000000",
+              "number": 22,
+              "title": "Merges first 0",
+              "status": "open",
+              "holds": "start"
+            }
+          ]
+        },
+        "status": {
+          "claims": [],
+          "comments": [],
+          "documents": [],
+          "redirected_from": [],
+          "changes": null,
+          "children": null,
+          "score": null,
+          "estimate": null,
+          "benefit_per_week": 0.5,
+          "benefit_unit": "units",
+          "cost": 0.5,
+          "cost_basis": "no_estimate",
+          "placed_score": null,
+          "effective_score": 0.5,
+          "effective_band": "week",
+          "score_inherited_from": null,
+          "cost_unit": "units",
+          "state": "open",
+          "state_reason": null,
+          "conditions": [
+            {
+              "type": "Ready",
+              "status": "False",
+              "reason": "DependencyOpen",
+              "message": "waits on 22"
+            },
+            {
+              "type": "Held",
+              "status": "False",
+              "reason": "NoClaim"
+            },
+            {
+              "type": "NeedsPerson",
+              "status": "False",
+              "reason": "NothingAsked"
+            }
+          ],
+          "id": "00000000-0000-0000-0000-000000000000",
+          "rank": 0.5,
+          "pinned_ts": null,
+          "pinned_by": null,
+          "pinned_session": null,
+          "pinned_via": null,
+          "claim": null,
+          "last_check": null,
+          "check_request": null,
+          "effective_tags": [],
+          "pursuits": [
+            {
+              "number": 13,
+              "name": "Pursuit 0"
+            }
+          ],
+          "blocks": [],
+          "merge_held_by": [],
+          "initiative_waits_on": [],
+          "waiting_initiatives": [],
+          "blocked_by": [
+            {
+              "number": 22,
+              "kind": "issue",
+              "title": "Merges first 0",
+              "status": "open",
+              "through_initiative": null
+            }
+          ],
+          "child_count": 0,
+          "open_child_count": 0,
+          "comment_count": 0,
+          "is_blocked": true,
+          "is_ready": false,
+          "is_autofixable": false,
+          "closed_ts": null,
+          "closed_by": null,
+          "child_issues": []
+        }
+      }
+    }
+  },
+  {
+    "row": "a write",
     "request": "POST /ideas/{id}/promote",
     "schema": "RecordResourceWritten",
     "content_type": "application/vnd.fleet.resource+json",

@@ -6129,7 +6129,7 @@
     "/api/v1/records/{number}/benefit": {
       "put": {
         "summary": "Judge Benefit",
-        "description": "Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.\n\nIt replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.",
+        "description": "Judge what having the issue, initiative or idea done is worth per week, in the cost unit of the weights in force, and why.\n\nIt replaces an earlier judgment. Under an upkeep pass the write is stamped and undone like the pass's other writes.\nUnder the resource media type it answers the record as its kind's writes do, so `status` carries the new score.",
         "operationId": "records_judge_benefit",
         "parameters": [
           {
@@ -6177,6 +6177,11 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BenefitWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceWritten"
                 }
               }
             }
