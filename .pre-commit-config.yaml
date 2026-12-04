@@ -48,8 +48,8 @@ repos:
     hooks:
       # --unsafe parses instead of safe_load'ing. Every mkdocs-material repo
       # carries `!!python/name:material.extensions.emoji.twemoji`, which
-      # safe_load can never construct — a repo carrying that tag fails this hook without it.
-      # The alternative is excluding mkdocs.yml, which checks strictly less.
+      # safe_load can never construct, so without --unsafe this hook fails every
+      # such repo. Excluding mkdocs.yml instead would check strictly less.
       - id: check-yaml
         args: [--unsafe]
       - id: check-toml
@@ -419,9 +419,7 @@ repos:
       # tools/check-api-spec-is-current writes openapi.json from the API's code. It generates the
       # client's types, its request functions and its server interface from that document. It
       # fails on any committed copy that differs, and its failure names `task api-spec-write` to
-      # rewrite every file. CI runs the
-      # same script as a step of its own, because forge's hooks job runs no hook in a custom
-      # section.
+      # rewrite every file. CI runs the same script as a step of its own in validate.yml.
       - id: api-spec-check
         name: openapi.json and the Go client generated from it match the API's code
         entry: tools/check-api-spec-is-current
