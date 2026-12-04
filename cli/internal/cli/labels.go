@@ -133,7 +133,7 @@ func newLabelsCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, "Added label "+written.Label.Slug)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), "Added label "+written.Label.Slug)
 		},
 	}
 	cmd.Flags().StringVar(&slug, "slug", "", "The label, as lowercase-hyphenated words (required)")
@@ -183,7 +183,7 @@ func newLabelsEditCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, "Updated label "+written.Label.Slug)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), "Updated label "+written.Label.Slug)
 		},
 	}
 	cmd.Flags().StringVar(&group, "group", "", "Group it is exclusive within (empty removes it from its group)")
@@ -231,7 +231,7 @@ func newLabelsDeleteCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, "Deleted label "+label.Slug)
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), "Deleted label "+label.Slug)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")

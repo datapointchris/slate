@@ -91,9 +91,9 @@ func printTotals(out io.Writer, totals api.WorkTotals, now time.Time) {
 	_, _ = fmt.Fprintf(out, "  sessions:  %s\n", groupedDigits(totals.SessionCount))
 	_, _ = fmt.Fprintf(out, "  links:     %s\n", linkCountsLine(totals.LinkCounts))
 	_, _ = fmt.Fprintf(out, "  messages:  %s\n", groupedDigits(totals.MessageCount))
-	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(totals.Amounts))
+	_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(api.AmountsOf(totals.Amounts)))
 	if scope.Record == nil && scope.Worklog == nil && scope.Repo == nil {
-		_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(totals.AmountsOutsideWorklogs))
+		_, _ = fmt.Fprintf(out, "  outside:   %s\n", spentLine(api.AmountsOf(totals.AmountsOutsideWorklogs)))
 	}
 	if len(totals.TokensByModel) > 0 {
 		_, _ = fmt.Fprintf(out, "\nBy model (%d):\n", len(totals.TokensByModel))
@@ -123,7 +123,7 @@ func printByStep(out io.Writer, steps []api.StepTotals) {
 			groupedDigits(step.WorklogCount), plural(step.WorklogCount, "worklog", "worklogs"),
 			groupedDigits(step.SessionCount), plural(step.SessionCount, "session", "sessions"),
 			groupedDigits(step.MessageCount), plural(step.MessageCount, "message", "messages"),
-			spentLine(step.Amounts))
+			spentLine(api.AmountsOf(step.Amounts)))
 	}
 	_ = tw.Flush()
 }

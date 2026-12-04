@@ -337,7 +337,7 @@ func newPursuitsCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, pursuitLine("Named", written.Pursuit))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine("Named", written.Pursuit))
 		},
 	}
 	cmd.Flags().StringVar(&name, "name", "", "Pursuit name, unique among active ones (required)")
@@ -484,7 +484,7 @@ func runPursuitUpdate(cmd *cobra.Command, ref string, in api.PursuitUpdateInput,
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	return reportWrite(cmd, asJSON, written, written.WriteEffects, pursuitLine(verb, written.Pursuit))
+	return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), pursuitLine(verb, written.Pursuit))
 }
 
 func pursuitLine(verb string, pursuit api.Pursuit) string {
@@ -518,8 +518,8 @@ func printPursuits(out io.Writer, pursuits []api.Pursuit) {
 
 // printPursuitShown is what every show of a pursuit prints.
 func printPursuitShown(out io.Writer, shown pursuitShown, now time.Time) {
-	printPursuitDetail(out, shown.Pursuit, shown.InitiativeRows)
-	printRecordParts(out, shown.RecordParts, now)
+	printPursuitDetail(out, api.Project[api.Pursuit](shown.PursuitDetail), shown.InitiativeRows)
+	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	printChanges(out, shown.Changes, now)
 }
 

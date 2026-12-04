@@ -49,7 +49,7 @@ func sessionsIn(worklog api.Worklog) []workedSession {
 			if session.amounts == nil {
 				session.amounts = api.Amounts{}
 			}
-			for kind, amount := range span.Amounts {
+			for kind, amount := range api.AmountsOf(span.Amounts) {
 				session.amounts[kind] += amount
 			}
 		}

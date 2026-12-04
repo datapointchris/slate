@@ -285,7 +285,7 @@ func (b *queueBoard) claude(m *gotermboard.Model) tea.Cmd {
 	if !ok {
 		return nil
 	}
-	record := sessionRecord{kind: line.row.Kind, number: line.row.Number}
+	record := sessionRecord{kind: string(line.row.Kind), number: line.row.Number}
 	if len(line.row.Repos) == 1 {
 		record.repo = line.row.Repos[0]
 	}
@@ -294,7 +294,7 @@ func (b *queueBoard) claude(m *gotermboard.Model) tea.Cmd {
 
 func (b *queueBoard) onSessionRow(m *gotermboard.Model) bool {
 	line, ok := b.lines[m.Cursor()]
-	return ok && takesASession(line.row.Kind)
+	return ok && takesASession(string(line.row.Kind))
 }
 
 func (b *queueBoard) onRow(m *gotermboard.Model) bool {
@@ -322,7 +322,7 @@ func (b *queueBoard) pin(m *gotermboard.Model) tea.Cmd {
 		m.Say(fmt.Sprintf("%d's pin is still being read, so press P again once its panel shows it", row.Number))
 		return nil
 	}
-	return b.writer.pin(m, placedRecord{kind: row.Kind, number: row.Number, title: row.Title}, record.PinnedTS != nil, nil)
+	return b.writer.pin(m, placedRecord{kind: string(row.Kind), number: row.Number, title: row.Title}, record.PinnedTS != nil, nil)
 }
 
 // reorder is < and >: it makes the move that the board answers for the row, says the API's
@@ -340,7 +340,7 @@ func (b *queueBoard) reorder(ahead bool) func(*gotermboard.Model) tea.Cmd {
 			return nil
 		}
 		row := line.row
-		return b.writer.reorder(m, placedRecord{kind: row.Kind, number: row.Number, title: row.Title}, ahead, target.to, target.reasons)
+		return b.writer.reorder(m, placedRecord{kind: string(row.Kind), number: row.Number, title: row.Title}, ahead, target.to, target.reasons)
 	}
 }
 
@@ -426,7 +426,7 @@ func (b *queueBoard) stripLine(now time.Time, read api.QueueBoard, counted bool)
 // queueRowEntities is what a row names: its record, an issue's initiative, and its pursuits, so t
 // lands on each one's tab.
 func queueRowEntities(row api.QueueBoardRow) []gotermboard.EntityRef {
-	refs := recordAndPursuits(row.Kind, row.Number, row.Pursuits)
+	refs := recordAndPursuits(string(row.Kind), row.Number, row.Pursuits)
 	if row.Initiative != nil {
 		refs = slices.Insert(refs, 1, recordEntity(entityKindInitiative, row.Initiative.Number))
 	}
@@ -450,9 +450,9 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 		Entities: queueRowEntities(row),
 		Cells: []gotermboard.Cell{
 			gotermboard.C(strconv.Itoa(row.Number), gotermboard.Cyan),
-			gotermboard.C(row.Kind, ""),
-			gotermboard.C(row.Step, ""),
-			gotermboard.C(bandCell(row.Band, row.ScoreInheritedFrom), bandCode(row.Band)),
+			gotermboard.C(string(row.Kind), ""),
+			gotermboard.C(string(row.Step), ""),
+			gotermboard.C(bandCell(string(row.Band), row.ScoreInheritedFrom), bandCode(string(row.Band))),
 			b.sparks.spark(queueSlot(row)),
 			initiative,
 			gotermboard.C(queueRepos(row.Repos), dimCode),
@@ -465,13 +465,9 @@ func (b *queueBoard) queueRow(read api.QueueBoard, row api.QueueBoardRow, now ti
 	}
 }
 
-// queueSlot is the record whose score places the row, its own where an API older than the
-// board's slot names none.
+// queueSlot is the record whose score places the row.
 func queueSlot(row api.QueueBoardRow) int {
-	if row.Slot != nil {
-		return *row.Slot
-	}
-	return row.Number
+	return row.Slot
 }
 
 // queueRepos is the first repo, then how many more, so a cut never halves a repo's name.
@@ -517,7 +513,7 @@ func shortHolder(holder string) string {
 func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, width int, now time.Time) []gotermboard.Line {
 	record, recordRead := b.heldRecord(row)
 	lines := []gotermboard.Line{
-		heading(fmt.Sprintf("%d · %s · %s · %s", row.Number, row.Kind, row.Step, bandCell(row.Band, row.ScoreInheritedFrom))),
+		heading(fmt.Sprintf("%d · %s · %s · %s", row.Number, row.Kind, row.Step, bandCell(string(row.Band), row.ScoreInheritedFrom))),
 		{gotermboard.C("score      ", dimCode), gotermboard.C(queueScoreSentence(read, row), "")},
 		{gotermboard.C("placed by  ", dimCode), gotermboard.C(placedBySentence(read, row), "")},
 		{gotermboard.C("pin        ", dimCode), gotermboard.C(pinSentence(read, row, record, recordRead, now), "")},
@@ -562,7 +558,7 @@ func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, widt
 
 // recordName is a record's number with its title, where a row on the board names it.
 func recordName(read api.QueueBoard, number int) string {
-	for _, row := range read.Rows() {
+	for _, row := range api.BoardRows(read) {
 		switch {
 		case row.Number == number:
 			return fmt.Sprintf("%d %s", number, row.Title)
@@ -600,7 +596,7 @@ func placedBySentence(read api.QueueBoard, row api.QueueBoardRow) string {
 	case row.PlacedBy == api.PlacedByWaiter && row.RaisedBy != nil:
 		return recordName(read, *row.RaisedBy) + ", which waits on it"
 	}
-	return orDash(row.PlacedBy)
+	return orDash(string(row.PlacedBy))
 }
 
 // pinSentence is the record's own pin, and where none is, the pin that holds its place through

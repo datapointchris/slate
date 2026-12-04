@@ -11,6 +11,7 @@ import (
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // scoreDaysShown is the days in a slot's score spark, today the last.
@@ -29,7 +30,7 @@ var errPlacedScoresUnanswered = errors.New("this API answers no score history, s
 // olderThanPlacedScores says err is how an API older than the score history answers its path:
 // a 422 refusing `placed-scores` as a record number, or a 404.
 func olderThanPlacedScores(err error) bool {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
 		return false
 	}

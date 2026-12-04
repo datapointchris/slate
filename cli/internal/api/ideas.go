@@ -4,32 +4,9 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"time"
-)
 
-// Idea is a number that is or was an idea. Became is nil for an open idea, and
-// otherwise says how it ended and names the record that carries its work.
-// Rank is nil for a number a fold retired, which holds no place in the queue.
-type Idea struct {
-	ID          string   `json:"id"`
-	Number      int      `json:"number"`
-	Title       string   `json:"title"`
-	Description *string  `json:"description"`
-	Rank        *float64 `json:"rank"`
-	ScoreStanding
-	PinnedTS      *time.Time `json:"pinned_ts"`
-	PinnedBy      *string    `json:"pinned_by"`
-	PinnedSession *string    `json:"pinned_session"`
-	FlowID        *string    `json:"flow_id"`
-	CreatedTS     time.Time  `json:"created_ts"`
-	UpdatedTS     time.Time  `json:"updated_ts"`
-	Tags          []string   `json:"tags"`
-	// InPursuits holds each pursuit the idea is in.
-	InPursuits
-	Refs   []RecordRef `json:"refs"`
-	Became *Became     `json:"became"`
-	Claim  *Claim      `json:"claim"`
-}
+	"github.com/datapointchris/slate/cli/internal/transport"
+)
 
 // How an idea ended, as Became.How names it.
 const (
@@ -49,29 +26,6 @@ const (
 
 // IdeaStates is what `ideas list --state` accepts.
 var IdeaStates = []string{IdeaStateOpen, IdeaStateEnded, IdeaStateAll}
-
-// Became is how an idea ended, at At, and the record carrying its work now:
-// its Kind, Number, Title and Status as it stands. Status is nil for an idea.
-type Became struct {
-	How    string    `json:"how"`
-	Kind   string    `json:"kind"`
-	Number int       `json:"number"`
-	At     time.Time `json:"at"`
-	Title  string    `json:"title"`
-	Status *string   `json:"status"`
-}
-
-// IdeaDetail is an idea with its claims, comments and documents.
-type IdeaDetail struct {
-	Idea
-	RecordParts
-}
-
-// IdeaWritten is the answer to an idea write.
-type IdeaWritten struct {
-	Idea Idea `json:"idea"`
-	WriteEffects
-}
 
 // IdeaCreateInput is the body for POST /ideas. Refs are linked as the caller.
 type IdeaCreateInput struct {
@@ -168,7 +122,7 @@ func (c *Client) ListIdeas(ctx context.Context, filter IdeaFilter, limit *int) (
 	}
 	applyLimit(query, limit)
 	var ideas []Idea
-	if err := c.get(ctx, withQuery("/ideas", query), &ideas); err != nil {
+	if err := c.Get(ctx, withQuery("/ideas", query), &ideas); err != nil {
 		return nil, err
 	}
 	return ideas, nil
@@ -177,7 +131,7 @@ func (c *Client) ListIdeas(ctx context.Context, filter IdeaFilter, limit *int) (
 // GetIdea returns one idea by number or UUID, with its claim history.
 func (c *Client) GetIdea(ctx context.Context, ref string) (IdeaDetail, error) {
 	var idea IdeaDetail
-	if err := c.get(ctx, ideaPath(ref), &idea); err != nil {
+	if err := c.Get(ctx, ideaPath(ref), &idea); err != nil {
 		return IdeaDetail{}, err
 	}
 	return idea, nil
@@ -186,7 +140,7 @@ func (c *Client) GetIdea(ctx context.Context, ref string) (IdeaDetail, error) {
 // CreateIdea records an idea.
 func (c *Client) CreateIdea(ctx context.Context, in IdeaCreateInput) (IdeaWritten, error) {
 	var written IdeaWritten
-	if err := c.send(ctx, http.MethodPost, "/ideas", in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, "/ideas", in, &written); err != nil {
 		return IdeaWritten{}, err
 	}
 	return written, nil
@@ -194,12 +148,12 @@ func (c *Client) CreateIdea(ctx context.Context, in IdeaCreateInput) (IdeaWritte
 
 // UpdateIdea applies a partial update, sending each field in clear as null.
 func (c *Client) UpdateIdea(ctx context.Context, ref string, in IdeaUpdateInput, clear []string) (IdeaWritten, error) {
-	body, err := mergeClearNulls(in, clear)
+	body, err := transport.MergeClearNulls(in, clear)
 	if err != nil {
 		return IdeaWritten{}, err
 	}
 	var written IdeaWritten
-	if err := c.send(ctx, http.MethodPatch, ideaPath(ref), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPatch, ideaPath(ref), body, &written); err != nil {
 		return IdeaWritten{}, err
 	}
 	return written, nil
@@ -210,7 +164,7 @@ func (c *Client) UpdateIdea(ctx context.Context, ref string, in IdeaUpdateInput,
 func (c *Client) PromoteIdea(ctx context.Context, ref string, in IdeaPromoteInput, zone DayZone) (InitiativeWritten, error) {
 	in.Kind = PromotedToInitiative
 	var written InitiativeWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/promote", zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/promote", zoneQuery(zone)), in, &written); err != nil {
 		return InitiativeWritten{}, err
 	}
 	return written, nil
@@ -222,7 +176,7 @@ func (c *Client) PromoteIdea(ctx context.Context, ref string, in IdeaPromoteInpu
 func (c *Client) PromoteIdeaToIssue(ctx context.Context, ref string, in IdeaPromoteInput, zone DayZone) (IssueWritten, error) {
 	in.Kind = PromotedToIssue
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/promote", zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/promote", zoneQuery(zone)), in, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -249,7 +203,7 @@ type FoldWritten struct {
 // answer's messages give each time in zone.
 func (c *Client) FoldIdea(ctx context.Context, ref string, in IdeaFoldInput, zone DayZone) (FoldWritten, error) {
 	var written FoldWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/fold", zoneQuery(zone)), in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(ideaPath(ref)+"/fold", zoneQuery(zone)), in, &written); err != nil {
 		return FoldWritten{}, err
 	}
 	return written, nil
@@ -260,7 +214,7 @@ func (c *Client) FoldIdea(ctx context.Context, ref string, in IdeaFoldInput, zon
 // answer gives each time in zone.
 func (c *Client) DeleteIdea(ctx context.Context, ref string, zone DayZone) (RecordDeleted, error) {
 	var deleted RecordDeleted
-	if err := c.send(ctx, http.MethodDelete, withQuery(ideaPath(ref), zoneQuery(zone)), nil, &deleted); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, withQuery(ideaPath(ref), zoneQuery(zone)), nil, &deleted); err != nil {
 		return RecordDeleted{}, err
 	}
 	return deleted, nil

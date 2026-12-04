@@ -130,7 +130,7 @@ func (b *initiativesBoard) move(m *gotermboard.Model) tea.Cmd {
 				if initiative := written.Issue.Initiative; initiative != nil {
 					where = fmt.Sprintf("%d %s", initiative.Number, initiative.Name)
 				}
-				return withWarnings(fmt.Sprintf("moved %d to %s", issue.Number, where), written.WriteEffects), nil
+				return withWarnings(fmt.Sprintf("moved %d to %s", issue.Number, where), api.Effects(written.SideEffects, written.Warnings)), nil
 			})
 		},
 		Cancel: func() tea.Cmd {

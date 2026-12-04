@@ -12,6 +12,7 @@ import (
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 const tabRepos = "repos"
@@ -60,7 +61,7 @@ func newReposBoard(client *api.Client) *reposBoard {
 	b := &reposBoard{}
 	b.repos = gotermboard.NewSource("repos", boardReadEvery, func(ctx context.Context) (api.RepoBoard, string, error) {
 		read, err := client.ReadRepoBoard(ctx, zone)
-		if apiErr := (*api.APIError)(nil); errors.As(err, &apiErr) && apiErr.NotFound() {
+		if apiErr := (*transport.APIError)(nil); errors.As(err, &apiErr) && apiErr.NotFound() {
 			err = fmt.Errorf("this API answers no repo board, so it is older than this CLI: %w", err)
 		}
 		b.readFailure = err

@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // changesShownByDefault is how many of a record's latest changes a show
@@ -69,7 +70,7 @@ func readChanges(cmd *cobra.Command, client *api.Client, number, count int, asJS
 // changesReadFailure names the read that failed. The record was read a moment
 // before, so a 404 here is an API older than the route, never a missing record.
 func changesReadFailure(err error) error {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if errors.As(err, &apiErr) && apiErr.NotFound() {
 		return errors.New("this API serves no record changes, so it predates them; --changes 0 skips the read")
 	}
@@ -108,7 +109,7 @@ func printChanges(out io.Writer, changes *recordChanges, now time.Time) {
 		}
 		slices.Sort(columns)
 		for _, column := range columns {
-			if text, ok := columnChangeText(change.Changes[column], change.ReferencedNames[column]); ok {
+			if text, ok := columnChangeText(api.Project[api.ColumnChange](change.Changes[column]), api.Project[api.ReferencedName](change.ReferencedNames[column])); ok {
 				_, _ = fmt.Fprintf(out, "      %s: %s\n", column, text)
 			}
 		}

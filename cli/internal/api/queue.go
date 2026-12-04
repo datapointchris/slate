@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"time"
 )
 
 // QueueSteps is what --step accepts, in the order a piece of work moves
@@ -20,26 +19,6 @@ type QueueFilter struct {
 	Step string
 	// For reads one record's work and everything it transitively waits on, when set.
 	For int
-}
-
-// PathOverlap is held work changing paths a row changes. Kind is initiative
-// for a claimed plan, whose every open issue counts, and issue for one claimed
-// issue. Each path is <repo>:<path>, every distinct path either side's meets.
-type PathOverlap struct {
-	Number    int       `json:"number"`
-	Kind      string    `json:"kind"`
-	Title     string    `json:"title"`
-	Holder    string    `json:"holder"`
-	ExpiresTS time.Time `json:"expires_ts"`
-	Paths     []string  `json:"paths"`
-}
-
-// ReadyOverlap is another free ready issue changing paths a free issue's row
-// changes. Nobody holds either, so taking both at once collides.
-type ReadyOverlap struct {
-	Number int      `json:"number"`
-	Title  string   `json:"title"`
-	Paths  []string `json:"paths"`
 }
 
 // QueueScore is the placed score a queue row sorts at, nil for an unscored
@@ -107,8 +86,8 @@ func (r *QueueRow) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(envelope.Record, r.Record)
 }
 
-// Queue is the unheld work in the order to take it, first row next, and the
-// held work apart, by holder.
+// Queue is the read of the queue: every unheld row in order, then the held ones. Each row's
+// record decodes by its kind, which the API's discriminated rows name.
 type Queue struct {
 	Queue   []QueueRow `json:"queue"`
 	Claimed []QueueRow `json:"claimed"`
@@ -129,69 +108,14 @@ const (
 // PlacedByNames is every value of placed_by, in the API's order.
 var PlacedByNames = []string{PlacedByOwn, PlacedByPin, PlacedByInitiative, PlacedByParent, PlacedByWaiter}
 
-// QueueMove is where one move takes a queued row, as the API's rank write
-// decides it. Beside is the record the write names, before it to move ahead and
-// after it to move behind. Passes is each queued row that ends up on the row's
-// other side, nearest first. Refused is why the write would be refused, in the
-// API's words, and Beside is then nil.
-type QueueMove struct {
-	Beside  *int   `json:"beside"`
-	Passes  []int  `json:"passes"`
-	Refused string `json:"refused"`
-}
-
-// QueueRowMoves is a queued row's move ahead of the row above it, and behind
-// the row below it.
-type QueueRowMoves struct {
-	Ahead  QueueMove `json:"ahead"`
-	Behind QueueMove `json:"behind"`
-}
-
-// QueueBoardRow is one row of GET /queue/board: only what a board draws of a
-// record in the queue, and no record body. Initiative is an issue's, and Pursuits that
-// initiative's for an issue, else the record's own. OpenCount is set on an
-// initiative's row alone. ExpiresTS and Waiting are those of the claim holding
-// a claimed row. Slot is the record whose slot holds the row's place. Moves is
-// where a move ahead or behind takes a queued row, and nil on a claimed row or
-// where an API older than this CLI answered none.
-type QueueBoardRow struct {
-	Kind   string `json:"kind"`
-	Number int    `json:"number"`
-	Title  string `json:"title"`
-	Step   string `json:"step"`
-	QueueScore
-	Pinned      bool               `json:"pinned"`
-	PlacedBy    string             `json:"placed_by"`
-	RaisedBy    *int               `json:"raised_by"`
-	Holder      *string            `json:"holder"`
-	HeldThrough *int               `json:"held_through"`
-	Initiative  *InitiativeSummary `json:"initiative"`
-	Repos       []string           `json:"repos"`
-	Pursuits    []PursuitSummary   `json:"pursuits"`
-	OpenCount   *int               `json:"open_count"`
-	Overlaps    []PathOverlap      `json:"overlaps"`
-	ExpiresTS   *time.Time         `json:"expires_ts"`
-	Waiting     *ClaimWait         `json:"waiting"`
-	Slot        *int               `json:"slot"`
-	Moves       *QueueRowMoves     `json:"moves"`
-}
-
-// QueueBoard is every open row of the queue in GET /queue's order, the
-// unheld first row next and the held apart by holder, as of ReadTS.
-type QueueBoard struct {
-	ReadTS  time.Time       `json:"read_ts"`
-	Queue   []QueueBoardRow `json:"queue"`
-	Claimed []QueueBoardRow `json:"claimed"`
-}
-
-// Rows is every row the board answers: the unheld in order, then the held.
-func (q QueueBoard) Rows() []QueueBoardRow { return slices.Concat(q.Queue, q.Claimed) }
+// BoardRows is every row the board answers: the unheld in order, then the held.
+func BoardRows(q QueueBoard) []QueueBoardRow { return slices.Concat(q.Queue, q.Claimed) }
 
 // GetQueueBoard reads every open row of the queue, slim, for a board that
 // polls it. It takes no filter and no limit.
 func (c *Client) GetQueueBoard(ctx context.Context, zone DayZone) (QueueBoard, error) {
 	var board QueueBoard
-	if err := c.get(ctx, withQuery("/queue/board", zoneQuery(zone)), &board); err != nil {
+	if err := c.Get(ctx, withQuery("/queue/board", zoneQuery(zone)), &board); err != nil {
 		return QueueBoard{}, err
 	}
 	return board, nil
@@ -209,7 +133,7 @@ func (c *Client) GetQueue(ctx context.Context, filter QueueFilter, zone DayZone)
 	}
 	setZone(query, zone)
 	var queue Queue
-	if err := c.get(ctx, withQuery("/queue", query), &queue); err != nil {
+	if err := c.Get(ctx, withQuery("/queue", query), &queue); err != nil {
 		return Queue{}, err
 	}
 	return queue, nil

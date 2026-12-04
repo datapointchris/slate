@@ -115,7 +115,7 @@ func newInitiativesStepOutcomeCommand() *cobra.Command {
 			outcome := written.Outcome
 			summary := fmt.Sprintf("Recorded %s on #%d: %d accepted, %d changed and %d rejected, so it caught %d",
 				outcome.Step, outcome.InitiativeNumber, outcome.Accepted, outcome.Changed, outcome.Rejected, outcome.Caught)
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&step, "step", "", "The step whose review it was: "+strings.Join(api.InitiativeReviewedSteps, ", "))
@@ -167,7 +167,7 @@ func printIssueSteps(out io.Writer, steps api.IssueSteps) {
 	if len(steps.Documents) > 0 {
 		documents = strings.Join(steps.Documents, ", ")
 	}
-	_, _ = fmt.Fprintf(out, "  depth:      %s, from its documents: %s\n", strings.ReplaceAll(steps.Depth, "_", " "), documents)
+	_, _ = fmt.Fprintf(out, "  depth:      %s, from its documents: %s\n", strings.ReplaceAll(string(steps.Depth), "_", " "), documents)
 	_, _ = fmt.Fprintf(out, "  recommends: %s\n", steps.Note)
 	printRule(out, steps.Rule)
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
@@ -177,7 +177,7 @@ func printIssueSteps(out io.Writer, steps api.IssueSteps) {
 		if depth.CostP50 != nil {
 			median = amount(*depth.CostP50)
 		}
-		_, _ = fmt.Fprintf(tw, "  %s\t%d\t%s\n", strings.ReplaceAll(depth.Depth, "_", " "), depth.Issues, median)
+		_, _ = fmt.Fprintf(tw, "  %s\t%d\t%s\n", strings.ReplaceAll(string(depth.Depth), "_", " "), depth.Issues, median)
 	}
 	_ = tw.Flush()
 }

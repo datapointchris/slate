@@ -73,7 +73,7 @@ func newInitiativesBoardCommand() *cobra.Command {
 			}
 			printed := printedBoard{InitiativeBoard: board, Initiatives: make([]boardInitiative, 0, len(board.Initiatives))}
 			for _, initiative := range board.Initiatives {
-				printed.Initiatives = append(printed.Initiatives, boardInitiative{BoardInitiative: initiative, Bar: barOf(initiative.BoardCounts)})
+				printed.Initiatives = append(printed.Initiatives, boardInitiative{BoardInitiative: initiative, Bar: barOf(api.Project[api.BoardCounts](initiative))})
 			}
 			if !cmd.Flags().Changed("status") {
 				defer noteHiddenByStatus(cmd, "Someday, completed and dropped initiatives")

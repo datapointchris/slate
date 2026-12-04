@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/pflag"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 var ideaHints = []string{anyRecordHint, "List every idea: slate ideas list"}
@@ -105,7 +106,7 @@ func newIdeasDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			summary := fmt.Sprintf("Deleted idea #%d %q", deleted.Deleted.Number, deleted.Deleted.Title)
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), summary)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")
@@ -259,7 +260,7 @@ func newIdeasCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if err := reportWrite(cmd, asJSON, written, written.WriteEffects, ideaLine("Recorded", written.Idea)); err != nil {
+			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Recorded", written.Idea)); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, written.Idea.Number, written.Idea.Tags); err != nil {
@@ -331,7 +332,7 @@ func newIdeasEditCommand() *cobra.Command {
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(client *api.Client) (int, any, error) {
 					idea, err := client.GetIdea(cmd.Context(), args[0])
-					return idea.Number, api.IdeaWritten{Idea: idea.Idea, WriteEffects: noEffects}, err
+					return idea.Number, api.IdeaWritten{Idea: api.Project[api.Idea](idea), SideEffects: noEffects.SideEffects, Warnings: noEffects.Warnings}, err
 				})
 			default:
 				// No scope reaches an idea's other fields, so a service is refused before any grant.
@@ -349,7 +350,7 @@ func newIdeasEditCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			judged, judgeErr := judgeAfter(cmd, client, written.Idea.Number, judgment)
-			if err := reportEdit(cmd, asJSON, written, written.WriteEffects, ideaLine("Updated", written.Idea), judged); err != nil {
+			if err := reportEdit(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Updated", written.Idea), judged); err != nil {
 				return err
 			}
 			if judgeErr != nil {
@@ -527,13 +528,13 @@ func newIdeasPromoteCommand() *cobra.Command {
 			if promoted.Number == 0 {
 				return fmt.Errorf("the API's answer held no initiative; `slate show %s` reads what the promotion made", args[0])
 			}
-			if err := reportWrite(cmd, asJSON, written, written.WriteEffects, promotedLine(promoted.Number, "an initiative", "")); err != nil {
+			if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(promoted.Number, "an initiative", "")); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(in.Tags, promoted.Number, promoted.Tags); err != nil {
 				return err
 			}
-			if err := honoredNotPlannedWrite(steps, promoted.Number, promoted.NotPlannedSteps); err != nil {
+			if err := honoredNotPlannedWrite(steps, promoted.Number, api.Strings(promoted.NotPlannedSteps)); err != nil {
 				return err
 			}
 			return honoredPursuitWrite(in.Pursuits, promoted.Number, promoted.Pursuits)
@@ -573,7 +574,7 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, asJ
 		return handleArgumentAPIError(err)
 	}
 	issue := written.Issue
-	if err := reportWrite(cmd, asJSON, written, written.WriteEffects, promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
+	if err := reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
 		return err
 	}
 	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
@@ -638,7 +639,7 @@ func newIdeasFoldCommand() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("%w; `slate show %s` reads what the fold made", err, into)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&into, "into", "", "The idea, initiative or issue that covers the idea's work, by number")
@@ -652,7 +653,7 @@ func newIdeasFoldCommand() *cobra.Command {
 // 404 as `no route answers <path>` and sends no field to branch on, so the
 // prefix is the one signal an older API gives.
 func noRouteFor(err error) bool {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	return errors.As(err, &apiErr) && apiErr.NotFound() && strings.HasPrefix(apiErr.Message, "no route answers ")
 }
 
@@ -669,7 +670,7 @@ func foldedLine(number int, title string, written api.FoldWritten) (string, erro
 		}
 	case written.Issue != nil:
 		kind, target, name = "issue", written.Issue.Number, written.Issue.Title
-		if isClosedIssue(written.Issue.Issue) {
+		if isClosedIssue(api.Project[api.Issue](written.Issue)) {
 			closed = written.Issue.Status
 		}
 	case written.Idea != nil:
@@ -703,7 +704,7 @@ func printIdeasTable(out io.Writer, ideas []api.Idea) {
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "IDEA\tBAND\tREFS\tBECAME\tTITLE")
 	for _, idea := range ideas {
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, bandCell(idea.EffectiveBand, nil), len(idea.Refs), becameCell(idea.Became), idea.Title)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%s\t%s\n", idea.Number, bandCell(string(idea.EffectiveBand), nil), len(idea.Refs), becameCell(idea.Became), idea.Title)
 	}
 	_ = tw.Flush()
 }
@@ -726,7 +727,7 @@ func becameCell(became *api.Became) string {
 func printIdeaDetail(out io.Writer, idea api.IdeaDetail, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(idea.Number)), p.Bold(idea.Title))
-	band := bandColor(p, idea.EffectiveBand)(scoreLine(idea.ScoreStanding))
+	band := bandColor(p, string(idea.EffectiveBand))(scoreLine(api.Project[api.ScoreStanding](idea)))
 	_, _ = fmt.Fprintf(out, "  band:        %s\n", withPin(band, idea.PinnedTS, idea.PinnedBy, nil))
 	if len(idea.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:        %s\n", strings.Join(idea.Tags, ", "))
@@ -742,5 +743,5 @@ func printIdeaDetail(out io.Writer, idea api.IdeaDetail, now time.Time) {
 		_, _ = fmt.Fprintf(out, "\nDescription:\n%s\n", indent(description, "  "))
 	}
 	printRefs(out, idea.Refs)
-	printRecordParts(out, idea.RecordParts, now)
+	printRecordParts(out, api.Project[api.RecordParts](idea), now)
 }

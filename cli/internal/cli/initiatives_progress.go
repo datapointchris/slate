@@ -130,7 +130,7 @@ func (v progressView) print(progress api.InitiativeProgress) {
 
 	v.claimedSection("Running", progress.Running)
 	v.claimedSection("Waiting", progress.Waiting)
-	v.nextSection(progress.Next)
+	v.nextSection(api.Project[[]api.QueueRow](progress.Next))
 	v.blockedSection(progress.Blocked)
 	v.closedSection(progress)
 
@@ -139,7 +139,7 @@ func (v progressView) print(progress api.InitiativeProgress) {
 	v.line("  work:    %s %s · %s %s · %s %s · %s", groupedDigits(totals.WorklogCount), plural(totals.WorklogCount, "worklog", "worklogs"),
 		groupedDigits(totals.SessionCount), plural(totals.SessionCount, "session", "sessions"),
 		groupedDigits(totals.MessageCount), plural(totals.MessageCount, "message", "messages"), linkCountsLine(totals.LinkCounts))
-	v.line("  spent:   %s", spentLine(totals.Amounts))
+	v.line("  spent:   %s", spentLine(api.AmountsOf(totals.Amounts)))
 }
 
 // progressBar fills its done cells by the rule the list's bar keeps, then shares the

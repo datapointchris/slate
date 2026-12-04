@@ -72,7 +72,7 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 		}}
 	case "/api/v1/ideas":
 		answer = []api.Idea{
-			{Number: 4100, Title: "Compost the kitchen scraps", CreatedTS: day, UpdatedTS: day, InPursuits: api.InPursuits{Pursuits: []api.PursuitSummary{garden}}},
+			{Number: 4100, Title: "Compost the kitchen scraps", CreatedTS: day, UpdatedTS: day, Pursuits: []api.PursuitSummary{garden}},
 			{Number: 4000, Title: "A shelf for the library books", CreatedTS: day.AddDate(0, 0, -1), UpdatedTS: day},
 		}
 	case "/api/v1/initiatives/progress":
@@ -80,12 +80,12 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 	case "/api/v1/documents":
 		w.Header().Set("X-Total-Records", "1")
 		completed := api.RecordSummary{Number: 20, Kind: api.RecordKindInitiative, Title: "initiative 20", Status: ptr("completed")}
-		answer = []api.ListedDocument{{Record: completed, DocumentSummary: api.DocumentSummary{
-			RecordNumber: 20, Name: "retro", Address: "20/retro", Kind: "retro", CreatedTS: day,
+		answer = []api.ListedDocument{{
+			Record: completed, RecordNumber: 20, Name: "retro", Address: "20/retro", Kind: "retro", CreatedTS: day,
 			Latest: api.DocumentVersionSummary{Version: 1, WrittenBy: "someone", WrittenTS: day},
-		}}}
+		}}
 	case "/api/v1/focus":
-		answer = api.FocusStanding{Pursuits: []api.PursuitStanding{{PursuitFigures: api.PursuitFigures{Number: garden.Number}, Name: garden.Name, Status: "active"}}}
+		answer = api.FocusStanding{Pursuits: []api.PursuitStanding{{Number: garden.Number, Name: garden.Name, Status: "active"}}}
 	case "/api/v1/pursuits":
 		answer = []api.Pursuit{{Number: garden.Number, Name: garden.Name, Status: "active"}}
 	case "/api/v1/focus/history":
@@ -96,7 +96,7 @@ func (s *jumpAPI) serve(w http.ResponseWriter, r *http.Request) {
 		first := &api.InitiativeSummary{Number: 1, Name: "initiative 1", Status: "active"}
 		answer = api.QueueBoard{ReadTS: day, Claimed: []api.QueueBoardRow{}, Queue: []api.QueueBoardRow{{
 			Kind: api.RecordKindIssue, Number: 50, Title: "Rotate the keys", Step: "build", PlacedBy: "initiative",
-			Initiative: first, Pursuits: []api.PursuitSummary{garden}, Slot: new(1),
+			Initiative: first, Pursuits: []api.PursuitSummary{garden}, Slot: 1,
 		}}}
 	case "/api/v1/records/50":
 		answer = map[string]any{"kind": api.RecordKindIssue, "number": 50, "record": map[string]any{"number": 50, "title": "Rotate the keys"}}

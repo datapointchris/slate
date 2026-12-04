@@ -193,6 +193,20 @@
           }
         },
         "open_count": {"description": "An initiative's unclosed issues. Null on any other row.", "type": ["integer", "null"]},
+        "ready_overlaps": {
+          "description": "Each other free ready issue changing paths this free issue changes, with each path the two share as <repo>:<path>.",
+          "type": ["array", "null"],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["number", "title", "paths"],
+            "properties": {
+              "number": {"type": "integer"},
+              "title": {"type": "string"},
+              "paths": {"type": "array", "items": {"type": "string"}}
+            }
+          }
+        },
         "overlaps": {
           "description": "Each claimed plan or claimed issue changing paths this row changes.",
           "type": "array",

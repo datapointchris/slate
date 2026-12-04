@@ -262,7 +262,7 @@ func (b *pursuitsBoard) view() pursuitsView {
 			v.unit = standing.Unit
 		}
 		for _, pursuit := range standing.Pursuits {
-			v.rows = append(v.rows, standingRow{PursuitFigures: pursuit.PursuitFigures, name: pursuit.Name, status: pursuit.Status, touched: pursuit.TouchedTS})
+			v.rows = append(v.rows, standingRow{PursuitFigures: api.Project[api.PursuitFigures](pursuit), name: pursuit.Name, status: pursuit.Status, touched: pursuit.TouchedTS})
 		}
 		return v
 	}
@@ -283,7 +283,7 @@ func (b *pursuitsBoard) view() pursuitsView {
 	}
 	for _, pursuit := range byPursuit(*v.usage) {
 		if last := pursuit.last(); last != nil {
-			v.rows = append(v.rows, standingRow{PursuitFigures: last.PursuitFigures, name: pursuit.pursuit.Name, status: pursuit.pursuit.Status, touched: touched[last.Number]})
+			v.rows = append(v.rows, standingRow{PursuitFigures: api.Project[api.PursuitFigures](last), name: pursuit.pursuit.Name, status: pursuit.pursuit.Status, touched: touched[last.Number]})
 		}
 	}
 	return v
@@ -603,8 +603,8 @@ func (b *pursuitsBoard) chartOrWhy(view pursuitsView, draw func(api.FocusUsage) 
 // stops holding, so the days still to come show empty, or else to the end of the last day read.
 func chartSpan(usage api.FocusUsage, view pursuitsView) (time.Time, time.Time) {
 	to := usage.Until
-	if focus := view.focus; view.viewing == 0 && focus != nil && focus.HeldUntil != nil && focus.HeldUntil.After(to) {
-		to = *focus.HeldUntil
+	if focus := view.focus; view.viewing == 0 && focus != nil && focus.HeldUntil.After(to) {
+		to = focus.HeldUntil
 	}
 	return usage.Since, to
 }

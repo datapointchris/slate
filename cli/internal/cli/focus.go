@@ -260,7 +260,7 @@ func newFocusSetCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, focusSetSummary(written))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), focusSetSummary(written))
 		},
 	}
 	cmd.Flags().StringVar(&statement, "statement", "", "Where the work should go, in your words (required)")
@@ -298,7 +298,7 @@ func newFocusEndCommand() *cobra.Command {
 			if written.Focus != nil {
 				summary = fmt.Sprintf("Ended focus %d, %q: %s", written.Focus.ID, written.Focus.Statement, reason)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&reason, "reason", "", "Why the focus ends (required)")
@@ -444,7 +444,7 @@ func byPursuit(usage api.FocusUsage) []pursuitDays {
 		if i, seen := at[number]; seen {
 			return i
 		}
-		pursuit := api.FocusUsagePursuit{PursuitSummary: api.PursuitSummary{Number: number}}
+		pursuit := api.FocusUsagePursuit{Number: number}
 		if found := slices.IndexFunc(usage.Pursuits, func(p api.FocusUsagePursuit) bool { return p.Number == number }); found >= 0 {
 			pursuit = usage.Pursuits[found]
 		}

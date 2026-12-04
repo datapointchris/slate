@@ -39,7 +39,7 @@ func (m stepMark) text() string {
 func stepMarks(steps []api.CheckedStep, notPlanned []string) []stepMark {
 	ended := make(map[string]time.Time, len(steps))
 	for _, step := range steps {
-		ended[step.Step] = step.EndedTS
+		ended[string(step.Step)] = step.EndedTS
 	}
 	marks := make([]stepMark, 0, len(api.WorklogSteps))
 	for _, name := range api.WorklogSteps {

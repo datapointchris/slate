@@ -373,7 +373,7 @@ func (b *initiativesBoard) readCursorRow(ctx context.Context, client *api.Client
 		if err != nil {
 			return held, err
 		}
-		next.issues[number], next.worklogs[number] = issue.Issue, worklogs
+		next.issues[number], next.worklogs[number] = api.Project[api.Issue](issue), worklogs
 	}
 	return next, nil
 }
@@ -400,23 +400,19 @@ type boardBand struct {
 	pinnedApart bool
 }
 
-// boardBands is the bands fastest payback first, the pinned ahead of them. An API older than
-// the pinned rollup leaves each pinned initiative in its score's band.
+// boardBands is the bands fastest payback first, the pinned ahead of them.
 func boardBands(read api.InitiativeBoard) []boardBand {
-	apart := read.Pinned != nil
 	bands := make([]boardBand, 0, len(read.Bands)+1)
-	if apart {
-		bands = append(bands, boardBand{BoardRollup: *read.Pinned, pinned: true, pinnedApart: true})
-	}
+	bands = append(bands, boardBand{BoardRollup: read.Pinned, pinned: true, pinnedApart: true})
 	for _, band := range read.Bands {
-		bands = append(bands, boardBand{BoardRollup: band.BoardRollup, band: band.Band, pinnedApart: apart})
+		bands = append(bands, boardBand{BoardRollup: api.Project[api.BoardRollup](band), band: string(band.Band), pinnedApart: true})
 	}
 	return bands
 }
 
 func (t boardBand) holds(initiative api.BoardInitiative) bool {
 	pinned := t.pinnedApart && initiative.PinnedTS != nil
-	return pinned == t.pinned && (t.pinned || bandCell(initiative.EffectiveBand, nil) == t.band)
+	return pinned == t.pinned && (t.pinned || bandCell(string(initiative.EffectiveBand), nil) == t.band)
 }
 
 func (t boardBand) name() string {

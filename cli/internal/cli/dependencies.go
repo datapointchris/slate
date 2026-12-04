@@ -165,7 +165,7 @@ func honoredHoldsWrite(holds string, written api.DependencyWritten) error {
 	if holds != api.HoldsMerge {
 		return nil
 	}
-	if issue := written.Issue; issue != nil && slices.ContainsFunc(issue.DependsOn, api.IssueDependencySummary.HoldsOnlyMerge) {
+	if issue := written.Issue; issue != nil && slices.ContainsFunc(issue.DependsOn, api.HoldsOnlyMerge) {
 		return nil
 	}
 	number, _, _ := dependencyWaiter(written)
@@ -175,7 +175,7 @@ func honoredHoldsWrite(holds string, written api.DependencyWritten) error {
 // holdsNote marks an edge that holds only its dependent's merge, and is empty
 // for one that holds its start.
 func holdsNote(edge api.IssueDependencySummary) string {
-	if edge.HoldsOnlyMerge() {
+	if api.HoldsOnlyMerge(edge) {
 		return " (merge only)"
 	}
 	return ""

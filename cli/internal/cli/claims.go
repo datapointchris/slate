@@ -174,7 +174,7 @@ func newClaimsHoldCommand() *cobra.Command {
 					return handleArgumentAPIError(err)
 				}
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimSummary("Holding", written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Holding", written.Claim, time.Now()))
 		},
 	}
 	f := cmd.Flags()
@@ -199,7 +199,7 @@ func heldHonorsFilter(cmd *cobra.Command, client *api.Client, filter api.ReadyFi
 	if err != nil {
 		return fmt.Errorf("#%s is held, but reading back whether it honors --tag and --pursuit failed: %w", number, handleAPIError(err))
 	}
-	refused := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, []api.Issue{held.Issue}, issueGrouped)
+	refused := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, []api.Issue{api.Project[api.Issue](held)}, issueGrouped)
 	if refused == nil {
 		return nil
 	}
@@ -242,7 +242,7 @@ func newClaimsExtendCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimSummary("Extended", written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Extended", written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
@@ -287,7 +287,7 @@ func newClaimsWaitCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimWaitSummary(written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimWaitSummary(written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&waitingOn, "on", "", "What the claim waits on (required)")
@@ -325,7 +325,7 @@ func newClaimsResumeCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimSummary("Resumed", written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Resumed", written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
@@ -382,7 +382,7 @@ func newClaimsAdvanceCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimStepSummary("Advanced", written.Claim, step, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimStepSummary("Advanced", written.Claim, step, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
@@ -444,9 +444,9 @@ func newClaimsAdoptCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			if step != "" {
-				return reportWrite(cmd, asJSON, written, written.WriteEffects, claimStepSummary("Adopted", written.Claim, step, time.Now()))
+				return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimStepSummary("Adopted", written.Claim, step, time.Now()))
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimSummary("Adopted", written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Adopted", written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&from, "from", "", "The session whose claim this takes over (required)")
@@ -485,7 +485,7 @@ func newClaimsReleaseCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, claimSummary("Released", written.Claim, time.Now()))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Released", written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&releasedBy, "released-by", actorIdentity(), "Who ended the claim")
@@ -713,8 +713,8 @@ func printClaims(out io.Writer, claims []api.ClaimOnRecord, now time.Time) {
 			_, _ = fmt.Fprintln(out)
 		}
 		_, _ = fmt.Fprintf(out, "#%d %s  %s\n", claim.Record.Number, claim.Record.Kind, claim.Record.Title)
-		_, _ = fmt.Fprintf(out, "  %s  %s\n", claim.Holder, claimSpan(claim.Claim, now))
-		if where := claimWhere(claim.Claim); where != "" {
+		_, _ = fmt.Fprintf(out, "  %s  %s\n", claim.Holder, claimSpan(api.Project[api.Claim](claim), now))
+		if where := claimWhere(api.Project[api.Claim](claim)); where != "" {
 			_, _ = fmt.Fprintf(out, "  in %s\n", where)
 		}
 		if wait := claim.Waiting; wait != nil {

@@ -49,7 +49,7 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 	beds := &api.InitiativeSummary{Number: 5000, Name: "Plant the beds", Status: "active"}
 	slot := func(number int) *int { return &number }
 	beside := func(number int, passes ...int) api.QueueMove { return api.QueueMove{Beside: &number, Passes: passes} }
-	refused := func(why string) api.QueueMove { return api.QueueMove{Passes: []int{}, Refused: why} }
+	refused := func(why string) api.QueueMove { return api.QueueMove{Passes: []int{}, Refused: &why} }
 	moves := func(ahead, behind api.QueueMove) *api.QueueRowMoves {
 		return &api.QueueRowMoves{Ahead: ahead, Behind: behind}
 	}
@@ -57,18 +57,14 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 		why := refused(fmt.Sprintf("#%d is a slot of its own, and its placed score places it among the slots, so no move does.", number))
 		return moves(why, why)
 	}
-	scored := func(score float64, band string, from *int) api.QueueScore {
-		return api.QueueScore{Score: &score, Band: band, ScoreInheritedFrom: from}
-	}
-	unscored := api.QueueScore{Band: "unscored"}
 	queue := []api.QueueBoardRow{
-		{Kind: "initiative", Number: 3148, Title: "Every change to the watering schedule runs beside the old one first", Step: "shape", QueueScore: unscored, PlacedBy: "own", Slot: slot(3148), Moves: slotMoves(3148)},
-		{Kind: "initiative", Number: 1482, Title: gates.Name, Step: "design", QueueScore: scored(2.5, "week", nil), PlacedBy: "own", Repos: []string{"gates", "shed", "fence"}, Pursuits: []api.PursuitSummary{safe}, OpenCount: new(2), Slot: slot(1482), Moves: slotMoves(1482)},
-		{Kind: "issue", Number: 1192, Title: "Decide whether the side gate takes a key or a code", Step: "decide", QueueScore: scored(2.5, "week", slot(1482)), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(refused(queueStandInInside), beside(1193, 1193))},
-		{Kind: "issue", Number: 1193, Title: "Fit the padlock on the back gate", Step: "build", QueueScore: scored(2.5, "week", slot(1482)), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: slot(1482), Moves: moves(beside(1192, 1192), refused("#1193 moves only among initiative #1482's issues."))},
-		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", QueueScore: scored(1.2, "month", nil), PlacedBy: "own", Repos: []string{"shed"}, Slot: slot(1963), Moves: slotMoves(1963)},
-		{Kind: "idea", Number: 4100, Title: "Compost the kitchen scraps", Step: "discuss", QueueScore: scored(1.2, "month", nil), PlacedBy: "own", Slot: slot(4100), Moves: slotMoves(4100)},
-		{Kind: "initiative", Number: 5000, Title: beds.Name, Step: "build", QueueScore: unscored, PlacedBy: "own", OpenCount: new(53), Slot: slot(5000), Moves: slotMoves(5000)},
+		{Kind: "initiative", Number: 3148, Title: "Every change to the watering schedule runs beside the old one first", Step: "shape", Band: "unscored", PlacedBy: "own", Slot: 3148, Moves: slotMoves(3148)},
+		{Kind: "initiative", Number: 1482, Title: gates.Name, Step: "design", Score: new(2.5), Band: "week", PlacedBy: "own", Repos: []string{"gates", "shed", "fence"}, Pursuits: []api.PursuitSummary{safe}, OpenCount: new(2), Slot: 1482, Moves: slotMoves(1482)},
+		{Kind: "issue", Number: 1192, Title: "Decide whether the side gate takes a key or a code", Step: "decide", Score: new(2.5), Band: "week", ScoreInheritedFrom: slot(1482), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: 1482, Moves: moves(refused(queueStandInInside), beside(1193, 1193))},
+		{Kind: "issue", Number: 1193, Title: "Fit the padlock on the back gate", Step: "build", Score: new(2.5), Band: "week", ScoreInheritedFrom: slot(1482), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: 1482, Moves: moves(beside(1192, 1192), refused("#1193 moves only among initiative #1482's issues."))},
+		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", Score: new(1.2), Band: "month", PlacedBy: "own", Repos: []string{"shed"}, Slot: 1963, Moves: slotMoves(1963)},
+		{Kind: "idea", Number: 4100, Title: "Compost the kitchen scraps", Step: "discuss", Score: new(1.2), Band: "month", PlacedBy: "own", Slot: 4100, Moves: slotMoves(4100)},
+		{Kind: "initiative", Number: 5000, Title: beds.Name, Step: "build", Band: "unscored", PlacedBy: "own", OpenCount: new(53), Slot: 5000, Moves: slotMoves(5000)},
 	}
 	for number := 5001; number <= 5053; number++ {
 		title := "Plant bed " + strconv.Itoa(number)
@@ -82,7 +78,7 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 		case 5053:
 			behind = refused("#5053 is last in the queue.")
 		}
-		queue = append(queue, api.QueueBoardRow{Kind: "issue", Number: number, Title: title, Step: "build", QueueScore: unscored, PlacedBy: "initiative", Initiative: beds, Slot: slot(5000), Moves: moves(ahead, behind)})
+		queue = append(queue, api.QueueBoardRow{Kind: "issue", Number: number, Title: title, Step: "build", Band: "unscored", PlacedBy: "initiative", Initiative: beds, Slot: 5000, Moves: moves(ahead, behind)})
 	}
 	for at := range queue {
 		if pinned[queue[at].Number] {
@@ -91,9 +87,9 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 	}
 	waited := time.Now().Add(-time.Hour)
 	claimed := []api.QueueBoardRow{{
-		Kind: "initiative", Number: 4271, Title: "The garden keeps its own journal", Step: "preflight", QueueScore: unscored, PlacedBy: "own",
+		Kind: "initiative", Number: 4271, Title: "The garden keeps its own journal", Step: "preflight", Band: "unscored", PlacedBy: "own",
 		Holder: new(queueStandInHolder), ExpiresTS: new(waited.Add(24 * time.Hour)), Waiting: &api.ClaimWait{WaitingOn: "the user reading its work plan", StartedTS: waited},
-		Repos: []string{"journal"}, Slot: slot(4271),
+		Repos: []string{"journal"}, Slot: 4271,
 	}}
 	return api.QueueBoard{ReadTS: time.Now(), Queue: queue, Claimed: claimed}
 }
@@ -120,13 +116,13 @@ func (s *queueStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		s.boardReads++
 		answer = queueStandInBoard(s.pinned)
 	case path == "/api/v1/focus":
-		answer = api.FocusStanding{Pursuits: []api.PursuitStanding{{PursuitFigures: api.PursuitFigures{Number: 2990, Factor: new(0.88)}, Name: "Keep the garden safe", Status: "active"}}}
+		answer = api.FocusStanding{Pursuits: []api.PursuitStanding{{Number: 2990, Factor: new(0.88), Name: "Keep the garden safe", Status: "active"}}}
 	case strings.HasPrefix(path, "/api/v1/records/"):
 		number, _ := strconv.Atoi(strings.TrimPrefix(path, "/api/v1/records/"))
 		kind := api.RecordKindIdea
 		for _, row := range queueStandInBoard(s.pinned).Queue {
 			if row.Number == number {
-				kind = row.Kind
+				kind = string(row.Kind)
 			}
 		}
 		var pinnedTS *time.Time

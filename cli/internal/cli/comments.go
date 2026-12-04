@@ -156,7 +156,7 @@ func newCommentsAddCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, "Commented "+commentPlace(written.Comment))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), "Commented "+commentPlace(written.Comment))
 		},
 	}
 	f := cmd.Flags()
@@ -213,7 +213,7 @@ func newCommentsRemoveCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			summary := fmt.Sprintf("Deleted comment %d %s:\n%s", id, commentPlace(deleted.Deleted), indent(deleted.Deleted.Body, "  "))
-			return reportWrite(cmd, asJSON, deleted, deleted.WriteEffects, summary)
+			return reportWrite(cmd, asJSON, deleted, api.Effects(deleted.SideEffects, deleted.Warnings), summary)
 		},
 	}
 	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "Skip the confirmation prompt")

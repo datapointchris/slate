@@ -206,7 +206,7 @@ func honoredAutofixable(want *bool, issues []api.Issue) error {
 		return nil
 	}
 	for _, issue := range issues {
-		if issue.IsAutofixable == nil || *issue.IsAutofixable != *want {
+		if issue.IsAutofixable != *want {
 			return fmt.Errorf("the API ignored --autofixable: #%d came back without a matching is_autofixable, so it predates the filter", issue.Number)
 		}
 	}
@@ -220,7 +220,7 @@ func honoredBand(want string, issues []api.Issue) error {
 		return nil
 	}
 	for _, issue := range issues {
-		if issue.EffectiveBand != want {
+		if string(issue.EffectiveBand) != want {
 			return fmt.Errorf("the API ignored --band: #%d came back in band %q, so it predates the filter", issue.Number, issue.EffectiveBand)
 		}
 	}
@@ -385,7 +385,7 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	header := []string{"#", "BAND", "TYPE", "STATUS", "REPO"}
 	rows := make([][]string, len(issues))
 	for i, issue := range issues {
-		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(issue.EffectiveBand, issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(strValue(issue.Repo))}
+		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(strValue(issue.Repo))}
 	}
 	widths := make([]int, len(header))
 	for c := range header {
@@ -403,7 +403,7 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	_, _ = fmt.Fprintln(out, strings.Join(append(line, p.Bold("TITLE")), "  "))
 	plain := func(text string) string { return text }
 	for i, issue := range issues {
-		colors := []func(string) string{p.Cyan, bandColor(p, issue.EffectiveBand), plain, plain, plain}
+		colors := []func(string) string{p.Cyan, bandColor(p, string(issue.EffectiveBand)), plain, plain, plain}
 		line = line[:0]
 		for c, cell := range rows[i] {
 			line = append(line, paint(colors[c], cell, widths[c]))
@@ -548,7 +548,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 	}
 	field("type", issue.Type)
 	status := issue.Status
-	notes := issueStateNotes(issue.Issue, now)
+	notes := issueStateNotes(api.Project[api.Issue](issue), now)
 	if issue.IsReady {
 		notes = append([]string{"ready"}, notes...)
 	}
@@ -556,17 +556,17 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 		status += " — " + strings.Join(notes, "; ")
 	}
 	field("status", status)
-	field("closed", closedNote(issue.Issue, now))
+	field("closed", closedNote(api.Project[api.Issue](issue), now))
 	field("reason", strValue(issue.StatusReason))
 	if issue.DuplicateOf != nil {
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
-	field("band", withPin(scoreLine(issue.ScoreStanding), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
+	field("band", withPin(scoreLine(api.Project[api.ScoreStanding](issue)), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
 	field("repo", orDash(strValue(issue.Repo)))
 	if issue.Initiative != nil {
 		field("initiative", fmt.Sprintf("%d %s", issue.Initiative.Number, issue.Initiative.Name))
 	}
-	if issue.IsAutofixable != nil && !*issue.IsAutofixable && !isClosedIssue(issue.Issue) {
+	if !issue.IsAutofixable && !isClosedIssue(api.Project[api.Issue](issue)) {
 		field("autofix", "off")
 	}
 	if issue.Parent != nil {
@@ -576,7 +576,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 		field("found in", summaryLine(*issue.DiscoveredFrom))
 	}
 	field("labels", strings.Join(issue.Labels, ", "))
-	field("tags", issueTagsLine(issue.Issue))
+	field("tags", issueTagsLine(api.Project[api.Issue](issue)))
 	if issue.Initiative != nil && len(issue.Pursuits) > 0 {
 		field("pursuits", fmt.Sprintf("%s (from %d)", pursuitList(issue.Pursuits), issue.Initiative.Number))
 	}
@@ -609,7 +609,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 		}
 		_, _ = fmt.Fprintf(out, "\n%s (%d):\n", title, len(ends))
 		for _, end := range ends {
-			_, _ = fmt.Fprintf(out, "  %s%s\n", summaryLine(end.IssueSummary), holdsNote(end))
+			_, _ = fmt.Fprintf(out, "  %s%s\n", summaryLine(api.Project[api.IssueSummary](end)), holdsNote(end))
 		}
 	}
 	dependencyEdges("Depends on", issue.DependsOn)
@@ -630,7 +630,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, now time.Time) {
 	records("Initiatives waiting on it", issue.WaitingInitiatives)
 	printRefs(out, issue.Refs)
 
-	printRecordParts(out, issue.RecordParts, now)
+	printRecordParts(out, api.Project[api.RecordParts](issue), now)
 }
 
 func indent(text, prefix string) string {

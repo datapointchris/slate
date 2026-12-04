@@ -14,6 +14,7 @@ import (
 
 	"github.com/datapointchris/slate/cli/internal/api"
 	"github.com/datapointchris/slate/cli/internal/config"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // errNeedsLogin is returned by newAPIClient when there is no stored token. The
@@ -49,7 +50,7 @@ func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
 	httpClient := oauth2.NewClient(cmd.Context(), source)
 	httpClient.Transport = retryingTransport{next: carryingUpkeepPass(carryingTrace(cmd, httpClient.Transport)), pause: randomPause}
 	httpClient.Timeout = apiRequestTimeout
-	return api.New(deployment.API.Value, httpClient, api.WrapErrors(carry)), nil
+	return api.New(deployment.API.Value, httpClient, transport.WrapErrors(carry)), nil
 }
 
 // apiRequestTimeout bounds each request, its retries and their pauses included, so an API that
@@ -109,7 +110,7 @@ func handleAPIError(err error) error {
 		return credentialRefused{errors.New("not logged in — run `slate auth login`")}
 	}
 	var (
-		apiErr *api.APIError
+		apiErr *transport.APIError
 		built  *builtFrom
 	)
 	errors.As(err, &built)
@@ -166,7 +167,7 @@ func (c credentialRefused) Unwrap() error { return c.error }
 // noAnswer is a request the API never judged: it could not be reached, or it
 // answered 429 or 5xx. The same command run later can succeed.
 func noAnswer(err error) bool {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if errors.As(err, &apiErr) {
 		return apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode >= http.StatusInternalServerError
 	}
@@ -182,7 +183,7 @@ func refusedServiceClient(d goclilogin.Deployment) error {
 
 // refusal is a 409 the API explained. Its sentence is the whole error, printed
 // without the "API request failed (409 Conflict):" prefix APIError adds.
-type refusal struct{ *api.APIError }
+type refusal struct{ *transport.APIError }
 
 func (r refusal) Error() string { return r.Message }
 
@@ -195,7 +196,7 @@ func (r refusal) Unwrap() error { return r.APIError }
 // would have worked. Left as a generic failure it exits 1, and a caller that
 // retries on 1 and fixes its arguments on 2 retries a typo forever.
 func handleArgumentAPIError(err error) error {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusUnprocessableEntity && apiErr.Message != "" {
 		return goclikit.UsageError(errors.New(apiErr.Message))
 	}

@@ -3,7 +3,7 @@ package cli
 import (
 	"errors"
 
-	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // notFound reports whether err is the API saying a resource is not there, and
@@ -22,7 +22,7 @@ import (
 // never reached. Reporting no subject leaves the status line alone rather than
 // replacing it with a resource claim nothing established.
 func notFound(err error) (string, bool) {
-	var apiErr *api.APIError
+	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) || !apiErr.NotFound() {
 		return "", false
 	}

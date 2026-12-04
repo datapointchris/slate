@@ -32,17 +32,17 @@ var refLinkWrites = map[string]func(ctx context.Context, client *api.Client, ref
 	"issue": func(ctx context.Context, client *api.Client, ref string, in api.RecordRefsInput) (refsLinked, error) {
 		written, err := client.LinkIssueRefs(ctx, ref, in, issueZone())
 		issue := written.Issue
-		return refsLinked{written, written.WriteEffects, fmt.Sprintf("Issue #%d %q", issue.Number, issue.Title), len(issue.Refs)}, err
+		return refsLinked{written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Issue #%d %q", issue.Number, issue.Title), len(issue.Refs)}, err
 	},
 	"initiative": func(ctx context.Context, client *api.Client, ref string, in api.RecordRefsInput) (refsLinked, error) {
 		written, err := client.LinkInitiativeRefs(ctx, ref, in)
 		initiative := written.Initiative
-		return refsLinked{written, written.WriteEffects, fmt.Sprintf("Initiative #%d %q", initiative.Number, initiative.Name), len(initiative.Refs)}, err
+		return refsLinked{written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Initiative #%d %q", initiative.Number, initiative.Name), len(initiative.Refs)}, err
 	},
 	"idea": func(ctx context.Context, client *api.Client, ref string, in api.RecordRefsInput) (refsLinked, error) {
 		written, err := client.LinkIdeaRefs(ctx, ref, in)
 		idea := written.Idea
-		return refsLinked{written, written.WriteEffects, fmt.Sprintf("Idea #%d %q", idea.Number, idea.Title), len(idea.Refs)}, err
+		return refsLinked{written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("Idea #%d %q", idea.Number, idea.Title), len(idea.Refs)}, err
 	},
 }
 

@@ -82,7 +82,7 @@ func runJudgment(cmd *cobra.Command, judgment api.BenefitJudgment, asJSON bool, 
 		return handleArgumentAPIError(err)
 	}
 	if !asJSON {
-		return reportWrite(cmd, false, nil, judged.WriteEffects, judgedLine(judged))
+		return reportWrite(cmd, false, nil, api.Effects(judged.SideEffects, judged.Warnings), judgedLine(judged))
 	}
 	return reportEdit(cmd, true, written, api.WriteEffects{}, "", &judged)
 }

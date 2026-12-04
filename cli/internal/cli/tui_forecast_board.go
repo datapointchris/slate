@@ -116,7 +116,7 @@ func (b *forecastBoard) laneGroup(read api.Forecast, lane api.LaneForecast) gote
 		left += slot.CostLeft
 	}
 	group := gotermboard.Group{
-		Key: "lane:" + lane.Lane, Heading: true, Still: true, Gap: true,
+		Key: string("lane:" + lane.Lane), Heading: true, Still: true, Gap: true,
 		Title: gotermboard.Line{gotermboard.C(fmt.Sprintf("%s lane · %d %s · %s left", lane.Lane, len(lane.Slots), plural(len(lane.Slots), "slot", "slots"), amount(left)), groupTone)},
 	}
 	rates := fmt.Sprintf("%d weeks of closes", lane.WeeksOfCloses)
@@ -153,7 +153,7 @@ func finishCell(day, undated *string) gotermboard.Cell {
 
 // slotEntities is what a slot names: its initiative, or its issue and that issue's initiative.
 func slotEntities(slot api.SlotForecast) []gotermboard.EntityRef {
-	refs := []gotermboard.EntityRef{recordEntity(slot.Kind, slot.Number)}
+	refs := []gotermboard.EntityRef{recordEntity(string(slot.Kind), slot.Number)}
 	if slot.Kind == api.RecordKindIssue && slot.Initiative != nil {
 		refs = append(refs, recordEntity(entityKindInitiative, *slot.Initiative))
 	}
@@ -162,7 +162,7 @@ func slotEntities(slot api.SlotForecast) []gotermboard.EntityRef {
 
 func (b *forecastBoard) slotRow(read api.Forecast, lane api.LaneForecast, slot api.SlotForecast) gotermboard.Row {
 	return gotermboard.Row{
-		Key:      "slot:" + lane.Lane + ":" + strconv.Itoa(slot.Number),
+		Key:      "slot:" + string(lane.Lane) + ":" + strconv.Itoa(slot.Number),
 		Entities: slotEntities(slot),
 		Cells: []gotermboard.Cell{
 			gotermboard.C(strconv.Itoa(slot.Position), dimCode),
@@ -170,8 +170,8 @@ func (b *forecastBoard) slotRow(read api.Forecast, lane api.LaneForecast, slot a
 			gotermboard.C(slot.Title, ""),
 			gotermboard.C(amount(slot.CostLeft), ""),
 			gotermboard.C(amount(slot.CostAhead), dimCode),
-			finishCell(slot.P50Date, slot.Undated),
-			finishCell(slot.P85Date, slot.Undated),
+			finishCell(slot.P50Date, (*string)(slot.Undated)),
+			finishCell(slot.P85Date, (*string)(slot.Undated)),
 			b.sparks.spark(slot.Number),
 		},
 		Text:        strings.Join([]string{filterNumber(slot.Number), slot.Title}, " "),
@@ -192,17 +192,17 @@ func (b *forecastBoard) slotRead(read api.Forecast, lane api.LaneForecast, slot 
 	lines := []gotermboard.Line{
 		heading(fmt.Sprintf("%d %s", slot.Number, slot.Title)),
 		{gotermboard.C("lane      ", dimCode), gotermboard.C(fmt.Sprintf("%s · slot %d of %d", lane.Lane, slot.Position, len(lane.Slots)), "")},
-		{gotermboard.C("left      ", dimCode), gotermboard.C(fmt.Sprintf("%s %s, priced by %s", amount(slot.CostLeft), read.Unit, strings.ReplaceAll(slot.CostBasis, "_", " ")), "")},
+		{gotermboard.C("left      ", dimCode), gotermboard.C(fmt.Sprintf("%s %s, priced by %s", amount(slot.CostLeft), read.Unit, strings.ReplaceAll(string(slot.CostBasis), "_", " ")), "")},
 		{gotermboard.C("ahead     ", dimCode), gotermboard.C(fmt.Sprintf("%s %s left in the slots ahead of it", amount(slot.CostAhead), read.Unit), "")},
-		{gotermboard.C("p50       ", dimCode), gotermboard.C(dayOrWhy(slot.P50Date, slot.Undated)+weeks(slot.P50Weeks), "")},
-		{gotermboard.C("p85       ", dimCode), gotermboard.C(dayOrWhy(slot.P85Date, slot.Undated)+weeks(slot.P85Weeks), "")},
+		{gotermboard.C("p50       ", dimCode), gotermboard.C(dayOrWhy(slot.P50Date, (*string)(slot.Undated))+weeks(slot.P50Weeks), "")},
+		{gotermboard.C("p85       ", dimCode), gotermboard.C(dayOrWhy(slot.P85Date, (*string)(slot.Undated))+weeks(slot.P85Weeks), "")},
 	}
 	if slot.Undated != nil {
-		why := undatedReasons[*slot.Undated].sentence
+		why := undatedReasons[string(*slot.Undated)].sentence
 		if *slot.Undated == undatedBeyondHorizon {
 			why = fmt.Sprintf("%s of %d weeks", why, read.HorizonWeeks)
 		}
-		lines = append(lines, gotermboard.Line{gotermboard.C("undated   ", dimCode), gotermboard.C(cmp.Or(why, *slot.Undated), gotermboard.Yellow)})
+		lines = append(lines, gotermboard.Line{gotermboard.C("undated   ", dimCode), gotermboard.C(cmp.Or(why, string(*slot.Undated)), gotermboard.Yellow)})
 	}
 	if spark := scoreSpark(b.sparks.source.Value().byNumber[slot.Number]); strings.TrimSpace(spark) != "" {
 		lines = append(lines, gotermboard.Line{gotermboard.C("score     ", dimCode), gotermboard.C(spark, gotermboard.Cyan), gotermboard.C(fmt.Sprintf("  the last %d days", scoreDaysShown), dimCode)})

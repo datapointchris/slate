@@ -4,48 +4,16 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // PursuitStatuses is what a pursuit's --status accepts.
 var PursuitStatuses = []string{"active", "someday", "completed", "dropped", "all"}
 
-// PursuitSummary is a pursuit as a record in it reads it: the number a
-// write sets, and the name a person knows.
-type PursuitSummary struct {
-	Number int    `json:"number"`
-	Name   string `json:"name"`
-}
-
 // InPursuits is the pursuits a record read carries, in number order.
 type InPursuits struct {
 	Pursuits []PursuitSummary `json:"pursuits"`
-}
-
-// Pursuit is a condition the work should bring about and hold. Measure is the
-// command that reads where it stands, nil where nothing measures it yet. Ideas
-// and Initiatives are each record in it, in number order, whatever its status.
-// A pursuit holds no work and holds no slot.
-type Pursuit struct {
-	ID           string          `json:"id"`
-	Number       int             `json:"number"`
-	Name         string          `json:"name"`
-	Summary      string          `json:"summary"`
-	Description  *string         `json:"description"`
-	Measure      *string         `json:"measure"`
-	Status       string          `json:"status"`
-	StatusReason *string         `json:"status_reason"`
-	CreatedTS    time.Time       `json:"created_ts"`
-	ClosedTS     *time.Time      `json:"closed_ts"`
-	FlowID       *string         `json:"flow_id"`
-	Ideas        []RecordSummary `json:"ideas"`
-	Initiatives  []RecordSummary `json:"initiatives"`
-}
-
-// PursuitDetail is a pursuit with its claims, comments and documents.
-type PursuitDetail struct {
-	Pursuit
-	RecordParts
 }
 
 // PursuitCreateInput is the body for POST /pursuits.
@@ -69,12 +37,6 @@ type PursuitUpdateInput struct {
 	StatusReason *string `json:"status_reason,omitempty"`
 }
 
-// PursuitWritten is the answer to a write on a pursuit.
-type PursuitWritten struct {
-	Pursuit Pursuit `json:"pursuit"`
-	WriteEffects
-}
-
 func pursuitPath(ref string) string {
 	return "/pursuits/" + url.PathEscape(ref)
 }
@@ -88,7 +50,7 @@ func (c *Client) ListPursuits(ctx context.Context, status string, limit *int) ([
 	}
 	applyLimit(query, limit)
 	var pursuits []Pursuit
-	if err := c.get(ctx, withQuery("/pursuits", query), &pursuits); err != nil {
+	if err := c.Get(ctx, withQuery("/pursuits", query), &pursuits); err != nil {
 		return nil, err
 	}
 	return pursuits, nil
@@ -97,7 +59,7 @@ func (c *Client) ListPursuits(ctx context.Context, status string, limit *int) ([
 // GetPursuit returns one pursuit by its number or its exact name.
 func (c *Client) GetPursuit(ctx context.Context, ref string) (PursuitDetail, error) {
 	var pursuit PursuitDetail
-	if err := c.get(ctx, pursuitPath(ref), &pursuit); err != nil {
+	if err := c.Get(ctx, pursuitPath(ref), &pursuit); err != nil {
 		return PursuitDetail{}, err
 	}
 	return pursuit, nil
@@ -106,7 +68,7 @@ func (c *Client) GetPursuit(ctx context.Context, ref string) (PursuitDetail, err
 // CreatePursuit adds a pursuit.
 func (c *Client) CreatePursuit(ctx context.Context, in PursuitCreateInput) (PursuitWritten, error) {
 	var written PursuitWritten
-	if err := c.send(ctx, http.MethodPost, "/pursuits", in, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, "/pursuits", in, &written); err != nil {
 		return PursuitWritten{}, err
 	}
 	return written, nil
@@ -114,12 +76,12 @@ func (c *Client) CreatePursuit(ctx context.Context, in PursuitCreateInput) (Purs
 
 // UpdatePursuit applies a partial update, sending each field in clear as null.
 func (c *Client) UpdatePursuit(ctx context.Context, ref string, in PursuitUpdateInput, clear []string) (PursuitWritten, error) {
-	body, err := mergeClearNulls(in, clear)
+	body, err := transport.MergeClearNulls(in, clear)
 	if err != nil {
 		return PursuitWritten{}, err
 	}
 	var written PursuitWritten
-	if err := c.send(ctx, http.MethodPatch, pursuitPath(ref), body, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPatch, pursuitPath(ref), body, &written); err != nil {
 		return PursuitWritten{}, err
 	}
 	return written, nil

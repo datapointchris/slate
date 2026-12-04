@@ -15,6 +15,7 @@ import (
 	"github.com/datapointchris/gotermboard/markdown"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 const tabRounds = "rounds"
@@ -56,7 +57,7 @@ func newRoundsBoard(client *api.Client, plan int, pursuit string) *roundsBoard {
 	}
 	sharedPaths := func(ctx context.Context) (api.SharedPaths, error) {
 		read, err := client.GetSharedPaths(ctx, pursuit)
-		var apiErr *api.APIError
+		var apiErr *transport.APIError
 		if errors.As(err, &apiErr) && apiErr.NotFound() {
 			err = errSharedPathsUnanswered
 		}

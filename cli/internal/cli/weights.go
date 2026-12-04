@@ -177,8 +177,8 @@ func newWeightsSetCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			weights := written.Weights
-			summary := fmt.Sprintf("Weights %s in force: %s, digest %s.", weightsID(weights.Weights), weights.Unit, strValue(weights.Digest))
-			return reportWrite(cmd, asJSON, written, written.WriteEffects, summary)
+			summary := fmt.Sprintf("Weights %s in force: %s, digest %s.", weightsID(api.Project[api.Weights](weights)), weights.Unit, strValue(weights.Digest))
+			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
 	cmd.Flags().StringVar(&path, "file", "", "The weights file to apply, YAML or JSON (required)")
@@ -201,7 +201,7 @@ func printWeights(out io.Writer, weights api.WeightsInForce) {
 		if weights.AppliedTS != nil {
 			applied = weights.AppliedTS.Local().Format("2006-01-02 15:04 MST")
 		}
-		_, _ = fmt.Fprintf(out, "Weights %s, applied %s by %s\n", weightsID(weights.Weights), applied, strValue(weights.AppliedBy))
+		_, _ = fmt.Fprintf(out, "Weights %s, applied %s by %s\n", weightsID(api.Project[api.Weights](weights)), applied, strValue(weights.AppliedBy))
 	}
 	field := func(label, value string) {
 		_, _ = fmt.Fprintf(out, "  %-8s %s\n", label+":", value)
@@ -217,7 +217,7 @@ func printWeights(out io.Writer, weights api.WeightsInForce) {
 			_, _ = fmt.Fprintf(tw, "  %s\t0\t%s\n", kind.Kind, amountDigits(kind.Amount))
 		}
 	}
-	printNamedWeights(tw, "SCORE FACTOR", weights.Score)
+	printNamedWeights(tw, "SCORE FACTOR", api.Project[map[string]float64](weights.Score))
 	_ = tw.Flush()
 	if len(weights.UndeclaredKinds) > 0 {
 		_, _ = fmt.Fprintln(out, "\nSessions reported kinds these weights leave out, so each counts at weight 0 until a weights file declares it.")

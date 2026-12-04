@@ -13,6 +13,7 @@ import (
 	"github.com/datapointchris/gotermboard"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // boardWriteTimeout bounds one write a key starts, retries included.
@@ -46,7 +47,7 @@ type writeEnded struct {
 // refusal, because a timeout, a dropped connection or a proxy's 5xx may follow a write that
 // landed.
 func (ended writeEnded) sentence() string {
-	var answered *api.APIError
+	var answered *transport.APIError
 	switch {
 	case ended.err == nil:
 		return ended.said
@@ -172,7 +173,7 @@ func (w *rankAndPinWriter) reorder(m *gotermboard.Model, record placedRecord, ah
 
 // apiSentence is what the API said where it refused, rather than the status line around it.
 func apiSentence(err error) string {
-	var refused *api.APIError
+	var refused *transport.APIError
 	if errors.As(err, &refused) && refused.Message != "" {
 		return refused.Message
 	}

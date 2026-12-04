@@ -73,7 +73,7 @@ func (s *worklogsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		totals := api.WorkTotals{Scope: api.TotalsScope{Record: &api.RecordSummary{Number: number, Kind: api.RecordKindIssue, Title: "a record"}}}
 		if number == 4271 {
 			totals.Scope.Record.Kind = api.RecordKindInitiative
-			totals.Amounts = api.Amounts{"uncached_input": 12863, "cache_write": 15926436, "cache_read": 1177771241, "output": 5286566}
+			totals.Amounts = &api.Amounts{"uncached_input": 12863, "cache_write": 15926436, "cache_read": 1177771241, "output": 5286566}
 		}
 		answer = totals
 	default:
@@ -96,8 +96,8 @@ func waitingPreflight(day time.Time) api.Worklog {
 			State: api.ClaimStateLive, Waiting: &waiting,
 		},
 		Waits:   []api.ClaimWait{waiting},
-		Amounts: api.Amounts{"uncached_input": 523, "cache_write": 763000, "cache_read": 58500000, "output": 352000},
-		Spans:   []api.WorklogSpan{{Session: session, StartedTS: day, Amounts: api.Amounts{"output": 352000}}},
+		Amounts: &api.Amounts{"uncached_input": 523, "cache_write": 763000, "cache_read": 58500000, "output": 352000},
+		Spans:   []api.WorklogSpan{{Session: session, StartedTS: day, Amounts: &api.Amounts{"output": 352000}}},
 		Links: []api.WorklogLink{
 			{Kind: api.WorklogLinkCommit, Ref: worklogsCommit, Repo: new("docs"), LinkedTS: day, LinkedBy: "someone"},
 			{Kind: api.WorklogLinkPullRequest, Ref: worklogsPullRequest, Repo: new("repo"), LinkedTS: day, LinkedBy: "someone"},

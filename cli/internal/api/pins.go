@@ -15,7 +15,7 @@ type PinInput struct {
 // PinIssue holds an issue ahead of every score until it is unpinned or closed.
 func (c *Client) PinIssue(ctx context.Context, ref string, pin PinInput, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodPost, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), pin, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), pin, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -24,7 +24,7 @@ func (c *Client) PinIssue(ctx context.Context, ref string, pin PinInput, zone Da
 // UnpinIssue drops an issue's pin, so its score places it again.
 func (c *Client) UnpinIssue(ctx context.Context, ref string, zone DayZone) (IssueWritten, error) {
 	var written IssueWritten
-	if err := c.send(ctx, http.MethodDelete, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), nil, &written); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, withQuery(issuePath(ref, "pin"), zoneQuery(zone)), nil, &written); err != nil {
 		return IssueWritten{}, err
 	}
 	return written, nil
@@ -34,7 +34,7 @@ func (c *Client) UnpinIssue(ctx context.Context, ref string, zone DayZone) (Issu
 // until it is unpinned, finished or shelved.
 func (c *Client) PinInitiative(ctx context.Context, ref string, pin PinInput) (InitiativeWritten, error) {
 	var written InitiativeWritten
-	if err := c.send(ctx, http.MethodPost, initiativePath(ref)+"/pin", pin, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, initiativePath(ref)+"/pin", pin, &written); err != nil {
 		return InitiativeWritten{}, err
 	}
 	return written, nil
@@ -43,7 +43,7 @@ func (c *Client) PinInitiative(ctx context.Context, ref string, pin PinInput) (I
 // UnpinInitiative drops an initiative's pin, so its score places it again.
 func (c *Client) UnpinInitiative(ctx context.Context, ref string) (InitiativeWritten, error) {
 	var written InitiativeWritten
-	if err := c.send(ctx, http.MethodDelete, initiativePath(ref)+"/pin", nil, &written); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, initiativePath(ref)+"/pin", nil, &written); err != nil {
 		return InitiativeWritten{}, err
 	}
 	return written, nil
@@ -53,7 +53,7 @@ func (c *Client) UnpinInitiative(ctx context.Context, ref string) (InitiativeWri
 // promotion keeps the pin on the number.
 func (c *Client) PinIdea(ctx context.Context, ref string, pin PinInput) (IdeaWritten, error) {
 	var written IdeaWritten
-	if err := c.send(ctx, http.MethodPost, ideaPath(ref)+"/pin", pin, &written); err != nil {
+	if err := c.Send(ctx, http.MethodPost, ideaPath(ref)+"/pin", pin, &written); err != nil {
 		return IdeaWritten{}, err
 	}
 	return written, nil
@@ -62,7 +62,7 @@ func (c *Client) PinIdea(ctx context.Context, ref string, pin PinInput) (IdeaWri
 // UnpinIdea drops an idea's pin, so its score places it again.
 func (c *Client) UnpinIdea(ctx context.Context, ref string) (IdeaWritten, error) {
 	var written IdeaWritten
-	if err := c.send(ctx, http.MethodDelete, ideaPath(ref)+"/pin", nil, &written); err != nil {
+	if err := c.Send(ctx, http.MethodDelete, ideaPath(ref)+"/pin", nil, &written); err != nil {
 		return IdeaWritten{}, err
 	}
 	return written, nil

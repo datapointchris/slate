@@ -233,8 +233,8 @@ func TestIssueStateNotes_SayWhyAnIssueWaits(t *testing.T) {
 		Claim:             &api.Claim{Holder: "claude-code/abc", ExpiresTS: later, State: api.ClaimStateLive},
 		DeferredUntilDate: &tomorrow,
 		BlockedBy: []api.Blocker{
-			{RecordSummary: api.RecordSummary{Number: 411}},
-			{RecordSummary: api.RecordSummary{Number: 498}, ThroughInitiative: ptr(520)},
+			{Number: 411},
+			{Number: 498, ThroughInitiative: ptr(520)},
 		},
 		OpenChildCount: 1,
 	}

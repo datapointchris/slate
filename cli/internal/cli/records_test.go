@@ -14,6 +14,7 @@ import (
 	"github.com/datapointchris/goselfupdate/autoupdate"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // One number sequence holds every kind, so `slate show` reads whichever kind
@@ -93,7 +94,7 @@ func TestShowNamesTheRedirectItFollowed(t *testing.T) {
 		if !ok {
 			answer.status, answer.body = http.StatusOK, `[]`
 		}
-		if r.URL.Path == "/api/v1/records/4086" && r.Header.Get(api.FollowRedirectsHeader) != "true" {
+		if r.URL.Path == "/api/v1/records/4086" && r.Header.Get(transport.FollowRedirectsHeader) != "true" {
 			answer.status, answer.body = http.StatusNotFound, `{"error":"Not Found","message":"record 4086 not found"}`
 		}
 		w.WriteHeader(answer.status)
