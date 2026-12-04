@@ -115,6 +115,18 @@ class ReportInboxSettings:
         self.client_secret: str | None = os.environ.get('FLEET_CLIENT_SECRET') or None
 
 
+class ResourceChangedLogSettings:
+    """Whether the API exports each committed write as `slate.resource_changed` log records.
+
+    `export` is on only where `EXPORT_RESOURCE_CHANGED_LOGS` is `true`. A log collector stores a
+    kind that it routes nowhere in its general log table, so a deployment turns the export on once
+    its collector routes the kind.
+    """
+
+    def __init__(self) -> None:
+        self.export: bool = os.environ.get('EXPORT_RESOURCE_CHANGED_LOGS', '').strip().lower() == 'true'
+
+
 class Settings:
     def __init__(self) -> None:
         self.fastapi = FastAPISettings()
@@ -124,6 +136,7 @@ class Settings:
         self.steps = StepSettings()
         self.hard_to_read_sentences = HardToReadSentencesSettings()
         self.report_inbox = ReportInboxSettings()
+        self.resource_changed_logs = ResourceChangedLogSettings()
 
 
 @functools.cache

@@ -40,9 +40,10 @@ class FeedRestored(WireModel):
 class ResourceChangedEvent(WireModel):
     """One write to one of slate's resources, as a CloudEvents 1.0 event in its JSON format.
 
-    `subject` names the resource written. A trail row that two resources hold, such as a dependency
-    between two issues, is an event on each, so `id` is the row's id and the resource's name.
-    `data` is the trail row as `GET /changes` answers it by default, with `is_own_row` true where
+    `subject` names the resource written, by its name as it stands. A trail row that two resources
+    hold, such as a dependency between two issues, is an event on each. So `id` is
+    `<epoch>.<row id>/records/<number>` or `<epoch>.<row id>/worklogs/<worklog id>`, and no rename
+    changes it. `data` is the trail row as `GET /changes` answers it by default, with `is_own_row` true where
     the row is the resource's own rather than one hanging off it. `feedcursor` is the cursor after
     the row, which a reader passes back as `after` to resume after this event.
     """

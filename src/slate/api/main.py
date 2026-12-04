@@ -307,7 +307,7 @@ def create_api(settings: Settings, tracer_provider: TracerProvider | None = None
     api.include_router(v1)
     api.state.route_templates = route_templates(RESOURCE_ROUTERS)
     api.state.hard_to_read_sentence_checks = sentence_checks
-    api.state.resource_changed_logs = resource_changed_logs(logger_provider)
+    api.state.resource_changed_logs = resource_changed_logs(settings.resource_changed_logs, logger_provider)
     add_probe_routes(api, settings)
     if settings.fastapi.public_url:
         add_protected_resource_route(api, settings.fastapi.public_url, settings.oidc.issuer)

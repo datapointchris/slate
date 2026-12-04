@@ -104,7 +104,11 @@ def read_written_changes(session: Session) -> None:
         models.RecordChange.xact_id == func.pg_current_xact_id_if_assigned(), models.RecordChange.id > watch.read_through
     )
     rows = session.scalars(written.order_by(models.RecordChange.id)).all()
-    watch.pending = resource_changes(session, rows) if rows else []
+    if not rows:
+        watch.pending = []
+        return
+    epoch = session.scalar(select(func.max(models.FeedEpoch.id)))
+    watch.pending = resource_changes(session, rows, epoch or 0)
     watch.read_through = max((row.id for row in rows), default=watch.read_through)
 
 

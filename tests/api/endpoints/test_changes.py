@@ -1,8 +1,16 @@
 """The change feed serves each committed trail row once, in commit order, and a restore starts a new epoch."""
 
+import inspect
+from typing import get_type_hints
+
 from fastapi import status
+from fastapi.routing import APIRoute
 from sqlalchemy import text
 
+from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
+from slate.api.feed_cursor import FEED_CURSOR_HEADER
+from slate.api.feed_cursor import FeedCursorNow
+from slate.api.main import RESOURCE_ROUTERS
 from slate.services.change_feed import Cursor
 from tests.util import show_status_and_response
 
@@ -83,12 +91,12 @@ def test_the_feed_answers_cloudevents_only_when_asked_and_names_each_record_writ
     assert {event['subject'] for event in events} == {f'slate/records/{number}'}
     own = next(event for event in events if event['data']['table_name'] == 'issues')
     assert own['type'] == 'slate.resource_changed' and own['source'] == 'slate' and own['specversion'] == '1.0'
-    assert own['id'] == f'{own["data"]["id"]}/slate/records/{number}'
+    assert own['id'] == f'{Cursor.parse(start).epoch}.{own["data"]["id"]}/records/{number}'
     assert own['data']['is_own_row'] is True
     assert events_after(client, own['feedcursor'])[0] == events[events.index(own) + 1 :]
 
 
-def test_a_write_between_a_list_and_its_first_follow_reaches_the_follow(committed_api):
+def test_a_write_after_a_list_is_served_after_the_lists_cursor(committed_api):
     client = committed_api.client
     number = ok(client.post('/issues', json={'title': 'Listed, then edited'}))['issue']['number']
     listed = client.get('/records', headers=RESOURCE)
@@ -115,3 +123,37 @@ def test_a_worklog_and_each_span_in_it_are_events_on_the_worklog(committed_api):
     assert (f'slate/worklogs/{worklog}', 'worklogs') in by_subject
     assert (f'slate/worklogs/{worklog}', 'worklog_spans') in by_subject
     assert (f'slate/records/{number}', 'worklogs') in by_subject
+
+
+def test_every_followable_read_takes_its_feed_cursor_before_any_read_of_its_own():
+    """A read before the cursor would let a write committed in between sit behind the cursor and in no read."""
+    declared = FEED_CURSOR_ANSWERED[200]['headers'][FEED_CURSOR_HEADER]
+    followable = {
+        prefix + route.path: route
+        for prefix, router in RESOURCE_ROUTERS
+        for route in router.routes
+        if isinstance(route, APIRoute) and route.responses.get(200, {}).get('headers', {}).get(FEED_CURSOR_HEADER) == declared
+    }
+    assert set(followable) == {'/records', '/records/{number}', '/worklogs', '/worklogs/{name}'}
+    for path, route in followable.items():
+        handler = inspect.unwrap(route.endpoint)
+        first = next(iter(inspect.signature(handler).parameters))
+        assert get_type_hints(handler, include_extras=True)[first] == FeedCursorNow, path
+
+
+def test_a_fold_that_renumbers_a_worklog_keeps_each_event_id_and_moves_every_subject_to_its_new_name(committed_api):
+    """An idea with a worklog folds into an issue, which renumbers the worklog under the issue."""
+    client = committed_api.client
+    cursor = ok(client.get('/worklogs', headers=RESOURCE))['feed_cursor']
+    into = ok(client.post('/issues', json={'title': 'Covers the idea'}))['issue']['number']
+    idea = ok(client.post('/ideas', json={'title': 'Worked on before it folded'}))['idea']['number']
+    start = {'record': idea, 'opened_by': 'claude-code/one', 'session': 'one', 'step': 'build'}
+    ok(client.post('/worklogs', json=start))
+    before, _ = events_after(client, cursor)
+    ok(client.post(f'/ideas/{idea}/fold', json={'into': into}))
+
+    after, _ = events_after(client, cursor)
+    on_the_worklog = {event['id'] for event in before if '/worklogs/' in event['id']}
+    assert on_the_worklog and on_the_worklog <= {event['id'] for event in after}
+    [renamed] = {event['subject'] for event in after if event['id'] in on_the_worklog}
+    assert renamed.startswith(f'slate/worklogs/{into}.')

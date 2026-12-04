@@ -80,6 +80,7 @@ directory is read first where one exists, and the environment outranks it.
 | `OTEL_TRACES_EXPORTER` | unset | The exporters to run, from those `docs/tracing.md` lists. Unset, `otlp` where an OTLP endpoint is set, else nothing exports |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | The OTLP/HTTP receiver that takes the spans and log records. Every other `OTEL_*` variable that the SDK reads applies too |
 | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | unset | The receiver that takes the log records alone, such as a sentence check that got no answer |
+| `EXPORT_RESOURCE_CHANGED_LOGS` | unset | `true` exports each committed write as `slate.resource_changed` log records. Turn it on once the log collector routes that kind to a table of its own |
 | `HARD_TO_READ_SENTENCES_URL` | unset | The service that scores each title and summary after the API writes it. Unset, nothing is scored |
 | `FLEET_API_URL` | unset | The inbox that takes the `flagged-text` report in a check's answer, at `POST /inbox/reports` |
 | `FLEET_CLIENT_ID` | unset | The client that files that report, signing in at `OIDC_ISSUER` with the client-credentials grant |
