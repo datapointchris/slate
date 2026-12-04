@@ -226,7 +226,10 @@ a gap fill
 - **It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or no
   OTLP endpoint is set**, because nothing would leave.
 - **One request names at most one feed page of ids**, `FEED_PAGE` in
-  `schemas/change_feed.py`. A longer list answers 422.
+  `schemas/change_feed.py`. A longer list answers 422. `slate changes export`
+  sends a longer list as several requests and prints their answers as one.
+  `TestChangesExportRequestMaxIsTheAPIsCap` holds its cap level with the
+  published `maxItems`.
 - **It writes nothing in slate.** A re-sent record carries the commit's
   CloudEvents id, so a store keyed on source and id holds it once.
 - **The scope `slate.changes.export` reaches it alone.**

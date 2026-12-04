@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/datapointchris/goclikit"
@@ -37,11 +38,12 @@ func newChangesExportCommand() *cobra.Command {
 			"as its commit's export built it, and answers once the collector took them all.\n" +
 			"An id that names no event of the feed's current epoch is sent nothing and\n" +
 			"printed as unknown. A store keyed on the event's source and id holds an event\n" +
-			"sent twice once. The API caps the ids one run names and refuses a longer list.\n" +
+			"sent twice once. A run names any number of ids. It sends them in requests of\n" +
+			"at most " + fmt.Sprint(changesExportRequestMax) + ", the API's cap, and prints the answers as one.\n" +
 			"\n" +
 			"It fails where the deployment exports no records, and where the collector\n" +
 			"refused them or did not answer in time, so a caller keeps its place and asks\n" +
-			"again.\n" +
+			"again. The requests before a failed one were sent.\n" +
 			"\n" +
 			"--json prints the keys\n" +
 			"  " + jsonKeys(exported),
@@ -53,9 +55,14 @@ func newChangesExportCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			answer, err := client.ExportChanges(cmd.Context(), args)
-			if err != nil {
-				return handleAPIError(err)
+			answer := api.ChangesExported{Sent: []string{}, Unknown: []string{}}
+			for batch := range slices.Chunk(distinct(args), changesExportRequestMax) {
+				exported, err := client.ExportChanges(cmd.Context(), batch)
+				if err != nil {
+					return handleAPIError(err)
+				}
+				answer.Sent = append(answer.Sent, exported.Sent...)
+				answer.Unknown = append(answer.Unknown, exported.Unknown...)
 			}
 			if asJSON {
 				return encodeJSON(cmd.OutOrStdout(), answer)
@@ -70,4 +77,22 @@ func newChangesExportCommand() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output what was sent and what is unknown as JSON to stdout")
 	return cmd
+}
+
+// changesExportRequestMax is the most ids one POST /changes/export takes: maxItems on
+// ChangesExport.ids in openapi.json, which slate's FEED_PAGE sets.
+// TestChangesExportRequestMaxIsTheAPIsCap holds the two level.
+const changesExportRequestMax = 1000
+
+// distinct is ids in their first order with each repeat dropped, so a repeat in two requests is sent once.
+func distinct(ids []string) []string {
+	seen := make(map[string]bool, len(ids))
+	kept := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if !seen[id] {
+			seen[id] = true
+			kept = append(kept, id)
+		}
+	}
+	return kept
 }
