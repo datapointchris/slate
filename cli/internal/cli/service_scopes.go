@@ -46,7 +46,7 @@ const (
 	// token its token_command hands, which asks no grant.
 	scopeWorklogsObserve = "slate.worklogs.observe"
 	// scopeChangesExport sends named change events to the log collector
-	// again, as a job filling the warehouse's gaps may.
+	// again, for a job that finds an event missing downstream.
 	scopeChangesExport = "slate.changes.export"
 )
 

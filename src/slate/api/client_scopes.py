@@ -206,8 +206,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # handler refuses a service client an initiative holding a pitch or a design document.
     'slate.initiatives.fold': frozenset({('POST', f'{API_PREFIX}/initiatives/{{id:path}}/fold')}),
     # Sending named change events to the log collector again, for a job that finds them missing
-    # downstream, such as the warehouse's gap fill. A re-send writes nothing, and the warehouse keys
-    # each event on its id, so an event sent twice counts once.
+    # downstream. A re-send writes nothing, and it carries the event's own id.
     'slate.changes.export': frozenset({('POST', f'{API_PREFIX}/changes/export')}),
 }
 
