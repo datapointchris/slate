@@ -67,6 +67,7 @@ from slate.services.record_refs import link_refs
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
+from slate.services.resources import ideas_by_ending
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
@@ -111,12 +112,12 @@ def read_many(
     before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
     record `became` names, because the idea's rows moved there.
 
-    Under the resource media type, only open ideas list. An ended idea's number names the record it
-    became, or a number that a fold retired, so its resource would name another record or nothing.
+    Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+    ended idea as this answer holds it, because its number names the record it became, or a number
+    that a fold retired.
     """
-    if shape.asked:
-        return shape.answer([] if state == 'ended' else listed_ideas(session, groupings, 'open', limit))
-    return shape.answer(listed_ideas(session, groupings, state, limit))
+    ideas = listed_ideas(session, groupings, state, limit)
+    return shape.answer(ideas_by_ending(ideas)) if shape.asked else ideas
 
 
 @router.post('', response_model=schemas.IdeaWritten, status_code=status.HTTP_201_CREATED)

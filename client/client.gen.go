@@ -496,8 +496,9 @@ type ClientInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
-	// Under the resource media type, only open ideas list. An ended idea's number names the record it
-	// became, or a number that a fold retired, so its resource would name another record or nothing.
+	// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+	// ended idea as this answer holds it, because its number names the record it became, or a number
+	// that a fold retired.
 	//
 	// Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 	IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2464,8 +2465,9 @@ func (c *Client) ForecastsReadForecast(ctx context.Context, params *ForecastsRea
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
 //
-// Under the resource media type, only open ideas list. An ended idea's number names the record it
-// became, or a number that a fold retired, so its resource would name another record or nothing.
+// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+// ended idea as this answer holds it, because its number names the record it became, or a number
+// that a fold retired.
 //
 // Corresponds with GET /api/v1/ideas (the `IdeasReadMany` operationId).
 func (c *Client) IdeasReadMany(ctx context.Context, params *IdeasReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13199,8 +13201,9 @@ type ClientWithResponsesInterface interface {
 	// before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 	// record `became` names, because the idea's rows moved there.
 	//
-	// Under the resource media type, only open ideas list. An ended idea's number names the record it
-	// became, or a number that a fold retired, so its resource would name another record or nothing.
+	// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+	// ended idea as this answer holds it, because its number names the record it became, or a number
+	// that a fold retired.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21390,8 +21393,9 @@ func (c *ClientWithResponses) ForecastsReadForecastWithResponse(ctx context.Cont
 // before promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the
 // record `became` names, because the idea's rows moved there.
 //
-// Under the resource media type, only open ideas list. An ended idea's number names the record it
-// became, or a number that a fold retired, so its resource would name another record or nothing.
+// Under the resource media type, `items` lists the open ideas as resources. `ended` lists each
+// ended idea as this answer holds it, because its number names the record it became, or a number
+// that a fold retired.
 //
 // Returns a wrapper object for the known response body format(s).
 //

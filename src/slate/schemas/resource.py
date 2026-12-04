@@ -31,6 +31,7 @@ from slate.schemas.comment import Comment
 from slate.schemas.document import DocumentSummary
 from slate.schemas.document import DocumentVersionRef
 from slate.schemas.idea import Became
+from slate.schemas.idea import Idea
 from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.initiative_progress import BurnupStep
 from slate.schemas.initiative_progress import IssueStateCounts
@@ -477,7 +478,14 @@ class InitiativeResourceList(WireModel):
 
 
 class IdeaResourceList(WireModel):
+    """The open ideas as resources, and each ended idea as the default answer holds it.
+
+    An ended idea's number names the record it became, or a number that a fold retired, so it is no
+    idea's resource. `ended` keeps it, with `became` saying how it ended, what it became and when.
+    """
+
     items: list[IdeaListedResource]
+    ended: list[Idea]
 
 
 class PursuitResourceList(WireModel):

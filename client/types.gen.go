@@ -5365,8 +5365,12 @@ type IdeaResourceKind string
 // IdeaResourceSchemaVersion defines model for IdeaResource.SchemaVersion.
 type IdeaResourceSchemaVersion int
 
-// IdeaResourceList defines model for IdeaResourceList.
+// IdeaResourceList The open ideas as resources, and each ended idea as the default answer holds it.
+//
+// An ended idea's number names the record it became, or a number that a fold retired, so it is no
+// idea's resource. `ended` keeps it, with `became` saying how it ended, what it became and when.
 type IdeaResourceList struct {
+	Ended []Idea               `json:"ended"`
 	Items []IdeaListedResource `json:"items"`
 }
 

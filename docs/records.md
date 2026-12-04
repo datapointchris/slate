@@ -469,7 +469,7 @@ names the media type it holds. Each answer keeps one shape per media type:
 | Answer | Under the resource media type |
 | --- | --- |
 | One record | the resource |
-| A list | `{"items": […]}` |
+| A list | `{"items": […]}`, and for ideas `{"items": […], "ended": […]}` |
 | A write | `{"resource", "side_effects", "warnings"}` |
 | One embedding whole records, such as `GET /queue` | its own keys, with each record as a resource under `resource` |
 | One embedding a record summary, such as a claim | unchanged, with the summary under `record` |
@@ -530,9 +530,12 @@ Every key of the default answer lands at one path:
 - **A list item carries only the fields of the default list item**, beside its
   conditions and what the envelope derives. A test fails on any other field,
   because a list read is the API's largest answer.
-- **`GET /ideas` lists only open ideas under the resource media type.** An
-  ended idea's number names the record it became, or a number that a fold
-  retired. Its resource would name another record or nothing.
+- **`GET /ideas` answers `{"items": […], "ended": […]}` under the resource
+  media type.** `items` holds the open ideas as resources. An ended idea's
+  number names the record it became, or a number that a fold retired, so no
+  idea resource can carry it. `ended` holds each ended idea as the default
+  answer holds it. Its `became` says how it ended, the kind, number, title and
+  status of what it became, and when.
 
 ### Conditions are derived on every read
 

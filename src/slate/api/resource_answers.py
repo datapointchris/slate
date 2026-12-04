@@ -182,7 +182,7 @@ def listed_chunks(default: object, listed: list[ListedField]) -> Iterator[bytes]
     for index, field in enumerate(listed):
         rows = default if isinstance(default, list) else getattr(default, field.attribute)
         yield (b',' if index else b'') + json.dumps(field.key).encode() + b':['
-        yield from comma_separated(checked(resource_of(row), field.item) for row in rows)
+        yield from comma_separated(listed_item(row, field.item) for row in rows)
         yield b']'
     yield b'}'
 
@@ -199,6 +199,13 @@ def comma_separated(resources: Iterable[BaseModel]) -> Iterator[bytes]:
             chunk.clear()
     if chunk:
         yield bytes(chunk)
+
+
+def listed_item(row: BaseModel, declared: Any) -> BaseModel:
+    """The row itself where its field lists the row's own type, as `IdeaResourceList.ended` does, else its resource."""
+    if isinstance(declared, type) and isinstance(row, declared):
+        return row
+    return checked(resource_of(row), declared)
 
 
 def checked(resource: BaseModel, declared: Any) -> BaseModel:

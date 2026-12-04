@@ -305,6 +305,22 @@ def test_a_listed_resource_carries_the_default_list_item_s_fields_and_nothing_mo
         assert not resource_paths(item) - carried - DERIVED, (item['name'], resource_paths(item) - carried - DERIVED)
 
 
+def test_the_ideas_list_keeps_each_ended_idea_beside_the_open_ones_as_resources(synthetic):
+    client, _, _ = synthetic
+    titles = ('Promote this idea into an issue', 'Fold this idea away', 'Take the folded idea in')
+    promoted, folded, into = (
+        ok(client.post('/ideas', json={'title': title}), status.HTTP_201_CREATED)['idea']['number'] for title in titles
+    )
+    ok(client.post(f'/ideas/{promoted}/promote', json={'kind': 'issue'}))
+    ok(client.post(f'/ideas/{folded}/fold', json={'into': into}))
+    for state in ('open', 'ended', 'all'):
+        default = ok(client.get('/ideas', params={'state': state}))
+        answer = resource_read(client, f'/ideas?state={state}')
+        assert [number_of(item['name']) for item in answer['items']] == [row['number'] for row in default if row['became'] is None]
+        assert answer['ended'] == [row for row in default if row['became'] is not None]
+    assert {row['number'] for row in answer['ended']} == {promoted, folded}
+
+
 def test_each_served_route_lists_both_media_types_under_its_status(api):
     document = api.openapi()
     served = [

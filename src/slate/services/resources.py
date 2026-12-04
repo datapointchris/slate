@@ -227,6 +227,18 @@ def idea_resource(idea: schemas.IdeaDetail, read: ReadOfOne = NOT_READ) -> shape
     )
 
 
+@dataclass(frozen=True)
+class IdeasByEnding:
+    """A list of ideas as `IdeaResourceList` answers it: the open ones, and the ended ones."""
+
+    items: list[schemas.Idea]
+    ended: list[schemas.Idea]
+
+
+def ideas_by_ending(ideas: Sequence[schemas.Idea]) -> IdeasByEnding:
+    return IdeasByEnding(items=[idea for idea in ideas if idea.became is None], ended=[idea for idea in ideas if idea.became is not None])
+
+
 # Pursuit
 
 

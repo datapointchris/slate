@@ -1898,7 +1898,7 @@
     "/api/v1/ideas": {
       "get": {
         "summary": "Read Many",
-        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.\n\nUnder the resource media type, only open ideas list. An ended idea's number names the record it\nbecame, or a number that a fold retired, so its resource would name another record or nothing.",
+        "description": "The ideas in `state`, the highest placed score first. An unscored idea sorts last.\n\n`open` lists the ideas still open, each with `became` null. `ended` lists every number that was\nan idea and ended, and `all` lists both, each number once. An ended item's `became` says how it\nended and names the record carrying its work, as that record stands. A promoted record reads as\nthe idea it was. A number a fold retired reads from its redirect, and so does an idea promoted\nbefore promotion kept the number. A tag, a pursuit or a ref narrows an ended number by the\nrecord `became` names, because the idea's rows moved there.\n\nUnder the resource media type, `items` lists the open ideas as resources. `ended` lists each\nended idea as this answer holds it, because its number names the record it became, or a number\nthat a fold retired.",
         "operationId": "ideas_read_many",
         "parameters": [
           {
@@ -23904,13 +23904,22 @@
             },
             "type": "array",
             "title": "Items"
+          },
+          "ended": {
+            "items": {
+              "$ref": "#/components/schemas/Idea"
+            },
+            "type": "array",
+            "title": "Ended"
           }
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "ended"
         ],
-        "title": "IdeaResourceList"
+        "title": "IdeaResourceList",
+        "description": "The open ideas as resources, and each ended idea as the default answer holds it.\n\nAn ended idea's number names the record it became, or a number that a fold retired, so it is no\nidea's resource. `ended` keeps it, with `became` saying how it ended, what it became and when."
       },
       "IdeaResourceWritten": {
         "properties": {
