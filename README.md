@@ -18,13 +18,20 @@ it for long. Every claim is kept after it ends, as the record's history. Every
 write is audited, so `slate show` prints who changed what on a record, and
 when.
 
-Two parts share this repository:
+Three parts share this repository:
 
 - **The API**, in `src/slate/`: FastAPI over PostgreSQL, with Alembic
   migrations. It trusts bearer tokens from one OpenID Connect provider.
 - **The CLI**, in `cli/`: a Go client over the API, `slate <noun> <verb>`, with
   `--json` on every read and write. A write prints everything it did beyond
   the request, and each warning it went through despite.
+- **The Go client**, in `client/`: the module
+  `github.com/datapointchris/slate/client`. oapi-codegen generates it from
+  `openapi.json`, the API's OpenAPI document. The API's code writes that
+  document. Package `slateclient` holds a typed request function for each
+  route, and the strict server interface. `client/slatefake` serves that
+  interface in a test. Another service then tests its reads of slate against
+  the API's own shapes.
 
 `docs/issues.md` explains the model: what makes an issue ready, how the queue
 is ordered and why some things are not built. `docs/claims.md` explains
@@ -286,7 +293,7 @@ message:
 
 ## Releases
 
-A push to `main` releases what its conventional commits earned, in two
+A push to `main` releases what its conventional commits earned, in three
 streams that move apart:
 
 - **The CLI, tagged `cli/vX.Y.Z`,** when a commit touched `cli/`. Its GitHub
@@ -295,8 +302,11 @@ streams that move apart:
 - **The API, tagged `vX.Y.Z`,** when a commit touched what the image is built
   from or `deploy/`. It publishes `ghcr.io/datapointchris/slate:<version>` and
   the manifests above.
+- **The Go client, tagged `client/vX.Y.Z`,** when a commit touched `client/`.
+  `go get github.com/datapointchris/slate/client@vX.Y.Z` reads the module from
+  the tag. The tag's GitHub release lists the changes.
 
-Both stay on 0.x, so a breaking change bumps the minor version.
+All three stay on 0.x, so a breaking change bumps the minor version.
 
 ## Development
 
@@ -304,7 +314,13 @@ Both stay on 0.x, so a breaking change bumps the minor version.
 task setup
 task test     # pytest starts a throwaway Postgres in Docker
 task lint
+task api-spec-write   # openapi.json and the Go client, from the API's code
 ```
+
+A change to a route or a schema commits what `task api-spec-write` writes.
+`task api-spec-check` refuses a stale copy, and so do the pre-commit hook and
+CI. CI also runs `oasdiff breaking` against the base's `openapi.json`, and
+refuses a change that would break a reader of the published client.
 
 `task` lists the rest.
 
