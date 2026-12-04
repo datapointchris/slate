@@ -2,7 +2,6 @@ package slatefake_test
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"testing"
 
@@ -32,7 +31,4 @@ func TestAnsweredRouteDecodesAndUnansweredRouteAnswers501(t *testing.T) {
 	if err != nil || list.StatusCode() != http.StatusNotImplemented {
 		t.Fatalf("list %v, %v", list, err)
 	}
-	var body map[string]string
-	_ = json.Unmarshal(list.Body, &body)
-	t.Log(body["message"])
 }
