@@ -97,6 +97,12 @@ type ClientInterface interface {
 	// never served. A cursor read before the trail was restored from a dump answers 410 with
 	// `code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.
 	//
+	// Under `Accept: application/cloudevents-batch+json` it answers each row as a
+	// `slate.resource_changed` event on each record or worklog the row changed, and leaves out a row
+	// that changed none. `Slate-Feed-Cursor` is then the `next` cursor, which moves past every row
+	// read, and each event's `feedcursor` is the cursor after its own row. The default answer carries
+	// `next` in that header too.
+	//
 	// Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
 	ChangesRead(ctx context.Context, params *ChangesReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1155,7 +1161,8 @@ type ClientInterface interface {
 	// with the unscored last, then the newest.
 	//
 	// No status is left out, because the record a reader remembers may be the one that closed. An
-	// idea has no status, so it lists among the unclosed.
+	// idea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change
+	// feed stood before the read, and the resource list carries it as `feed_cursor` too.
 	//
 	// Corresponds with GET /api/v1/records (the `RecordsReadMany` operationId).
 	RecordsReadMany(ctx context.Context, params *RecordsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1178,6 +1185,7 @@ type ClientInterface interface {
 	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
 	// the resource media type it answers the record's resource, with its score, estimate and
 	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
 	RecordsReadOne(ctx context.Context, number string, params *RecordsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1569,6 +1577,8 @@ type ClientInterface interface {
 	//
 	// The default reads the live ones: what is under way now. Under a limit, the expired and ended
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
+	// carries it as `feed_cursor` too.
 	//
 	// Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 	WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1612,6 +1622,8 @@ type ClientInterface interface {
 	// WorklogsReadOne Read One
 	//
 	// One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
+	//
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
 	WorklogsReadOne(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1717,6 +1729,12 @@ type ClientInterface interface {
 // late is still served after a cursor past a later row. Rows written before the feed existed are
 // never served. A cursor read before the trail was restored from a dump answers 410 with
 // `code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.
+//
+// Under `Accept: application/cloudevents-batch+json` it answers each row as a
+// `slate.resource_changed` event on each record or worklog the row changed, and leaves out a row
+// that changed none. `Slate-Feed-Cursor` is then the `next` cursor, which moves past every row
+// read, and each event's `feedcursor` is the cursor after its own row. The default answer carries
+// `next` in that header too.
 //
 // Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
 func (c *Client) ChangesRead(ctx context.Context, params *ChangesReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3826,7 +3844,8 @@ func (c *Client) QueueBoard(ctx context.Context, params *QueueBoardParams, reqEd
 // with the unscored last, then the newest.
 //
 // No status is left out, because the record a reader remembers may be the one that closed. An
-// idea has no status, so it lists among the unclosed.
+// idea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change
+// feed stood before the read, and the resource list carries it as `feed_cursor` too.
 //
 // Corresponds with GET /api/v1/records (the `RecordsReadMany` operationId).
 func (c *Client) RecordsReadMany(ctx context.Context, params *RecordsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3869,6 +3888,7 @@ func (c *Client) RecordsReadPlacedScores(ctx context.Context, params *RecordsRea
 // Each kind's read is the one its own route answers, with the record's whole claim history. Under
 // the resource media type it answers the record's resource, with its score, estimate and
 // `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
 func (c *Client) RecordsReadOne(ctx context.Context, number string, params *RecordsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4670,6 +4690,8 @@ func (c *Client) WeightsReadHistory(ctx context.Context, params *WeightsReadHist
 //
 // The default reads the live ones: what is under way now. Under a limit, the expired and ended
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
+// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
+// carries it as `feed_cursor` too.
 //
 // Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 func (c *Client) WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4753,6 +4775,8 @@ func (c *Client) WorklogsReadCurrent(ctx context.Context, params *WorklogsReadCu
 // WorklogsReadOne Read One
 //
 // One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
+//
+// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
 func (c *Client) WorklogsReadOne(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12784,6 +12808,12 @@ type ClientWithResponsesInterface interface {
 	// never served. A cursor read before the trail was restored from a dump answers 410 with
 	// `code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.
 	//
+	// Under `Accept: application/cloudevents-batch+json` it answers each row as a
+	// `slate.resource_changed` event on each record or worklog the row changed, and leaves out a row
+	// that changed none. `Slate-Feed-Cursor` is then the `next` cursor, which moves past every row
+	// read, and each event's `feedcursor` is the cursor after its own row. The default answer carries
+	// `next` in that header too.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/changes (the `ChangesRead` operationId).
@@ -13916,7 +13946,8 @@ type ClientWithResponsesInterface interface {
 	// with the unscored last, then the newest.
 	//
 	// No status is left out, because the record a reader remembers may be the one that closed. An
-	// idea has no status, so it lists among the unclosed.
+	// idea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change
+	// feed stood before the read, and the resource list carries it as `feed_cursor` too.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13943,6 +13974,7 @@ type ClientWithResponsesInterface interface {
 	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
 	// the resource media type it answers the record's resource, with its score, estimate and
 	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14376,6 +14408,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// The default reads the live ones: what is under way now. Under a limit, the expired and ended
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
+	// carries it as `feed_cursor` too.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14423,6 +14457,8 @@ type ClientWithResponsesInterface interface {
 	// WorklogsReadOneWithResponse Read One
 	//
 	// One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
+	//
+	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14522,18 +14558,39 @@ type ClientWithResponsesInterface interface {
 	WorklogsLinkToWorklogWithResponse(ctx context.Context, name string, params *WorklogsLinkToWorklogParams, body WorklogsLinkToWorklogJSONRequestBody, reqEditors ...RequestEditorFn) (*WorklogsLinkToWorklogResponse, error)
 }
 
+// ChangesReadResponse200Headers the declared response headers of an HTTP 200 response for ChangesRead
+type ChangesReadResponse200Headers struct {
+	SlateFeedCursor *string
+}
+
 type ChangesReadResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// ApplicationCloudeventsBatchJSON200 the response for an HTTP 200 `application/cloudevents-batch+json` response
+	ApplicationCloudeventsBatchJSON200 *[]ResourceChangedEvent
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *ChangesRead
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *FeedRestored
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ChangesReadResponse200Headers
+}
+
+// GetApplicationCloudeventsBatchJSON200 returns the response for an HTTP 200 `application/cloudevents-batch+json` response
+func (r ChangesReadResponse) GetApplicationCloudeventsBatchJSON200() *[]ResourceChangedEvent {
+	return r.ApplicationCloudeventsBatchJSON200
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ChangesReadResponse) GetJSON200() *ChangesRead {
 	return r.JSON200
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r ChangesReadResponse) GetJSON410() *FeedRestored {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18516,6 +18573,11 @@ func (r QueueBoardResponse) ContentType() string {
 	return ""
 }
 
+// RecordsReadManyResponse200Headers the declared response headers of an HTTP 200 response for RecordsReadMany
+type RecordsReadManyResponse200Headers struct {
+	SlateFeedCursor *string
+}
+
 type RecordsReadManyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18525,6 +18587,8 @@ type RecordsReadManyResponse struct {
 	ApplicationVndFleetResourceJSON200 *RecordResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *RecordsReadManyResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -18629,6 +18693,11 @@ func (r RecordsReadPlacedScoresResponse) ContentType() string {
 	return ""
 }
 
+// RecordsReadOneResponse200Headers the declared response headers of an HTTP 200 response for RecordsReadOne
+type RecordsReadOneResponse200Headers struct {
+	SlateFeedCursor *string
+}
+
 type RecordsReadOneResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18638,6 +18707,8 @@ type RecordsReadOneResponse struct {
 	ApplicationVndFleetResourceJSON200 *RecordResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *RecordsReadOneResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -20286,6 +20357,11 @@ func (r WeightsReadHistoryResponse) ContentType() string {
 	return ""
 }
 
+// WorklogsReadManyResponse200Headers the declared response headers of an HTTP 200 response for WorklogsReadMany
+type WorklogsReadManyResponse200Headers struct {
+	SlateFeedCursor *string
+}
+
 type WorklogsReadManyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20295,6 +20371,8 @@ type WorklogsReadManyResponse struct {
 	ApplicationVndFleetResourceJSON200 *WorklogResourceList
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *WorklogsReadManyResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -20466,6 +20544,11 @@ func (r WorklogsReadCurrentResponse) ContentType() string {
 	return ""
 }
 
+// WorklogsReadOneResponse200Headers the declared response headers of an HTTP 200 response for WorklogsReadOne
+type WorklogsReadOneResponse200Headers struct {
+	SlateFeedCursor *string
+}
+
 type WorklogsReadOneResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20475,6 +20558,8 @@ type WorklogsReadOneResponse struct {
 	ApplicationVndFleetResourceJSON200 *WorklogResource
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *WorklogsReadOneResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -20774,6 +20859,12 @@ func (r WorklogsLinkToWorklogResponse) ContentType() string {
 // late is still served after a cursor past a later row. Rows written before the feed existed are
 // never served. A cursor read before the trail was restored from a dump answers 410 with
 // `code: feed_restored`, the new `epoch` and its `start`, which a reader reads from again.
+//
+// Under `Accept: application/cloudevents-batch+json` it answers each row as a
+// `slate.resource_changed` event on each record or worklog the row changed, and leaves out a row
+// that changed none. `Slate-Feed-Cursor` is then the `next` cursor, which moves past every row
+// read, and each event's `feedcursor` is the cursor after its own row. The default answer carries
+// `next` in that header too.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22537,7 +22628,8 @@ func (c *ClientWithResponses) QueueBoardWithResponse(ctx context.Context, params
 // with the unscored last, then the newest.
 //
 // No status is left out, because the record a reader remembers may be the one that closed. An
-// idea has no status, so it lists among the unclosed.
+// idea has no status, so it lists among the unclosed. `Slate-Feed-Cursor` says where the change
+// feed stood before the read, and the resource list carries it as `feed_cursor` too.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22576,6 +22668,7 @@ func (c *ClientWithResponses) RecordsReadPlacedScoresWithResponse(ctx context.Co
 // Each kind's read is the one its own route answers, with the record's whole claim history. Under
 // the resource media type it answers the record's resource, with its score, estimate and
 // `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23255,6 +23348,8 @@ func (c *ClientWithResponses) WeightsReadHistoryWithResponse(ctx context.Context
 //
 // The default reads the live ones: what is under way now. Under a limit, the expired and ended
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
+// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
+// carries it as `feed_cursor` too.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23326,6 +23421,8 @@ func (c *ClientWithResponses) WorklogsReadCurrentWithResponse(ctx context.Contex
 // WorklogsReadOneWithResponse Read One
 //
 // One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
+//
+// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23492,12 +23589,26 @@ func ParseChangesReadResponse(rsp *http.Response) (*ChangesReadResponse, error) 
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/cloudevents-batch+json" && rsp.StatusCode == 200:
+		var dest []ResourceChangedEvent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationCloudeventsBatchJSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest ChangesRead
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest FeedRestored
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -23506,6 +23617,19 @@ func ParseChangesReadResponse(rsp *http.Response) (*ChangesReadResponse, error) 
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ChangesReadResponse200Headers
+		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SlateFeedCursor = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -26095,6 +26219,19 @@ func ParseRecordsReadManyResponse(rsp *http.Response) (*RecordsReadManyResponse,
 
 	}
 
+	switch {
+	case rsp.StatusCode == 200:
+		var headers RecordsReadManyResponse200Headers
+		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SlateFeedCursor = &value
+		}
+		response.Headers200 = &headers
+	}
+
 	return response, nil
 }
 
@@ -26166,6 +26303,19 @@ func ParseRecordsReadOneResponse(rsp *http.Response) (*RecordsReadOneResponse, e
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers RecordsReadOneResponse200Headers
+		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SlateFeedCursor = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -27205,6 +27355,19 @@ func ParseWorklogsReadManyResponse(rsp *http.Response) (*WorklogsReadManyRespons
 
 	}
 
+	switch {
+	case rsp.StatusCode == 200:
+		var headers WorklogsReadManyResponse200Headers
+		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SlateFeedCursor = &value
+		}
+		response.Headers200 = &headers
+	}
+
 	return response, nil
 }
 
@@ -27323,6 +27486,19 @@ func ParseWorklogsReadOneResponse(rsp *http.Response) (*WorklogsReadOneResponse,
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers WorklogsReadOneResponse200Headers
+		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SlateFeedCursor = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil

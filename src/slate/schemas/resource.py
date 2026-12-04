@@ -493,11 +493,17 @@ class PursuitResourceList(WireModel):
 
 
 class WorklogResourceList(WireModel):
+    """The worklogs as resources, and `feed_cursor`, where the change feed stood before they were read."""
+
     items: list[WorklogResource]
+    feed_cursor: str
 
 
 class RecordResourceList(WireModel):
+    """Records of every kind as resources, and `feed_cursor`, where the change feed stood before they were read."""
+
     items: list[RecordListedResource]
+    feed_cursor: str
 
 
 class IssueResourceWritten(Written):

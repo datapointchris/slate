@@ -5737,16 +5737,72 @@ type ChangesReadResponseObject interface {
 	VisitChangesReadResponse(w http.ResponseWriter) error
 }
 
-type ChangesRead200JSONResponse ChangesRead
+type ChangesRead200ResponseHeaders struct {
+	SlateFeedCursor *string
+}
+
+type ChangesRead200ApplicationCloudeventsBatchPlusJSONResponse struct {
+	Body    []ResourceChangedEvent
+	Headers ChangesRead200ResponseHeaders
+}
+
+func (response ChangesRead200ApplicationCloudeventsBatchPlusJSONResponse) VisitChangesReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/cloudevents-batch+json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangesRead200JSONResponse struct {
+	Body    ChangesRead
+	Headers ChangesRead200ResponseHeaders
+}
 
 func (response ChangesRead200JSONResponse) VisitChangesReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangesRead410JSONResponse FeedRestored
+
+func (response ChangesRead410JSONResponse) VisitChangesReadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
+	w.WriteHeader(410)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8832,29 +8888,57 @@ type RecordsReadManyResponseObject interface {
 	VisitRecordsReadManyResponse(w http.ResponseWriter) error
 }
 
-type RecordsReadMany200JSONResponse []RecordListed
+type RecordsReadMany200ResponseHeaders struct {
+	SlateFeedCursor *string
+}
+
+type RecordsReadMany200JSONResponse struct {
+	Body    []RecordListed
+	Headers RecordsReadMany200ResponseHeaders
+}
 
 func (response RecordsReadMany200JSONResponse) VisitRecordsReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse RecordResourceList
+type RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    RecordResourceList
+	Headers RecordsReadMany200ResponseHeaders
+}
 
 func (response RecordsReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8919,37 +9003,57 @@ type RecordsReadOneResponseObject interface {
 	VisitRecordsReadOneResponse(w http.ResponseWriter) error
 }
 
-type RecordsReadOne200JSONResponse = RecordsReadOne200JSONResponseBody
+type RecordsReadOne200ResponseHeaders struct {
+	SlateFeedCursor *string
+}
+
+type RecordsReadOne200JSONResponse struct {
+	Body    RecordsReadOne200JSONResponseBody
+	Headers RecordsReadOne200ResponseHeaders
+}
 
 func (response RecordsReadOne200JSONResponse) VisitRecordsReadOneResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse RecordResource
-
-func (t RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) MarshalJSON() ([]byte, error) {
-	return RecordResource(t).MarshalJSON()
-}
-
-func (t *RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) UnmarshalJSON(b []byte) error {
-	return (*RecordResource)(t).UnmarshalJSON(b)
+type RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    RecordResource
+	Headers RecordsReadOne200ResponseHeaders
 }
 
 func (response RecordsReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsReadOneResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10096,29 +10200,57 @@ type WorklogsReadManyResponseObject interface {
 	VisitWorklogsReadManyResponse(w http.ResponseWriter) error
 }
 
-type WorklogsReadMany200JSONResponse []Worklog
+type WorklogsReadMany200ResponseHeaders struct {
+	SlateFeedCursor *string
+}
+
+type WorklogsReadMany200JSONResponse struct {
+	Body    []Worklog
+	Headers WorklogsReadMany200ResponseHeaders
+}
 
 func (response WorklogsReadMany200JSONResponse) VisitWorklogsReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse WorklogResourceList
+type WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    WorklogResourceList
+	Headers WorklogsReadMany200ResponseHeaders
+}
 
 func (response WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10247,29 +10379,57 @@ type WorklogsReadOneResponseObject interface {
 	VisitWorklogsReadOneResponse(w http.ResponseWriter) error
 }
 
-type WorklogsReadOne200JSONResponse Worklog
+type WorklogsReadOne200ResponseHeaders struct {
+	SlateFeedCursor *string
+}
+
+type WorklogsReadOne200JSONResponse struct {
+	Body    Worklog
+	Headers WorklogsReadOne200ResponseHeaders
+}
 
 func (response WorklogsReadOne200JSONResponse) VisitWorklogsReadOneResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse WorklogResource
+type WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    WorklogResource
+	Headers WorklogsReadOne200ResponseHeaders
+}
 
 func (response WorklogsReadOne200ApplicationVndFleetResourcePlusJSONResponse) VisitWorklogsReadOneResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.SlateFeedCursor != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
+			}
+			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err

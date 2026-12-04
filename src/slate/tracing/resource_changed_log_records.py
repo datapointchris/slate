@@ -1,0 +1,139 @@
+"""Each committed write's `slate.resource_changed` events, exported as OTLP log records once its transaction commits.
+
+A writing request attaches a `ResourceChangeWatch` to its session. Before each commit, the watch
+reads the trail rows that the transaction wrote, which the audit trigger stamped with its
+transaction id. It names their resources as `GET /changes` names them, so each record matches the
+feed's event on the same row. Once the commit lands, each change is one log record. A
+transaction that ends without its commit exports nothing.
+
+Each record's attributes take OpenTelemetry's `cloudevents.*` names. Each shared identifier takes
+its `x-otel-attribute` from `fleet_library_copies/identifiers-shared-across-stores-schema.json`:
+the flow, the record or the worklog, the agent session and the actor. `fleet.kind` names the
+record's kind, as every fleet log record does. Its body is the trail row as the feed serves it,
+written as JSON.
+"""
+
+import dataclasses as dc
+import json
+import time
+from pathlib import Path
+from typing import Any
+
+import structlog
+from opentelemetry._logs import Logger
+from opentelemetry._logs import SeverityNumber
+from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_ID
+from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_SOURCE
+from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_SPEC_VERSION
+from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_SUBJECT
+from opentelemetry.semconv._incubating.attributes.cloudevents_attributes import CLOUDEVENTS_EVENT_TYPE
+from sqlalchemy import event
+from sqlalchemy import func
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from sqlalchemy.orm import SessionTransaction
+
+from slate import models
+from slate.schemas.change_feed import EVENT_SOURCE
+from slate.schemas.change_feed import RESOURCE_CHANGED
+from slate.schemas.change_feed import SPEC_VERSION
+from slate.services.resource_change_events import ResourceChange
+from slate.services.resource_change_events import resource_changes
+
+logger = structlog.get_logger()
+
+WATCH = 'resource_changed_watch'
+# The version of this record's attributes, which a reader of the warehouse branches on.
+EVENT_SCHEMA_VERSION = '1'
+
+IDENTIFIERS_COPY = Path(__file__).parents[1] / 'schemas' / 'fleet_library_copies' / 'identifiers-shared-across-stores-schema.json'
+IDENTIFIER_ATTRIBUTES: dict[str, str] = {
+    name: definition['x-otel-attribute']
+    for name, definition in json.loads(IDENTIFIERS_COPY.read_text())['properties'].items()
+    if definition.get('x-otel-attribute')
+}
+
+
+@dc.dataclass
+class ResourceChangeWatch:
+    """The logger that sends each record, the changes read before the commit, and the last trail row read.
+
+    A session that commits a savepoint, as a test's does, keeps one transaction across commits, so
+    each commit reads only the rows after the last one read.
+    """
+
+    logs: Logger
+    pending: list[ResourceChange] = dc.field(default_factory=list)
+    read_through: int = 0
+
+
+def watch_resource_changes(session: Session, logs: Logger) -> None:
+    session.info[WATCH] = ResourceChangeWatch(logs)
+
+
+def log_record_attributes(change: ResourceChange) -> dict[str, str | int]:
+    """The change's CloudEvents attributes under OpenTelemetry's names, and each shared identifier it carries."""
+    attributes: dict[str, str | int] = {
+        'fleet.kind': RESOURCE_CHANGED,
+        'fleet.schema_version': EVENT_SCHEMA_VERSION,
+        CLOUDEVENTS_EVENT_ID: change.event_id,
+        CLOUDEVENTS_EVENT_SOURCE: EVENT_SOURCE,
+        CLOUDEVENTS_EVENT_SPEC_VERSION: SPEC_VERSION,
+        CLOUDEVENTS_EVENT_TYPE: RESOURCE_CHANGED,
+        CLOUDEVENTS_EVENT_SUBJECT: change.resource.name,
+    }
+    identifiers: dict[str, Any] = {
+        'flow': change.row.flow_id,
+        'slate-record': change.resource.record,
+        'slate-worklog': change.resource.worklog,
+        'claude-session': change.row.session_id,
+        'actor': change.row.actor,
+    }
+    attributes.update((IDENTIFIER_ATTRIBUTES[name], value) for name, value in identifiers.items() if value is not None)
+    return attributes
+
+
+@event.listens_for(Session, 'before_commit')
+def read_written_changes(session: Session) -> None:
+    """Flush what is pending, then read the transaction's own trail rows while it can still read them."""
+    watch: ResourceChangeWatch | None = session.info.get(WATCH)
+    if watch is None:
+        return
+    session.flush()
+    written = select(models.RecordChange).where(
+        models.RecordChange.xact_id == func.pg_current_xact_id_if_assigned(), models.RecordChange.id > watch.read_through
+    )
+    rows = session.scalars(written.order_by(models.RecordChange.id)).all()
+    if not rows:
+        watch.pending = []
+        return
+    epoch = session.scalar(select(func.max(models.FeedEpoch.id)))
+    watch.pending = resource_changes(session, rows, epoch or 0)
+    watch.read_through = max((row.id for row in rows), default=watch.read_through)
+
+
+@event.listens_for(Session, 'after_commit')
+def export_written_changes(session: Session) -> None:
+    watch: ResourceChangeWatch | None = session.info.get(WATCH)
+    if watch is None or not watch.pending:
+        return
+    pending, watch.pending = watch.pending, []
+    for change in pending:
+        watch.logs.emit(
+            timestamp=int(change.row.changed_ts.timestamp() * 1e9),
+            observed_timestamp=time.time_ns(),
+            severity_number=SeverityNumber.INFO,
+            severity_text='INFO',
+            event_name=RESOURCE_CHANGED,
+            body=change.data.model_dump_json(),
+            attributes=log_record_attributes(change),
+        )
+    logger.debug('resource_changes_exported', events=len(pending))
+
+
+@event.listens_for(Session, 'after_transaction_end')
+def drop_unexported_changes(session: Session, transaction: SessionTransaction) -> None:
+    """A transaction that ends without its commit wrote nothing, so none of its changes is exported."""
+    watch: ResourceChangeWatch | None = session.info.get(WATCH)
+    if watch is not None and transaction.parent is None:
+        watch.pending.clear()

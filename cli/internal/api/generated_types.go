@@ -118,6 +118,7 @@ type (
 	RecordRef                     = slateclient.RecordRef
 	RecordScore                   = slateclient.RecordScore
 	RecordSummary                 = slateclient.RecordSummary
+	ResourceChangedEvent          = slateclient.ResourceChangedEvent
 	RedirectedFrom                = slateclient.RedirectedFrom
 	RepoBoard                     = slateclient.RepoBoard
 	RepoRollup                    = slateclient.RepoRollup

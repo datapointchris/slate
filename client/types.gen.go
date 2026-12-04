@@ -603,6 +603,21 @@ func (e DueCheckKind) Valid() bool {
 	}
 }
 
+// Defines values for FeedRestoredCode.
+const (
+	FeedRestoredCodeFeedRestored FeedRestoredCode = "feed_restored"
+)
+
+// Valid indicates whether the value is a known member of the FeedRestoredCode enum.
+func (e FeedRestoredCode) Valid() bool {
+	switch e {
+	case FeedRestoredCodeFeedRestored:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ForecastBy.
 const (
 	ForecastByInitiative ForecastBy = "initiative"
@@ -3159,6 +3174,66 @@ func (e RedirectedFromReason) Valid() bool {
 	}
 }
 
+// Defines values for ResourceChangedEventDatacontenttype.
+const (
+	ApplicationJSON ResourceChangedEventDatacontenttype = "application/json"
+)
+
+// Valid indicates whether the value is a known member of the ResourceChangedEventDatacontenttype enum.
+func (e ResourceChangedEventDatacontenttype) Valid() bool {
+	switch e {
+	case ApplicationJSON:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceChangedEventSource.
+const (
+	Slate ResourceChangedEventSource = "slate"
+)
+
+// Valid indicates whether the value is a known member of the ResourceChangedEventSource enum.
+func (e ResourceChangedEventSource) Valid() bool {
+	switch e {
+	case Slate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceChangedEventSpecversion.
+const (
+	N10 ResourceChangedEventSpecversion = "1.0"
+)
+
+// Valid indicates whether the value is a known member of the ResourceChangedEventSpecversion enum.
+func (e ResourceChangedEventSpecversion) Valid() bool {
+	switch e {
+	case N10:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ResourceChangedEventType.
+const (
+	SlateResourceChanged ResourceChangedEventType = "slate.resource_changed"
+)
+
+// Valid indicates whether the value is a known member of the ResourceChangedEventType enum.
+func (e ResourceChangedEventType) Valid() bool {
+	switch e {
+	case SlateResourceChanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScoreFactorName.
 const (
 	ScoreFactorNameAge               ScoreFactorName = "age"
@@ -4851,6 +4926,18 @@ type Estimate struct {
 	Unit             string         `json:"unit"`
 	WeightsID        *int           `json:"weights_id"`
 }
+
+// FeedRestored The 410 that a cursor from before a restore answers. A reader reads the record again, then the feed from `start`.
+type FeedRestored struct {
+	Code    FeedRestoredCode `json:"code"`
+	Epoch   int              `json:"epoch"`
+	Error   string           `json:"error"`
+	Message string           `json:"message"`
+	Start   string           `json:"start"`
+}
+
+// FeedRestoredCode defines model for FeedRestored.Code.
+type FeedRestoredCode string
 
 // Focus A focus as it was set, and whether it is in force.
 //
@@ -7670,9 +7757,10 @@ type RecordResource struct {
 	union json.RawMessage
 }
 
-// RecordResourceList defines model for RecordResourceList.
+// RecordResourceList Records of every kind as resources, and `feed_cursor`, where the change feed stood before they were read.
 type RecordResourceList struct {
-	Items []RecordListedResource `json:"items"`
+	FeedCursor string                 `json:"feed_cursor"`
+	Items      []RecordListedResource `json:"items"`
 }
 
 // RecordResourceWritten A write whose record may be of more than one kind, such as a promotion. `resource.kind` says which.
@@ -7787,6 +7875,51 @@ type RepoRollup struct {
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
+
+// ResourceChangedEvent One write to one of slate's resources, as a CloudEvents 1.0 event in its JSON format.
+//
+// `subject` names the resource written, by its name as it stands. A trail row that two resources
+// hold, such as a dependency between two issues, is an event on each. So `id` is
+// `<epoch>.<row id>/records/<number>` or `<epoch>.<row id>/worklogs/<worklog id>`, and no rename
+// changes it. `data` is the trail row as `GET /changes` answers it by default, with `is_own_row` true where
+// the row is the resource's own rather than one hanging off it. `feedcursor` is the cursor after
+// the row, which a reader passes back as `after` to resume after this event.
+type ResourceChangedEvent struct {
+	// Data One write to the record or to a row hanging off it, as the audit trail stored it.
+	//
+	// `table_name` and `record_id` name the row written, by its table's own key. A row imported from
+	// another tracker keeps the table name, key and actor it was written with. `changes` maps each
+	// column the write touched to `{"old": ..., "new": ...}`. An insert carries no `old`, and a delete
+	// no `new`. `is_own_row` is true for a write to the record's own row, in its kind's table or in
+	// `records`, and false for a write to a row hanging off it. `traceparent` and `baggage` are the W3C
+	// headers of the span that wrote it, null for a write made outside a trace. `flow_id` is the flow
+	// the write was made under. `session_id` is the agent session that wrote it, and null for a
+	// person's own write or a service's that named none. `job_run_id` is `upkeep/<pass>` on an upkeep
+	// pass's write, and `upkeep-undo/<pass>` on a write that undid one. `referenced_names`
+	// maps each column holding the key of a row a person knows by name, as a tagging's `tag_id`, to
+	// that name on the same sides as `changes`. A row since deleted reads the name its delete held.
+	Data            RecordChange                        `json:"data"`
+	Datacontenttype ResourceChangedEventDatacontenttype `json:"datacontenttype"`
+	Feedcursor      string                              `json:"feedcursor"`
+	ID              string                              `json:"id"`
+	Source          ResourceChangedEventSource          `json:"source"`
+	Specversion     ResourceChangedEventSpecversion     `json:"specversion"`
+	Subject         string                              `json:"subject"`
+	Time            time.Time                           `json:"time"`
+	Type            ResourceChangedEventType            `json:"type"`
+}
+
+// ResourceChangedEventDatacontenttype defines model for ResourceChangedEvent.Datacontenttype.
+type ResourceChangedEventDatacontenttype string
+
+// ResourceChangedEventSource defines model for ResourceChangedEvent.Source.
+type ResourceChangedEventSource string
+
+// ResourceChangedEventSpecversion defines model for ResourceChangedEvent.Specversion.
+type ResourceChangedEventSpecversion string
+
+// ResourceChangedEventType defines model for ResourceChangedEvent.Type.
+type ResourceChangedEventType string
 
 // ResourceIdentifiers Each identity of the resource that another store joins on, under identifiers-shared-across-stores-schema.json's names.
 type ResourceIdentifiers struct {
@@ -8657,9 +8790,10 @@ type WorklogResourceKind string
 // WorklogResourceSchemaVersion defines model for WorklogResource.SchemaVersion.
 type WorklogResourceSchemaVersion int
 
-// WorklogResourceList defines model for WorklogResourceList.
+// WorklogResourceList The worklogs as resources, and `feed_cursor`, where the change feed stood before they were read.
 type WorklogResourceList struct {
-	Items []WorklogResource `json:"items"`
+	FeedCursor string            `json:"feed_cursor"`
+	Items      []WorklogResource `json:"items"`
 }
 
 // WorklogResourceWritten defines model for WorklogResourceWritten.

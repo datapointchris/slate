@@ -351,13 +351,15 @@ DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 UUID = re.compile(r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
 # A flow id is a trace id: 32 hex digits, drawn at random for each new flow.
 FLOW = re.compile(r'\b[0-9a-f]{32}\b')
+# A list's feed cursor names transaction ids, which differ on each run.
+STEADY_CURSOR = '1.0.0'
 
 
 def steady(value: Any) -> Any:
     """The answer with each value that changes between runs set to one of its type: a time, a day, an id, a flow, a fraction."""
     match value:
         case dict():
-            return {key: steady(item) for key, item in value.items()}
+            return {key: STEADY_CURSOR if key == 'feed_cursor' else steady(item) for key, item in value.items()}
         case list():
             return [steady(item) for item in value]
         case bool() | int() | None:

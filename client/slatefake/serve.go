@@ -12,7 +12,9 @@
 //
 //	server := slatefake.Serve(t, answers{})
 //
-// A route that the test left unimplemented answers 501 and names its operation.
+// A route that the test left unimplemented answers 501 and names its operation. The strict request
+// objects carry no headers, so an answer that depends on one, such as the media type that Accept
+// names, reads it with RequestHeader.
 package slatefake
 
 import (
@@ -30,7 +32,7 @@ import (
 // the test ends. A client takes its URL as a deployment's API URL.
 func Serve(t testing.TB, answers slateclient.StrictServerInterface) *httptest.Server {
 	t.Helper()
-	strict := slateclient.NewStrictHandlerWithOptions(answers, []slateclient.StrictMiddlewareFunc{answerUnimplemented}, slateclient.StrictHTTPServerOptions{
+	strict := slateclient.NewStrictHandlerWithOptions(answers, []slateclient.StrictMiddlewareFunc{answerUnimplemented, keepRequestHeader}, slateclient.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc: func(w http.ResponseWriter, _ *http.Request, err error) {
 			writeError(w, http.StatusUnprocessableEntity, err.Error())
 		},
@@ -66,6 +68,20 @@ func answerUnimplemented(next slateclient.StrictHandlerFunc, operation string) s
 			}
 		}()
 		return next(ctx, w, r, request)
+	}
+}
+
+type requestHeaderKey struct{}
+
+// RequestHeader is the header of the request that an answer is serving.
+func RequestHeader(ctx context.Context) http.Header {
+	header, _ := ctx.Value(requestHeaderKey{}).(http.Header)
+	return header
+}
+
+func keepRequestHeader(next slateclient.StrictHandlerFunc, _ string) slateclient.StrictHandlerFunc {
+	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return next(context.WithValue(ctx, requestHeaderKey{}, r.Header), w, r, request)
 	}
 }
 

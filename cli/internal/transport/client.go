@@ -64,6 +64,8 @@ type APIError struct {
 	StatusCode int
 	Status     string
 	Message    string
+	// Code is the error's `code` where the API named one, such as feed_restored on a 410.
+	Code string
 }
 
 func (e *APIError) Error() string {
@@ -169,7 +171,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	}
 	answer, askedForResource := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
 	if askedForResource {
-		req.Header.Set("Accept", ResourceMediaType)
+		req.Header.Set("Accept", answer.mediaType)
 	} else {
 		req.Header.Set("Accept", "application/json")
 	}
@@ -192,6 +194,9 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, decodeAPIError(resp)
 	}
+	if kept, ok := ctx.Value(answeredHeaderKey{}).(*AnsweredHeader); ok && kept.Header == nil {
+		kept.Header = resp.Header.Clone()
+	}
 	if askedForResource {
 		return resp.Header, answer.keep(c.baseURL, req.Method, resp)
 	}
@@ -212,9 +217,15 @@ const ResourceMediaType = "application/vnd.fleet.resource+json"
 // FirstReleaseServingResources is the API release that first answers ResourceMediaType.
 const FirstReleaseServingResources = "v0.79.0"
 
-// ResourceAnswer holds the body that a request sent under AskForResource answered, unchanged.
+// CloudEventsBatchMediaType is the media type under which the change feed answers its rows as a
+// JSON array of CloudEvents, the batched content mode of CloudEvents' JSON format.
+const CloudEventsBatchMediaType = "application/cloudevents-batch+json"
+
+// ResourceAnswer holds the body that a request sent under AskForResource or AskForMediaType
+// answered, unchanged.
 type ResourceAnswer struct {
-	Body json.RawMessage
+	Body      json.RawMessage
+	mediaType string
 }
 
 type resourceAnswerKey struct{}
@@ -224,8 +235,31 @@ type resourceAnswerKey struct{}
 // header rides the context as gRPC's outgoing metadata does, so every request method in api
 // serves both shapes.
 func AskForResource(ctx context.Context) (context.Context, *ResourceAnswer) {
-	answer := &ResourceAnswer{}
+	return AskForMediaType(ctx, ResourceMediaType)
+}
+
+// AskForMediaType is AskForResource for any media type a route serves beside plain JSON, such as
+// CloudEventsBatchMediaType.
+func AskForMediaType(ctx context.Context, mediaType string) (context.Context, *ResourceAnswer) {
+	answer := &ResourceAnswer{mediaType: mediaType}
 	return context.WithValue(ctx, resourceAnswerKey{}, answer), answer
+}
+
+// AnsweredHeader holds the header of the first 2xx answer to a request sent under the context
+// that KeepAnsweredHeader returned.
+type AnsweredHeader struct {
+	http.Header
+}
+
+type answeredHeaderKey struct{}
+
+// KeepAnsweredHeader returns a context under which the first request answered 2xx keeps its
+// header, such as the Slate-Feed-Cursor of the read that a follow starts from. A later request
+// under the same context leaves it alone, so the reads a show makes after its first one cannot
+// move a follow's start past what the first one printed.
+func KeepAnsweredHeader(ctx context.Context) (context.Context, *AnsweredHeader) {
+	kept := &AnsweredHeader{}
+	return context.WithValue(ctx, answeredHeaderKey{}, kept), kept
 }
 
 // NoResourceError is a 2xx answer in a media type other than ResourceMediaType, from an API
@@ -237,9 +271,15 @@ type NoResourceError struct {
 	ContentType string
 	Wrote       bool
 	Record      int
+	// Asked is the media type the request asked for, where it was other than ResourceMediaType.
+	Asked string
 }
 
 func (e *NoResourceError) Error() string {
+	if e.Asked != "" && e.Asked != ResourceMediaType {
+		return fmt.Sprintf("the slate API at %s answered %s rather than %s, so it is older than the release that serves it",
+			e.BaseURL, e.ContentType, e.Asked)
+	}
 	older := fmt.Sprintf("the slate API at %s answered %s rather than %s, so it is older than %s, the release that serves records as resources",
 		e.BaseURL, e.ContentType, ResourceMediaType, FirstReleaseServingResources)
 	switch {
@@ -254,8 +294,8 @@ func (e *NoResourceError) Error() string {
 
 func (a *ResourceAnswer) keep(baseURL, method string, resp *http.Response) error {
 	contentType, _, _ := mime.ParseMediaType(resp.Header.Get("Content-Type"))
-	if contentType != ResourceMediaType {
-		refused := &NoResourceError{BaseURL: baseURL, ContentType: cmp.Or(contentType, "no content type")}
+	if contentType != a.mediaType {
+		refused := &NoResourceError{BaseURL: baseURL, ContentType: cmp.Or(contentType, "no content type"), Asked: a.mediaType}
 		if method != http.MethodGet && method != http.MethodHead {
 			refused.Wrote = true
 			plain, _ := io.ReadAll(io.LimitReader(resp.Body, plainAnswerLimit))
@@ -308,8 +348,10 @@ func decodeAPIError(resp *http.Response) error {
 	var envelope struct {
 		Error   string `json:"error"`
 		Message string `json:"message"`
+		Code    string `json:"code"`
 	}
 	if json.Unmarshal(body, &envelope) == nil {
+		apiErr.Code = envelope.Code
 		switch {
 		case envelope.Message != "":
 			apiErr.Message = envelope.Message
