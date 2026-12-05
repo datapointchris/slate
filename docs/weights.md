@@ -98,7 +98,7 @@ places no slot. `slate upkeep pending` counts the new row under `rescorings`.
 A runner then opens a pass and finishes it with no agent between. That
 `finish` places each slot that the file moved past the threshold.
 
-## Each estimate is the p10, p50 and p90 of the nearest completed records
+## Each estimate is the p10, p50 and p90 of the nearest completed records, and an initiative's from preflight on sums its issues'
 
 `services/estimates.py` writes the estimate. For each completed record, slate
 sums the amount of each declared kind spent in its worklogs. It adds the
@@ -138,10 +138,36 @@ then prints `too little history: <count> records like it`.
   the slots, so the placement reads them. That first estimate was written
   after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
-  the record's new kind. `slate show` prints the first, then the latest where
-  there are several.
-- **An estimate orders work, and is never a budget.** The score reads it, and
-  `GET /records/{number}` serves it for `slate show`.
+  the record's new kind.
+- **slate estimates an initiative again whenever a worklog opens a step on it,
+  and marks the estimate with that step.** Holds, advances, adopts and worklog
+  starts all open worklogs. The move out of design is usually a release and a
+  fresh hold at preflight, so an advance alone would miss it. A move back
+  writes one too. When a worklog opens the step that the latest estimate
+  already carries, slate writes none. So an adopt or a second hold at one step
+  adds nothing. The same listener writes it, in a savepoint, and logs
+  `step_estimate_failed` where it fails.
+- **At shape and design, the estimate is drawn from the nearest completed
+  initiatives.** Their issues are not drafted yet.
+- **From preflight on, the estimate sums the initiative's issues.** Each issue
+  is estimated again first, and gains a later estimate of its own. Then each
+  kind's p10, p50 and p90 add up across them, and the cost's do the same. The
+  estimate names them in `summed_issues`, and its `like_numbers` is empty.
+  - Only root issues are summed. An issue's recorded cost reaches every issue
+    under it, so a child under a summed parent would count twice.
+  - Decision issues are left out, because one spends nothing of its own.
+    Canceled issues are left out as unplanned work.
+  - An issue with too little history adds nothing. Where no issue is left to
+    sum, or none has percentiles, the estimate is drawn from the nearest
+    completed initiatives instead.
+  - A kind's `records_with_it` counts the summed issues whose estimate carried
+    that kind.
+- **`slate show` prints the first estimate, then the latest where there are
+  several.** Where any estimate carries a step, a table under them lists every
+  estimate, one line each: its step, kind, time, cost p50 and what it was drawn
+  from. `--json` serves the same list as `series`.
+- **An estimate orders work, and is never a budget.** The score reads the
+  latest, and `GET /records/{number}` serves every one for `slate show`.
 
 ## Each score is three weighted log2 factors
 

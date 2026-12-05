@@ -16,6 +16,11 @@ every path creating a record writes one. The listener writes it in a savepoint a
 so a failed estimate leaves the record without one rather than failing its create. A promotion's
 new kind writes a later one beside it. An open record that holds none, because it was created
 before the listener or its estimate failed, gains its first at an upkeep pass's finish.
+
+Each worklog that opens a step on an initiative writes a later estimate marked with that step, by
+the same listener, whether a hold, an advance, an adopt or a worklog start opened it. One that
+opens the step the latest estimate already carries writes none. From preflight on, the estimate
+sums the latest estimates of the initiative's issues, each estimated again first.
 """
 
 from __future__ import annotations
@@ -24,7 +29,9 @@ import math
 import statistics
 from collections import defaultdict
 from collections.abc import Collection
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import cast
 
 import structlog
 from sqlalchemy import Text
@@ -43,6 +50,9 @@ from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.record import Kind
+from slate.models.worklog import PREFLIGHT
+from slate.models.worklog import WORKLOG_STEPS
+from slate.models.worklog import StepName
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import weighted_cost
@@ -64,6 +74,10 @@ PATHS_RATIO = 0.5
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
+# The session key holding the step each worklog a transaction opened performs, by its record's number.
+STEP_OPENINGS = 'estimates_step_openings'
+# The steps whose estimate of an initiative sums its issues', because design has drafted them by then.
+SUMMED_STEPS: tuple[str, ...] = tuple(WORKLOG_STEPS[WORKLOG_STEPS.index(PREFLIGHT) :])
 # The open records holding no estimate that one upkeep finish estimates, newest first.
 FIRST_ESTIMATES_PER_FINISH = 2000
 
@@ -238,6 +252,90 @@ def write_estimates(session: Session, numbers: Collection[int], history: History
     return drafts
 
 
+def issues_to_sum(session: Session, initiative: int) -> list[int]:
+    """The initiative's root issues, which its summed estimate adds, leaving out decision and canceled issues.
+
+    An issue's recorded cost reaches every issue under it, so a child under a summed parent would
+    count twice. A decision issue spends nothing of its own, and a canceled one is not planned work.
+    """
+    initiative_id = select(models.Initiative.id).where(models.Initiative.number == initiative).scalar_subquery()
+    rows = session.execute(
+        select(models.Issue.id, models.Issue.number, models.Issue.parent_id).where(
+            models.Issue.initiative_id == initiative_id, models.Issue.type != 'decision', models.Issue.status != 'canceled'
+        )
+    ).all()
+    summed = {row.id for row in rows}
+    return sorted(row.number for row in rows if row.parent_id not in summed)
+
+
+def sum_estimates(
+    initiative: int, step: str, issues: list[models.RecordEstimate], weights: WeightsInForce, first: bool
+) -> models.RecordEstimate | None:
+    """The initiative's estimate as the sum of its issues', each of p10, p50 and p90 kind by kind, or None where none has percentiles."""
+    counted = [estimate for estimate in issues if estimate.cost_p50 is not None]
+    if not counted:
+        return None
+    estimate = models.RecordEstimate(
+        record_number=initiative,
+        first=first,
+        record_kind=Kind.INITIATIVE,
+        step=step,
+        weights_id=weights.id,
+        unit=weights.unit,
+        like_numbers=[],
+        summed_issues=[issue.record_number for issue in counted],
+        cost_p10=sum(issue.cost_p10 or 0.0 for issue in counted),
+        cost_p50=sum(issue.cost_p50 or 0.0 for issue in counted),
+        cost_p90=sum(issue.cost_p90 or 0.0 for issue in counted),
+    )
+    by_issue = [{kind.kind: kind for kind in issue.kinds} for issue in counted]
+    for kind in sorted(weights.kinds):
+        parts = [kinds[kind] for kinds in by_issue if kind in kinds]
+        estimate.kinds.append(
+            models.RecordEstimateKind(
+                kind=kind,
+                p10=sum(part.p10 for part in parts),
+                p50=sum(part.p50 for part in parts),
+                p90=sum(part.p90 for part in parts),
+                records_with_it=sum(1 for part in parts if part.records_with_it),
+            )
+        )
+    return estimate
+
+
+def write_step_estimates(session: Session, openings: Mapping[int, str], history: History | None = None) -> list[models.RecordEstimate]:
+    """Write a later estimate of each initiative in `openings`, marked with the step its new worklog opens.
+
+    Where the initiative's latest estimate already carries that step, it writes none. From preflight
+    on, each of its issues is estimated again and the initiative's estimate sums them. An initiative
+    with no issue to sum, or none whose estimate has percentiles, is drawn from the nearest
+    completed initiatives, as at shape and design.
+    """
+    initiatives = set(session.scalars(select(models.Initiative.number).where(models.Initiative.number.in_(openings))))
+    if not initiatives:
+        return []
+    latest = latest_estimates(session, initiatives)
+    due = {number: openings[number] for number in initiatives if number not in latest or latest[number].step != openings[number]}
+    if not due:
+        return []
+    history = history or read_history(session)
+    targets = likenesses(session, due)
+    written: list[models.RecordEstimate] = []
+    for number, step in sorted(due.items()):
+        first = number not in latest
+        estimate = None
+        if step in SUMMED_STEPS and (issues := issues_to_sum(session, number)):
+            estimate = sum_estimates(number, step, write_estimates(session, issues, history), history.weights, first)
+        if estimate is None:
+            estimate = draft_estimate(history, targets[number], first=first)
+            estimate.step = step
+        session.add(estimate)
+        written.append(estimate)
+        logger.info('step_estimated', record=number, step=step, summed_issues=estimate.summed_issues, cost_p50=estimate.cost_p50)
+    session.flush()
+    return written
+
+
 def open_records_without_an_estimate(session: Session, limit: int) -> list[int]:
     """Each open issue, initiative and idea that holds no estimate, newest first, up to `limit`."""
     estimated = select(models.RecordEstimate.record_number)
@@ -283,10 +381,12 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
         first=estimate.first,
         estimated_ts=estimate.estimated_ts,
         record_kind=estimate.record_kind,
+        step=cast(StepName | None, estimate.step),
         unit=estimate.unit,
         weights_id=estimate.weights_id,
         records_like_it=estimate.records_like_it,
         like_numbers=list(estimate.like_numbers),
+        summed_issues=list(estimate.summed_issues) if estimate.summed_issues is not None else None,
         too_little_history=estimate.cost_p50 is None,
         cost_p10=estimate.cost_p10,
         cost_p50=estimate.cost_p50,
@@ -299,37 +399,50 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
 
 
 def record_estimates(session: Session, number: int) -> schemas.RecordEstimates | None:
-    """A record's first and latest estimates, or None where it has none."""
+    """A record's first and latest estimates, and every estimate oldest first, or None where it has none."""
     estimates = session.scalars(
         select(models.RecordEstimate).where(models.RecordEstimate.record_number == number).order_by(models.RecordEstimate.id)
     ).all()
     if not estimates:
         return None
-    first = next((estimate for estimate in estimates if estimate.first), estimates[0])
-    return schemas.RecordEstimates(first=estimate_view(first), latest=estimate_view(estimates[-1]), count=len(estimates))
+    series = [estimate_view(estimate) for estimate in estimates]
+    first = next((view for view in series if view.first), series[0])
+    return schemas.RecordEstimates(first=first, latest=series[-1], count=len(series), series=series)
 
 
 @event.listens_for(Session, 'after_flush')
 def note_new_records(session: Session, _flush_context: UOWTransaction) -> None:
-    """Note the number of each issue, initiative and idea the flush inserted, which the commit estimates."""
+    """Note each issue, initiative and idea the flush inserted, and each step a worklog it inserted opens, which the commit estimates."""
     created = {record.number for record in session.new if isinstance(record, ESTIMATED_KINDS)}
     if created:
         session.info.setdefault(NEW_RECORDS, set()).update(created)
+    opened = {
+        worklog.record_number: worklog.step for worklog in session.new if isinstance(worklog, models.Worklog) and worklog.step is not None
+    }
+    if opened:
+        session.info.setdefault(STEP_OPENINGS, {}).update(opened)
 
 
 @event.listens_for(Session, 'before_commit')
 def estimate_new_records(session: Session) -> None:
     session.flush()
     numbers = session.info.pop(NEW_RECORDS, None)
-    if not numbers:
-        return
-    try:
-        with session.begin_nested():
-            write_estimates(session, numbers)
-    except Exception:  # an estimate only orders work, so its failure costs the estimate and never the create
-        logger.exception('records_estimate_failed', records=sorted(numbers))
+    openings = session.info.pop(STEP_OPENINGS, None)
+    if numbers:
+        try:
+            with session.begin_nested():
+                write_estimates(session, numbers)
+        except Exception:  # an estimate only orders work, so its failure costs the estimate and never the create
+            logger.exception('records_estimate_failed', records=sorted(numbers))
+    if openings:
+        try:
+            with session.begin_nested():
+                write_step_estimates(session, openings)
+        except Exception:  # an estimate only orders work, so its failure never fails the move to the step
+            logger.exception('step_estimate_failed', records=sorted(openings))
 
 
 @event.listens_for(Session, 'after_rollback')
 def forget_new_records(session: Session) -> None:
     session.info.pop(NEW_RECORDS, None)
+    session.info.pop(STEP_OPENINGS, None)

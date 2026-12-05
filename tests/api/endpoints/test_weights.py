@@ -129,6 +129,51 @@ def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_i
     assert fresh in [row['number'] for row in ok(client.get('/queue'))['queue']]
 
 
+def test_each_step_opened_on_an_initiative_writes_a_marked_estimate_and_from_preflight_on_sums_its_root_issues(txn_api_logged_in):
+    """Each sync issue estimates 175, 275 and 375, so two summed root issues read 350, 550 and 750.
+
+    A second hold at design adds nothing. The child sits under a summed parent, and the decision spends nothing of its own.
+    """
+    client, _ = txn_api_logged_in
+    ok(client.put('/weights', json={'file': TOKENS.read_text()}))
+    for step in range(1, 7):
+        done = file(client, f'Sync step {step}', repo='sync')
+        spend(client, done, f'done-{step}', uncached_input=100, output=10 * step)
+        ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
+    plan = ok(client.post('/initiatives', json={'name': 'Resumable sync', 'summary': 'A sync resumes.'}))['initiative']['number']
+    parent = file(client, 'Resume a sync', repo='sync', initiative=plan)
+    file(client, 'Resume a sync after a crash', repo='sync', initiative=plan, parent=parent)
+    metered = file(client, 'Resume a sync over a metered link', repo='sync', initiative=plan)
+    file(client, 'Decide where a resumed sync keeps its offset', repo='sync', initiative=plan, type='decision')
+
+    holder = 'claude-code/s1'
+    ok(client.post('/claims', json={'record': plan, 'holder': holder, 'step': 'design'}))
+    ok(client.post(f'/claims/{plan}/release', json={'released_by': holder}))
+    ok(client.post('/claims', json={'record': plan, 'holder': holder, 'step': 'design'}))
+    for moved_to in ('preflight', 'design', 'preflight'):
+        ok(client.post(f'/claims/{plan}/advance', json={'holder': holder, 'step': moved_to}))
+
+    estimate = ok(client.get(f'/records/{plan}'))['estimate']
+    series = estimate['series']
+    assert [(each['step'], each['summed_issues']) for each in series] == [
+        (None, None),
+        ('design', None),
+        ('preflight', [parent, metered]),
+        ('design', None),
+        ('preflight', [parent, metered]),
+    ]
+    assert (estimate['count'], estimate['first'], estimate['latest']) == (5, series[0], series[-1])
+    summed = series[-1]
+    assert (summed['cost_p10'], summed['cost_p50'], summed['cost_p90'], summed['like_numbers']) == (350.0, 550.0, 750.0, [])
+    assert [(kind['kind'], kind['p50'], kind['records_with_it']) for kind in summed['kinds']] == [
+        ('cache_read', 0.0, 0),
+        ('cache_write', 0.0, 0),
+        ('output', 70.0, 2),
+        ('uncached_input', 200.0, 2),
+    ]
+    assert ok(client.get(f'/records/{parent}'))['estimate']['count'] == 3
+
+
 def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_unestimated_idea_takes_every_records_median(
     txn_api_logged_in,
 ):

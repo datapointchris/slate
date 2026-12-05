@@ -576,6 +576,33 @@ func (e DueCheckKind) Valid() bool {
 	}
 }
 
+// Defines values for EstimateStep.
+const (
+	EstimateStepBuild     EstimateStep = "build"
+	EstimateStepDesign    EstimateStep = "design"
+	EstimateStepPreflight EstimateStep = "preflight"
+	EstimateStepRetro     EstimateStep = "retro"
+	EstimateStepShape     EstimateStep = "shape"
+)
+
+// Valid indicates whether the value is a known member of the EstimateStep enum.
+func (e EstimateStep) Valid() bool {
+	switch e {
+	case EstimateStepBuild:
+		return true
+	case EstimateStepDesign:
+		return true
+	case EstimateStepPreflight:
+		return true
+	case EstimateStepRetro:
+		return true
+	case EstimateStepShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FeedRestoredCode.
 const (
 	FeedRestoredCodeFeedRestored FeedRestoredCode = "feed_restored"
@@ -4894,7 +4921,9 @@ type DueCheckKind string
 // Estimate One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 //
 // `too_little_history` is true under five records like it, and then every percentile is null and
-// `kinds` is empty.
+// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
+// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
+// estimates it adds kind by kind, and is null where it was drawn from `like_numbers`.
 type Estimate struct {
 	CostP10          *float64       `json:"cost_p10"`
 	CostP50          *float64       `json:"cost_p50"`
@@ -4906,10 +4935,15 @@ type Estimate struct {
 	LikeNumbers      []int          `json:"like_numbers"`
 	RecordKind       string         `json:"record_kind"`
 	RecordsLikeIt    int            `json:"records_like_it"`
+	Step             *EstimateStep  `json:"step"`
+	SummedIssues     *[]int         `json:"summed_issues"`
 	TooLittleHistory bool           `json:"too_little_history"`
 	Unit             string         `json:"unit"`
 	WeightsID        *int           `json:"weights_id"`
 }
+
+// EstimateStep defines model for Estimate.Step.
+type EstimateStep string
 
 // FeedRestored The 410 that a cursor from before a restore answers. A reader reads the record again, then the feed from `start`.
 type FeedRestored struct {
@@ -7602,20 +7636,27 @@ type RecordDependencyCreate_DependsOn struct {
 type RecordDependencyCreateHolds string
 
 // RecordEstimates A record's first estimate, which stays, and its latest, which a score reads. One estimate is both.
+//
+// `series` is every estimate, oldest first, so a reader sees what each step's estimate said.
 type RecordEstimates struct {
 	Count int `json:"count"`
 
 	// First One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty.
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
+	// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
+	// estimates it adds kind by kind, and is null where it was drawn from `like_numbers`.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty.
-	Latest Estimate `json:"latest"`
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
+	// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
+	// estimates it adds kind by kind, and is null where it was drawn from `like_numbers`.
+	Latest Estimate   `json:"latest"`
+	Series []Estimate `json:"series"`
 }
 
 // RecordListed A record of any kind in a list across kinds, with the placed score every kind carries.
