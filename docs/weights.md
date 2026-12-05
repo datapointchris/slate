@@ -115,12 +115,11 @@ is the completed records promoted from one. Each candidate's distance from the
 record adds:
 
 - 1 for another type, and 1 for another repo
-- 1 where two issues land differently. design writes a `Lands:` line into each
-  issue that it drafts, naming `main` or a pull request. One issue with the
-  line and one without also land differently. A leave-one-out measurement chose
-  this pairing. Over completed issues in completed initiatives, it brought each
-  issue's p50 cache read closer to its spend. Counting a missing line as
-  unknown did not.
+- 1 where two issues land differently. slate reads an issue's last `Lands:`
+  line as the initiative-preflight skill's `landing_of` reads it: `main`,
+  `pull-request-with-round`, `pull-request`, `no-commit` or `unknown`. An issue
+  with no line reads `unknown`, and so does a line that names none of the
+  others.
 - 0.5 where one is in an initiative and the other is not
 - 0.5 times the log2 of the ratio of their description lengths
 - 0.5 times the log2 of the ratio of the paths each names

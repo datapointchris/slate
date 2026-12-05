@@ -43,6 +43,7 @@ from sqlalchemy import Subquery
 from sqlalchemy import Text
 from sqlalchemy import any_
 from sqlalchemy import bindparam
+from sqlalchemy import case
 from sqlalchemy import event
 from sqlalchemy import func
 from sqlalchemy import select
@@ -79,10 +80,11 @@ OTHER_LANDING = 1.0
 OTHER_MEMBERSHIP = 0.5
 LENGTH_RATIO = 0.5
 PATHS_RATIO = 0.5
-# The line design writes into each drafted issue, and its value as a landing: main, or a pull request.
-LANDS_LINE = r'(?i)Lands:\**\s*([^\n]*)'
-LANDS_ON_MAIN = re.compile(r'main\b', re.IGNORECASE)
-LANDS_AS_PULL_REQUEST = re.compile(r'pr\b|.*pull request', re.IGNORECASE)
+# An issue description's `Lands:` lines, read as the initiative-preflight skill's `landing_of` reads them: the last one decides.
+LANDS_LINE = re.compile(r'(?m)^Lands:[ \t]*(.*)$')
+HAS_LANDS_LINE = '(?n)^Lands:'
+PULL_REQUEST = re.compile(r'^(a )?(pull request|pr)\b')
+UNKNOWN_LANDING = 'unknown'
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
@@ -109,28 +111,33 @@ class Likeness:
     paths: int
     promoted: bool
     completed: bool
-    # How an issue's `Lands:` line says it lands, null where its description has none.
-    lands: str | None = None
+    # How an issue lands, as `landing` reads its description.
+    lands: str = UNKNOWN_LANDING
 
 
-def landing(line: str | None) -> str | None:
-    """`main` or `pull_request` from the value of a `Lands:` line, null for a line that names neither."""
-    if line is None:
-        return None
-    value = line.strip()
-    if LANDS_ON_MAIN.match(value):
+def landing(description: str | None) -> str:
+    """The kind the last `Lands:` line names: main, pull-request-with-round, pull-request, no-commit or unknown.
+
+    `unknown` stands for no line, and for a line that names none of the others.
+    """
+    lines = LANDS_LINE.findall(description or '')
+    if not lines:
+        return UNKNOWN_LANDING
+    said = lines[-1].strip().lower()
+    if said.startswith('main'):
         return 'main'
-    if LANDS_AS_PULL_REQUEST.match(value):
-        return 'pull_request'
-    return None
+    if PULL_REQUEST.match(said):
+        return 'pull-request-with-round' if 'review round' in said and 'no review round' not in said else 'pull-request'
+    if said.startswith(('no commit', 'nothing')):
+        return 'no-commit'
+    return UNKNOWN_LANDING
 
 
 def distance(target: Likeness, other: Likeness) -> float:
     """How far `other` sits from `target`, 0 for records alike in every way.
 
-    Two issues land differently where their `Lands:` lines differ, and an issue with no line lands
-    differently from one with a line. Leave-one-out over completed issues in completed initiatives
-    measured that pairing closer than counting no line as unknown.
+    Two issues land differently where `landing` reads different kinds from them. An issue with no
+    `Lands:` line reads `unknown`, so it sits nearer another without one.
     """
     far = 0.0
     if target.kind == Kind.ISSUE and other.kind == Kind.ISSUE:
@@ -211,7 +218,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
         models.Issue.status,
         func.coalesce(func.length(models.Issue.description), 0).label('length'),
         func.cardinality(models.Issue.paths).label('paths'),
-        func.substring(models.Issue.description, LANDS_LINE).label('lands_line'),
+        case((models.Issue.description.regexp_match(HAS_LANDS_LINE), models.Issue.description)).label('with_lands_line'),
     )
     for row in session.execute(issues.where(models.Issue.number.in_(numbers) if numbers is not None else true())):
         found[row.number] = Likeness(
@@ -224,7 +231,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
             row.paths,
             row.number in promoted,
             row.status == 'completed',
-            landing(row.lands_line),
+            landing(row.with_lands_line),
         )
     initiatives = select(
         models.Initiative.number,
