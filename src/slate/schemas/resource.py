@@ -16,11 +16,13 @@ import datetime as dt
 from typing import Annotated
 from typing import Any
 from typing import Literal
+from typing import get_args
 from uuid import UUID
 
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import RootModel
+from pydantic import WithJsonSchema
 from pydantic.json_schema import SkipJsonSchema
 
 from slate.models.worklog import StepName
@@ -87,10 +89,25 @@ def absent_unless_set(alias: str | None = None) -> Any:
     return Field(None, alias=alias, exclude_if=is_absent)
 
 
+# The library adds types, so the wire carries an open string while slate builds only the ones it knows.
+OpenConditionType = Annotated[
+    ConditionType,
+    WithJsonSchema(
+        {
+            'type': 'string',
+            'description': (
+                'One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. '
+                'A reader keeps a type it does not know. The known types: ' + ', '.join(get_args(ConditionType)) + '.'
+            ),
+        }
+    ),
+]
+
+
 class Condition(ShapeModel):
     """One condition, derived on every read. `reason` is one of the reasons resource-condition-types-schema.json lists for `type`."""
 
-    type: ConditionType
+    type: OpenConditionType
     status: Literal['True', 'False', 'Unknown']
     reason: str
     message: str | SkipJsonSchema[None] = absent_unless_set()
