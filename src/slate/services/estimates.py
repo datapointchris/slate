@@ -6,10 +6,10 @@ rows of `cost_amounts` of that kind. A completed record with no amount in any de
 recorded cost and stands behind no estimate.
 
 The reference class is the completed records of the same kind, or for an idea the completed
-records promoted from one. Each is scored by how far it sits from the record: type, repo and
-initiative membership count whole steps, and description length and paths named count the log2 of
-their ratio. The `NEAREST` closest stand behind the estimate. Under `TOO_LITTLE_HISTORY` of them,
-the estimate keeps their numbers and no percentiles.
+records promoted from one. Each is scored by how far it sits from the record: type, repo, how an
+issue lands and initiative membership count whole steps, and description length and paths named
+count the log2 of their ratio. The `NEAREST` closest stand behind the estimate. Under
+`TOO_LITTLE_HISTORY` of them, the estimate keeps their numbers and no percentiles.
 
 A record's first estimate is written as the transaction creating it commits, by a listener, so
 every path creating a record writes one. The listener writes it in a savepoint and logs a failure,
@@ -26,6 +26,7 @@ sums the latest estimates of the initiative's issues, each estimated again first
 from __future__ import annotations
 
 import math
+import re
 import statistics
 from collections import defaultdict
 from collections.abc import Collection
@@ -68,9 +69,14 @@ NEAREST = 20
 # What each difference adds to the distance between two records.
 OTHER_TYPE = 1.0
 OTHER_REPO = 1.0
+OTHER_LANDING = 1.0
 OTHER_MEMBERSHIP = 0.5
 LENGTH_RATIO = 0.5
 PATHS_RATIO = 0.5
+# The line design writes into each drafted issue, and its value as a landing: main, or a pull request.
+LANDS_LINE = r'(?i)Lands:\**\s*([^\n]*)'
+LANDS_ON_MAIN = re.compile(r'main\b', re.IGNORECASE)
+LANDS_AS_PULL_REQUEST = re.compile(r'pr\b|.*pull request', re.IGNORECASE)
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
@@ -97,14 +103,34 @@ class Likeness:
     paths: int
     promoted: bool
     completed: bool
+    # How an issue's `Lands:` line says it lands, null where its description has none.
+    lands: str | None = None
+
+
+def landing(line: str | None) -> str | None:
+    """`main` or `pull_request` from the value of a `Lands:` line, null for a line that names neither."""
+    if line is None:
+        return None
+    value = line.strip()
+    if LANDS_ON_MAIN.match(value):
+        return 'main'
+    if LANDS_AS_PULL_REQUEST.match(value):
+        return 'pull_request'
+    return None
 
 
 def distance(target: Likeness, other: Likeness) -> float:
-    """How far `other` sits from `target`, 0 for records alike in every way."""
+    """How far `other` sits from `target`, 0 for records alike in every way.
+
+    Two issues land differently where their `Lands:` lines differ, and an issue with no line lands
+    differently from one with a line. Leave-one-out over completed issues in completed initiatives
+    measured that pairing closer than counting no line as unknown.
+    """
     far = 0.0
     if target.kind == Kind.ISSUE and other.kind == Kind.ISSUE:
         far += OTHER_TYPE * (target.type != other.type)
         far += OTHER_REPO * (target.repo != other.repo)
+        far += OTHER_LANDING * (target.lands != other.lands)
         far += OTHER_MEMBERSHIP * (target.in_initiative != other.in_initiative)
         far += PATHS_RATIO * abs(math.log2((target.paths + 1) / (other.paths + 1)))
     far += LENGTH_RATIO * abs(math.log2((target.description_length + 1) / (other.description_length + 1)))
@@ -154,6 +180,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
         models.Issue.status,
         func.coalesce(func.length(models.Issue.description), 0).label('length'),
         func.cardinality(models.Issue.paths).label('paths'),
+        func.substring(models.Issue.description, LANDS_LINE).label('lands_line'),
     )
     for row in session.execute(issues.where(models.Issue.number.in_(numbers) if numbers is not None else true())):
         found[row.number] = Likeness(
@@ -166,6 +193,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
             row.paths,
             row.number in promoted,
             row.status == 'completed',
+            landing(row.lands_line),
         )
     initiatives = select(
         models.Initiative.number,
