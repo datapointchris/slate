@@ -23574,14 +23574,8 @@
         "properties": {
           "type": {
             "type": "string",
-            "enum": [
-              "Ready",
-              "Held",
-              "StillHolds",
-              "NeedsPerson",
-              "Admitted"
-            ],
-            "title": "Type"
+            "title": "Type",
+            "description": "One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted."
           },
           "status": {
             "type": "string",
