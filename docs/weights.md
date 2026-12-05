@@ -98,7 +98,7 @@ places no slot. `slate upkeep pending` counts the new row under `rescorings`.
 A runner then opens a pass and finishes it with no agent between. That
 `finish` places each slot that the file moved past the threshold.
 
-## Each estimate is the p10, p50 and p90 of the nearest completed records
+## Each estimate is the p10, p50 and p90 of the nearest completed records, and an initiative's from preflight on sums its issues'
 
 `services/estimates.py` writes the estimate. For each completed record, slate
 sums the amount of each declared kind spent in its worklogs. It adds the
@@ -115,6 +115,11 @@ is the completed records promoted from one. Each candidate's distance from the
 record adds:
 
 - 1 for another type, and 1 for another repo
+- 1 where two issues land differently. slate reads an issue's last `Lands:`
+  line as the initiative-preflight skill's `landing_of` reads it: `main`,
+  `pull-request-with-round`, `pull-request`, `no-commit` or `unknown`. An issue
+  with no line reads `unknown`, and so does a line that names none of the
+  others.
 - 0.5 where one is in an initiative and the other is not
 - 0.5 times the log2 of the ratio of their description lengths
 - 0.5 times the log2 of the ratio of the paths each names
@@ -138,10 +143,42 @@ then prints `too little history: <count> records like it`.
   the slots, so the placement reads them. That first estimate was written
   after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
-  the record's new kind. `slate show` prints the first, then the latest where
-  there are several.
-- **An estimate orders work, and is never a budget.** The score reads it, and
-  `GET /records/{number}` serves it for `slate show`.
+  the record's new kind.
+- **slate estimates an initiative again whenever a worklog opens with a step
+  on it, and marks the estimate with that step.** It does so whatever opened
+  the worklog. A move back writes one too. When a worklog opens the step that
+  the latest estimate already carries, slate writes none. The same listener
+  writes it, in a savepoint, and logs `step_estimate_failed` where it fails.
+- **At shape and design, the estimate is drawn from the nearest completed
+  initiatives.** Their issues are not drafted yet.
+- **From preflight on, the estimate adds two parts, so it covers what a
+  nearest-neighbor estimate covers.** Each kind's p10, p50 and p90 add up
+  across the parts, and the cost's do the same.
+  - One part is each root issue's estimate. slate writes each one again
+    first, as a later estimate of the issue. The estimate names those issues
+    in `summed_issues`.
+  - The other part is the initiative's own steps: the sessions in its own
+    worklogs, rather than in its issues'. The nearest completed initiatives
+    stand behind it, each counting only what its own worklogs spent. Their
+    numbers stay in `like_numbers`, and their counts in each kind's
+    `records_with_it`.
+  - Only root issues are summed. An issue's recorded cost reaches every issue
+    under it, so a child under a summed parent would count twice.
+  - Decision issues are left out, because one spends nothing of its own.
+    Canceled issues are left out as unplanned work.
+  - An issue with too little history adds nothing. Where no issue is left to
+    sum, or the own steps have too little history, the estimate is drawn whole
+    from the nearest completed initiatives.
+- **No step estimate draws on the initiative's own work.** slate leaves every
+  record that the initiative reaches out of each reference class. By retro its
+  issues are completed and sit nearest each other. Without that rule, the
+  retro's estimate would already hold the build's spend.
+- **`slate show` prints the first estimate, then the latest where there are
+  several.** Where any estimate carries a step, a table under them lists every
+  estimate, one line each: its step, kind, time, cost p50 and what it was drawn
+  from. `--json` serves the same list as `series`.
+- **An estimate orders work, and is never a budget.** The score reads the
+  latest, and `GET /records/{number}` serves every one for `slate show`.
 
 ## Each score is three weighted log2 factors
 

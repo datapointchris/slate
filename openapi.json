@@ -11537,6 +11537,24 @@
             "type": "string",
             "title": "Record Kind"
           },
+          "step": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "design",
+                  "preflight",
+                  "build",
+                  "retro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Step"
+          },
           "unit": {
             "type": "string",
             "title": "Unit"
@@ -11562,6 +11580,20 @@
             },
             "type": "array",
             "title": "Like Numbers"
+          },
+          "summed_issues": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summed Issues"
           },
           "too_little_history": {
             "type": "boolean",
@@ -11614,10 +11646,12 @@
           "first",
           "estimated_ts",
           "record_kind",
+          "step",
           "unit",
           "weights_id",
           "records_like_it",
           "like_numbers",
+          "summed_issues",
           "too_little_history",
           "cost_p10",
           "cost_p50",
@@ -11625,7 +11659,7 @@
           "kinds"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for\none that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose\nestimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn\nfrom `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null\nwhere the estimate was drawn whole from `like_numbers`."
       },
       "FeedRestored": {
         "properties": {
@@ -19422,16 +19456,24 @@
           "count": {
             "type": "integer",
             "title": "Count"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/Estimate"
+            },
+            "type": "array",
+            "title": "Series"
           }
         },
         "type": "object",
         "required": [
           "first",
           "latest",
-          "count"
+          "count",
+          "series"
         ],
         "title": "RecordEstimates",
-        "description": "A record's first estimate, which stays, and its latest, which a score reads. One estimate is both."
+        "description": "A record's first estimate, which stays, and its latest, which a score reads. One estimate is both.\n\n`series` is every estimate, oldest first, so a reader sees what each step's estimate said."
       },
       "RecordListed": {
         "properties": {

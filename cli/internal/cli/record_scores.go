@@ -110,22 +110,46 @@ func printScore(out io.Writer, score api.RecordScore) {
 }
 
 // printEstimates prints the first estimate, which stays, and the latest where a
-// later one was added beside it.
+// later one was added beside it. Where a step wrote any of them, every estimate
+// follows, one line each, so the steps read side by side.
 func printEstimates(out io.Writer, estimates api.RecordEstimates) {
 	printEstimate(out, "Estimate", estimates.First)
 	if estimates.Count > 1 {
 		printEstimate(out, fmt.Sprintf("Latest of %d estimates", estimates.Count), estimates.Latest)
 	}
+	for _, estimate := range estimates.Series {
+		if estimate.Step != nil {
+			printEstimateSeries(out, estimates.Series)
+			return
+		}
+	}
+}
+
+// estimateBasis names the completed records under an estimate, beside the
+// issues it sums where it sums any.
+func estimateBasis(estimate api.Estimate) string {
+	like := fmt.Sprintf("%d %s like it", estimate.RecordsLikeIt, plural(estimate.RecordsLikeIt, "record", "records"))
+	if estimate.SummedIssues == nil {
+		return like
+	}
+	count := len(*estimate.SummedIssues)
+	return fmt.Sprintf("summed from %d %s, and its own steps from %s", count, plural(count, "issue", "issues"), like)
 }
 
 func printEstimate(out io.Writer, heading string, estimate api.Estimate) {
 	when := estimate.EstimatedTS.Local().Format("2006-01-02")
+	if estimate.Step != nil {
+		when += ", at " + string(*estimate.Step)
+	}
+	basis := estimateBasis(estimate)
 	if estimate.TooLittleHistory {
-		_, _ = fmt.Fprintf(out, "\n%s (%s, %s): too little history: %d %s like it\n",
-			heading, estimate.RecordKind, when, estimate.RecordsLikeIt, plural(estimate.RecordsLikeIt, "record", "records"))
+		_, _ = fmt.Fprintf(out, "\n%s (%s, %s): too little history: %s\n", heading, estimate.RecordKind, when, basis)
 		return
 	}
-	_, _ = fmt.Fprintf(out, "\n%s (%s, %s): from %d records like it, in %s\n", heading, estimate.RecordKind, when, estimate.RecordsLikeIt, estimate.Unit)
+	if estimate.SummedIssues == nil {
+		basis = "from " + basis
+	}
+	_, _ = fmt.Fprintf(out, "\n%s (%s, %s): %s, in %s\n", heading, estimate.RecordKind, when, basis, estimate.Unit)
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "  KIND\tP10\tP50\tP90\tRECORDS WITH IT")
 	if estimate.CostP10 != nil && estimate.CostP50 != nil && estimate.CostP90 != nil {
@@ -133,6 +157,35 @@ func printEstimate(out io.Writer, heading string, estimate api.Estimate) {
 	}
 	for _, kind := range estimate.Kinds {
 		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%d\n", kind.Kind, amount(kind.P10), amount(kind.P50), amount(kind.P90), kind.RecordsWithIt)
+	}
+	_ = tw.Flush()
+}
+
+// printEstimateSeries prints every estimate oldest first: the step that wrote
+// it, the record's kind then, when, its cost p50, and what it stands on. One
+// that no step wrote reads `first` where it is the first, and `-` otherwise.
+func printEstimateSeries(out io.Writer, series []api.Estimate) {
+	_, _ = fmt.Fprintln(out, "\nEstimates by step:")
+	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, "  STEP\tKIND\tESTIMATED\tCOST P50\tFROM")
+	for _, estimate := range series {
+		step := "-"
+		switch {
+		case estimate.Step != nil:
+			step = string(*estimate.Step)
+		case estimate.First:
+			step = "first"
+		}
+		cost := "-"
+		if estimate.CostP50 != nil {
+			cost = amount(*estimate.CostP50)
+		}
+		basis := estimateBasis(estimate)
+		if estimate.TooLittleHistory {
+			basis = "too little history: " + basis
+		}
+		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\n",
+			step, estimate.RecordKind, estimate.EstimatedTS.Local().Format("2006-01-02 15:04 MST"), cost, basis)
 	}
 	_ = tw.Flush()
 }
