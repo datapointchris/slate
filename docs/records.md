@@ -570,10 +570,6 @@ slate holds byte copies of four library schemas in
 - `resource-condition-types-schema.json` gives each condition type, its
   reasons and its kinds. `tools/write-api-spec` generates
   `resource_condition_types.py` from it, and the spec check fails a stale one.
-  slate types `Condition.type` as that `ConditionType`, so it builds only
-  the library's types. The OpenAPI document publishes the field as an open
-  string, because the library adds types. A closed enum would fail the
-  breaking-change check on each one.
 - `service-resource-collections-schema.json` gives each collection's name
   template. `schemas/resource_collections.py` reads the templates from it, so
   slate spells no name itself.

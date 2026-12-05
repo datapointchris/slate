@@ -483,6 +483,33 @@ func (e ConditionStatus) Valid() bool {
 	}
 }
 
+// Defines values for ConditionType.
+const (
+	ConditionTypeAdmitted    ConditionType = "Admitted"
+	ConditionTypeHeld        ConditionType = "Held"
+	ConditionTypeNeedsPerson ConditionType = "NeedsPerson"
+	ConditionTypeReady       ConditionType = "Ready"
+	ConditionTypeStillHolds  ConditionType = "StillHolds"
+)
+
+// Valid indicates whether the value is a known member of the ConditionType enum.
+func (e ConditionType) Valid() bool {
+	switch e {
+	case ConditionTypeAdmitted:
+		return true
+	case ConditionTypeHeld:
+		return true
+	case ConditionTypeNeedsPerson:
+		return true
+	case ConditionTypeReady:
+		return true
+	case ConditionTypeStillHolds:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepthHistoryDepth.
 const (
 	DepthHistoryDepthDesign  DepthHistoryDepth = "design"
@@ -4749,13 +4776,14 @@ type Condition struct {
 	Message *string         `json:"message,omitempty"`
 	Reason  string          `json:"reason"`
 	Status  ConditionStatus `json:"status"`
-
-	// Type One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted.
-	Type string `json:"type"`
+	Type    ConditionType   `json:"type"`
 }
 
 // ConditionStatus defines model for Condition.Status.
 type ConditionStatus string
+
+// ConditionType defines model for Condition.Type.
+type ConditionType string
 
 // DepthHistory The completed issues nearest this one that were taken at one depth, and what they cost.
 type DepthHistory struct {

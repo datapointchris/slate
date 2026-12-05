@@ -41,6 +41,7 @@ type (
 	CommentLine                   = slateclient.CommentLine
 	Condition                     = slateclient.Condition
 	ConditionStatus               = slateclient.ConditionStatus
+	ConditionType                 = slateclient.ConditionType
 	CommentWritten                = slateclient.CommentWritten
 	DepthHistory                  = slateclient.DepthHistory
 	Document                      = slateclient.Document
