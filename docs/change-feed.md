@@ -180,7 +180,10 @@ body is the `RecordChange` JSON. The attributes are the CloudEvents semantic
 convention's `cloudevents.*`, `fleet.kind` and `fleet.schema_version`. Each
 shared identifier that the row carries is added too: the flow, the record or
 worklog, the agent session and the actor. Each takes the name that its
-`x-otel-attribute` gives it. `log_record_attributes` in
+`x-otel-attribute` gives it. Where the row holds a `job_run_id`, the record
+carries it whole as `slate.job_run.id`. Where an upkeep pass made the write,
+`slate.upkeep.pass` carries the pass id, so a warehouse query attributes each
+write to its pass. `log_record_attributes` in
 `tracing/resource_changed_log_records.py` builds the set. A rolled-back write
 emits nothing. The listeners sit in that module, so no write path calls them.
 

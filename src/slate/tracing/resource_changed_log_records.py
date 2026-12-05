@@ -9,8 +9,10 @@ again through `export_resource_changes`, which builds its record with the same e
 
 Each record's attributes take OpenTelemetry's `cloudevents.*` names. Each shared identifier takes
 its `x-otel-attribute` from `fleet_library_copies/identifiers-shared-across-stores-schema.json`:
-the flow, the record or the worklog, the agent session and the actor. `fleet.kind` names the
-record's kind, as every fleet log record does. Its body is the trail row as the feed serves it,
+the flow, the record or the worklog, the agent session and the actor. `slate.job_run.id` is the
+row's `job_run_id` whole, and `slate.upkeep.pass` is the pass id where an upkeep pass made the
+write, so a warehouse query attributes each write to its pass. `fleet.kind` names the record's
+kind, as every fleet log record does. Its body is the trail row as the feed serves it,
 written as JSON. Its trace is the write's, read from the row's `traceparent`, so a re-send names
 the request that made the change rather than the one that asked for it again.
 """
@@ -43,6 +45,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm import SessionTransaction
 
 from slate import models
+from slate.models.upkeep_pass import PASS_STAMP
 from slate.schemas.change_feed import EVENT_SOURCE
 from slate.schemas.change_feed import RESOURCE_CHANGED
 from slate.schemas.change_feed import SPEC_VERSION
@@ -55,6 +58,9 @@ logger = structlog.get_logger()
 WATCH = 'resource_changed_watch'
 # The version of this record's attributes, which a reader of the warehouse branches on.
 EVENT_SCHEMA_VERSION = '1'
+# The row's `job_run_id` whole, and the upkeep pass that made the write where one did.
+JOB_RUN_ATTRIBUTE = 'slate.job_run.id'
+UPKEEP_PASS_ATTRIBUTE = 'slate.upkeep.pass'
 # The instrumentation scope of a record that `POST /changes/export` sends again. The commit's
 # export emits under `RESOURCE_CHANGED`.
 RESENT_SCOPE = 'slate.changes.export'
@@ -107,6 +113,10 @@ def log_record_attributes(change: ResourceChange) -> dict[str, str | int]:
         'actor': change.row.actor,
     }
     attributes.update((IDENTIFIER_ATTRIBUTES[name], value) for name, value in identifiers.items() if value is not None)
+    if stamp := change.row.job_run_id:
+        attributes[JOB_RUN_ATTRIBUTE] = stamp
+        if stamp.startswith(PASS_STAMP) and stamp.removeprefix(PASS_STAMP).isdigit():
+            attributes[UPKEEP_PASS_ATTRIBUTE] = int(stamp.removeprefix(PASS_STAMP))
     return attributes
 
 
