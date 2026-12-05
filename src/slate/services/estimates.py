@@ -17,10 +17,12 @@ so a failed estimate leaves the record without one rather than failing its creat
 new kind writes a later one beside it. An open record that holds none, because it was created
 before the listener or its estimate failed, gains its first at an upkeep pass's finish.
 
-Each worklog that opens a step on an initiative writes a later estimate marked with that step, by
-the same listener, whether a hold, an advance, an adopt or a worklog start opened it. One that
-opens the step the latest estimate already carries writes none. From preflight on, the estimate
-sums the latest estimates of the initiative's issues, each estimated again first.
+Each worklog opened with a step on an initiative writes a later estimate marked with that step, by
+the same listener. One that opens the step the latest estimate already carries writes none. From
+preflight on, the estimate sums two parts, so it covers what a nearest-neighbor estimate covers.
+One part is each root issue's estimate, written again first. The other is the initiative's own
+steps, drawn from what the nearest completed initiatives spent in their own worklogs. A step
+estimate never draws on the initiative's own issues, so the retro's estimate has not seen the build.
 """
 
 from __future__ import annotations
@@ -30,11 +32,14 @@ import re
 import statistics
 from collections import defaultdict
 from collections.abc import Collection
+from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import cast
 
 import structlog
+from sqlalchemy import Row
+from sqlalchemy import Subquery
 from sqlalchemy import Text
 from sqlalchemy import any_
 from sqlalchemy import bindparam
@@ -58,6 +63,7 @@ from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import weighted_cost
 from slate.services.open_records import is_open
+from slate.services.record_reach import initiatives_reach
 from slate.services.record_reach import reach_pairs
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
@@ -137,6 +143,26 @@ def distance(target: Likeness, other: Likeness) -> float:
     return far
 
 
+def per_span_amounts(kinds: Collection[str]) -> Subquery:
+    """Each worklog span's amount of each declared kind, as `(span_id, kind, amount)` rows."""
+    declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
+    return (
+        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
+        .join(models.CostAmount, ITS_AMOUNTS)
+        .where(models.CostMoment.span_id.is_not(None), models.CostAmount.kind == any_(declared))
+        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
+        .subquery('per_span')
+    )
+
+
+def by_number(rows: Iterable[Row], kinds: Collection[str]) -> dict[int, Amounts]:
+    """`(number, kind, amount)` rows as each number's amounts, leaving out a number that spent nothing."""
+    amounts: dict[int, Amounts] = defaultdict(lambda: dict.fromkeys(kinds, 0.0))
+    for row in rows:
+        amounts[row.number][row.kind] = float(row.amount)
+    return {number: spent for number, spent in amounts.items() if any(spent.values())}
+
+
 def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
     """Each record's amount of each declared kind over everything its work reaches, by its number.
 
@@ -145,15 +171,8 @@ def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts
     """
     if not kinds:
         return {}
-    declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     reach = reach_pairs().subquery('reach')
-    per_span = (
-        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.CostMoment.span_id.is_not(None), models.CostAmount.kind == any_(declared))
-        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
-        .subquery('per_span')
-    )
+    per_span = per_span_amounts(kinds)
     rows = session.execute(
         select(reach.c.number, per_span.c.kind, func.sum(per_span.c.amount).label('amount'))
         .select_from(reach)
@@ -162,10 +181,22 @@ def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts
         .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
         .group_by(reach.c.number, per_span.c.kind)
     ).all()
-    amounts: dict[int, Amounts] = defaultdict(lambda: dict.fromkeys(kinds, 0.0))
-    for row in rows:
-        amounts[row.number][row.kind] = float(row.amount)
-    return {number: spent for number, spent in amounts.items() if any(spent.values())}
+    return by_number(rows, kinds)
+
+
+def own_step_amounts(session: Session, kinds: Collection[str], numbers: Collection[int]) -> dict[int, Amounts]:
+    """Each initiative's amount of each declared kind in its own worklogs alone, its steps rather than its issues, by its number."""
+    if not kinds or not numbers:
+        return {}
+    per_span = per_span_amounts(kinds)
+    rows = session.execute(
+        select(models.Worklog.record_number.label('number'), per_span.c.kind, func.sum(per_span.c.amount).label('amount'))
+        .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
+        .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
+        .where(models.Worklog.record_number.in_(numbers))
+        .group_by(models.Worklog.record_number, per_span.c.kind)
+    ).all()
+    return by_number(rows, kinds)
 
 
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
@@ -241,9 +272,13 @@ def deciles(values: list[float]) -> tuple[float, float, float]:
     return cuts[0], cuts[4], cuts[8]
 
 
-def draft_estimate(history: History, target: Likeness, first: bool) -> models.RecordEstimate:
-    """An estimate of `target` from the history, not yet added to any session."""
+def draft_estimate(history: History, target: Likeness, first: bool, amounts: Mapping[int, Amounts] | None = None) -> models.RecordEstimate:
+    """An estimate of `target` from the history, not yet added to any session.
+
+    `amounts` replaces what each record in the reference class spent, as an initiative's own steps do.
+    """
     like = reference_class(history, target)
+    spent = history.amounts if amounts is None else amounts
     estimate = models.RecordEstimate(
         record_number=target.number,
         first=first,
@@ -255,10 +290,10 @@ def draft_estimate(history: History, target: Likeness, first: bool) -> models.Re
     if len(like) < TOO_LITTLE_HISTORY:
         return estimate
     estimate.cost_p10, estimate.cost_p50, estimate.cost_p90 = deciles(
-        [weighted_cost(history.amounts[record.number], history.weights.kinds) for record in like]
+        [weighted_cost(spent.get(record.number, {}), history.weights.kinds) for record in like]
     )
     for kind in sorted(history.weights.kinds):
-        values = [history.amounts[record.number].get(kind, 0.0) for record in like]
+        values = [spent.get(record.number, {}).get(kind, 0.0) for record in like]
         p10, p50, p90 = deciles(values)
         estimate.kinds.append(
             models.RecordEstimateKind(kind=kind, p10=p10, p50=p50, p90=p90, records_with_it=sum(1 for value in values if value))
@@ -296,48 +331,59 @@ def issues_to_sum(session: Session, initiative: int) -> list[int]:
     return sorted(row.number for row in rows if row.parent_id not in summed)
 
 
-def sum_estimates(
-    initiative: int, step: str, issues: list[models.RecordEstimate], weights: WeightsInForce, first: bool
-) -> models.RecordEstimate | None:
-    """The initiative's estimate as the sum of its issues', each of p10, p50 and p90 kind by kind, or None where none has percentiles."""
+def sum_estimates(own: models.RecordEstimate, step: str, issues: list[models.RecordEstimate]) -> models.RecordEstimate | None:
+    """The initiative's estimate as its own steps' plus each issue's, each of p10, p50 and p90 kind by kind.
+
+    None where its own steps, or every issue, has too little history. The sum keeps the own steps'
+    reference class as its `like_numbers`, and their counts as each kind's `records_with_it`.
+    """
     counted = [estimate for estimate in issues if estimate.cost_p50 is not None]
-    if not counted:
+    if own.cost_p50 is None or not counted:
         return None
+    parts = [own, *counted]
     estimate = models.RecordEstimate(
-        record_number=initiative,
-        first=first,
-        record_kind=Kind.INITIATIVE,
+        record_number=own.record_number,
+        first=own.first,
+        record_kind=own.record_kind,
         step=step,
-        weights_id=weights.id,
-        unit=weights.unit,
-        like_numbers=[],
+        weights_id=own.weights_id,
+        unit=own.unit,
+        like_numbers=list(own.like_numbers),
         summed_issues=[issue.record_number for issue in counted],
-        cost_p10=sum(issue.cost_p10 or 0.0 for issue in counted),
-        cost_p50=sum(issue.cost_p50 or 0.0 for issue in counted),
-        cost_p90=sum(issue.cost_p90 or 0.0 for issue in counted),
+        cost_p10=sum(part.cost_p10 or 0.0 for part in parts),
+        cost_p50=sum(part.cost_p50 or 0.0 for part in parts),
+        cost_p90=sum(part.cost_p90 or 0.0 for part in parts),
     )
     by_issue = [{kind.kind: kind for kind in issue.kinds} for issue in counted]
-    for kind in sorted(weights.kinds):
-        parts = [kinds[kind] for kinds in by_issue if kind in kinds]
+    for own_kind in own.kinds:
+        same = [kinds[own_kind.kind] for kinds in by_issue if own_kind.kind in kinds]
         estimate.kinds.append(
             models.RecordEstimateKind(
-                kind=kind,
-                p10=sum(part.p10 for part in parts),
-                p50=sum(part.p50 for part in parts),
-                p90=sum(part.p90 for part in parts),
-                records_with_it=sum(1 for part in parts if part.records_with_it),
+                kind=own_kind.kind,
+                p10=own_kind.p10 + sum(kind.p10 for kind in same),
+                p50=own_kind.p50 + sum(kind.p50 for kind in same),
+                p90=own_kind.p90 + sum(kind.p90 for kind in same),
+                records_with_it=own_kind.records_with_it,
             )
         )
     return estimate
+
+
+def without_its_own_work(session: Session, history: History, initiative: int) -> History:
+    """The history with every record that the initiative's work reaches left out, so its estimate never learns from its own outcome."""
+    its_initiative = select(models.Initiative.id).where(models.Initiative.number == initiative)
+    reached = set(session.scalars(select(models.Record.number).where(initiatives_reach(its_initiative, models.Record.number))))
+    return History(history.weights, [like for like in history.completed if like.number not in reached], history.amounts)
 
 
 def write_step_estimates(session: Session, openings: Mapping[int, str], history: History | None = None) -> list[models.RecordEstimate]:
     """Write a later estimate of each initiative in `openings`, marked with the step its new worklog opens.
 
     Where the initiative's latest estimate already carries that step, it writes none. From preflight
-    on, each of its issues is estimated again and the initiative's estimate sums them. An initiative
-    with no issue to sum, or none whose estimate has percentiles, is drawn from the nearest
-    completed initiatives, as at shape and design.
+    on, each root issue is estimated again, and the estimate adds those to the initiative's own
+    steps, drawn from the nearest completed initiatives' own worklogs. Where either part has too
+    little history, the estimate is drawn whole from the nearest completed initiatives, as at shape
+    and design. No part draws on a record that the initiative's work reaches.
     """
     initiatives = set(session.scalars(select(models.Initiative.number).where(models.Initiative.number.in_(openings))))
     if not initiatives:
@@ -348,14 +394,20 @@ def write_step_estimates(session: Session, openings: Mapping[int, str], history:
         return []
     history = history or read_history(session)
     targets = likenesses(session, due)
+    own_steps: dict[int, Amounts] = {}
+    if any(step in SUMMED_STEPS for step in due.values()):
+        completed = [like.number for like in history.completed if like.kind == Kind.INITIATIVE]
+        own_steps = own_step_amounts(session, history.weights.kinds, completed)
     written: list[models.RecordEstimate] = []
     for number, step in sorted(due.items()):
         first = number not in latest
+        before = without_its_own_work(session, history, number)
         estimate = None
         if step in SUMMED_STEPS and (issues := issues_to_sum(session, number)):
-            estimate = sum_estimates(number, step, write_estimates(session, issues, history), history.weights, first)
+            own = draft_estimate(before, targets[number], first=first, amounts=own_steps)
+            estimate = sum_estimates(own, step, write_estimates(session, issues, before))
         if estimate is None:
-            estimate = draft_estimate(history, targets[number], first=first)
+            estimate = draft_estimate(before, targets[number], first=first)
             estimate.step = step
         session.add(estimate)
         written.append(estimate)

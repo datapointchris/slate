@@ -130,9 +130,11 @@ def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_i
 
 
 def test_each_step_opened_on_an_initiative_writes_a_marked_estimate_and_from_preflight_on_sums_its_root_issues(txn_api_logged_in):
-    """Each sync issue estimates 175, 275 and 375, so two summed root issues read 350, 550 and 750.
+    """Six rounds spent 1500 to 4000 in their own steps, and each sync issue estimates 175, 275 and 375.
 
+    So from preflight on, the own steps' 1750, 2750 and 3750 plus two root issues read 2100, 3300 and 4500.
     A second hold at design adds nothing. The child sits under a summed parent, and the decision spends nothing of its own.
+    The retro's estimate reads the same after both root issues spend 5000, because no step estimate draws on the initiative's own work.
     """
     client, _ = txn_api_logged_in
     ok(client.put('/weights', json={'file': TOKENS.read_text()}))
@@ -140,9 +142,16 @@ def test_each_step_opened_on_an_initiative_writes_a_marked_estimate_and_from_pre
         done = file(client, f'Sync step {step}', repo='sync')
         spend(client, done, f'done-{step}', uncached_input=100, output=10 * step)
         ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
+    rounds = []
+    for step in range(1, 7):
+        rounds.append(
+            ok(client.post('/initiatives', json={'name': f'Sync round {step}', 'summary': 'A sync round.'}))['initiative']['number']
+        )
+        spend(client, rounds[-1], f'round-{step}', uncached_input=1000, output=100 * step)
+        ok(client.patch(f'/initiatives/{rounds[-1]}', json={'status': 'completed'}))
     plan = ok(client.post('/initiatives', json={'name': 'Resumable sync', 'summary': 'A sync resumes.'}))['initiative']['number']
     parent = file(client, 'Resume a sync', repo='sync', initiative=plan)
-    file(client, 'Resume a sync after a crash', repo='sync', initiative=plan, parent=parent)
+    crash = file(client, 'Resume a sync after a crash', repo='sync', initiative=plan, parent=parent)
     metered = file(client, 'Resume a sync over a metered link', repo='sync', initiative=plan)
     file(client, 'Decide where a resumed sync keeps its offset', repo='sync', initiative=plan, type='decision')
 
@@ -164,14 +173,23 @@ def test_each_step_opened_on_an_initiative_writes_a_marked_estimate_and_from_pre
     ]
     assert (estimate['count'], estimate['first'], estimate['latest']) == (5, series[0], series[-1])
     summed = series[-1]
-    assert (summed['cost_p10'], summed['cost_p50'], summed['cost_p90'], summed['like_numbers']) == (350.0, 550.0, 750.0, [])
+    assert (summed['cost_p10'], summed['cost_p50'], summed['cost_p90'], sorted(summed['like_numbers'])) == (2100.0, 3300.0, 4500.0, rounds)
     assert [(kind['kind'], kind['p50'], kind['records_with_it']) for kind in summed['kinds']] == [
         ('cache_read', 0.0, 0),
         ('cache_write', 0.0, 0),
-        ('output', 70.0, 2),
-        ('uncached_input', 200.0, 2),
+        ('output', 420.0, 6),
+        ('uncached_input', 1200.0, 6),
     ]
-    assert ok(client.get(f'/records/{parent}'))['estimate']['count'] == 3
+    assert series[1]['cost_p50'] == 2750.0
+
+    ok(client.patch(f'/issues/{crash}', json={'status': 'completed'}))
+    for built in (parent, metered):
+        spend(client, built, f'built-{built}', uncached_input=5000, output=0)
+        ok(client.patch(f'/issues/{built}', json={'status': 'completed'}))
+    ok(client.post(f'/claims/{plan}/advance', json={'holder': holder, 'step': 'retro'}))
+    retro = ok(client.get(f'/records/{plan}'))['estimate']['latest']
+    assert (retro['step'], retro['cost_p10'], retro['cost_p50'], retro['cost_p90']) == ('retro', 2100.0, 3300.0, 4500.0)
+    assert metered not in ok(client.get(f'/records/{parent}'))['estimate']['latest']['like_numbers']
 
 
 def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_unestimated_idea_takes_every_records_median(

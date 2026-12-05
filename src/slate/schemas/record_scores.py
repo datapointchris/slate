@@ -129,7 +129,9 @@ class Estimate(WireModel):
     `too_little_history` is true under five records like it, and then every percentile is null and
     `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
     one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
-    estimates it adds kind by kind, and is null where it was drawn from `like_numbers`.
+    estimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn
+    from `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null
+    where the estimate was drawn whole from `like_numbers`.
     """
 
     id: int

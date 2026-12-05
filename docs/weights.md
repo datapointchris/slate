@@ -145,29 +145,35 @@ then prints `too little history: <count> records like it`.
   after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
-- **slate estimates an initiative again whenever a worklog opens a step on it,
-  and marks the estimate with that step.** Holds, advances, adopts and worklog
-  starts all open worklogs. The move out of design is usually a release and a
-  fresh hold at preflight, so an advance alone would miss it. A move back
-  writes one too. When a worklog opens the step that the latest estimate
-  already carries, slate writes none. So an adopt or a second hold at one step
-  adds nothing. The same listener writes it, in a savepoint, and logs
-  `step_estimate_failed` where it fails.
+- **slate estimates an initiative again whenever a worklog opens with a step
+  on it, and marks the estimate with that step.** It does so whatever opened
+  the worklog. A move back writes one too. When a worklog opens the step that
+  the latest estimate already carries, slate writes none. The same listener
+  writes it, in a savepoint, and logs `step_estimate_failed` where it fails.
 - **At shape and design, the estimate is drawn from the nearest completed
   initiatives.** Their issues are not drafted yet.
-- **From preflight on, the estimate sums the initiative's issues.** Each issue
-  is estimated again first, and gains a later estimate of its own. Then each
-  kind's p10, p50 and p90 add up across them, and the cost's do the same. The
-  estimate names them in `summed_issues`, and its `like_numbers` is empty.
+- **From preflight on, the estimate adds two parts, so it covers what a
+  nearest-neighbor estimate covers.** Each kind's p10, p50 and p90 add up
+  across the parts, and the cost's do the same.
+  - One part is each root issue's estimate. slate writes each one again
+    first, as a later estimate of the issue. The estimate names those issues
+    in `summed_issues`.
+  - The other part is the initiative's own steps: the sessions in its own
+    worklogs, rather than in its issues'. The nearest completed initiatives
+    stand behind it, each counting only what its own worklogs spent. Their
+    numbers stay in `like_numbers`, and their counts in each kind's
+    `records_with_it`.
   - Only root issues are summed. An issue's recorded cost reaches every issue
     under it, so a child under a summed parent would count twice.
   - Decision issues are left out, because one spends nothing of its own.
     Canceled issues are left out as unplanned work.
   - An issue with too little history adds nothing. Where no issue is left to
-    sum, or none has percentiles, the estimate is drawn from the nearest
-    completed initiatives instead.
-  - A kind's `records_with_it` counts the summed issues whose estimate carried
-    that kind.
+    sum, or the own steps have too little history, the estimate is drawn whole
+    from the nearest completed initiatives.
+- **No step estimate draws on the initiative's own work.** slate leaves every
+  record that the initiative reaches out of each reference class. By retro its
+  issues are completed and sit nearest each other. Without that rule, the
+  retro's estimate would already hold the build's spend.
 - **`slate show` prints the first estimate, then the latest where there are
   several.** Where any estimate carries a step, a table under them lists every
   estimate, one line each: its step, kind, time, cost p50 and what it was drawn

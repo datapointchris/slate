@@ -4,8 +4,8 @@ slate writes a record's first estimate when the record is created, or at an upke
 where it holds none. A promotion writes a later one beside it, and so does each step a worklog
 opens on an initiative. The first stays as written. Each estimate names the weights row whose kinds
 and unit it counts in, and how many records stood behind it. Under `TOO_LITTLE_HISTORY` records the
-percentiles stay null, and a read says so. An initiative's estimate from preflight on sums its
-issues' estimates instead, and names them.
+percentiles stay null, and a read says so. An initiative's estimate from preflight on adds its
+root issues' estimates to an estimate of its own steps, and names the issues.
 
 slate derives every estimate and edits none, so the trail records neither table.
 `services/estimates.py` writes them, and `docs/weights.md` says how the reference class is drawn.
@@ -52,9 +52,9 @@ class RecordEstimate(Base):
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     # The step whose worklog opening wrote it, null for one a create, a promotion or an upkeep finish wrote.
     step: Mapped[str | None] = mapped_column(Text, ForeignKey('worklog_steps.name'), nullable=True)
-    # The completed records it was drawn from, nearest first, empty where it sums issues.
+    # The completed records it was drawn from, nearest first. A summed estimate keeps those behind its own steps.
     like_numbers: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
-    # The issues whose estimates it sums, kind by kind, null where it was drawn from the nearest completed records.
+    # The issues whose estimates it adds to its own steps', kind by kind, null where it was drawn whole from `like_numbers`.
     summed_issues: Mapped[list[int] | None] = mapped_column(ARRAY(BigInteger), nullable=True)
     # The weighted cost in `unit` across those records, null under `TOO_LITTLE_HISTORY`.
     cost_p10: Mapped[float | None] = mapped_column(Double, nullable=True)

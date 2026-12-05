@@ -11659,7 +11659,7 @@
           "kinds"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for\none that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose\nestimates it adds kind by kind, and is null where it was drawn from `like_numbers`."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for\none that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose\nestimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn\nfrom `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null\nwhere the estimate was drawn whole from `like_numbers`."
       },
       "FeedRestored": {
         "properties": {

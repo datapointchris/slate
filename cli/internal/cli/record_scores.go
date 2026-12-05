@@ -125,14 +125,15 @@ func printEstimates(out io.Writer, estimates api.RecordEstimates) {
 	}
 }
 
-// estimateBasis counts the records under an estimate and names them: the
-// issues it sums, or the completed records nearest it.
-func estimateBasis(estimate api.Estimate) (int, string) {
-	if estimate.SummedIssues != nil {
-		count := len(*estimate.SummedIssues)
-		return count, "summed from " + strconv.Itoa(count) + " " + plural(count, "issue", "issues")
+// estimateBasis names the completed records under an estimate, beside the
+// issues it sums where it sums any.
+func estimateBasis(estimate api.Estimate) string {
+	like := fmt.Sprintf("%d %s like it", estimate.RecordsLikeIt, plural(estimate.RecordsLikeIt, "record", "records"))
+	if estimate.SummedIssues == nil {
+		return like
 	}
-	return estimate.RecordsLikeIt, fmt.Sprintf("%d %s like it", estimate.RecordsLikeIt, plural(estimate.RecordsLikeIt, "record", "records"))
+	count := len(*estimate.SummedIssues)
+	return fmt.Sprintf("summed from %d %s, and its own steps from %s", count, plural(count, "issue", "issues"), like)
 }
 
 func printEstimate(out io.Writer, heading string, estimate api.Estimate) {
@@ -140,7 +141,7 @@ func printEstimate(out io.Writer, heading string, estimate api.Estimate) {
 	if estimate.Step != nil {
 		when += ", at " + string(*estimate.Step)
 	}
-	count, basis := estimateBasis(estimate)
+	basis := estimateBasis(estimate)
 	if estimate.TooLittleHistory {
 		_, _ = fmt.Fprintf(out, "\n%s (%s, %s): too little history: %s\n", heading, estimate.RecordKind, when, basis)
 		return
@@ -152,7 +153,7 @@ func printEstimate(out io.Writer, heading string, estimate api.Estimate) {
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintln(tw, "  KIND\tP10\tP50\tP90\tRECORDS WITH IT")
 	if estimate.CostP10 != nil && estimate.CostP50 != nil && estimate.CostP90 != nil {
-		_, _ = fmt.Fprintf(tw, "  cost\t%s\t%s\t%s\t%d\n", amount(*estimate.CostP10), amount(*estimate.CostP50), amount(*estimate.CostP90), count)
+		_, _ = fmt.Fprintf(tw, "  cost\t%s\t%s\t%s\t%d\n", amount(*estimate.CostP10), amount(*estimate.CostP50), amount(*estimate.CostP90), estimate.RecordsLikeIt)
 	}
 	for _, kind := range estimate.Kinds {
 		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%d\n", kind.Kind, amount(kind.P10), amount(kind.P50), amount(kind.P90), kind.RecordsWithIt)
@@ -179,7 +180,7 @@ func printEstimateSeries(out io.Writer, series []api.Estimate) {
 		if estimate.CostP50 != nil {
 			cost = amount(*estimate.CostP50)
 		}
-		_, basis := estimateBasis(estimate)
+		basis := estimateBasis(estimate)
 		if estimate.TooLittleHistory {
 			basis = "too little history: " + basis
 		}
