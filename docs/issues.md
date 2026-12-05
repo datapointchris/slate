@@ -837,6 +837,15 @@ columns serve every row.
 - *Rejected:* the wait's spans in the API. Each ready issue is in the answer, so
   a reader picks spans to fit its screen and names the oldest by title.
 
+## How an issue lands is read once, from its description
+
+Design ends each issue that it drafts on a `Lands:` line, such as
+`Lands: main, with no pull request.` slate reads the last such line in
+`services/issue_landing.py`. The line counts only at a line's start. Every
+issue read serves the reading as `status.landing`, with its `kind` and its
+`line`. The estimates weigh the same reading, and preflight's critical path
+takes it from the read. So no client parses the line.
+
 ## Not built
 
 - **Due dates.** An issue is ordered by its placed score and rank, never by a

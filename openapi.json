@@ -15679,6 +15679,9 @@
             "type": "boolean",
             "title": "Is Autofixable"
           },
+          "landing": {
+            "$ref": "#/components/schemas/Landing"
+          },
           "created_ts": {
             "type": "string",
             "format": "date-time",
@@ -15766,13 +15769,14 @@
           "is_blocked",
           "is_ready",
           "is_autofixable",
+          "landing",
           "created_ts",
           "updated_ts",
           "closed_ts",
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it."
       },
       "IssueCreate": {
         "properties": {
@@ -16497,6 +16501,9 @@
             "type": "boolean",
             "title": "Is Autofixable"
           },
+          "landing": {
+            "$ref": "#/components/schemas/Landing"
+          },
           "created_ts": {
             "type": "string",
             "format": "date-time",
@@ -16596,6 +16603,7 @@
           "is_blocked",
           "is_ready",
           "is_autofixable",
+          "landing",
           "created_ts",
           "updated_ts",
           "closed_ts",
@@ -17491,6 +17499,32 @@
           "records_with_it"
         ],
         "title": "KindEstimate"
+      },
+      "Landing": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "line"
+        ],
+        "title": "Landing",
+        "description": "How an issue lands, read from the last `Lands:` line of its description.\n\n`kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release\nmay name more. It reads `unknown` for no line, and for a line that names none of the others.\n`line` is the text after `Lands:` on the line read, and null where the description holds none."
       },
       "LaneForecast": {
         "properties": {
@@ -26070,6 +26104,9 @@
             "type": "boolean",
             "title": "Is Autofixable"
           },
+          "landing": {
+            "$ref": "#/components/schemas/Landing"
+          },
           "closed_ts": {
             "anyOf": [
               {
@@ -26130,6 +26167,7 @@
           "is_blocked",
           "is_ready",
           "is_autofixable",
+          "landing",
           "closed_ts",
           "closed_by"
         ],
@@ -26915,6 +26953,9 @@
             "type": "boolean",
             "title": "Is Autofixable"
           },
+          "landing": {
+            "$ref": "#/components/schemas/Landing"
+          },
           "closed_ts": {
             "anyOf": [
               {
@@ -26990,6 +27031,7 @@
           "is_blocked",
           "is_ready",
           "is_autofixable",
+          "landing",
           "closed_ts",
           "closed_by",
           "child_issues"

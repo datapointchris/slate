@@ -103,6 +103,7 @@ from slate.schemas.issue import IssueLabelWritten
 from slate.schemas.issue import IssueSummary
 from slate.schemas.issue import IssueUpdate
 from slate.schemas.issue import IssueWritten
+from slate.schemas.issue import Landing
 from slate.schemas.placed_score_days import PlacedScoreDays
 from slate.schemas.placed_score_days import RecordPlacedScores
 from slate.schemas.pursuit import Pursuit
@@ -328,6 +329,7 @@ __all__ = [
     'IssueSummary',
     'IssueUpdate',
     'IssueWritten',
+    'Landing',
     'ModelTokens',
     'PathOverlap',
     'PlacedScoreDays',

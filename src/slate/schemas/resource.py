@@ -40,6 +40,7 @@ from slate.schemas.initiative_progress import IssueStateCounts
 from slate.schemas.issue import Blocker
 from slate.schemas.issue import IssueDependencySummary
 from slate.schemas.issue import IssueSummary
+from slate.schemas.issue import Landing
 from slate.schemas.pursuit import PursuitSummary
 from slate.schemas.queue import RecordQueueRow
 from slate.schemas.record import RecordSummary
@@ -251,6 +252,7 @@ class IssueListedStatus(ScoreStanding):
     is_blocked: bool
     is_ready: bool
     is_autofixable: bool
+    landing: Landing
     closed_ts: dt.datetime | None
     closed_by: str | None
 

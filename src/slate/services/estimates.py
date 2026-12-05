@@ -28,7 +28,6 @@ estimate never draws on the initiative's own issues, so the retro's estimate has
 from __future__ import annotations
 
 import math
-import re
 import statistics
 from collections import defaultdict
 from collections.abc import Collection
@@ -63,6 +62,9 @@ from slate.models.worklog import StepName
 from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import weighted_cost
+from slate.services.issue_landing import HAS_LANDS_LINE
+from slate.services.issue_landing import UNKNOWN
+from slate.services.issue_landing import landing
 from slate.services.open_records import is_open
 from slate.services.record_reach import initiatives_reach
 from slate.services.record_reach import reach_pairs
@@ -80,11 +82,6 @@ OTHER_LANDING = 1.0
 OTHER_MEMBERSHIP = 0.5
 LENGTH_RATIO = 0.5
 PATHS_RATIO = 0.5
-# An issue description's `Lands:` lines, read as the initiative-preflight skill's `landing_of` reads them: the last one decides.
-LANDS_LINE = re.compile(r'(?m)^Lands:[ \t]*(.*)$')
-HAS_LANDS_LINE = '(?n)^Lands:'
-PULL_REQUEST = re.compile(r'^(a )?(pull request|pr)\b')
-UNKNOWN_LANDING = 'unknown'
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
@@ -111,26 +108,8 @@ class Likeness:
     paths: int
     promoted: bool
     completed: bool
-    # How an issue lands, as `landing` reads its description.
-    lands: str = UNKNOWN_LANDING
-
-
-def landing(description: str | None) -> str:
-    """The kind the last `Lands:` line names: main, pull-request-with-round, pull-request, no-commit or unknown.
-
-    `unknown` stands for no line, and for a line that names none of the others.
-    """
-    lines = LANDS_LINE.findall(description or '')
-    if not lines:
-        return UNKNOWN_LANDING
-    said = lines[-1].strip().lower()
-    if said.startswith('main'):
-        return 'main'
-    if PULL_REQUEST.match(said):
-        return 'pull-request-with-round' if 'review round' in said and 'no review round' not in said else 'pull-request'
-    if said.startswith(('no commit', 'nothing')):
-        return 'no-commit'
-    return UNKNOWN_LANDING
+    # How an issue lands, as `issue_landing` reads its description.
+    lands: str = UNKNOWN
 
 
 def distance(target: Likeness, other: Likeness) -> float:
@@ -231,7 +210,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
             row.paths,
             row.number in promoted,
             row.status == 'completed',
-            landing(row.with_lands_line),
+            landing(row.with_lands_line).kind,
         )
     initiatives = select(
         models.Initiative.number,

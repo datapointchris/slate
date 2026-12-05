@@ -305,6 +305,10 @@
         "is_blocked": false,
         "is_ready": false,
         "is_autofixable": false,
+        "landing": {
+          "kind": "unknown",
+          "line": null
+        },
         "closed_ts": null,
         "closed_by": null,
         "child_issues": []
@@ -669,6 +673,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -770,6 +778,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -1224,6 +1236,10 @@
         "is_blocked": false,
         "is_ready": false,
         "is_autofixable": false,
+        "landing": {
+          "kind": "unknown",
+          "line": null
+        },
         "closed_ts": null,
         "closed_by": null,
         "child_issues": [
@@ -1429,6 +1445,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -1547,6 +1567,10 @@
             "is_blocked": true,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -1657,6 +1681,10 @@
             "is_blocked": true,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -1758,6 +1786,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -1855,6 +1887,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -1967,6 +2003,10 @@
             "is_blocked": true,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2056,6 +2096,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2161,6 +2205,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2260,6 +2308,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2366,6 +2418,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2472,6 +2528,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2584,6 +2644,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2690,6 +2754,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2798,6 +2866,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -2903,6 +2975,10 @@
             "is_blocked": false,
             "is_ready": true,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": null,
             "closed_by": null
           }
@@ -3015,6 +3091,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": "2026-01-01T00:00:00Z",
             "closed_by": "synthetic-holder"
           }
@@ -3104,6 +3184,10 @@
             "is_blocked": false,
             "is_ready": false,
             "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
             "closed_ts": "2026-01-01T00:00:00Z",
             "closed_by": "synthetic-holder"
           }
@@ -4682,6 +4766,10 @@
                   "is_blocked": false,
                   "is_ready": true,
                   "is_autofixable": false,
+                  "landing": {
+                    "kind": "unknown",
+                    "line": null
+                  },
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -4905,6 +4993,10 @@
                   "is_blocked": false,
                   "is_ready": true,
                   "is_autofixable": false,
+                  "landing": {
+                    "kind": "unknown",
+                    "line": null
+                  },
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -5020,6 +5112,10 @@
                 "is_blocked": false,
                 "is_ready": false,
                 "is_autofixable": false,
+                "landing": {
+                  "kind": "unknown",
+                  "line": null
+                },
                 "closed_ts": "2026-01-01T00:00:00Z",
                 "closed_by": "synthetic-holder"
               }
@@ -5279,6 +5375,10 @@
                 "is_blocked": true,
                 "is_ready": false,
                 "is_autofixable": false,
+                "landing": {
+                  "kind": "unknown",
+                  "line": null
+                },
                 "closed_ts": null,
                 "closed_by": null
               }
@@ -5569,6 +5669,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -5792,6 +5896,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6092,6 +6200,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6216,6 +6328,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6342,6 +6458,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6465,6 +6585,10 @@
               "is_blocked": false,
               "is_ready": true,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6679,6 +6803,10 @@
               "is_blocked": false,
               "is_ready": false,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6809,6 +6937,10 @@
               "is_blocked": false,
               "is_ready": false,
               "is_autofixable": false,
+              "landing": {
+                "kind": "unknown",
+                "line": null
+              },
               "closed_ts": null,
               "closed_by": null
             }
@@ -6930,6 +7062,10 @@
           "is_blocked": false,
           "is_ready": true,
           "is_autofixable": false,
+          "landing": {
+            "kind": "unknown",
+            "line": null
+          },
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -7291,6 +7427,10 @@
           "is_blocked": true,
           "is_ready": false,
           "is_autofixable": false,
+          "landing": {
+            "kind": "unknown",
+            "line": null
+          },
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -7433,6 +7573,10 @@
           "is_blocked": true,
           "is_ready": false,
           "is_autofixable": false,
+          "landing": {
+            "kind": "unknown",
+            "line": null
+          },
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -7579,6 +7723,10 @@
           "is_blocked": false,
           "is_ready": true,
           "is_autofixable": false,
+          "landing": {
+            "kind": "unknown",
+            "line": null
+          },
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []

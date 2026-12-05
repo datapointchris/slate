@@ -28,6 +28,7 @@ from slate.models.issue import DependencyHolds
 from slate.services.claim_views import unended_claim_views
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
+from slate.services.issue_landing import landing
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.record_checks import check_requests
@@ -183,6 +184,7 @@ def issue_view(
         is_blocked=issue.id in readiness.blocked,
         is_ready=issue.id in readiness.ready,
         is_autofixable=issue.id in readiness.autofixable,
+        landing=landing(issue.description),
         created_ts=issue.created_ts,
         updated_ts=issue.updated_ts,
         closed_ts=issue.closed_ts,

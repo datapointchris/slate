@@ -24,6 +24,7 @@ from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
 from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.resource_condition_types import ReadyReason
+from slate.schemas.wire_model import WireModel
 from slate.schemas.write_effects import Written
 
 # An issue answers to its UUID or its number, and the API resolves either. `str`
@@ -147,6 +148,18 @@ class Blocker(RecordSummary):
     through_initiative: int | None = None
 
 
+class Landing(WireModel):
+    """How an issue lands, read from the last `Lands:` line of its description.
+
+    `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+    may name more. It reads `unknown` for no line, and for a line that names none of the others.
+    `line` is the text after `Lands:` on the line read, and null where the description holds none.
+    """
+
+    kind: str
+    line: str | None
+
+
 class Issue(InPursuits, ScoreStanding):
     """An issue travels with everything a list row needs, so no client fans out.
 
@@ -169,7 +182,8 @@ class Issue(InPursuits, ScoreStanding):
     `check_request` someone asking that it be checked next, each null where there is none.
     `refs` is each key or URL that the issue names as what it came from, oldest first.
     `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
-    marked now, and null where the person pinned it themselves.
+    marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
+    its description's last `Lands:` line names it.
     """
 
     id: UUID
@@ -213,6 +227,7 @@ class Issue(InPursuits, ScoreStanding):
     is_blocked: bool
     is_ready: bool
     is_autofixable: bool
+    landing: Landing
     created_ts: dt.datetime
     updated_ts: dt.datetime
     closed_ts: dt.datetime | None = None

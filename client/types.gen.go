@@ -6294,63 +6294,71 @@ type InitiativeWritten struct {
 // `check_request` someone asking that it be checked next, each null where there is none.
 // `refs` is each key or URL that the issue names as what it came from, oldest first.
 // `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
-// marked now, and null where the person pinned it themselves.
+// marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
+// its description's last `Lands:` line names it.
 type Issue struct {
-	Acceptance         *string                  `json:"acceptance"`
-	Autofix            bool                     `json:"autofix"`
-	BenefitPerWeek     *float64                 `json:"benefit_per_week"`
-	BenefitUnit        *string                  `json:"benefit_unit"`
-	BlockedBy          []Blocker                `json:"blocked_by"`
-	Blocks             []IssueDependencySummary `json:"blocks"`
-	CheckRequest       *CheckRequest            `json:"check_request"`
-	ChildCount         int                      `json:"child_count"`
-	Claim              *Claim                   `json:"claim"`
-	ClosedBy           *string                  `json:"closed_by"`
-	ClosedTS           *time.Time               `json:"closed_ts"`
-	CommentCount       int                      `json:"comment_count"`
-	Cost               *float64                 `json:"cost"`
-	CostBasis          *IssueCostBasis          `json:"cost_basis"`
-	CostUnit           *string                  `json:"cost_unit"`
-	CreatedTS          time.Time                `json:"created_ts"`
-	DeferredUntilDate  *string                  `json:"deferred_until_date"`
-	DependsOn          []IssueDependencySummary `json:"depends_on"`
-	Description        *string                  `json:"description"`
-	DiscoveredFrom     *IssueSummary            `json:"discovered_from"`
-	DuplicateOf        *IssueSummary            `json:"duplicate_of"`
-	EffectiveBand      IssueEffectiveBand       `json:"effective_band"`
-	EffectiveScore     *float64                 `json:"effective_score"`
-	EffectiveTags      []string                 `json:"effective_tags"`
-	FlowID             *string                  `json:"flow_id"`
-	ID                 string                   `json:"id"`
-	Initiative         *InitiativeSummary       `json:"initiative"`
-	InitiativeWaitsOn  []RecordSummary          `json:"initiative_waits_on"`
-	IsAutofixable      bool                     `json:"is_autofixable"`
-	IsBlocked          bool                     `json:"is_blocked"`
-	IsReady            bool                     `json:"is_ready"`
-	Labels             []string                 `json:"labels"`
-	LastCheck          *LastCheck               `json:"last_check"`
-	MergeHeldBy        []IssueSummary           `json:"merge_held_by"`
-	Number             int                      `json:"number"`
-	OpenChildCount     int                      `json:"open_child_count"`
-	Parent             *IssueSummary            `json:"parent"`
-	Paths              []string                 `json:"paths"`
-	PinnedBy           *string                  `json:"pinned_by"`
-	PinnedSession      *string                  `json:"pinned_session"`
-	PinnedTS           *time.Time               `json:"pinned_ts"`
-	PinnedVia          *string                  `json:"pinned_via"`
-	PlacedScore        *float64                 `json:"placed_score"`
-	Pursuits           []PursuitSummary         `json:"pursuits"`
-	Rank               float64                  `json:"rank"`
-	Refs               []RecordRef              `json:"refs"`
-	Repo               *string                  `json:"repo"`
-	ScoreInheritedFrom *int                     `json:"score_inherited_from"`
-	Status             string                   `json:"status"`
-	StatusReason       *string                  `json:"status_reason"`
-	Tags               []string                 `json:"tags"`
-	Title              string                   `json:"title"`
-	Type               string                   `json:"type"`
-	UpdatedTS          time.Time                `json:"updated_ts"`
-	WaitingInitiatives []RecordSummary          `json:"waiting_initiatives"`
+	Acceptance        *string                  `json:"acceptance"`
+	Autofix           bool                     `json:"autofix"`
+	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
+	BenefitUnit       *string                  `json:"benefit_unit"`
+	BlockedBy         []Blocker                `json:"blocked_by"`
+	Blocks            []IssueDependencySummary `json:"blocks"`
+	CheckRequest      *CheckRequest            `json:"check_request"`
+	ChildCount        int                      `json:"child_count"`
+	Claim             *Claim                   `json:"claim"`
+	ClosedBy          *string                  `json:"closed_by"`
+	ClosedTS          *time.Time               `json:"closed_ts"`
+	CommentCount      int                      `json:"comment_count"`
+	Cost              *float64                 `json:"cost"`
+	CostBasis         *IssueCostBasis          `json:"cost_basis"`
+	CostUnit          *string                  `json:"cost_unit"`
+	CreatedTS         time.Time                `json:"created_ts"`
+	DeferredUntilDate *string                  `json:"deferred_until_date"`
+	DependsOn         []IssueDependencySummary `json:"depends_on"`
+	Description       *string                  `json:"description"`
+	DiscoveredFrom    *IssueSummary            `json:"discovered_from"`
+	DuplicateOf       *IssueSummary            `json:"duplicate_of"`
+	EffectiveBand     IssueEffectiveBand       `json:"effective_band"`
+	EffectiveScore    *float64                 `json:"effective_score"`
+	EffectiveTags     []string                 `json:"effective_tags"`
+	FlowID            *string                  `json:"flow_id"`
+	ID                string                   `json:"id"`
+	Initiative        *InitiativeSummary       `json:"initiative"`
+	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
+	IsAutofixable     bool                     `json:"is_autofixable"`
+	IsBlocked         bool                     `json:"is_blocked"`
+	IsReady           bool                     `json:"is_ready"`
+	Labels            []string                 `json:"labels"`
+
+	// Landing How an issue lands, read from the last `Lands:` line of its description.
+	//
+	// `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+	// may name more. It reads `unknown` for no line, and for a line that names none of the others.
+	// `line` is the text after `Lands:` on the line read, and null where the description holds none.
+	Landing            Landing          `json:"landing"`
+	LastCheck          *LastCheck       `json:"last_check"`
+	MergeHeldBy        []IssueSummary   `json:"merge_held_by"`
+	Number             int              `json:"number"`
+	OpenChildCount     int              `json:"open_child_count"`
+	Parent             *IssueSummary    `json:"parent"`
+	Paths              []string         `json:"paths"`
+	PinnedBy           *string          `json:"pinned_by"`
+	PinnedSession      *string          `json:"pinned_session"`
+	PinnedTS           *time.Time       `json:"pinned_ts"`
+	PinnedVia          *string          `json:"pinned_via"`
+	PlacedScore        *float64         `json:"placed_score"`
+	Pursuits           []PursuitSummary `json:"pursuits"`
+	Rank               float64          `json:"rank"`
+	Refs               []RecordRef      `json:"refs"`
+	Repo               *string          `json:"repo"`
+	ScoreInheritedFrom *int             `json:"score_inherited_from"`
+	Status             string           `json:"status"`
+	StatusReason       *string          `json:"status_reason"`
+	Tags               []string         `json:"tags"`
+	Title              string           `json:"title"`
+	Type               string           `json:"type"`
+	UpdatedTS          time.Time        `json:"updated_ts"`
+	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
 }
 
 // IssueCostBasis defines model for Issue.CostBasis.
@@ -6455,66 +6463,73 @@ type IssueDependencySummaryHolds string
 
 // IssueDetail An issue with its children, claims, comments and documents.
 type IssueDetail struct {
-	Acceptance         *string                  `json:"acceptance"`
-	Autofix            bool                     `json:"autofix"`
-	BenefitPerWeek     *float64                 `json:"benefit_per_week"`
-	BenefitUnit        *string                  `json:"benefit_unit"`
-	BlockedBy          []Blocker                `json:"blocked_by"`
-	Blocks             []IssueDependencySummary `json:"blocks"`
-	CheckRequest       *CheckRequest            `json:"check_request"`
-	ChildCount         int                      `json:"child_count"`
-	Children           []IssueSummary           `json:"children"`
-	Claim              *Claim                   `json:"claim"`
-	Claims             []Claim                  `json:"claims"`
-	ClosedBy           *string                  `json:"closed_by"`
-	ClosedTS           *time.Time               `json:"closed_ts"`
-	CommentCount       int                      `json:"comment_count"`
-	Comments           []Comment                `json:"comments"`
-	Cost               *float64                 `json:"cost"`
-	CostBasis          *IssueDetailCostBasis    `json:"cost_basis"`
-	CostUnit           *string                  `json:"cost_unit"`
-	CreatedTS          time.Time                `json:"created_ts"`
-	DeferredUntilDate  *string                  `json:"deferred_until_date"`
-	DependsOn          []IssueDependencySummary `json:"depends_on"`
-	Description        *string                  `json:"description"`
-	DiscoveredFrom     *IssueSummary            `json:"discovered_from"`
-	Documents          []DocumentSummary        `json:"documents"`
-	DuplicateOf        *IssueSummary            `json:"duplicate_of"`
-	EffectiveBand      IssueDetailEffectiveBand `json:"effective_band"`
-	EffectiveScore     *float64                 `json:"effective_score"`
-	EffectiveTags      []string                 `json:"effective_tags"`
-	FlowID             *string                  `json:"flow_id"`
-	ID                 string                   `json:"id"`
-	Initiative         *InitiativeSummary       `json:"initiative"`
-	InitiativeWaitsOn  []RecordSummary          `json:"initiative_waits_on"`
-	IsAutofixable      bool                     `json:"is_autofixable"`
-	IsBlocked          bool                     `json:"is_blocked"`
-	IsReady            bool                     `json:"is_ready"`
-	Labels             []string                 `json:"labels"`
-	LastCheck          *LastCheck               `json:"last_check"`
-	MergeHeldBy        []IssueSummary           `json:"merge_held_by"`
-	Number             int                      `json:"number"`
-	OpenChildCount     int                      `json:"open_child_count"`
-	Parent             *IssueSummary            `json:"parent"`
-	Paths              []string                 `json:"paths"`
-	PinnedBy           *string                  `json:"pinned_by"`
-	PinnedSession      *string                  `json:"pinned_session"`
-	PinnedTS           *time.Time               `json:"pinned_ts"`
-	PinnedVia          *string                  `json:"pinned_via"`
-	PlacedScore        *float64                 `json:"placed_score"`
-	Pursuits           []PursuitSummary         `json:"pursuits"`
-	Rank               float64                  `json:"rank"`
-	RedirectedFrom     []RedirectedFrom         `json:"redirected_from"`
-	Refs               []RecordRef              `json:"refs"`
-	Repo               *string                  `json:"repo"`
-	ScoreInheritedFrom *int                     `json:"score_inherited_from"`
-	Status             string                   `json:"status"`
-	StatusReason       *string                  `json:"status_reason"`
-	Tags               []string                 `json:"tags"`
-	Title              string                   `json:"title"`
-	Type               string                   `json:"type"`
-	UpdatedTS          time.Time                `json:"updated_ts"`
-	WaitingInitiatives []RecordSummary          `json:"waiting_initiatives"`
+	Acceptance        *string                  `json:"acceptance"`
+	Autofix           bool                     `json:"autofix"`
+	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
+	BenefitUnit       *string                  `json:"benefit_unit"`
+	BlockedBy         []Blocker                `json:"blocked_by"`
+	Blocks            []IssueDependencySummary `json:"blocks"`
+	CheckRequest      *CheckRequest            `json:"check_request"`
+	ChildCount        int                      `json:"child_count"`
+	Children          []IssueSummary           `json:"children"`
+	Claim             *Claim                   `json:"claim"`
+	Claims            []Claim                  `json:"claims"`
+	ClosedBy          *string                  `json:"closed_by"`
+	ClosedTS          *time.Time               `json:"closed_ts"`
+	CommentCount      int                      `json:"comment_count"`
+	Comments          []Comment                `json:"comments"`
+	Cost              *float64                 `json:"cost"`
+	CostBasis         *IssueDetailCostBasis    `json:"cost_basis"`
+	CostUnit          *string                  `json:"cost_unit"`
+	CreatedTS         time.Time                `json:"created_ts"`
+	DeferredUntilDate *string                  `json:"deferred_until_date"`
+	DependsOn         []IssueDependencySummary `json:"depends_on"`
+	Description       *string                  `json:"description"`
+	DiscoveredFrom    *IssueSummary            `json:"discovered_from"`
+	Documents         []DocumentSummary        `json:"documents"`
+	DuplicateOf       *IssueSummary            `json:"duplicate_of"`
+	EffectiveBand     IssueDetailEffectiveBand `json:"effective_band"`
+	EffectiveScore    *float64                 `json:"effective_score"`
+	EffectiveTags     []string                 `json:"effective_tags"`
+	FlowID            *string                  `json:"flow_id"`
+	ID                string                   `json:"id"`
+	Initiative        *InitiativeSummary       `json:"initiative"`
+	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
+	IsAutofixable     bool                     `json:"is_autofixable"`
+	IsBlocked         bool                     `json:"is_blocked"`
+	IsReady           bool                     `json:"is_ready"`
+	Labels            []string                 `json:"labels"`
+
+	// Landing How an issue lands, read from the last `Lands:` line of its description.
+	//
+	// `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+	// may name more. It reads `unknown` for no line, and for a line that names none of the others.
+	// `line` is the text after `Lands:` on the line read, and null where the description holds none.
+	Landing            Landing          `json:"landing"`
+	LastCheck          *LastCheck       `json:"last_check"`
+	MergeHeldBy        []IssueSummary   `json:"merge_held_by"`
+	Number             int              `json:"number"`
+	OpenChildCount     int              `json:"open_child_count"`
+	Parent             *IssueSummary    `json:"parent"`
+	Paths              []string         `json:"paths"`
+	PinnedBy           *string          `json:"pinned_by"`
+	PinnedSession      *string          `json:"pinned_session"`
+	PinnedTS           *time.Time       `json:"pinned_ts"`
+	PinnedVia          *string          `json:"pinned_via"`
+	PlacedScore        *float64         `json:"placed_score"`
+	Pursuits           []PursuitSummary `json:"pursuits"`
+	Rank               float64          `json:"rank"`
+	RedirectedFrom     []RedirectedFrom `json:"redirected_from"`
+	Refs               []RecordRef      `json:"refs"`
+	Repo               *string          `json:"repo"`
+	ScoreInheritedFrom *int             `json:"score_inherited_from"`
+	Status             string           `json:"status"`
+	StatusReason       *string          `json:"status_reason"`
+	Tags               []string         `json:"tags"`
+	Title              string           `json:"title"`
+	Type               string           `json:"type"`
+	UpdatedTS          time.Time        `json:"updated_ts"`
+	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
 }
 
 // IssueDetailCostBasis defines model for IssueDetail.CostBasis.
@@ -6584,42 +6599,49 @@ type IssueListedResourceSchemaVersion int
 
 // IssueListedStatus What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
 type IssueListedStatus struct {
-	BenefitPerWeek     *float64                       `json:"benefit_per_week"`
-	BenefitUnit        *string                        `json:"benefit_unit"`
-	BlockedBy          []Blocker                      `json:"blocked_by"`
-	Blocks             []IssueDependencySummary       `json:"blocks"`
-	CheckRequest       *CheckRequest                  `json:"check_request"`
-	ChildCount         int                            `json:"child_count"`
-	Claim              *Claim                         `json:"claim"`
-	ClosedBy           *string                        `json:"closed_by"`
-	ClosedTS           *time.Time                     `json:"closed_ts"`
-	CommentCount       int                            `json:"comment_count"`
-	Conditions         []Condition                    `json:"conditions"`
-	Cost               *float64                       `json:"cost"`
-	CostBasis          *IssueListedStatusCostBasis    `json:"cost_basis"`
-	CostUnit           *string                        `json:"cost_unit"`
-	EffectiveBand      IssueListedStatusEffectiveBand `json:"effective_band"`
-	EffectiveScore     *float64                       `json:"effective_score"`
-	EffectiveTags      []string                       `json:"effective_tags"`
-	ID                 string                         `json:"id"`
-	InitiativeWaitsOn  []RecordSummary                `json:"initiative_waits_on"`
-	IsAutofixable      bool                           `json:"is_autofixable"`
-	IsBlocked          bool                           `json:"is_blocked"`
-	IsReady            bool                           `json:"is_ready"`
-	LastCheck          *LastCheck                     `json:"last_check"`
-	MergeHeldBy        []IssueSummary                 `json:"merge_held_by"`
-	OpenChildCount     int                            `json:"open_child_count"`
-	PinnedBy           *string                        `json:"pinned_by"`
-	PinnedSession      *string                        `json:"pinned_session"`
-	PinnedTS           *time.Time                     `json:"pinned_ts"`
-	PinnedVia          *string                        `json:"pinned_via"`
-	PlacedScore        *float64                       `json:"placed_score"`
-	Pursuits           []PursuitSummary               `json:"pursuits"`
-	Rank               float64                        `json:"rank"`
-	ScoreInheritedFrom *int                           `json:"score_inherited_from"`
-	State              string                         `json:"state"`
-	StateReason        *string                        `json:"state_reason"`
-	WaitingInitiatives []RecordSummary                `json:"waiting_initiatives"`
+	BenefitPerWeek    *float64                       `json:"benefit_per_week"`
+	BenefitUnit       *string                        `json:"benefit_unit"`
+	BlockedBy         []Blocker                      `json:"blocked_by"`
+	Blocks            []IssueDependencySummary       `json:"blocks"`
+	CheckRequest      *CheckRequest                  `json:"check_request"`
+	ChildCount        int                            `json:"child_count"`
+	Claim             *Claim                         `json:"claim"`
+	ClosedBy          *string                        `json:"closed_by"`
+	ClosedTS          *time.Time                     `json:"closed_ts"`
+	CommentCount      int                            `json:"comment_count"`
+	Conditions        []Condition                    `json:"conditions"`
+	Cost              *float64                       `json:"cost"`
+	CostBasis         *IssueListedStatusCostBasis    `json:"cost_basis"`
+	CostUnit          *string                        `json:"cost_unit"`
+	EffectiveBand     IssueListedStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore    *float64                       `json:"effective_score"`
+	EffectiveTags     []string                       `json:"effective_tags"`
+	ID                string                         `json:"id"`
+	InitiativeWaitsOn []RecordSummary                `json:"initiative_waits_on"`
+	IsAutofixable     bool                           `json:"is_autofixable"`
+	IsBlocked         bool                           `json:"is_blocked"`
+	IsReady           bool                           `json:"is_ready"`
+
+	// Landing How an issue lands, read from the last `Lands:` line of its description.
+	//
+	// `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+	// may name more. It reads `unknown` for no line, and for a line that names none of the others.
+	// `line` is the text after `Lands:` on the line read, and null where the description holds none.
+	Landing            Landing          `json:"landing"`
+	LastCheck          *LastCheck       `json:"last_check"`
+	MergeHeldBy        []IssueSummary   `json:"merge_held_by"`
+	OpenChildCount     int              `json:"open_child_count"`
+	PinnedBy           *string          `json:"pinned_by"`
+	PinnedSession      *string          `json:"pinned_session"`
+	PinnedTS           *time.Time       `json:"pinned_ts"`
+	PinnedVia          *string          `json:"pinned_via"`
+	PlacedScore        *float64         `json:"placed_score"`
+	Pursuits           []PursuitSummary `json:"pursuits"`
+	Rank               float64          `json:"rank"`
+	ScoreInheritedFrom *int             `json:"score_inherited_from"`
+	State              string           `json:"state"`
+	StateReason        *string          `json:"state_reason"`
+	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
 }
 
 // IssueListedStatusCostBasis defines model for IssueListedStatus.CostBasis.
@@ -6745,7 +6767,8 @@ type IssueRow struct {
 	// `check_request` someone asking that it be checked next, each null where there is none.
 	// `refs` is each key or URL that the issue names as what it came from, oldest first.
 	// `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
-	// marked now, and null where the person pinned it themselves.
+	// marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
+	// its description's last `Lands:` line names it.
 	Record             Issue        `json:"record"`
 	Round              *int         `json:"round"`
 	Score              *float64     `json:"score"`
@@ -6808,51 +6831,58 @@ type IssueStateCounts struct {
 
 // IssueStatus An issue's status read whole. `child_issues` is its default answer's `children`.
 type IssueStatus struct {
-	BenefitPerWeek     *float64                 `json:"benefit_per_week"`
-	BenefitUnit        *string                  `json:"benefit_unit"`
-	BlockedBy          []Blocker                `json:"blocked_by"`
-	Blocks             []IssueDependencySummary `json:"blocks"`
-	Changes            *RecordChangesRead       `json:"changes"`
-	CheckRequest       *CheckRequest            `json:"check_request"`
-	ChildCount         int                      `json:"child_count"`
-	ChildIssues        []IssueSummary           `json:"child_issues"`
-	Children           *[]string                `json:"children"`
-	Claim              *Claim                   `json:"claim"`
-	Claims             []Claim                  `json:"claims"`
-	ClosedBy           *string                  `json:"closed_by"`
-	ClosedTS           *time.Time               `json:"closed_ts"`
-	CommentCount       int                      `json:"comment_count"`
-	Comments           []Comment                `json:"comments"`
-	Conditions         []Condition              `json:"conditions"`
-	Cost               *float64                 `json:"cost"`
-	CostBasis          *IssueStatusCostBasis    `json:"cost_basis"`
-	CostUnit           *string                  `json:"cost_unit"`
-	Documents          []DocumentSummary        `json:"documents"`
-	EffectiveBand      IssueStatusEffectiveBand `json:"effective_band"`
-	EffectiveScore     *float64                 `json:"effective_score"`
-	EffectiveTags      []string                 `json:"effective_tags"`
-	Estimate           *RecordEstimates         `json:"estimate"`
-	ID                 string                   `json:"id"`
-	InitiativeWaitsOn  []RecordSummary          `json:"initiative_waits_on"`
-	IsAutofixable      bool                     `json:"is_autofixable"`
-	IsBlocked          bool                     `json:"is_blocked"`
-	IsReady            bool                     `json:"is_ready"`
-	LastCheck          *LastCheck               `json:"last_check"`
-	MergeHeldBy        []IssueSummary           `json:"merge_held_by"`
-	OpenChildCount     int                      `json:"open_child_count"`
-	PinnedBy           *string                  `json:"pinned_by"`
-	PinnedSession      *string                  `json:"pinned_session"`
-	PinnedTS           *time.Time               `json:"pinned_ts"`
-	PinnedVia          *string                  `json:"pinned_via"`
-	PlacedScore        *float64                 `json:"placed_score"`
-	Pursuits           []PursuitSummary         `json:"pursuits"`
-	Rank               float64                  `json:"rank"`
-	RedirectedFrom     []RedirectedFrom         `json:"redirected_from"`
-	Score              *ReadScore               `json:"score"`
-	ScoreInheritedFrom *int                     `json:"score_inherited_from"`
-	State              string                   `json:"state"`
-	StateReason        *string                  `json:"state_reason"`
-	WaitingInitiatives []RecordSummary          `json:"waiting_initiatives"`
+	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
+	BenefitUnit       *string                  `json:"benefit_unit"`
+	BlockedBy         []Blocker                `json:"blocked_by"`
+	Blocks            []IssueDependencySummary `json:"blocks"`
+	Changes           *RecordChangesRead       `json:"changes"`
+	CheckRequest      *CheckRequest            `json:"check_request"`
+	ChildCount        int                      `json:"child_count"`
+	ChildIssues       []IssueSummary           `json:"child_issues"`
+	Children          *[]string                `json:"children"`
+	Claim             *Claim                   `json:"claim"`
+	Claims            []Claim                  `json:"claims"`
+	ClosedBy          *string                  `json:"closed_by"`
+	ClosedTS          *time.Time               `json:"closed_ts"`
+	CommentCount      int                      `json:"comment_count"`
+	Comments          []Comment                `json:"comments"`
+	Conditions        []Condition              `json:"conditions"`
+	Cost              *float64                 `json:"cost"`
+	CostBasis         *IssueStatusCostBasis    `json:"cost_basis"`
+	CostUnit          *string                  `json:"cost_unit"`
+	Documents         []DocumentSummary        `json:"documents"`
+	EffectiveBand     IssueStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore    *float64                 `json:"effective_score"`
+	EffectiveTags     []string                 `json:"effective_tags"`
+	Estimate          *RecordEstimates         `json:"estimate"`
+	ID                string                   `json:"id"`
+	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
+	IsAutofixable     bool                     `json:"is_autofixable"`
+	IsBlocked         bool                     `json:"is_blocked"`
+	IsReady           bool                     `json:"is_ready"`
+
+	// Landing How an issue lands, read from the last `Lands:` line of its description.
+	//
+	// `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+	// may name more. It reads `unknown` for no line, and for a line that names none of the others.
+	// `line` is the text after `Lands:` on the line read, and null where the description holds none.
+	Landing            Landing          `json:"landing"`
+	LastCheck          *LastCheck       `json:"last_check"`
+	MergeHeldBy        []IssueSummary   `json:"merge_held_by"`
+	OpenChildCount     int              `json:"open_child_count"`
+	PinnedBy           *string          `json:"pinned_by"`
+	PinnedSession      *string          `json:"pinned_session"`
+	PinnedTS           *time.Time       `json:"pinned_ts"`
+	PinnedVia          *string          `json:"pinned_via"`
+	PlacedScore        *float64         `json:"placed_score"`
+	Pursuits           []PursuitSummary `json:"pursuits"`
+	Rank               float64          `json:"rank"`
+	RedirectedFrom     []RedirectedFrom `json:"redirected_from"`
+	Score              *ReadScore       `json:"score"`
+	ScoreInheritedFrom *int             `json:"score_inherited_from"`
+	State              string           `json:"state"`
+	StateReason        *string          `json:"state_reason"`
+	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
 }
 
 // IssueStatusCostBasis defines model for IssueStatus.CostBasis.
@@ -6998,6 +7028,16 @@ type KindEstimate struct {
 	P50           float64 `json:"p50"`
 	P90           float64 `json:"p90"`
 	RecordsWithIt int     `json:"records_with_it"`
+}
+
+// Landing How an issue lands, read from the last `Lands:` line of its description.
+//
+// `kind` is main, pull-request-with-round, pull-request, no-commit or unknown, and a later release
+// may name more. It reads `unknown` for no line, and for a line that names none of the others.
+// `line` is the text after `Lands:` on the line read, and null where the description holds none.
+type Landing struct {
+	Kind string  `json:"kind"`
+	Line *string `json:"line"`
 }
 
 // LaneForecast One lane: its history's rates, whether it can finish, and each slot's finish.
