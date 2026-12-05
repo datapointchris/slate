@@ -699,6 +699,8 @@ jobs:
       # each request function after its operation id. The severity levels therefore raise a
       # renamed operation id to an error. They raise a removed request field too, because the
       # API drops an unknown key without a word.
+      #
+      # tools/oasdiff-accepted-breaks names each break accepted once, one operation per line.
       - name: Refuse a change to openapi.json that breaks a reader
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -721,6 +723,7 @@ jobs:
           git show "$BASE:openapi.json" >"$RUNNER_TEMP/base-openapi.json"
           go -C tools tool oasdiff breaking --fail-on ERR \
             --severity-levels "$GITHUB_WORKSPACE/tools/oasdiff-severity-levels" \
+            --err-ignore "$GITHUB_WORKSPACE/tools/oasdiff-accepted-breaks" \
             "$RUNNER_TEMP/base-openapi.json" "$GITHUB_WORKSPACE/openapi.json"
 
       # The hooks job above has no step for the api-spec-check hook, so it runs here.

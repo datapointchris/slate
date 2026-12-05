@@ -1,0 +1,47 @@
+# Breaks accepted once: Condition.type widened from a closed enum to an open string. Removed once the client/v* release carrying that change is cut.
+DELETE /api/v1/ideas/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+DELETE /api/v1/initiatives/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+DELETE /api/v1/issues/{id}/dependencies/{dep_id} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+DELETE /api/v1/issues/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+DELETE /api/v1/records/{ref}/dependencies/{dep_id} removed the enum constraint from the `resource/oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `resource/oneOf[subschema #2: InitiativeListedResource]/status/conditions/items/type`, `resource/oneOf[subschema #3: IdeaListedResource]/status/conditions/items/type`)
+GET /api/v1/ideas/{id} removed the enum constraint from the `status/conditions/items/type` response property for the response status `200`
+GET /api/v1/ideas removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/initiatives/{id} removed the enum constraint from the `status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `status/issues/anyOf[subschema #1]/items/status/conditions/items/type`)
+GET /api/v1/initiatives/progress removed the enum constraint from the `items/items/blocked/items/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `items/items/closed/items/status/conditions/items/type`, `items/items/next/items/oneOf[subschema #1: IssueQueueRowResource]/resource/status/conditions/items/type` and 5 more)
+GET /api/v1/initiatives removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/issues/{id} removed the enum constraint from the `status/conditions/items/type` response property for the response status `200`
+GET /api/v1/issues removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/pursuits/{ref} removed the enum constraint from the `status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `status/initiatives/items/status/conditions/items/type`)
+GET /api/v1/pursuits removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/queue removed the enum constraint from the `claimed/items/oneOf[subschema #1: IssueQueueRowResource]/resource/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `queue/items/oneOf[subschema #1: IssueQueueRowResource]/resource/status/conditions/items/type`, `claimed/items/oneOf[subschema #2: InitiativeQueueRowResource]/resource/status/conditions/items/type` and 3 more)
+GET /api/v1/records/{number} removed the enum constraint from the `oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `oneOf[subschema #2: InitiativeResource]/status/conditions/items/type`, `oneOf[subschema #2: InitiativeResource]/status/issues/anyOf[subschema #1]/items/status/conditions/items/type` and 3 more)
+GET /api/v1/records removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/worklogs/current removed the enum constraint from the `anyOf[subschema #1: WorklogResource]/status/conditions/items/type` response property for the response status `200`
+GET /api/v1/worklogs/{name} removed the enum constraint from the `status/conditions/items/type` response property for the response status `200`
+GET /api/v1/worklogs removed the enum constraint from the `items/items/status/conditions/items/type` response property for the response status `200`
+PATCH /api/v1/ideas/{id} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+PATCH /api/v1/initiatives/{id} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+PATCH /api/v1/issues/{id} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+PATCH /api/v1/pursuits/{ref} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+PATCH /api/v1/worklogs/{name} removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/ideas/{id}/fold removed the enum constraint from the `resource/oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `resource/oneOf[subschema #2: InitiativeListedResource]/status/conditions/items/type`, `resource/oneOf[subschema #3: IdeaListedResource]/status/conditions/items/type`)
+POST /api/v1/ideas/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/ideas/{id}/promote removed the enum constraint from the `resource/oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `resource/oneOf[subschema #2: InitiativeListedResource]/status/conditions/items/type`, `resource/oneOf[subschema #3: IdeaListedResource]/status/conditions/items/type`)
+POST /api/v1/ideas/{id}/refs removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/ideas removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+POST /api/v1/initiatives/{id}/fold removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/initiatives/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/initiatives/{id}/refs removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/initiatives removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+POST /api/v1/issues/{id}/dependencies removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+POST /api/v1/issues/{id}/pin removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/issues/{id}/rank removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/issues/{id}/refs removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/issues removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+POST /api/v1/pursuits removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+POST /api/v1/records/{ref}/dependencies removed the enum constraint from the `resource/oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `201` (shared schema: `Condition`, also at `resource/oneOf[subschema #2: InitiativeListedResource]/status/conditions/items/type`, `resource/oneOf[subschema #3: IdeaListedResource]/status/conditions/items/type`)
+POST /api/v1/worklogs/{name}/finish removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/worklogs/{name}/join removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/worklogs/{name}/links removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `200`
+POST /api/v1/worklogs removed the enum constraint from the `resource/status/conditions/items/type` response property for the response status `201`
+PUT /api/v1/records/{number}/benefit removed the enum constraint from the `resource/oneOf[subschema #1: IssueResource]/status/conditions/items/type` response property for the response status `200` (shared schema: `Condition`, also at `resource/oneOf[subschema #2: InitiativeListedResource]/status/conditions/items/type`, `resource/oneOf[subschema #3: IdeaListedResource]/status/conditions/items/type`)
