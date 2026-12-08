@@ -94,13 +94,26 @@ def likely_duplicates(session: Session, number: int, title: str, repo: str | Non
 
 
 def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int, list[OpenRecord]]:
-    """Each open record's likely duplicates among the others, by number, from one read of every open title."""
+    """Each open record's likely duplicates among the others, by number, from one read of every open title.
+
+    Each record is scored only against the open records that share one of its stems. When two
+    titles share no stem, their likeness is 0, below `DUPLICATE_LIKENESS`. Scoring every open
+    record would find nothing more, and would cost the number asked times every open record.
+    """
     if not numbers:
         return {}
     candidates = open_records(session)
     by_number = {record.number: record for record in candidates}
+    holding: dict[str, list[OpenRecord]] = {}
+    for candidate in candidates:
+        for stem in candidate.stems:
+            holding.setdefault(stem, []).append(candidate)
+
+    def sharing_a_stem(record: OpenRecord) -> list[OpenRecord]:
+        return list({other.number: other for stem in record.stems for other in holding[stem]}.values())
+
     return {
-        number: most_alike(number, record.stems, record.repo, candidates)
+        number: most_alike(number, record.stems, record.repo, sharing_a_stem(record))
         for number in numbers
         if (record := by_number.get(number)) is not None
     }
