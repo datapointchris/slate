@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/slate/cli/internal/api"
@@ -272,14 +273,35 @@ func printChecks(out io.Writer, checks []api.RecordCheck, now time.Time) {
 	}
 }
 
+// printDueChecks prints one row per record due a check. On a terminal the
+// TITLE and each line under it are cut at the terminal's edge. The columns
+// before TITLE are measured first, because tabwriter sizes them only as it
+// flushes.
 func printDueChecks(out io.Writer, due []api.DueCheck, now time.Time) {
+	header := []string{"NUMBER", "KIND", "DUE", "LAST CHECK"}
+	rows := make([][]string, len(due))
+	for i, row := range due {
+		rows[i] = []string{fmt.Sprintf("#%d", row.Number), string(row.Kind), string(row.DueBecause), lastCheckCell(row.LastCheck, now)}
+	}
+	fit := func(text string) string { return text }
+	if clipsToTerminal(out) {
+		widths := make([]int, len(header))
+		for c := range header {
+			column := []string{header[c]}
+			for _, row := range rows {
+				column = append(column, row[c])
+			}
+			widths[c] = widest(column)
+		}
+		start := lastColumnStart(widths)
+		fit = func(text string) string { return gotermstyle.Clip(text, start) }
+	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tDUE\tLAST CHECK\tTITLE")
-	for _, row := range due {
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n",
-			row.Number, row.Kind, row.DueBecause, lastCheckCell(row.LastCheck, now), row.Title)
+	_, _ = fmt.Fprintln(tw, strings.Join(append(header, "TITLE"), "\t"))
+	for i, row := range due {
+		_, _ = fmt.Fprintln(tw, strings.Join(append(rows[i], fit(row.Title)), "\t"))
 		for _, match := range row.LikelyDuplicates {
-			_, _ = fmt.Fprintf(tw, "\t\t\t\t  reads like %s\n", recordSummaryLine(match))
+			_, _ = fmt.Fprintf(tw, "\t\t\t\t%s\n", fit("  reads like "+recordSummaryLine(match)))
 		}
 	}
 	_ = tw.Flush()

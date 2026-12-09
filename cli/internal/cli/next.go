@@ -176,7 +176,8 @@ const queueRepoRunes = 24
 
 // printQueueTable prints queue rows of every kind. held adds the HOLDER column
 // the claimed rows are grouped by. On a terminal the REPO cell is cut to
-// queueRepoRunes. Piped output keeps the whole list.
+// queueRepoRunes and the TITLE to the terminal's edge. Piped output keeps both
+// whole.
 func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Time) {
 	p, clip := gotermstyle.PaletteFor(out), clipsToTerminal(out)
 	header := []string{"#", "KIND", "STEP", "BAND", "INITIATIVE", "REPO"}
@@ -224,6 +225,9 @@ func printQueueTable(out io.Writer, rows []api.QueueRow, held bool, now time.Tim
 		title := row.Title
 		if notes := queueRowNotes(row, now); len(notes) > 0 {
 			title += "  [" + strings.Join(notes, "; ") + "]"
+		}
+		if clip {
+			title = gotermstyle.Clip(title, lastColumnStart(widths))
 		}
 		_, _ = fmt.Fprintln(out, strings.Join(append(line, title), "  "))
 	}

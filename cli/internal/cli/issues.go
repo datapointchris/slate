@@ -380,7 +380,7 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 		_, _ = fmt.Fprintln(out, "No issues.")
 		return
 	}
-	p := gotermstyle.PaletteFor(out)
+	p, clip := gotermstyle.PaletteFor(out), clipsToTerminal(out)
 	header := []string{"#", "BAND", "TYPE", "STATUS", "REPO"}
 	rows := make([][]string, len(issues))
 	for i, issue := range issues {
@@ -410,6 +410,9 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 		title := issue.Title
 		if notes := issueStateNotes(issue, now); len(notes) > 0 {
 			title += "  [" + strings.Join(notes, "; ") + "]"
+		}
+		if clip {
+			title = gotermstyle.Clip(title, lastColumnStart(widths))
 		}
 		_, _ = fmt.Fprintln(out, strings.Join(append(line, title), "  "))
 	}

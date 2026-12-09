@@ -41,6 +41,16 @@ func widest(values []string) int {
 	return width
 }
 
+// lastColumnStart is the column a row's last cell starts at, after cells of
+// these widths, each followed by a two-space gap.
+func lastColumnStart(widths []int) int {
+	start := 0
+	for _, width := range widths {
+		start += width + 2
+	}
+	return start
+}
+
 func paint(color func(string) string, text string, width int) string {
 	return color(text) + strings.Repeat(" ", max(width-utf8.RuneCountInString(text), 0))
 }
@@ -111,6 +121,8 @@ func noteInheritedScore(out io.Writer, starred bool) {
 
 // clipsToTerminal reports whether rows written to out are clipped to the
 // terminal. Piped and redirected output is read whole by whatever reads it.
+// A table's last cell, most often a title, is the one clipped, so each row
+// keeps to one line and its columns stay aligned.
 func clipsToTerminal(out io.Writer) bool {
 	file, ok := out.(*os.File)
 	return ok && term.IsTerminal(int(file.Fd()))
