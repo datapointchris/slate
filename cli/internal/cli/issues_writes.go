@@ -29,8 +29,9 @@ var unclosedStatuses = []string{api.IssueStatusIncoming, api.IssueStatusOpen}
 
 // issueCreateFields is the record `issues create` builds, in the order it asks.
 // The initiatives, labels and tags are read from the API because each changes
-// without this file changing.
-func issueCreateFields(ctx context.Context, client *api.Client) ([]prompt.Field, error) {
+// without this file changing. root is the command tree, which the refusal of a
+// label or tag while none exist names its fix from.
+func issueCreateFields(ctx context.Context, client *api.Client, root *cobra.Command) ([]prompt.Field, error) {
 	vocabulary, err := client.GetVocabulary(ctx)
 	if err != nil {
 		return nil, err
@@ -92,7 +93,7 @@ func issueCreateFields(ctx context.Context, client *api.Client) ([]prompt.Field,
 			Choices:  slugs,
 			Optional: true,
 			Repeat:   true,
-			Validate: prompt.OneOf(slugs),
+			Validate: vocabularyValue(slugs, "labels", root, []string{"labels", "create"}, "--slug <slug>"),
 		},
 		{
 			Key:      "tag",
@@ -101,7 +102,7 @@ func issueCreateFields(ctx context.Context, client *api.Client) ([]prompt.Field,
 			Choices:  tags,
 			Optional: true,
 			Repeat:   true,
-			Validate: prompt.OneOf(tags),
+			Validate: vocabularyValue(tags, "tags", root, []string{"tags", "create"}, "<tag> --description <line>"),
 		},
 		{
 			Key:       "description",
@@ -124,6 +125,22 @@ func issueCreateFields(ctx context.Context, client *api.Client) ([]prompt.Field,
 // to, then the name, which Tab completion matches anywhere in the choice.
 func initiativeChoice(initiative api.Initiative) string {
 	return strconv.Itoa(initiative.Number) + " " + initiative.Name
+}
+
+// vocabularyValue accepts one of choices, as prompt.OneOf does. With no choices
+// it refuses every value, saying none exist and naming the command that adds
+// the first. That command is path under root, followed by args. It is named only
+// where path reaches a command in root's tree, so the refusal never sends the
+// reader to a command the tool lacks.
+func vocabularyValue(choices []string, noun string, root *cobra.Command, path []string, args string) func(string) (string, error) {
+	if len(choices) > 0 {
+		return prompt.OneOf(choices)
+	}
+	refusal := "no " + noun + " exist yet"
+	if found, rest, err := root.Find(path); err == nil && found != root && len(rest) == 0 && !found.HasSubCommands() {
+		refusal += "; add one with " + found.CommandPath() + " " + args
+	}
+	return func(string) (string, error) { return "", errors.New(refusal) }
 }
 
 // initiativeRef accepts an initiative as N, #N, a UUID, a name or an offered
@@ -270,7 +287,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			fields, err := issueCreateFields(cmd.Context(), client)
+			fields, err := issueCreateFields(cmd.Context(), client, cmd.Root())
 			if err != nil {
 				return handleAPIError(err)
 			}
