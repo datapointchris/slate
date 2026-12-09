@@ -556,12 +556,19 @@ func validClaimMinutes(minutes int) error {
 
 // narrowedActor is who a claim or worklog write names. The API narrows a
 // service to its own client id on those writes, so a service run defaults to
-// that rather than to actorIdentity.
+// that rather than to actorIdentity. A file handing tokens through
+// token_command needs no client_id to read, so one without it is told to add
+// it rather than that the flag is empty.
 func narrowedActor(cmd *cobra.Command, flag, value string) (string, error) {
 	if !cmd.Flags().Changed(flag) {
 		if deployment, err := config.Load(cmd.Context(), apiOverride); config.IsService() || deployment.HandsTokens() {
 			if err != nil {
 				return "", handleAPIError(err)
+			}
+			if deployment.HandsTokens() && strings.TrimSpace(deployment.ClientID.Value) == "" {
+				return "", goclikit.UsageError(fmt.Errorf(
+					"--%s: %s hands tokens through token_command but names no client_id, which a write names as who made it; add client_id = %q to it, or pass --%s",
+					flag, deployment.Path, config.DefaultClientID(), flag))
 			}
 			value = deployment.ClientID.Value
 		}

@@ -30,7 +30,9 @@ func newConfigCommand() *cobra.Command {
 			"                 {\"access_token\": \"...\", \"token_type\": \"Bearer\",\n" +
 			"                 \"expires_in\": 3600}. token_type and expires_in may be\n" +
 			"                 left out, and a token_type other than Bearer is refused.\n" +
-			"                 A file setting it needs only api, and never logs in.\n" +
+			"                 A file setting it never logs in. It needs api, and\n" +
+			"                 client_id for a claim, worklog or link to name who\n" +
+			"                 made it.\n" +
 			"\n" +
 			"SLATE_CLIENT_SECRET in the environment runs slate as a service, through the\n" +
 			"client-credentials grant for the file's client_id. It is never written to\n" +
