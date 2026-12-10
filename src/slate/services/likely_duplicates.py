@@ -110,7 +110,10 @@ def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int,
             holding.setdefault(stem, []).append(candidate)
 
     def sharing_a_stem(record: OpenRecord) -> list[OpenRecord]:
-        return list({other.number: other for stem in record.stems for other in holding[stem]}.values())
+        sharing: dict[int, OpenRecord] = {}
+        for stem in record.stems:
+            sharing.update((other.number, other) for other in holding[stem])
+        return list(sharing.values())
 
     return {
         number: most_alike(number, record.stems, record.repo, sharing_a_stem(record))
