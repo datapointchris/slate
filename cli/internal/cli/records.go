@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/slate/cli/internal/api"
@@ -281,19 +282,40 @@ func newSearchCommand() *cobra.Command {
 	return cmd
 }
 
+// printRecordsTable prints one row per record a search found. On a terminal
+// the TITLE is cut at the terminal's edge. The columns before TITLE are
+// measured first, because tabwriter sizes them only as it flushes.
 func printRecordsTable(out io.Writer, records []api.RecordListed) {
 	if len(records) == 0 {
 		_, _ = fmt.Fprintln(out, "No record holds every word.")
 		return
 	}
-	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NUMBER\tKIND\tSTATUS\tSCORE\tTITLE")
-	for _, record := range records {
+	header := []string{"NUMBER", "KIND", "STATUS", "SCORE"}
+	rows := make([][]string, len(records))
+	for i, record := range records {
 		score := "—"
 		if record.PlacedScore != nil {
 			score = strconv.FormatFloat(*record.PlacedScore, 'f', 2, 64)
 		}
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%s\t%s\t%s\n", record.Number, record.Kind, orDash(strValue(record.Status)), score, record.Title)
+		rows[i] = []string{fmt.Sprintf("#%d", record.Number), record.Kind, orDash(strValue(record.Status)), score}
+	}
+	fit := func(text string) string { return text }
+	if clipsToTerminal(out) {
+		widths := make([]int, len(header))
+		for c := range header {
+			column := []string{header[c]}
+			for _, row := range rows {
+				column = append(column, row[c])
+			}
+			widths[c] = widest(column)
+		}
+		start := lastColumnStart(widths)
+		fit = func(text string) string { return gotermstyle.Clip(text, start) }
+	}
+	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+	_, _ = fmt.Fprintln(tw, strings.Join(append(header, "TITLE"), "\t"))
+	for i, record := range records {
+		_, _ = fmt.Fprintln(tw, strings.Join(append(rows[i], fit(record.Title)), "\t"))
 	}
 	_ = tw.Flush()
 }
