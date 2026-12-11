@@ -2,7 +2,7 @@ module github.com/datapointchris/slate/client
 
 go 1.26.8
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require github.com/oapi-codegen/runtime v1.9.1
 
