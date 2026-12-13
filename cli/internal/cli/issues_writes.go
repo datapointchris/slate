@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"slices"
 	"sort"
 	"strconv"
@@ -205,6 +206,8 @@ func newIssuesCreateCommand() *cobra.Command {
 		autofix        bool
 		pinFor         string
 		pinVia         string
+		hold           bool
+		holdStep       string
 	)
 	cmd := &cobra.Command{
 		Use:   "create --title <title> [flags]",
@@ -245,6 +248,11 @@ func newIssuesCreateCommand() *cobra.Command {
 			"Only a service holding slate.pins.carry sends them. A person pins with\n" +
 			"`issues pin`, which signs the pin as them.\n" +
 			"\n" +
+			"--hold claims the new issue for who is running slate, as `slate claims hold`\n" +
+			"does, and prints the claim under the line naming the issue. --step names the\n" +
+			"step its worklog performs. A refused hold exits nonzero and leaves the issue\n" +
+			"filed. With --json the claim line goes to stderr.\n" +
+			"\n" +
 			"The prompt asks only for the title, type, repo, initiative, labels,\n" +
 			"tags, description and acceptance. Every other flag is given on the command\n" +
 			"line. A new issue that depends on its own parent is refused, since neither\n" +
@@ -254,15 +262,33 @@ func newIssuesCreateCommand() *cobra.Command {
 			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
-			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24",
+			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
+			"  slate issues create --title \"Retry the upload once\" --repo webapp --hold --step build",
 		Args:        cobra.NoArgs,
-		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry),
+		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry, scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
+			grant := []string{scopeRecordsRead, scopeRecordsPlan}
 			if strings.TrimSpace(pinFor) != "" {
-				narrowGrant(cmd, scopeRecordsRead, scopePinsCarry)
-			} else {
-				narrowGrant(cmd, scopeRecordsRead, scopeRecordsPlan)
+				grant = []string{scopeRecordsRead, scopePinsCarry}
+			}
+			if hold {
+				grant = append(grant, scopeClaimsHold)
+			}
+			narrowGrant(cmd, grant...)
+			if holdStep != "" && !hold {
+				return goclikit.UsageError(errors.New("--step names the step of the claim --hold takes; pass --hold too"))
+			}
+			if err := validStep(holdStep); err != nil {
+				return err
+			}
+			var lease api.ClaimLease
+			if hold {
+				var err error
+				if lease, err = claimLease(cmd, actorIdentity(), defaultClaimMinutes); err != nil {
+					return err
+				}
+				lease.Step = nonEmpty(holdStep)
 			}
 			if f.Changed("status") && !slices.Contains(createStatuses, issueStatus) {
 				return goclikit.UsageError(fmt.Errorf("--status %q: a new issue starts %s", issueStatus, strings.Join(createStatuses, " or ")))
@@ -338,10 +364,25 @@ func newIssuesCreateCommand() *cobra.Command {
 			}
 
 			if asJSON {
-				return printWrittenResource(cmd, func(ctx context.Context) error {
+				body, err := askForResource(cmd, func(ctx context.Context) error {
 					_, err := client.CreateIssue(ctx, in, issueZone())
 					return err
 				})
+				if err != nil {
+					return handleArgumentAPIError(err)
+				}
+				filed, err := readWritten(body)
+				if err != nil {
+					return err
+				}
+				if err := printWritten(cmd, body, filed); err != nil {
+					return err
+				}
+				if !hold {
+					return nil
+				}
+				// stdout carries the issue's resource alone, so the claim line goes to stderr.
+				return holdFiled(cmd, client, filed.number(), lease, cmd.ErrOrStderr())
 			}
 			written, err := client.CreateIssue(cmd.Context(), in, issueZone())
 			if err != nil {
@@ -354,6 +395,11 @@ func newIssuesCreateCommand() *cobra.Command {
 			}
 			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary); err != nil {
 				return err
+			}
+			if hold {
+				if err := holdFiled(cmd, client, issue.Number, lease, cmd.OutOrStdout()); err != nil {
+					return err
+				}
 			}
 			if err := honoredTagWrite(&in.Tags, issue.Number, issue.Tags); err != nil {
 				return err
@@ -383,8 +429,31 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
 	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, under slate.pins.carry alone (needs --pin-via)")
 	f.StringVar(&pinVia, "pin-via", "", "Ref that carried the person's pin, such as capture/<id> (needs --pin-for)")
+	f.BoolVar(&hold, "hold", false, "Claim the new issue, as slate claims hold does")
+	addStepFlag(cmd, &holdStep, "The step the --hold claim's worklog performs")
 	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
+}
+
+// holdFiled holds a claim on the issue create just filed and prints the claim
+// line to out. A refused hold names the number, because the issue stays filed
+// and the caller holds it again by that number.
+func holdFiled(cmd *cobra.Command, client *api.Client, number int, lease api.ClaimLease, out io.Writer) error {
+	written, err := client.HoldClaim(cmd.Context(), strconv.Itoa(number), lease, issueZone())
+	if err != nil {
+		return fmt.Errorf("#%d is filed, but holding it failed: %w", number, handleArgumentAPIError(err))
+	}
+	effects := api.Effects(written.SideEffects, written.Warnings)
+	for _, warning := range effects.Warnings {
+		_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning.Message)
+	}
+	if summary := claimSummary("Holding", written.Claim, time.Now()); summary != "" {
+		_, _ = fmt.Fprintln(out, summary)
+	}
+	for _, effect := range effects.SideEffects {
+		_, _ = fmt.Fprintln(out, "  "+effect.Message)
+	}
+	return nil
 }
 
 // refuseHalfAPin refuses a pin missing its person or the ref that carried it.

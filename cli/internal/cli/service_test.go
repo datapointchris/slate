@@ -684,6 +684,11 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{}`,
 			map[string]string{"/api/v1/initiatives": `[]`},
 		},
+		{
+			[]string{"issues", "create", "--title", "Retry the upload once", "--status", "incoming", "--session", "", "--hold", "--step", "build"},
+			`{"issue":` + openIssue + `}`,
+			map[string]string{"/api/v1/initiatives": `[]`, "/api/v1/claims": heldClaim},
+		},
 		{[]string{"initiatives", "create", "--name", "Practical help guides", "--summary", "A person finds the guide they need"}, `{}`, nil},
 		{[]string{"initiatives", "edit", "Practical help guides", "--summary", "A person finds the guide they need"}, `{}`, nil},
 		{
