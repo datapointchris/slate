@@ -25,9 +25,9 @@ func newLabelsCommand() *cobra.Command {
 			"becoming a label nobody filters on. An issue carries at most one label from\n" +
 			"each group, so found-by-hook and found-by-review, both in the found-by group,\n" +
 			"never meet on one issue.",
-		Example: "  slate labels list                                          every label, grouped, with its unclosed issues\n" +
-			"  slate labels create --slug found-by-hook --group found-by  a label --label then accepts\n" +
-			"  slate labels show needs-design                             one label",
+		Example: "  slate labels list                                   every label, grouped, with its unclosed issues\n" +
+			"  slate labels create found-by-hook --group found-by  a label --label then accepts\n" +
+			"  slate labels show needs-design                      one label",
 	})
 	goclikit.WithRecoveryHints(cmd, labelHints...)
 	splitReadingFromChanging(cmd)
@@ -101,27 +101,23 @@ func newLabelsShowCommand() *cobra.Command {
 
 func newLabelsCreateCommand() *cobra.Command {
 	var (
-		slug        string
 		group       string
 		description string
 		asJSON      bool
 	)
 	cmd := &cobra.Command{
-		Use:   "create --slug <slug> [flags]",
+		Use:   "create <label> [flags]",
 		Short: "Add a label to the vocabulary",
-		Long: "A slug is lowercase words joined by hyphens. --group makes it exclusive with\n" +
+		Long: "A label is lowercase words joined by hyphens. --group makes it exclusive with\n" +
 			"the other labels in that group.",
-		Example: "  slate labels create --slug found-by-hook --group found-by\n" +
-			"  slate labels create --slug needs-design --description \"Waiting on a design call\"",
-		Args:        cobra.NoArgs,
+		Example: "  slate labels create found-by-hook --group found-by\n" +
+			"  slate labels create needs-design --description \"Waiting on a design call\"",
+		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if slug == "" {
-				return goclikit.UsageError(errors.New("--slug is required"))
-			}
+		RunE: func(cmd *cobra.Command, args []string) error {
 			f := cmd.Flags()
 			in := api.IssueLabelCreateInput{
-				Slug:        slug,
+				Slug:        args[0],
 				GroupSlug:   valuedStrFlag(f, "group", &group),
 				Description: valuedStrFlag(f, "description", &description),
 			}
@@ -136,7 +132,6 @@ func newLabelsCreateCommand() *cobra.Command {
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), "Added label "+written.Label.Slug)
 		},
 	}
-	cmd.Flags().StringVar(&slug, "slug", "", "The label, as lowercase-hyphenated words (required)")
 	cmd.Flags().StringVar(&group, "group", "", "Group it is exclusive within")
 	cmd.Flags().StringVar(&description, "description", "", "When the label applies")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
@@ -241,7 +236,7 @@ func newLabelsDeleteCommand() *cobra.Command {
 
 func printIssueLabels(out io.Writer, labels []api.IssueLabel) {
 	if len(labels) == 0 {
-		_, _ = fmt.Fprintln(out, "No labels. Add one with `slate labels create --slug ...`.")
+		_, _ = fmt.Fprintln(out, "No labels. Add one with `slate labels create <label>`.")
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)

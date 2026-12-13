@@ -94,7 +94,7 @@ func issueCreateFields(ctx context.Context, client *api.Client, root *cobra.Comm
 			Choices:  slugs,
 			Optional: true,
 			Repeat:   true,
-			Validate: vocabularyValue(slugs, "labels", root, []string{"labels", "create"}, "--slug <slug>"),
+			Validate: vocabularyValue(slugs, "labels", root, []string{"labels", "create"}, "<label>"),
 		},
 		{
 			Key:      "tag",

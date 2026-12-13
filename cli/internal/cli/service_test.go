@@ -809,7 +809,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 	}{
 		{[]string{"labels", "list", "--json"}, `[]`},
 		{[]string{"labels", "show", "area-api"}, `{}`},
-		{[]string{"labels", "create", "--slug", "area-db", "--group", "area"}, `{}`},
+		{[]string{"labels", "create", "area-db", "--group", "area"}, `{}`},
 		{[]string{"labels", "edit", "area-db", "--group", "area"}, `{}`},
 		{[]string{"labels", "delete", "area-db", "--yes"}, `{}`},
 		{[]string{"tags", "create", "security", "--description", "What an attacker reaches"}, `{}`},
