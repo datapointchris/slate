@@ -611,6 +611,61 @@ conditions, served by HTTP content negotiation as GitHub serves
   picks the media type by `Accept`, never by a filter.
 - *Rejected:* changing the default answer. Every released CLI decodes it.
 
+## Each growing list answers one page and links the next
+
+`GET /issues`, `GET /initiatives`, `GET /queue` and `GET /worklogs` list
+collections that grow with use. Each takes `limit` and `page_token`, under
+either media type:
+
+- `X-Total-Count` counts the rows that match across every page.
+- `Link: </api/v1/issues?...&page_token=...>; rel="next"` names the next page
+  while rows remain, as RFC 8288 and GitHub's REST API do. A page with no
+  `Link` is the last.
+- `page_token` is opaque to a client. It holds the next page's offset and a
+  digest of the keys of every row before it. When those rows moved, because one
+  before the cut closed, was filed or was placed again, the route answers 410
+  with `code: page_moved`. The client reads the list again from its first page,
+  as a Kubernetes client lists again after an expired `continue`.
+- On `GET /queue` the page cuts `queue`, and `claimed` comes whole on every page.
+- With no `limit`, a route answers every row.
+- To read the whole list, follow `Link` until a page carries none. That holds
+  for the CLI and for any program reading a route directly.
+
+`services/row_pages.py` holds the contract. The four routes take `PageLimit`
+from `services/row_limit.py`, so a bound on a page reaches no other route.
+Clients ask for at most `PAGE_ROWS_MAX` rows a page, set there. `GET /issues` and
+`GET /worklogs` order a light key for every matching row, cut the page from
+those keys, and load only the page's rows whole. `ListedIssue` in
+`services/issue_views.py` names the columns that `GET /issues` reads for every
+row. `GET /queue` builds an issue row's record only for a row on the page or in
+`claimed`. `GET /initiatives` loads every row and builds a view only for the
+page. `docs/api-memory.md` gives what that saves.
+
+The CLI reads a list a page at a time and joins the pages as one answer. Each
+request asks for `PageRows` rows at most, copied from `PAGE_ROWS_MAX`.
+`TestVocabularies_EachCopyHoldsWhatTheAPITakes` holds the two together. `--json`
+prints the joined answer as the API would have sent it whole: the paged list
+joined, and every other key from the first page. So a worklog list's
+`feed_cursor` is where the feed stood before the first read. An unset `--limit`
+reads every page. When a walk meets `page_moved`, the CLI reads the list again
+from its first page. After `pageWalks` tries it fails, naming the route.
+
+Against an API older than paging, the CLI sees no count and no `Link`. A first
+page that comes back full then sends one more read, with the caller's own
+limit. Where that read fills the limit, the CLI says more rows may remain, as
+the worklogs tab reads it.
+
+- *Rejected:* an offset alone. When a row before the cut closes or moves, every
+  later row shifts by one. The next page then repeats or skips a row. Neither
+  page says so.
+- *Rejected:* a keyset cursor on the list's own order. The issue list orders by
+  placed score and queue slot. A write moves both. When a row's key moves past
+  the cursor, the next page skips that row with no sign.
+- *Rejected:* holding each walk's order on the server between its pages, as an
+  Elasticsearch point in time does. Each walk in flight would hold its readiness
+  and scores, about 20 MiB at 5,100 issues. `docs/api-memory.md` weighs that
+  against the pass that each page runs again.
+
 ## A new record reading like an open one files anyway, with a warning naming it
 
 Creating an issue, an initiative or an idea compares its title with every

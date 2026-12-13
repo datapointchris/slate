@@ -213,9 +213,8 @@ func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Wind
 	query := filter.query()
 	applyWindow(query, window)
 	setZone(query, zone)
-	applyLimit(query, limit)
 	var issues []Issue
-	if err := c.Get(ctx, withQuery("/issues", query), &issues); err != nil {
+	if _, err := c.readPages(ctx, "/issues", query, limit, "items", &issues); err != nil {
 		return nil, err
 	}
 	return issues, nil

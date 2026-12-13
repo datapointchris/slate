@@ -157,5 +157,6 @@
     "folded",
     "promoted"
   ],
-  "record_limit_max": 500
+  "record_limit_max": 500,
+  "page_rows_max": 500
 }

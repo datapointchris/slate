@@ -2709,6 +2709,21 @@ func (e OwnBenefitAndCostCostBasis) Valid() bool {
 	}
 }
 
+// Defines values for PageMovedCode.
+const (
+	PageMovedCodePageMoved PageMovedCode = "page_moved"
+)
+
+// Valid indicates whether the value is a known member of the PageMovedCode enum.
+func (e PageMovedCode) Valid() bool {
+	switch e {
+	case PageMovedCodePageMoved:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PathOverlapKind.
 const (
 	PathOverlapKindInitiative PathOverlapKind = "initiative"
@@ -7128,6 +7143,16 @@ type OwnBenefitAndCost struct {
 // OwnBenefitAndCostCostBasis defines model for OwnBenefitAndCost.CostBasis.
 type OwnBenefitAndCostCostBasis string
 
+// PageMoved The 410 that a `page_token` answers once the rows before its page moved. A reader reads the list again from its first page.
+type PageMoved struct {
+	Code    PageMovedCode `json:"code"`
+	Error   string        `json:"error"`
+	Message string        `json:"message"`
+}
+
+// PageMovedCode defines model for PageMoved.Code.
+type PageMovedCode string
+
 // PathOverlap Held work changing paths this row's work changes: who holds it, until when, and each path the two share.
 //
 // `kind` is `initiative` for a claimed plan, whose every open issue counts, and `issue` for one
@@ -9304,6 +9329,9 @@ type InitiativesReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
+	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 }
 
 // InitiativesReadManyParamsPursuit0 defines parameters for InitiativesReadMany.
@@ -9465,6 +9493,9 @@ type IssuesReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
+	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
@@ -9638,6 +9669,9 @@ type QueueReadParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
+	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
@@ -9906,6 +9940,9 @@ type WorklogsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
+	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 }
 
 // WorklogsReadManyParamsState defines parameters for WorklogsReadMany.

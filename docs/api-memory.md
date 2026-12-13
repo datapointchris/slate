@@ -106,6 +106,57 @@ Each list body grows by about a third under the resource, by its largest answer 
 *Rejected:* building the list of resources and serializing it whole. Its peak doubled the default's,
 because the rows, the resources and the joined body were live at once.
 
+## A page loads only its own rows whole
+
+A list route sorts and filters light keys for every matching row, and loads only the page's rows
+whole. `docs/records.md` gives the page's contract. Cutting the page after loading every row would
+leave most of the peak in place. One read of `GET /issues?status=all` shows each part, by its peak
+Python allocation:
+
+| Read | Peak | Body |
+| --- | --- | --- |
+| whole, default answer | 100.6 MiB | 26.7 MB |
+| whole, resource | 125.7 MiB | 28.8 MB |
+| `limit=500`, light keys first, as the route reads it, either answer | 35.2 MiB | 2.6–2.8 MB |
+| `limit=500`, cut after loading every row whole, either answer | 64.7 MiB | 2.6–2.8 MB |
+| every issue loaded whole, alone | 45.4 MiB | — |
+| the light columns of every issue | 1.9 MiB | — |
+| 500 issues loaded whole by id | 5.2 MiB | — |
+
+A page still pays for the readiness pass and the scores. Every read of a list measures both whole.
+The page's own views make up the rest.
+
+`tracemalloc` measured it on 2026-12-12, in a pytest process against the test Postgres. The
+database held `tests/test_data/synthetic_records.py` at scale 300, 5,100 issues. Each description
+was set to 3,850 bytes, the size of production's on 2026-12-01. Production then held 4,750 issues,
+and its whole read answered 27.6 MB.
+
+## A walk pays the order's pass once per page
+
+Every page measures readiness and scores every issue again, because the token
+holds no order. `GET /queue` also places every queue row on each page. So a walk
+of a whole list costs about one pass per page:
+
+| Read | Whole | 500-row walk |
+| --- | --- | --- |
+| `GET /issues?status=all` | 2.69 s | 11 pages, 10.50 s |
+| `GET /issues` | 2.33 s | 9 pages, 8.65 s |
+| `GET /queue` | 2.12 s | 6 pages, 10.42 s |
+| `GET /initiatives?status=all` | 0.86 s | 2 pages, 1.45 s |
+| `GET /worklogs?state=all` | 0.14 s | 1 page, 0.07 s |
+
+One `GET /issues?status=all&limit=1` took 0.88 s, the pass alone. The page
+count grows with the list, so a walk's time grows with the square of it.
+`time.perf_counter` measured each read on 2026-12-12, in a pytest process over
+the same 5,100 synthetic issues as the table above. 4,500 of them were unclosed.
+
+Holding a walk's order between its pages would cost memory instead. One pass
+kept 3.1 MiB of readiness and 16.4 MiB of scores, by `tracemalloc` over the same
+issues. Each walk in flight would hold both until it ended or expired. slate-api
+used 0.05 to 0.10 cores a day from 2026-12-10 to 2026-12-13, with no CPU limit,
+by `gold.k3s_container_minutes`. The same table shows its working set reaching
+445 MiB on 2026-12-08, against a 512 MiB limit. So the route spends CPU again on each page, and holds no order.
+
 ## Reading it again
 
 The request line carries `query` and `response_bytes`, so a step in the memory curve can be matched

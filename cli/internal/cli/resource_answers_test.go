@@ -108,7 +108,7 @@ func (a recordedAnswers) WorklogsReadCurrent(context.Context, slateclient.Worklo
 }
 
 func (a recordedAnswers) IssuesReadMany(context.Context, slateclient.IssuesReadManyRequestObject) (slateclient.IssuesReadManyResponseObject, error) {
-	return slateclient.IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.IssueResourceList](a, "GET /issues")), nil
+	return slateclient.IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.IssueResourceList](a, "GET /issues")}, nil
 }
 
 func (a recordedAnswers) IdeasReadMany(context.Context, slateclient.IdeasReadManyRequestObject) (slateclient.IdeasReadManyResponseObject, error) {
@@ -116,7 +116,7 @@ func (a recordedAnswers) IdeasReadMany(context.Context, slateclient.IdeasReadMan
 }
 
 func (a recordedAnswers) InitiativesReadMany(context.Context, slateclient.InitiativesReadManyRequestObject) (slateclient.InitiativesReadManyResponseObject, error) {
-	return slateclient.InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.InitiativeResourceList](a, "GET /initiatives")), nil
+	return slateclient.InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.InitiativeResourceList](a, "GET /initiatives")}, nil
 }
 
 func (a recordedAnswers) PursuitsReadMany(context.Context, slateclient.PursuitsReadManyRequestObject) (slateclient.PursuitsReadManyResponseObject, error) {
@@ -136,7 +136,7 @@ func (a recordedAnswers) InitiativesReadProgress(context.Context, slateclient.In
 }
 
 func (a recordedAnswers) QueueRead(context.Context, slateclient.QueueReadRequestObject) (slateclient.QueueReadResponseObject, error) {
-	return slateclient.QueueRead200ApplicationVndFleetResourcePlusJSONResponse(recorded[slateclient.QueueOfResources](a, "GET /queue")), nil
+	return slateclient.QueueRead200ApplicationVndFleetResourcePlusJSONResponse{Body: recorded[slateclient.QueueOfResources](a, "GET /queue")}, nil
 }
 
 func (a recordedAnswers) IssuesUpdate(context.Context, slateclient.IssuesUpdateRequestObject) (slateclient.IssuesUpdateResponseObject, error) {

@@ -33,6 +33,14 @@ CappedRowLimit = Annotated[
     Query(ge=0, description='Return at most this many rows. 0 returns none.'),
 ]
 
+# A list that answers in pages takes a limit of its own, so its bound reaches no other route.
+# A client asks for at most PAGE_ROWS_MAX rows on one page.
+PAGE_ROWS_MAX = 500
+PageLimit = Annotated[
+    int | None,
+    Query(ge=0, description='Return at most this many rows. Omit for every row; 0 returns none.'),
+]
+
 # A list whose rows group under records bounds records rather than rows, so a cut
 # never splits a group. The route defaults it to RECORD_LIMIT_DEFAULT.
 RECORD_LIMIT_DEFAULT = 50

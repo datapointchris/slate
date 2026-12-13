@@ -1963,6 +1963,19 @@ func (siw *ServerInterfaceWrapper) InitiativesReadMany(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InitiativesReadMany(w, r, params)
 	}))
@@ -2788,6 +2801,19 @@ func (siw *ServerInterfaceWrapper) IssuesReadMany(w http.ResponseWriter, r *http
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
 		}
 		return
 	}
@@ -3795,6 +3821,19 @@ func (siw *ServerInterfaceWrapper) QueueRead(w http.ResponseWriter, r *http.Requ
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
 		}
 		return
 	}
@@ -5235,6 +5274,19 @@ func (siw *ServerInterfaceWrapper) WorklogsReadMany(w http.ResponseWriter, r *ht
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_token" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_token", r.URL.Query(), &params.PageToken, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_token"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_token", Err: err})
 		}
 		return
 	}
@@ -7214,30 +7266,91 @@ type InitiativesReadManyResponseObject interface {
 	VisitInitiativesReadManyResponse(w http.ResponseWriter) error
 }
 
-type InitiativesReadMany200JSONResponse []Initiative
+type InitiativesReadMany200ResponseHeaders struct {
+	Link        *string
+	XTotalCount *int
+}
+
+type InitiativesReadMany200JSONResponse struct {
+	Body    []Initiative
+	Headers InitiativesReadMany200ResponseHeaders
+}
 
 func (response InitiativesReadMany200JSONResponse) VisitInitiativesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    InitiativeResourceList
+	Headers InitiativesReadMany200ResponseHeaders
+}
+
+func (response InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadMany410JSONResponse PageMoved
+
+func (response InitiativesReadMany410JSONResponse) VisitInitiativesReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse InitiativeResourceList
-
-func (response InitiativesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitInitiativesReadManyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
-	w.WriteHeader(200)
+	w.WriteHeader(410)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -7895,30 +8008,91 @@ type IssuesReadManyResponseObject interface {
 	VisitIssuesReadManyResponse(w http.ResponseWriter) error
 }
 
-type IssuesReadMany200JSONResponse []Issue
+type IssuesReadMany200ResponseHeaders struct {
+	Link        *string
+	XTotalCount *int
+}
+
+type IssuesReadMany200JSONResponse struct {
+	Body    []Issue
+	Headers IssuesReadMany200ResponseHeaders
+}
 
 func (response IssuesReadMany200JSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    IssueResourceList
+	Headers IssuesReadMany200ResponseHeaders
+}
+
+func (response IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssuesReadMany410JSONResponse PageMoved
+
+func (response IssuesReadMany410JSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse IssueResourceList
-
-func (response IssuesReadMany200ApplicationVndFleetResourcePlusJSONResponse) VisitIssuesReadManyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
-	w.WriteHeader(200)
+	w.WriteHeader(410)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -8856,30 +9030,91 @@ type QueueReadResponseObject interface {
 	VisitQueueReadResponse(w http.ResponseWriter) error
 }
 
-type QueueRead200JSONResponse Queue
+type QueueRead200ResponseHeaders struct {
+	Link        *string
+	XTotalCount *int
+}
+
+type QueueRead200JSONResponse struct {
+	Body    Queue
+	Headers QueueRead200ResponseHeaders
+}
 
 func (response QueueRead200JSONResponse) VisitQueueReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueueRead200ApplicationVndFleetResourcePlusJSONResponse struct {
+	Body    QueueOfResources
+	Headers QueueRead200ResponseHeaders
+}
+
+func (response QueueRead200ApplicationVndFleetResourcePlusJSONResponse) VisitQueueReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type QueueRead410JSONResponse PageMoved
+
+func (response QueueRead410JSONResponse) VisitQueueReadResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type QueueRead200ApplicationVndFleetResourcePlusJSONResponse QueueOfResources
-
-func (response QueueRead200ApplicationVndFleetResourcePlusJSONResponse) VisitQueueReadResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
-	w.WriteHeader(200)
+	w.WriteHeader(410)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10255,7 +10490,9 @@ type WorklogsReadManyResponseObject interface {
 }
 
 type WorklogsReadMany200ResponseHeaders struct {
+	Link            *string
 	SlateFeedCursor *string
+	XTotalCount     *int
 }
 
 type WorklogsReadMany200JSONResponse struct {
@@ -10270,6 +10507,15 @@ func (response WorklogsReadMany200JSONResponse) VisitWorklogsReadManyResponse(w 
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
 	if response.Headers.SlateFeedCursor != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -10277,6 +10523,15 @@ func (response WorklogsReadMany200JSONResponse) VisitWorklogsReadManyResponse(w 
 				return fmt.Errorf("error styling response header Slate-Feed-Cursor: %w", err)
 			}
 			w.Header().Set("Slate-Feed-Cursor", v)
+		}
+	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
 		}
 	}
 	w.WriteHeader(200)
@@ -10296,6 +10551,15 @@ func (response WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse) V
 		return err
 	}
 	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	if response.Headers.Link != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Link", *response.Headers.Link, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Link: %w", err)
+			}
+			w.Header().Set("Link", v)
+		}
+	}
 	if response.Headers.SlateFeedCursor != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "Slate-Feed-Cursor", *response.Headers.SlateFeedCursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
@@ -10305,7 +10569,30 @@ func (response WorklogsReadMany200ApplicationVndFleetResourcePlusJSONResponse) V
 			w.Header().Set("Slate-Feed-Cursor", v)
 		}
 	}
+	if response.Headers.XTotalCount != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Count", *response.Headers.XTotalCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Count: %w", err)
+			}
+			w.Header().Set("X-Total-Count", v)
+		}
+	}
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WorklogsReadMany410JSONResponse PageMoved
+
+func (response WorklogsReadMany410JSONResponse) VisitWorklogsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(410)
 	_, err := buf.WriteTo(w)
 	return err
 }

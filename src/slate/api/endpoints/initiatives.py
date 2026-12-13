@@ -8,6 +8,8 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Request
+from fastapi import Response
 from fastapi import status
 from sqlalchemy import ColumnElement
 from sqlalchemy import delete as sql_delete
@@ -75,8 +77,13 @@ from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
+from slate.services.row_limit import PageLimit
 from slate.services.row_limit import RowLimit
 from slate.services.row_limit import apply_row_limit
+from slate.services.row_pages import PAGE_ANSWERED
+from slate.services.row_pages import PageToken
+from slate.services.row_pages import page_of
+from slate.services.row_pages import with_page
 from slate.services.step_recommendations import initiative_step_recommendations
 from slate.services.step_recommendations import outcome_view
 from slate.services.step_recommendations import record_step_outcome
@@ -115,10 +122,12 @@ def path_initiative(id: str, session: DbSession) -> models.Initiative:
 InitiativeFromPath = Annotated[models.Initiative, Depends(path_initiative)]
 
 
-@router.get('', response_model=list[schemas.Initiative], status_code=status.HTTP_200_OK)
+@router.get('', response_model=list[schemas.Initiative], status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(InitiativeResourceList)
 def read_many(
     session: DbSession,
+    request: Request,
+    response: Response,
     groupings: GroupingsQuery,
     shape: Shape,
     initiative_status: InitiativeStatusQuery = 'active',
@@ -126,12 +135,14 @@ def read_many(
         InitiativeSort,
         Query(description='score: the order the queue takes them in. open: most unclosed issues first. newest: latest started first.'),
     ] = 'score',
-    limit: RowLimit = None,
+    limit: PageLimit = None,
+    page_token: PageToken = None,
 ):
-    """Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
+    """Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
 
     Finished ones come latest first whatever the sort. An unscored initiative
-    sorts after every scored one, as it does in the queue.
+    sorts after every scored one, as it does in the queue. `X-Total-Count` counts every
+    match, and `Link` rel="next" reads the next page.
     """
     counts = issue_count_columns()
     open_count = counts[1]
@@ -147,8 +158,10 @@ def read_many(
         .order_by(*listing_order(*orders[sort]))
     )
     query = narrowed_to_groupings(query, Kind.INITIATIVE, groupings, session)
-    rows = session.execute(apply_row_limit(narrowed_to_status(query, initiative_status, session), limit)).all()
-    return shape.answer(initiative_views(session, [(row[0], IssueCounts.of(row)) for row in rows]))
+    rows = session.execute(narrowed_to_status(query, initiative_status, session)).all()
+    page = page_of([row[0].id for row in rows], limit, page_token)
+    shown = [(row[0], IssueCounts.of(row)) for row in rows[page.start : page.end]]
+    return with_page(shape.answer(initiative_views(session, shown)), request, response, page)
 
 
 @router.post('', response_model=schemas.InitiativeWritten, status_code=status.HTTP_201_CREATED)

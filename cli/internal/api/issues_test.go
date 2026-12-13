@@ -44,8 +44,8 @@ func TestListIssues_SendsTheBandAndAnEmptyRepo(t *testing.T) {
 	if _, err := client.ListIssues(context.Background(), filter, Window{}, "", nil); err != nil {
 		t.Fatalf("ListIssues: %v", err)
 	}
-	if *query != "band=week&repo=" {
-		t.Errorf("query = %q, want band=week&repo=", *query)
+	if *query != "band=week&limit=500&repo=" {
+		t.Errorf("query = %q, want band=week&limit=500&repo=", *query)
 	}
 }
 
@@ -56,8 +56,8 @@ func TestListIssues_SendsTheZoneWithoutAWindow(t *testing.T) {
 	if _, err := client.ListIssues(context.Background(), IssueFilter{}, Window{}, "America/Chicago", nil); err != nil {
 		t.Fatalf("ListIssues: %v", err)
 	}
-	if *query != "timezone=America%2FChicago" {
-		t.Errorf("query = %q, want the zone alone", *query)
+	if *query != "limit=500&timezone=America%2FChicago" {
+		t.Errorf("query = %q, want the zone and the page size", *query)
 	}
 }
 

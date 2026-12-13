@@ -55,11 +55,13 @@ func TestVocabularies_EachCopyHoldsWhatTheAPITakes(t *testing.T) {
 			t.Errorf("%s = %v, the API's are %v", name, copied, theirs)
 		}
 	}
-	var recordLimitMax int
-	if err := json.Unmarshal(api["record_limit_max"], &recordLimitMax); err != nil {
-		t.Errorf("decode the API's record_limit_max: %v", err)
-	}
-	if RecordLimitMost != recordLimitMax {
-		t.Errorf("RecordLimitMost = %d, the API answers at most %d records", RecordLimitMost, recordLimitMax)
+	for name, copied := range map[string]int{"record_limit_max": RecordLimitMost, "page_rows_max": PageRows} {
+		var theirs int
+		if err := json.Unmarshal(api[name], &theirs); err != nil {
+			t.Errorf("decode the API's %s: %v", name, err)
+		}
+		if copied != theirs {
+			t.Errorf("the CLI copies %s as %d, and the API holds %d", name, copied, theirs)
+		}
 	}
 }

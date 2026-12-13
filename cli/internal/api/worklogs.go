@@ -76,18 +76,31 @@ func worklogPath(name, action string) string {
 
 // ListWorklogs returns worklogs, latest started first.
 func (c *Client) ListWorklogs(ctx context.Context, filter WorklogFilter, limit *int) ([]Worklog, error) {
+	listed, err := c.ListWorklogsSayingWhetherMoreRemain(ctx, filter, limit)
+	return listed.Worklogs, err
+}
+
+// WorklogList is one read of the worklog list, and whether rows remain past it.
+type WorklogList struct {
+	Worklogs []Worklog
+	Listed
+}
+
+// ListWorklogsSayingWhetherMoreRemain is ListWorklogs, with whether the API holds more past limit.
+func (c *Client) ListWorklogsSayingWhetherMoreRemain(ctx context.Context, filter WorklogFilter, limit *int) (WorklogList, error) {
 	query := url.Values{}
 	for name, value := range map[string]string{"record": filter.Record, "session": filter.Session, "state": filter.State} {
 		if value != "" {
 			query.Set(name, value)
 		}
 	}
-	applyLimit(query, limit)
-	var worklogs []Worklog
-	if err := c.Get(ctx, withQuery("/worklogs", query), &worklogs); err != nil {
-		return nil, err
+	var list WorklogList
+	listed, err := c.readPages(ctx, "/worklogs", query, limit, "items", &list.Worklogs)
+	if err != nil {
+		return WorklogList{}, err
 	}
-	return worklogs, nil
+	list.Listed = listed
+	return list, nil
 }
 
 // GetWorklog reads one worklog by its name.

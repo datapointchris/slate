@@ -712,10 +712,11 @@ type ClientInterface interface {
 
 	// InitiativesReadMany Read Many
 	//
-	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
+	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
 	//
 	// Finished ones come latest first whatever the sort. An unscored initiative
-	// sorts after every scored one, as it does in the queue.
+	// sorts after every scored one, as it does in the queue. `X-Total-Count` counts every
+	// match, and `Link` rel="next" reads the next page.
 	//
 	// Corresponds with GET /api/v1/initiatives (the `InitiativesReadMany` operationId).
 	InitiativesReadMany(ctx context.Context, params *InitiativesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -910,7 +911,7 @@ type ClientInterface interface {
 
 	// IssuesReadMany Read Many
 	//
-	// List issues, unclosed work first in queue order, closed work after it.
+	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
 	// Queue order sorts by placed score, so an unscored issue lists after every
 	// scored one. Completed and canceled issues accumulate without bound, so the
@@ -921,6 +922,9 @@ type ClientInterface interface {
 	//
 	// `closed_by` matches a prefix because an actor's prefix is its kind, so
 	// `claude-code/` reads every attended session's closes.
+	//
+	// The order and every filter read only light columns, so only the page's issues load whole.
+	// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 	//
 	// Corresponds with GET /api/v1/issues (the `IssuesReadMany` operationId).
 	IssuesReadMany(ctx context.Context, params *IssuesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1172,8 +1176,10 @@ type ClientInterface interface {
 	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 	//
 	// Each initiative's issues run together in its slot, in the order their ranks set. Held work
-	// is listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`
-	// reads one record's work and everything it transitively waits on, ready or not.
+	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
+	// comes whole on every page. `for_record` reads one record's work and everything it
+	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
+	// rel="next" reads its next page.
 	//
 	// Corresponds with GET /api/v1/queue (the `QueueRead` operationId).
 	QueueRead(ctx context.Context, params *QueueReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1607,12 +1613,13 @@ type ClientInterface interface {
 
 	// WorklogsReadMany Read Many
 	//
-	// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.
+	// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.
 	//
 	// The default reads the live ones: what is under way now. Under a limit, the expired and ended
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
-	// carries it as `feed_cursor` too.
+	// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
+	// reads the next page.
 	//
 	// Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 	WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2909,10 +2916,11 @@ func (c *Client) IdeasLink(ctx context.Context, id string, params *IdeasLinkPara
 
 // InitiativesReadMany Read Many
 //
-// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
+// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
 //
 // Finished ones come latest first whatever the sort. An unscored initiative
-// sorts after every scored one, as it does in the queue.
+// sorts after every scored one, as it does in the queue. `X-Total-Count` counts every
+// match, and `Link` rel="next" reads the next page.
 //
 // Corresponds with GET /api/v1/initiatives (the `InitiativesReadMany` operationId).
 func (c *Client) InitiativesReadMany(ctx context.Context, params *InitiativesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3317,7 +3325,7 @@ func (c *Client) InitiativesWriteStepOutcome(ctx context.Context, id string, ste
 
 // IssuesReadMany Read Many
 //
-// List issues, unclosed work first in queue order, closed work after it.
+// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
 // Queue order sorts by placed score, so an unscored issue lists after every
 // scored one. Completed and canceled issues accumulate without bound, so the
@@ -3328,6 +3336,9 @@ func (c *Client) InitiativesWriteStepOutcome(ctx context.Context, id string, ste
 //
 // `closed_by` matches a prefix because an actor's prefix is its kind, so
 // `claude-code/` reads every attended session's closes.
+//
+// The order and every filter read only light columns, so only the page's issues load whole.
+// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 //
 // Corresponds with GET /api/v1/issues (the `IssuesReadMany` operationId).
 func (c *Client) IssuesReadMany(ctx context.Context, params *IssuesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3889,8 +3900,10 @@ func (c *Client) PursuitsUpdate(ctx context.Context, ref string, params *Pursuit
 // Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 //
 // Each initiative's issues run together in its slot, in the order their ranks set. Held work
-// is listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`
-// reads one record's work and everything it transitively waits on, ready or not.
+// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
+// comes whole on every page. `for_record` reads one record's work and everything it
+// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
+// rel="next" reads its next page.
 //
 // Corresponds with GET /api/v1/queue (the `QueueRead` operationId).
 func (c *Client) QueueRead(ctx context.Context, params *QueueReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4774,12 +4787,13 @@ func (c *Client) WeightsReadHistory(ctx context.Context, params *WeightsReadHist
 
 // WorklogsReadMany Read Many
 //
-// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.
+// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.
 //
 // The default reads the live ones: what is under way now. Under a limit, the expired and ended
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
-// carries it as `feed_cursor` too.
+// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
+// reads the next page.
 //
 // Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 func (c *Client) WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -7552,6 +7566,18 @@ func NewInitiativesReadManyRequest(server string, params *InitiativesReadManyPar
 
 		}
 
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_token", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8714,6 +8740,18 @@ func NewIssuesReadManyRequest(server string, params *IssuesReadManyParams) (*htt
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_token", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -10213,6 +10251,18 @@ func NewQueueReadRequest(server string, params *QueueReadParams) (*http.Request,
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_token", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12422,6 +12472,18 @@ func NewWorklogsReadManyRequest(server string, params *WorklogsReadManyParams) (
 
 		}
 
+		if params.PageToken != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "page_token", *params.PageToken, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -13581,10 +13643,11 @@ type ClientWithResponsesInterface interface {
 
 	// InitiativesReadManyWithResponse Read Many
 	//
-	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
+	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
 	//
 	// Finished ones come latest first whatever the sort. An unscored initiative
-	// sorts after every scored one, as it does in the queue.
+	// sorts after every scored one, as it does in the queue. `X-Total-Count` counts every
+	// match, and `Link` rel="next" reads the next page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -13797,7 +13860,7 @@ type ClientWithResponsesInterface interface {
 
 	// IssuesReadManyWithResponse Read Many
 	//
-	// List issues, unclosed work first in queue order, closed work after it.
+	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
 	// Queue order sorts by placed score, so an unscored issue lists after every
 	// scored one. Completed and canceled issues accumulate without bound, so the
@@ -13808,6 +13871,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// `closed_by` matches a prefix because an actor's prefix is its kind, so
 	// `claude-code/` reads every attended session's closes.
+	//
+	// The order and every filter read only light columns, so only the page's issues load whole.
+	// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14081,8 +14147,10 @@ type ClientWithResponsesInterface interface {
 	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 	//
 	// Each initiative's issues run together in its slot, in the order their ranks set. Held work
-	// is listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`
-	// reads one record's work and everything it transitively waits on, ready or not.
+	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
+	// comes whole on every page. `for_record` reads one record's work and everything it
+	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
+	// rel="next" reads its next page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14566,12 +14634,13 @@ type ClientWithResponsesInterface interface {
 
 	// WorklogsReadManyWithResponse Read Many
 	//
-	// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.
+	// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.
 	//
 	// The default reads the live ones: what is under way now. Under a limit, the expired and ended
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
-	// carries it as `feed_cursor` too.
+	// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
+	// reads the next page.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -16613,6 +16682,12 @@ func (r IdeasLinkResponse) ContentType() string {
 	return ""
 }
 
+// InitiativesReadManyResponse200Headers the declared response headers of an HTTP 200 response for InitiativesReadMany
+type InitiativesReadManyResponse200Headers struct {
+	Link        *string
+	XTotalCount *int
+}
+
 type InitiativesReadManyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16620,8 +16695,12 @@ type InitiativesReadManyResponse struct {
 	JSON200 *[]Initiative
 	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 	ApplicationVndFleetResourceJSON200 *InitiativeResourceList
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *PageMoved
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *InitiativesReadManyResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -16632,6 +16711,11 @@ func (r InitiativesReadManyResponse) GetJSON200() *[]Initiative {
 // GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 func (r InitiativesReadManyResponse) GetApplicationVndFleetResourceJSON200() *InitiativeResourceList {
 	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r InitiativesReadManyResponse) GetJSON410() *PageMoved {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17471,6 +17555,12 @@ func (r InitiativesWriteStepOutcomeResponse) ContentType() string {
 	return ""
 }
 
+// IssuesReadManyResponse200Headers the declared response headers of an HTTP 200 response for IssuesReadMany
+type IssuesReadManyResponse200Headers struct {
+	Link        *string
+	XTotalCount *int
+}
+
 type IssuesReadManyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -17478,8 +17568,12 @@ type IssuesReadManyResponse struct {
 	JSON200 *[]Issue
 	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 	ApplicationVndFleetResourceJSON200 *IssueResourceList
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *PageMoved
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *IssuesReadManyResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -17490,6 +17584,11 @@ func (r IssuesReadManyResponse) GetJSON200() *[]Issue {
 // GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 func (r IssuesReadManyResponse) GetApplicationVndFleetResourceJSON200() *IssueResourceList {
 	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r IssuesReadManyResponse) GetJSON410() *PageMoved {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18675,6 +18774,12 @@ func (r PursuitsUpdateResponse) ContentType() string {
 	return ""
 }
 
+// QueueReadResponse200Headers the declared response headers of an HTTP 200 response for QueueRead
+type QueueReadResponse200Headers struct {
+	Link        *string
+	XTotalCount *int
+}
+
 type QueueReadResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -18682,8 +18787,12 @@ type QueueReadResponse struct {
 	JSON200 *Queue
 	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 	ApplicationVndFleetResourceJSON200 *QueueOfResources
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *PageMoved
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *QueueReadResponse200Headers
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
@@ -18694,6 +18803,11 @@ func (r QueueReadResponse) GetJSON200() *Queue {
 // GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 func (r QueueReadResponse) GetApplicationVndFleetResourceJSON200() *QueueOfResources {
 	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r QueueReadResponse) GetJSON410() *PageMoved {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20574,7 +20688,9 @@ func (r WeightsReadHistoryResponse) ContentType() string {
 
 // WorklogsReadManyResponse200Headers the declared response headers of an HTTP 200 response for WorklogsReadMany
 type WorklogsReadManyResponse200Headers struct {
+	Link            *string
 	SlateFeedCursor *string
+	XTotalCount     *int
 }
 
 type WorklogsReadManyResponse struct {
@@ -20584,6 +20700,8 @@ type WorklogsReadManyResponse struct {
 	JSON200 *[]Worklog
 	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 	ApplicationVndFleetResourceJSON200 *WorklogResourceList
+	// JSON410 the response for an HTTP 410 `application/json` response
+	JSON410 *PageMoved
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 	// Headers200 the parsed response headers for an HTTP 200 response
@@ -20598,6 +20716,11 @@ func (r WorklogsReadManyResponse) GetJSON200() *[]Worklog {
 // GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
 func (r WorklogsReadManyResponse) GetApplicationVndFleetResourceJSON200() *WorklogResourceList {
 	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON410 returns the response for an HTTP 410 `application/json` response
+func (r WorklogsReadManyResponse) GetJSON410() *PageMoved {
+	return r.JSON410
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -22038,10 +22161,11 @@ func (c *ClientWithResponses) IdeasLinkWithResponse(ctx context.Context, id stri
 
 // InitiativesReadManyWithResponse Read Many
 //
-// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.
+// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
 //
 // Finished ones come latest first whatever the sort. An unscored initiative
-// sorts after every scored one, as it does in the queue.
+// sorts after every scored one, as it does in the queue. `X-Total-Count` counts every
+// match, and `Link` rel="next" reads the next page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22380,7 +22504,7 @@ func (c *ClientWithResponses) InitiativesWriteStepOutcomeWithResponse(ctx contex
 
 // IssuesReadManyWithResponse Read Many
 //
-// List issues, unclosed work first in queue order, closed work after it.
+// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
 // Queue order sorts by placed score, so an unscored issue lists after every
 // scored one. Completed and canceled issues accumulate without bound, so the
@@ -22391,6 +22515,9 @@ func (c *ClientWithResponses) InitiativesWriteStepOutcomeWithResponse(ctx contex
 //
 // `closed_by` matches a prefix because an actor's prefix is its kind, so
 // `claude-code/` reads every attended session's closes.
+//
+// The order and every filter read only light columns, so only the page's issues load whole.
+// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22850,8 +22977,10 @@ func (c *ClientWithResponses) PursuitsUpdateWithResponse(ctx context.Context, re
 // Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 //
 // Each initiative's issues run together in its slot, in the order their ranks set. Held work
-// is listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`
-// reads one record's work and everything it transitively waits on, ready or not.
+// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
+// comes whole on every page. `for_record` reads one record's work and everything it
+// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
+// rel="next" reads its next page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23605,12 +23734,13 @@ func (c *ClientWithResponses) WeightsReadHistoryWithResponse(ctx context.Context
 
 // WorklogsReadManyWithResponse Read Many
 //
-// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.
+// Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.
 //
 // The default reads the live ones: what is under way now. Under a limit, the expired and ended
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
-// carries it as `feed_cursor` too.
+// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
+// reads the next page.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -25089,6 +25219,13 @@ func ParseInitiativesReadManyResponse(rsp *http.Response) (*InitiativesReadManyR
 		}
 		response.ApplicationVndFleetResourceJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest PageMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -25096,6 +25233,26 @@ func ParseInitiativesReadManyResponse(rsp *http.Response) (*InitiativesReadManyR
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers InitiativesReadManyResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		if values := rsp.Header.Values("X-Total-Count"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Total-Count", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotalCount = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -25647,6 +25804,13 @@ func ParseIssuesReadManyResponse(rsp *http.Response) (*IssuesReadManyResponse, e
 		}
 		response.ApplicationVndFleetResourceJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest PageMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -25654,6 +25818,26 @@ func ParseIssuesReadManyResponse(rsp *http.Response) (*IssuesReadManyResponse, e
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers IssuesReadManyResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		if values := rsp.Header.Values("X-Total-Count"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Total-Count", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotalCount = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -26431,6 +26615,13 @@ func ParseQueueReadResponse(rsp *http.Response) (*QueueReadResponse, error) {
 		}
 		response.ApplicationVndFleetResourceJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest PageMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -26438,6 +26629,26 @@ func ParseQueueReadResponse(rsp *http.Response) (*QueueReadResponse, error) {
 		}
 		response.JSON422 = &dest
 
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers QueueReadResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
+		if values := rsp.Header.Values("X-Total-Count"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Total-Count", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotalCount = &value
+		}
+		response.Headers200 = &headers
 	}
 
 	return response, nil
@@ -27640,6 +27851,13 @@ func ParseWorklogsReadManyResponse(rsp *http.Response) (*WorklogsReadManyRespons
 		}
 		response.ApplicationVndFleetResourceJSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 410:
+		var dest PageMoved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON410 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -27652,12 +27870,26 @@ func ParseWorklogsReadManyResponse(rsp *http.Response) (*WorklogsReadManyRespons
 	switch {
 	case rsp.StatusCode == 200:
 		var headers WorklogsReadManyResponse200Headers
+		if values := rsp.Header.Values("Link"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Link", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.Link = &value
+		}
 		if values := rsp.Header.Values("Slate-Feed-Cursor"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Slate-Feed-Cursor", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			}
 			headers.SlateFeedCursor = &value
+		}
+		if values := rsp.Header.Values("X-Total-Count"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Total-Count", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XTotalCount = &value
 		}
 		response.Headers200 = &headers
 	}

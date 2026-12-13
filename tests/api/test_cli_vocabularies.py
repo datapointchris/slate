@@ -34,6 +34,7 @@ from slate.schemas.queue import Step
 from slate.schemas.record_scores import BANDS
 from slate.services import initiatives
 from slate.services.issues import CREATE_STATUSES
+from slate.services.row_limit import PAGE_ROWS_MAX
 from slate.services.row_limit import RECORD_LIMIT_MAX
 
 VOCABULARIES_DOCUMENT = Path(__file__).parent / 'testdata' / 'cli-vocabularies.json'
@@ -73,6 +74,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'promote_shared_fields': sorted(SHARED_FIELDS),
         'idea_endings': IDEA_ENDINGS,
         'record_limit_max': RECORD_LIMIT_MAX,
+        'page_rows_max': PAGE_ROWS_MAX,
     }
     document = json.dumps(table, indent=2) + '\n'
     if not VOCABULARIES_DOCUMENT.exists() or VOCABULARIES_DOCUMENT.read_text() != document:
