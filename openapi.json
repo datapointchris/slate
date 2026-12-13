@@ -18923,6 +18923,14 @@
             ],
             "title": "Open Count"
           },
+          "waits_on": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Waits On",
+            "default": []
+          },
           "expires_ts": {
             "anyOf": [
               {
@@ -18968,11 +18976,12 @@
           "repos",
           "pursuits",
           "open_count",
+          "waits_on",
           "expires_ts",
           "waiting"
         ],
         "title": "QueueBoardRow",
-        "description": "One row of the queue with only what a board draws of it, and no record body.\n\n`initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that\ninitiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an\ninitiative's issues name. `open_count` is an initiative's unclosed issues. `expires_ts` and `waiting` are those of the claim holding a\nclaimed row, which is the initiative's where `held_through` is set. `slot` is the record whose\nslot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,\nhowever many hops back. `moves` says where a move ahead or behind takes a queued row, and is\nnull on a claimed row, which holds no place in the order drawn."
+        "description": "One row of the queue with only what a board draws of it, and no record body.\n\n`initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that\ninitiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an\ninitiative's issues name. `open_count` is an initiative's unclosed issues. `waits_on` is each\nopen record an initiative waits on, by number, whose wait blocks its issues. `expires_ts` and `waiting` are those of the claim holding a\nclaimed row, which is the initiative's where `held_through` is set. `slot` is the record whose\nslot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,\nhowever many hops back. `moves` says where a move ahead or behind takes a queued row, and is\nnull on a claimed row, which holds no place in the order drawn."
       },
       "QueueMove": {
         "properties": {

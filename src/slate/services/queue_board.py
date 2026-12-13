@@ -10,6 +10,8 @@ write.
 
 from __future__ import annotations
 
+from collections import defaultdict
+
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import load_only
 from sqlalchemy.orm import selectinload
@@ -18,6 +20,7 @@ from slate import models
 from slate import schemas
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
+from slate.services.initiative_waits import holding_waits
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
 from slate.services.plan_overlaps import held_work
@@ -120,6 +123,9 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
     ideas = open_ideas(session, every_row, None, IDEA_COLUMNS)
     steps = initiative_step_views(session, [initiative for initiative, _ in initiatives])
     pursuits = pursuits_of(session, [*(initiative.number for initiative, _ in initiatives), *(idea.number for idea in ideas)])
+    waits_on: dict[int, list[int]] = defaultdict(list)
+    for wait in holding_waits(session):
+        waits_on[wait.initiative_number].append(wait.depends_on_number)
 
     for initiative, counts in initiatives:
         step = initiative_row_step(initiative.number, steps[initiative.number], counts.open_count, readiness, held)
@@ -137,6 +143,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 repos=sorted(counts.repos or []),
                 pursuits=pursuits.get(initiative.number, []),
                 open_count=counts.open_count,
+                waits_on=sorted(waits_on.get(initiative.number, [])),
             ),
             slot_standing(initiative.number, spot.key),
         )

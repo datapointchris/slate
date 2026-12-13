@@ -190,8 +190,20 @@ def test_the_board_lists_the_queues_rows_in_its_order_in_the_same_queries_howeve
         hold(client, held_plan, coordinator)
         ok(client.post(f'/claims/{held_plan}/wait', json={'holder': coordinator, 'waiting_on': 'a read of its plan'}))
         hold(client, issue(client, f'{prefix} held', repo=repo, paths=['src/api']), f'{prefix.lower()}-worker')
-        issue(client, f'{prefix} decision', type='decision')
-        return {'plan': plan, 'built': built, 'held_plan': held_plan, 'planned': planned}
+        decision = issue(client, f'{prefix} decision', type='decision')
+        finished = issue(client, f'{prefix} finished')
+        ok(client.patch(f'/issues/{finished}', json={'status': 'completed'}))
+        waiting_plan = initiative(client, f'{prefix} waiting plan')
+        for waited_on in (decision, finished):
+            ok(client.post(f'/records/{waiting_plan}/dependencies', json={'depends_on': waited_on}), status.HTTP_201_CREATED)
+        return {
+            'plan': plan,
+            'built': built,
+            'held_plan': held_plan,
+            'planned': planned,
+            'waiting_plan': waiting_plan,
+            'decision': decision,
+        }
 
     def queries_to_read() -> int:
         statements: list[str] = []
@@ -219,13 +231,15 @@ def test_the_board_lists_the_queues_rows_in_its_order_in_the_same_queries_howeve
 
     rows = {row['number']: row for row in board['queue'] + board['claimed']}
     plan, built, held_plan, planned = (rows[first[name]] for name in ('plan', 'built', 'held_plan', 'planned'))
-    assert (plan['kind'], plan['step'], plan['open_count'], plan['repos'], plan['pursuits']) == (
+    assert (plan['kind'], plan['step'], plan['open_count'], plan['repos'], plan['pursuits'], plan['waits_on']) == (
         'initiative',
         'shape',
         1,
         ['first-app'],
         [pursuit],
+        [],
     )
+    assert rows[first['waiting_plan']]['waits_on'] == [first['decision']]
     assert ((built['initiative']['number'], built['initiative']['name']), built['repos'], built['pursuits'], built['open_count']) == (
         (first['plan'], 'First plan'),
         ['first-app'],

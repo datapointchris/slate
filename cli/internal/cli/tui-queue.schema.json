@@ -146,7 +146,7 @@
       "additionalProperties": false,
       "required": [
         "kind", "number", "title", "step", "score", "band", "score_inherited_from", "pinned", "placed_by", "raised_by", "holder", "held_through",
-        "initiative", "repos", "pursuits", "open_count", "overlaps", "expires_ts", "waiting", "slot", "moves"
+        "initiative", "repos", "pursuits", "open_count", "waits_on", "overlaps", "expires_ts", "waiting", "slot", "moves"
       ],
       "properties": {
         "kind": {"enum": ["idea", "initiative", "issue"]},
@@ -193,6 +193,11 @@
           }
         },
         "open_count": {"description": "An initiative's unclosed issues. Null on any other row.", "type": ["integer", "null"]},
+        "waits_on": {
+          "description": "Each open record an initiative waits on, by number, whose wait blocks its issues. Empty on any other row, and null from an API older than the field.",
+          "type": ["array", "null"],
+          "items": {"type": "integer"}
+        },
         "ready_overlaps": {
           "description": "Each other free ready issue changing paths this free issue changes, with each path the two share as <repo>:<path>.",
           "type": ["array", "null"],

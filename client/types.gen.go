@@ -7445,7 +7445,8 @@ type QueueBoard struct {
 //
 // `initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that
 // initiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an
-// initiative's issues name. `open_count` is an initiative's unclosed issues. `expires_ts` and `waiting` are those of the claim holding a
+// initiative's issues name. `open_count` is an initiative's unclosed issues. `waits_on` is each
+// open record an initiative waits on, by number, whose wait blocks its issues. `expires_ts` and `waiting` are those of the claim holding a
 // claimed row, which is the initiative's where `held_through` is set. `slot` is the record whose
 // slot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,
 // however many hops back. `moves` says where a move ahead or behind takes a queued row, and is
@@ -7473,6 +7474,7 @@ type QueueBoardRow struct {
 	Step               QueueBoardRowStep     `json:"step"`
 	Title              string                `json:"title"`
 	Waiting            *ClaimWait            `json:"waiting"`
+	WaitsOn            []int                 `json:"waits_on"`
 }
 
 // QueueBoardRowBand defines model for QueueBoardRow.Band.
