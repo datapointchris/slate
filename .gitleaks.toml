@@ -1,0 +1,13 @@
+# gitleaks reads this beside its default rules.
+[extend]
+useDefault = true
+
+# An example record's key in the sessions page, which the generic key rule
+# reads as an API key. Only that line passes, so the rest of the page is still
+# scanned.
+[[allowlists]]
+description = "An example record's key"
+condition = "AND"
+paths = ['''^docs/sessions\.md$''']
+regexTarget = "line"
+regexes = ['''"key": "''']
