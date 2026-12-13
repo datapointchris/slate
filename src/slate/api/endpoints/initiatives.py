@@ -77,6 +77,7 @@ from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
+from slate.services.row_limit import PageLimit
 from slate.services.row_limit import RowLimit
 from slate.services.row_limit import apply_row_limit
 from slate.services.row_pages import PAGE_ANSWERED
@@ -134,7 +135,7 @@ def read_many(
         InitiativeSort,
         Query(description='score: the order the queue takes them in. open: most unclosed issues first. newest: latest started first.'),
     ] = 'score',
-    limit: RowLimit = None,
+    limit: PageLimit = None,
     page_token: PageToken = None,
 ):
     """Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.

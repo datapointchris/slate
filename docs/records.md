@@ -628,20 +628,32 @@ either media type:
   as a Kubernetes client lists again after an expired `continue`.
 - On `GET /queue` the page cuts `queue`, and `claimed` comes whole on every page.
 - With no `limit`, a route answers every row.
+- To read the whole list, follow `Link` until a page carries none. That holds
+  for the CLI and for any program reading a route directly.
 
-`services/row_pages.py` holds the contract. Each route orders a light key for
-every matching row, cuts the page from those keys, and only then loads the
-page's rows whole. `GET /issues` sorts and filters its id, number, placed score,
-status and close time. `GET /queue` builds an issue row's record only for a row
-on the page or in `claimed`. `docs/api-memory.md` gives what that saves.
+`services/row_pages.py` holds the contract. The four routes take `PageLimit`
+from `services/row_limit.py`, so a bound on a page reaches no other route.
+Clients ask for at most `PAGE_ROWS_MAX` rows a page, set there. `GET /issues` and
+`GET /worklogs` order a light key for every matching row, cut the page from
+those keys, and load only the page's rows whole. `ListedIssue` in
+`services/issue_views.py` names the columns that `GET /issues` reads for every
+row. `GET /queue` builds an issue row's record only for a row on the page or in
+`claimed`. `GET /initiatives` loads every row and builds a view only for the
+page. `docs/api-memory.md` gives what that saves.
 
-The CLI reads a list a page at a time, at most 500 rows a request, and joins
-the pages as one answer. `--json` prints that answer as the API would have sent
-it whole: the paged list joined, and every other key from the first page. So a
-worklog list's `feed_cursor` is where the feed stood before the first read. An
-unset `--limit` reads every page. When a walk meets `page_moved`, the CLI reads
-the list again from its first page. It tries three times at most, then fails
-naming the route.
+The CLI reads a list a page at a time and joins the pages as one answer. Each
+request asks for `PageRows` rows at most, copied from `PAGE_ROWS_MAX`.
+`TestVocabularies_EachCopyHoldsWhatTheAPITakes` holds the two together. `--json`
+prints the joined answer as the API would have sent it whole: the paged list
+joined, and every other key from the first page. So a worklog list's
+`feed_cursor` is where the feed stood before the first read. An unset `--limit`
+reads every page. When a walk meets `page_moved`, the CLI reads the list again
+from its first page. After `pageWalks` tries it fails, naming the route.
+
+Against an API older than paging, the CLI sees no count and no `Link`. A first
+page that comes back full then sends one more read, with the caller's own
+limit. Where that read fills the limit, the CLI says more rows may remain, as
+the worklogs tab reads it.
 
 - *Rejected:* an offset alone. When a row before the cut closes or moves, every
   later row shifts by one. The next page then repeats or skips a row. Neither

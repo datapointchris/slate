@@ -15,7 +15,7 @@ from slate.api.resource_answers import Shape
 from slate.api.resource_answers import serves_resource
 from slate.schemas.resource import QueueOfResources
 from slate.services.queue_board import queue_board
-from slate.services.row_limit import RowLimit
+from slate.services.row_limit import PageLimit
 from slate.services.row_pages import PAGE_ANSWERED
 from slate.services.row_pages import PageToken
 from slate.services.row_pages import with_page
@@ -34,7 +34,7 @@ def read(
     zone: RequestZone,
     filters: Annotated[schemas.QueueFilter, Query()],
     shape: Shape,
-    limit: RowLimit = None,
+    limit: PageLimit = None,
     page_token: PageToken = None,
 ):
     """Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.

@@ -15,7 +15,8 @@ import (
 	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
-// PageRows is the most rows that one request asks for, and the API's maximum page.
+// PageRows is the most rows that one request asks for. It copies the API's PAGE_ROWS_MAX, and
+// TestVocabularies_EachCopyHoldsWhatTheAPITakes holds the two together.
 const PageRows = 500
 
 const (
@@ -76,14 +77,15 @@ func (c *Client) walkPages(ctx context.Context, path string, query url.Values, w
 		if err != nil {
 			return Listed{}, err
 		}
-		if listed.Total == nil && count == limit && (want == nil || rows < *want) {
-			return c.readWhole(ctx, path, query, want, resource, asksForResource, out)
+		fullWithNoCount := listed.Total == nil && count == limit
+		if fullWithNoCount && (want == nil || rows < *want) {
+			return c.readWhole(ctx, path, query, want, paged, resource, asksForResource, out)
 		}
 		next, err := nextQuery(header)
 		if err != nil {
 			return Listed{}, err
 		}
-		listed.More = next != nil
+		listed.More = next != nil || fullWithNoCount
 		if next == nil || (want != nil && rows >= *want) {
 			break
 		}
@@ -97,8 +99,9 @@ func (c *Client) walkPages(ctx context.Context, path string, query url.Values, w
 }
 
 // readWhole reads the list once with the caller's own limit, as an API older than paging answers it.
+// Such an API sends no count, so a read that fills the limit says more may remain.
 func (c *Client) readWhole(
-	ctx context.Context, path string, query url.Values, want *int, resource *transport.ResourceAnswer, asksForResource bool, out any,
+	ctx context.Context, path string, query url.Values, want *int, paged string, resource *transport.ResourceAnswer, asksForResource bool, out any,
 ) (Listed, error) {
 	whole := maps.Clone(query)
 	applyLimit(whole, want)
@@ -106,7 +109,11 @@ func (c *Client) readWhole(
 	if err != nil {
 		return Listed{}, err
 	}
-	return Listed{}, keepAnswer(body, resource, asksForResource, out)
+	rows, err := pageRows(body, paged)
+	if err != nil {
+		return Listed{}, fmt.Errorf("read the list of %s: %w", path, err)
+	}
+	return Listed{More: want != nil && rows >= *want}, keepAnswer(body, resource, asksForResource, out)
 }
 
 func (c *Client) page(ctx context.Context, path string, resource *transport.ResourceAnswer, asksForResource bool) (json.RawMessage, http.Header, error) {

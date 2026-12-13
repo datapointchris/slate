@@ -45,7 +45,7 @@ from slate.schemas.resource import WorklogResource
 from slate.schemas.resource import WorklogResourceList
 from slate.schemas.resource import WorklogResourceWritten
 from slate.services.record_lookup import resolve_record
-from slate.services.row_limit import RowLimit
+from slate.services.row_limit import PageLimit
 from slate.services.row_pages import PAGE_ANSWERED
 from slate.services.row_pages import PageToken
 from slate.services.row_pages import in_key_order
@@ -131,7 +131,7 @@ def read_many(
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
     state: Annotated[WorklogStateFilter, Query(description='live is under way; expired lost its claim; ended is history')] = 'live',
-    limit: RowLimit = None,
+    limit: PageLimit = None,
     page_token: PageToken = None,
 ):
     """Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.

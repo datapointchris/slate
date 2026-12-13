@@ -131,6 +131,25 @@ database held `tests/test_data/synthetic_records.py` at scale 300, 5,100 issues.
 was set to 3,850 bytes, the size of production's on 2026-12-01. Production then held 4,750 issues,
 and its whole read answered 27.6 MB.
 
+## A walk pays the order's pass once per page
+
+Every page measures readiness and scores every issue again, because the token
+holds no order. `GET /queue` also places every queue row on each page. So a walk
+of a whole list costs about one pass per page:
+
+| Read | Whole | 500-row walk |
+| --- | --- | --- |
+| `GET /issues?status=all` | 2.69 s | 11 pages, 10.50 s |
+| `GET /issues` | 2.33 s | 9 pages, 8.65 s |
+| `GET /queue` | 2.12 s | 6 pages, 10.42 s |
+| `GET /initiatives?status=all` | 0.86 s | 2 pages, 1.45 s |
+| `GET /worklogs?state=all` | 0.14 s | 1 page, 0.07 s |
+
+One `GET /issues?status=all&limit=1` took 0.88 s, the pass alone. The page
+count grows with the list, so a walk's time grows with the square of it.
+`time.perf_counter` measured each read on 2026-12-12, in a pytest process over
+the same 5,100 synthetic issues as the table above. 4,500 of them were unclosed.
+
 ## Reading it again
 
 The request line carries `query` and `response_bytes`, so a step in the memory curve can be matched

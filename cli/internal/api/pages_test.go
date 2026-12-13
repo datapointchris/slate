@@ -97,3 +97,35 @@ func TestReadPages_StopsAtTheLimitAndSaysWhetherMoreRemain(t *testing.T) {
 			len(listed.Worklogs), listed.More, listed.Total, *asked, wantAsked)
 	}
 }
+
+// An API older than paging sends no count and no next link. A read that fills its limit then
+// says more may remain, so the worklogs tab still offers to read further. A short read says none.
+func TestReadPages_AnAPIOlderThanPagingSaysMoreRemainWhenTheLimitFills(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit, err := strconv.Atoi(r.URL.Query().Get("limit"))
+		if err != nil {
+			limit = 5
+		}
+		rows := make([]string, min(5, limit))
+		for i := range rows {
+			rows[i] = fmt.Sprintf(`{"name": "%d"}`, i+1)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("[" + strings.Join(rows, ",") + "]"))
+	}))
+	t.Cleanup(srv.Close)
+	client := New(srv.URL, staticTokenClient("t"))
+	for _, tc := range []struct {
+		limit *int
+		rows  int
+		more  bool
+	}{{limit: new(3), rows: 3, more: true}, {rows: 5}} {
+		listed, err := client.ListWorklogsSayingWhetherMoreRemain(context.Background(), WorklogFilter{}, tc.limit)
+		if err != nil {
+			t.Fatalf("ListWorklogsSayingWhetherMoreRemain: %v", err)
+		}
+		if len(listed.Worklogs) != tc.rows || listed.More != tc.more {
+			t.Errorf("limit %v read %d worklogs, more %v; want %d, more %v", tc.limit, len(listed.Worklogs), listed.More, tc.rows, tc.more)
+		}
+	}
+}

@@ -81,7 +81,7 @@ from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
-from slate.services.row_limit import RowLimit
+from slate.services.row_limit import PageLimit
 from slate.services.row_pages import PAGE_ANSWERED
 from slate.services.row_pages import PageToken
 from slate.services.row_pages import in_key_order
@@ -288,7 +288,7 @@ def read_many(
     ),
     blocked: bool | None = Query(None, description='True for issues waiting on an unclosed dependency, false for the rest'),
     autofixable: bool | None = Query(None, description=AUTOFIXABLE_FILTER),
-    limit: RowLimit = None,
+    limit: PageLimit = None,
     page_token: PageToken = None,
 ):
     """List issues, unclosed work first in queue order, closed work after it, a page at a time.
