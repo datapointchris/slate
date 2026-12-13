@@ -627,13 +627,15 @@ either media type:
   with `code: page_moved`. The client reads the list again from its first page,
   as a Kubernetes client lists again after an expired `continue`.
 - On `GET /queue` the page cuts `queue`, and `claimed` comes whole on every page.
-- With no `limit`, a route answers every row.
+- With no `limit`, a route answers a page of `PAGE_ROWS_MAX` rows. A larger
+  `limit` answers 422 and names the maximum, so no reader takes a cut page for
+  the whole list. Stripe refuses an over-large limit the same way.
 - To read the whole list, follow `Link` until a page carries none. That holds
   for the CLI and for any program reading a route directly.
 
 `services/row_pages.py` holds the contract. The four routes take `PageLimit`
 from `services/row_limit.py`, so a bound on a page reaches no other route.
-Clients ask for at most `PAGE_ROWS_MAX` rows a page, set there. `GET /issues` and
+A page holds at most `PAGE_ROWS_MAX` rows, set there. `GET /issues` and
 `GET /worklogs` order a light key for every matching row, cut the page from
 those keys, and load only the page's rows whole. `ListedIssue` in
 `services/issue_views.py` names the columns that `GET /issues` reads for every

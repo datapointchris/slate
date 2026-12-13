@@ -133,8 +133,8 @@ def numbers_in(message: str) -> set[int]:
 
 def test_ready_follows_is_ready_and_names_each_blocker(synthetic):
     client, _, records = synthetic
-    listed = {issue['number']: issue for issue in ok(client.get('/issues', params={'status': 'all', 'limit': 1000}))}
-    resources = {number_of(item['name']): item for item in resource_read(client, '/issues?status=all&limit=1000')['items']}
+    listed = {issue['number']: issue for issue in ok(client.get('/issues', params={'status': 'all'}))}
+    resources = {number_of(item['name']): item for item in resource_read(client, '/issues?status=all')['items']}
     for reason, numbers in records.ready.items():
         for number in numbers:
             ready, issue = by_type(resources[number])['Ready'], listed[number]

@@ -9327,7 +9327,7 @@ type InitiativesReadManyParams struct {
 	// Sort score: the order the queue takes them in. open: most unclosed issues first. newest: latest started first.
 	Sort *InitiativesReadManyParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
-	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	// Limit Return at most this many rows on this page: 500 when omitted, and no more. 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
@@ -9491,7 +9491,7 @@ type IssuesReadManyParams struct {
 	// Autofixable True for issues whose own, initiative's and parents' autofix are all on, false for the rest
 	Autofixable *bool `form:"autofixable,omitempty" json:"autofixable,omitempty"`
 
-	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	// Limit Return at most this many rows on this page: 500 when omitted, and no more. 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
@@ -9667,7 +9667,7 @@ type QueueReadParams struct {
 	// ForRecord A record number. Reads its own open work and every open issue it transitively waits on, ready or not, in queue order.
 	ForRecord *int `form:"for_record,omitempty" json:"for_record,omitempty"`
 
-	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	// Limit Return at most this many rows on this page: 500 when omitted, and no more. 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
@@ -9938,7 +9938,7 @@ type WorklogsReadManyParams struct {
 	// State live is under way; expired lost its claim; ended is history
 	State *WorklogsReadManyParamsState `form:"state,omitempty" json:"state,omitempty"`
 
-	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	// Limit Return at most this many rows on this page: 500 when omitted, and no more. 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
