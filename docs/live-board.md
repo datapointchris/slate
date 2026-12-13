@@ -141,10 +141,14 @@ slate · queue   60 open · 1 claimed · first 50   read 1s ago
    1482  initiative  design     week      —           gates, +2  Lock every gate in the garden
    1192  issue       decide     week*     1482        gates      Decide whether the side gate takes a key or a code
    1193  issue       build      week*     1482        gates      Fit the padlock on the back gate
-   1963  initiative  design     month     —           shed       Sort the shed into labeled bins
+   1963  initiative  design     month     —           shed       Sort the shed into labeled bins  waits on #1482
  ▾ claimed · 1
    4271  initiative  preflight  unscored  —           journal    The garden keeps its own journal  held by cda42040 · waiting on…
 ```
+
+Initiative 1963 waits on the open initiative 1482, so its row names the wait in yellow. It
+still lists at `design`, because a step never holds work back, and its issues stay blocked until
+1482 finishes. The board read's `waits_on` carries each initiative's open waits.
 
 The panel on issue 1192 splits its place into what set it, as Slurm's `sprio` splits a job's
 priority into its factors:

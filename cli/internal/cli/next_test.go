@@ -5,8 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/datapointchris/slate/cli/internal/api"
 )
 
 // `slate next --for 1544` is a coordinator reading its whole plan, so the default cap
@@ -47,5 +51,31 @@ func TestNextForAPlanShowsEveryRowAndWhatEachUnblocks(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(out), &printed); err != nil || len(printed.Queue) == 0 || printed.Queue[0].PlacedBy != "waiter" || printed.Queue[0].RaisedBy != 1544 {
 		t.Errorf("--json should name what placed each row and what raised it, printed:\n%s", out)
+	}
+}
+
+func TestQueueRowNotes_AnInitiativeNamesEachOpenRecordItWaitsOnBeforeItsOpenIssues(t *testing.T) {
+	waits := func(entries ...api.RecordSummary) api.QueueRow {
+		return api.QueueRow{Initiative: &api.Initiative{OpenCount: 1, DependsOn: entries}}
+	}
+	entry := func(kind string, number int, status string) api.RecordSummary {
+		return api.RecordSummary{Kind: kind, Number: number, Status: &status}
+	}
+	for name, c := range map[string]struct {
+		row  api.QueueRow
+		want []string
+	}{
+		"open waits": {
+			waits(entry("initiative", 4769, "active"), entry("issue", 12, "open"), entry("initiative", 1835, "completed")),
+			[]string{"waits on #4769, #12", "1 open issue"},
+		},
+		"every wait closed": {
+			waits(entry("initiative", 1835, "completed"), entry("initiative", 7, "dropped"), entry("issue", 12, "canceled")),
+			[]string{"1 open issue"},
+		},
+	} {
+		if got := queueRowNotes(c.row, time.Now()); !slices.Equal(got, c.want) {
+			t.Errorf("%s: notes %q, want %q", name, got, c.want)
+		}
 	}
 }

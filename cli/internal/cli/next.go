@@ -263,6 +263,9 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 		if row.Initiative.Claim != nil {
 			notes = append(notes, claimNote(*row.Initiative.Claim, now))
 		}
+		if waits := openWaits(row.Initiative.DependsOn); len(waits) > 0 {
+			notes = append(notes, waitsOnNote(waits))
+		}
 		if open := row.Initiative.OpenCount; open > 0 {
 			notes = append(notes, fmt.Sprintf("%d open %s", open, plural(open, "issue", "issues")))
 		}
@@ -288,6 +291,35 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 		notes = append([]string{pinnedNote(row)}, notes...)
 	}
 	return notes
+}
+
+// openWaits keeps each entry of an initiative's depends_on that still blocks its issues: an issue
+// until it closes, an initiative until it finishes.
+func openWaits(dependsOn []api.RecordSummary) []int {
+	var open []int
+	for _, record := range dependsOn {
+		status := strValue(record.Status)
+		switch record.Kind {
+		case api.RecordKindIssue:
+			if status != api.IssueStatusCompleted && status != api.IssueStatusCanceled {
+				open = append(open, record.Number)
+			}
+		case api.RecordKindInitiative:
+			if !slices.Contains(api.InitiativeStatusesClosed, status) {
+				open = append(open, record.Number)
+			}
+		}
+	}
+	return open
+}
+
+// waitsOnNote names each open record that blocks a row's initiative.
+func waitsOnNote(numbers []int) string {
+	refs := make([]string, len(numbers))
+	for i, number := range numbers {
+		refs[i] = "#" + strconv.Itoa(number)
+	}
+	return "waits on " + strings.Join(refs, ", ")
 }
 
 // pinnedNote names a pinned row, with the ref that carried an issue's own pin.

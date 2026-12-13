@@ -65,7 +65,9 @@ left and no unclosed issue is no row of its own. Held, it is listed in
 
 `step` keeps one step's rows, so `slate next --step build` is the work that an
 agent takes. A step never holds work back. An initiative offered `design` or
-`preflight` is a row beside its open issues, which still list at `build`. An initiative at
+`preflight` is a row beside its open issues, which still list at `build`.
+While an initiative waits on an open record, its planning row still lists, with
+a `waits on #<n>` note, and its issues stay blocked. An initiative at
 `build` is not a row of its own, because its issues are. That holds for one
 past `preflight` with unclosed issues. It is listed only when held, in
 `claimed`, at step `build`, so whoever holds it is seen beside the issues it

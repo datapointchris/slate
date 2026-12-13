@@ -62,7 +62,7 @@ func queueStandInBoard(pinned map[int]bool) api.QueueBoard {
 		{Kind: "initiative", Number: 1482, Title: gates.Name, Step: "design", Score: new(2.5), Band: "week", PlacedBy: "own", Repos: []string{"gates", "shed", "fence"}, Pursuits: []api.PursuitSummary{safe}, OpenCount: new(2), Slot: 1482, Moves: slotMoves(1482)},
 		{Kind: "issue", Number: 1192, Title: "Decide whether the side gate takes a key or a code", Step: "decide", Score: new(2.5), Band: "week", ScoreInheritedFrom: slot(1482), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: 1482, Moves: moves(refused(queueStandInInside), beside(1193, 1193))},
 		{Kind: "issue", Number: 1193, Title: "Fit the padlock on the back gate", Step: "build", Score: new(2.5), Band: "week", ScoreInheritedFrom: slot(1482), PlacedBy: "initiative", Initiative: gates, Repos: []string{"gates"}, Pursuits: []api.PursuitSummary{safe}, Slot: 1482, Moves: moves(beside(1192, 1192), refused("#1193 moves only among initiative #1482's issues."))},
-		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", Score: new(1.2), Band: "month", PlacedBy: "own", Repos: []string{"shed"}, Slot: 1963, Moves: slotMoves(1963)},
+		{Kind: "initiative", Number: 1963, Title: "Sort the shed into labeled bins", Step: "design", Score: new(1.2), Band: "month", PlacedBy: "own", Repos: []string{"shed"}, WaitsOn: []int{1482}, Slot: 1963, Moves: slotMoves(1963)},
 		{Kind: "idea", Number: 4100, Title: "Compost the kitchen scraps", Step: "discuss", Score: new(1.2), Band: "month", PlacedBy: "own", Slot: 4100, Moves: slotMoves(4100)},
 		{Kind: "initiative", Number: 5000, Title: beds.Name, Step: "build", Band: "unscored", PlacedBy: "own", OpenCount: new(53), Slot: 5000, Moves: slotMoves(5000)},
 	}
@@ -193,6 +193,9 @@ func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheB
 	}
 	if line := linesAt(screen, []string{"4271"})[0]; line < 0 || !strings.Contains(strings.Split(screen, "\n")[line], "held by cda42040 · wait") {
 		t.Errorf("the claimed row should name its holder and what its claim waits on:\n%s", screen)
+	}
+	if line := linesAt(screen, []string{"1963"})[0]; line < 0 || !strings.Contains(strings.Split(screen, "\n")[line], "waits on #1482") {
+		t.Errorf("a waiting initiative's row should name what it waits on:\n%s", screen)
 	}
 	if panel := atRecord(4271); !strings.Contains(panel, "waits on the user reading its work plan") {
 		t.Errorf("4271's panel should say what its claim waits on:\n%s", panel)

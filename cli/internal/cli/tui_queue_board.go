@@ -482,19 +482,27 @@ func queueRepos(repos []string) string {
 }
 
 // queueRowNote is what follows the title: who holds a claimed row and what its claim waits on,
-// else whether a pin holds its place.
+// else whether a pin holds its place, then each open record that blocks an initiative's issues.
 func queueRowNote(row api.QueueBoardRow) gotermboard.Cell {
-	if row.Holder != nil {
+	var notes []string
+	code := ""
+	switch {
+	case row.Holder != nil:
 		note := "held by " + shortHolder(*row.Holder)
 		if row.Waiting != nil {
 			note += " · waiting on " + row.Waiting.WaitingOn
 		}
-		return gotermboard.C(note, gotermboard.Yellow)
+		notes, code = append(notes, note), gotermboard.Yellow
+	case row.Pinned:
+		notes, code = append(notes, "pinned"), gotermboard.MarkCode
 	}
-	if row.Pinned {
-		return gotermboard.C("pinned", gotermboard.MarkCode)
+	if len(row.WaitsOn) > 0 {
+		notes = append(notes, waitsOnNote(row.WaitsOn))
+		if code == "" {
+			code = gotermboard.Yellow
+		}
 	}
-	return gotermboard.C("", "")
+	return gotermboard.C(strings.Join(notes, " · "), code)
 }
 
 // shortHolder is a holder as a person tells them apart: an agent's session by its first group, and
