@@ -87,10 +87,12 @@ type cursorWorklog struct {
 	record int
 }
 
-// endedRead is one read of the newest ended worklogs, with the limit it asked for.
-type endedRead struct {
+// worklogsRead is one bounded read of a state's worklogs, with the limit it asked for and whether
+// the API holds more past it.
+type worklogsRead struct {
 	worklogs []api.Worklog
 	limit    int
+	more     bool
 }
 
 // recordTotals is each record's totals as last read, by number.
@@ -105,9 +107,8 @@ type totalsFault struct {
 // worklogsBoard is the worklogs tab. Its reads run off the program's goroutine and touch only
 // their sources, the atomics and their own failure. The keys and Frame run on it.
 type worklogsBoard struct {
-	client        *api.Client
-	live, expired *gotermboard.Source[[]api.Worklog]
-	ended         *gotermboard.Source[endedRead]
+	client               *api.Client
+	live, expired, ended *gotermboard.Source[worklogsRead]
 	// found is a jump's sought worklog, where none of the bounded reads holds it.
 	found           *gotermboard.Source[[]api.Worklog]
 	totals          *gotermboard.Source[recordTotals]
@@ -126,21 +127,20 @@ type worklogsBoard struct {
 func newWorklogsBoard(client *api.Client) *worklogsBoard {
 	b := &worklogsBoard{client: client}
 	b.endedLimit.Store(endedWorklogsStep)
-	b.live = gotermboard.NewSource("live worklogs", boardReadEvery, func(ctx context.Context) ([]api.Worklog, string, error) {
-		worklogs, err := b.list(ctx, api.WorklogStateLive, worklogsReadMost)
+	b.live = gotermboard.NewSource("live worklogs", boardReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+		read, err := b.list(ctx, api.WorklogStateLive, worklogsReadMost)
 		b.liveFailure = err
-		return worklogs, "", err
+		return read, "", err
 	})
-	b.expired = gotermboard.NewSource("expired worklogs", boardReadEvery, func(ctx context.Context) ([]api.Worklog, string, error) {
-		worklogs, err := b.list(ctx, api.WorklogStateExpired, worklogsReadMost)
+	b.expired = gotermboard.NewSource("expired worklogs", boardReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+		read, err := b.list(ctx, api.WorklogStateExpired, worklogsReadMost)
 		b.expiredFailure = err
-		return worklogs, "", err
+		return read, "", err
 	})
-	b.ended = gotermboard.NewSource("ended worklogs", boardTextReadEvery, func(ctx context.Context) (endedRead, string, error) {
-		limit := int(b.endedLimit.Load())
-		worklogs, err := b.list(ctx, api.WorklogStateEnded, limit)
+	b.ended = gotermboard.NewSource("ended worklogs", boardTextReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+		read, err := b.list(ctx, api.WorklogStateEnded, int(b.endedLimit.Load()))
 		b.endedFailure = err
-		return endedRead{worklogs: worklogs, limit: limit}, "", err
+		return read, "", err
 	})
 	b.found = gotermboard.NewSource("sought worklog", boardTextReadEvery, b.readSought)
 	b.totals = gotermboard.NewSource("cursor's record totals", boardTextReadEvery, b.readCursorTotals)
@@ -167,12 +167,13 @@ func (b *worklogsBoard) readSought(ctx context.Context) ([]api.Worklog, string, 
 
 func (b *worklogsBoard) listsHold(name string) bool {
 	named := func(worklog api.Worklog) bool { return worklog.Name == name }
-	return slices.ContainsFunc(b.live.Value(), named) || slices.ContainsFunc(b.expired.Value(), named) ||
+	return slices.ContainsFunc(b.live.Value().worklogs, named) || slices.ContainsFunc(b.expired.Value().worklogs, named) ||
 		slices.ContainsFunc(b.ended.Value().worklogs, named)
 }
 
-func (b *worklogsBoard) list(ctx context.Context, state string, limit int) ([]api.Worklog, error) {
-	return b.client.ListWorklogs(ctx, api.WorklogFilter{State: state}, &limit)
+func (b *worklogsBoard) list(ctx context.Context, state string, limit int) (worklogsRead, error) {
+	listed, err := b.client.ListWorklogsSayingWhetherMoreRemain(ctx, api.WorklogFilter{State: state}, &limit)
+	return worklogsRead{worklogs: listed.Worklogs, limit: limit, more: listed.More}, err
 }
 
 // readCursorTotals reads the totals of the record holding the cursor's worklog, so its panel names
@@ -260,11 +261,10 @@ type worklogGroup struct {
 // groups is the live, the expired and the ended worklogs. A worklog that changed state between
 // two reads sits once, under the read that landed last.
 func (b *worklogsBoard) groups() []worklogGroup {
-	ended := b.ended.Value()
 	groups := []worklogGroup{
 		listedGroup(api.WorklogStateLive, b.live.Value(), worklogsReadMost, b.live.Status()),
 		listedGroup(api.WorklogStateExpired, b.expired.Value(), worklogsReadMost, b.expired.Status()),
-		listedGroup(api.WorklogStateEnded, ended.worklogs, cmp.Or(ended.limit, int(b.endedLimit.Load())), b.ended.Status()),
+		listedGroup(api.WorklogStateEnded, b.ended.Value(), int(b.endedLimit.Load()), b.ended.Status()),
 	}
 	readAt := []time.Time{b.live.Status().ReadAt, b.expired.Status().ReadAt, b.ended.Status().ReadAt}
 	newestFirst := []int{0, 1, 2}
@@ -289,9 +289,11 @@ func (b *worklogsBoard) groups() []worklogGroup {
 	return groups
 }
 
-func listedGroup(state string, worklogs []api.Worklog, limit int, status gotermboard.Status) worklogGroup {
+// listedGroup is a state's group from its last read, bounded at the read's own limit, or at
+// unread's where no read has landed.
+func listedGroup(state string, read worklogsRead, unread int, status gotermboard.Status) worklogGroup {
 	return worklogGroup{
-		state: state, worklogs: worklogs, limit: limit, cut: len(worklogs) >= limit,
+		state: state, worklogs: read.worklogs, limit: cmp.Or(read.limit, unread), cut: read.more,
 		read: !status.ReadAt.IsZero(), fault: status.Fault,
 	}
 }
@@ -355,10 +357,9 @@ func (b *worklogsBoard) Receive(m *gotermboard.Model, msg tea.Msg) tea.Cmd {
 	return nil
 }
 
-// moreEnded says the ended read answered all it asked for, and the bound can grow.
+// moreEnded says the API holds ended worklogs past the last read, and the bound can grow.
 func (b *worklogsBoard) moreEnded() bool {
-	read := b.ended.Value()
-	return b.endedLimit.Load() < worklogsReadMost && read.limit > 0 && len(read.worklogs) >= read.limit
+	return b.endedLimit.Load() < worklogsReadMost && b.ended.Value().more
 }
 
 // Frame is gotermboard.Board's.

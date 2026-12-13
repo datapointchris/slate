@@ -2738,7 +2738,7 @@
     "/api/v1/initiatives": {
       "get": {
         "summary": "Read Many",
-        "description": "Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order.\n\nFinished ones come latest first whatever the sort. An unscored initiative\nsorts after every scored one, as it does in the queue.",
+        "description": "Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.\n\nFinished ones come latest first whatever the sort. An unscored initiative\nsorts after every scored one, as it does in the queue. `X-Total-Count` counts every\nmatch, and `Link` rel=\"next\" reads the next page.",
         "operationId": "initiatives_read_many",
         "parameters": [
           {
@@ -2845,6 +2845,24 @@
               "title": "Limit"
             },
             "description": "Return at most this many rows. Omit for every row; 0 returns none."
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page.",
+              "title": "Page Token"
+            },
+            "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page."
           }
         ],
         "responses": {
@@ -2863,6 +2881,30 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeResourceList"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many rows match across every page",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Link": {
+                "description": "The next page as `<url>; rel=\"next\"`, sent only while rows remain",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The rows before the page moved since its token was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMoved"
                 }
               }
             }
@@ -3845,7 +3887,7 @@
     "/api/v1/issues": {
       "get": {
         "summary": "Read Many",
-        "description": "List issues, unclosed work first in queue order, closed work after it.\n\nQueue order sorts by placed score, so an unscored issue lists after every\nscored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.",
+        "description": "List issues, unclosed work first in queue order, closed work after it, a page at a time.\n\nQueue order sorts by placed score, so an unscored issue lists after every\nscored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.\n\nThe order and every filter read only light columns, so only the page's issues load whole.\n`X-Total-Count` counts every match, and `Link` rel=\"next\" reads the next page.",
         "operationId": "issues_read_many",
         "parameters": [
           {
@@ -4131,6 +4173,24 @@
             "description": "Return at most this many rows. Omit for every row; 0 returns none."
           },
           {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page.",
+              "title": "Page Token"
+            },
+            "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page."
+          },
+          {
             "name": "timezone",
             "in": "query",
             "required": false,
@@ -4203,6 +4263,30 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueResourceList"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many rows match across every page",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Link": {
+                "description": "The next page as `<url>; rel=\"next\"`, sent only while rows remain",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The rows before the page moved since its token was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMoved"
                 }
               }
             }
@@ -5197,7 +5281,7 @@
     "/api/v1/queue": {
       "get": {
         "summary": "Read",
-        "description": "Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.\n\nEach initiative's issues run together in its slot, in the order their ranks set. Held work\nis listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`\nreads one record's work and everything it transitively waits on, ready or not.",
+        "description": "Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.\n\nEach initiative's issues run together in its slot, in the order their ranks set. Held work\nis listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`\ncomes whole on every page. `for_record` reads one record's work and everything it\ntransitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`\nrel=\"next\" reads its next page.",
         "operationId": "queue_read",
         "parameters": [
           {
@@ -5437,6 +5521,24 @@
             "description": "Return at most this many rows. Omit for every row; 0 returns none."
           },
           {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page.",
+              "title": "Page Token"
+            },
+            "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page."
+          },
+          {
             "name": "timezone",
             "in": "query",
             "required": false,
@@ -5467,6 +5569,30 @@
               "application/vnd.fleet.resource+json": {
                 "schema": {
                   "$ref": "#/components/schemas/QueueOfResources"
+                }
+              }
+            },
+            "headers": {
+              "X-Total-Count": {
+                "description": "How many rows match across every page",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Link": {
+                "description": "The next page as `<url>; rel=\"next\"`, sent only while rows remain",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The rows before the page moved since its token was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMoved"
                 }
               }
             }
@@ -7608,7 +7734,7 @@
     "/api/v1/worklogs": {
       "get": {
         "summary": "Read Many",
-        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.\n`Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list\ncarries it as `feed_cursor` too.",
+        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.\n`Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list\ncarries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel=\"next\"\nreads the next page.",
         "operationId": "worklogs_read_many",
         "parameters": [
           {
@@ -7683,6 +7809,24 @@
               "title": "Limit"
             },
             "description": "Return at most this many rows. Omit for every row; 0 returns none."
+          },
+          {
+            "name": "page_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page.",
+              "title": "Page Token"
+            },
+            "description": "The `page_token` in the last answer's `Link` rel=\"next\". Omit for the first page."
           }
         ],
         "responses": {
@@ -7709,6 +7853,28 @@
                 "description": "Where the change feed stood before this read, which `GET /changes` takes as `after`",
                 "schema": {
                   "type": "string"
+                }
+              },
+              "X-Total-Count": {
+                "description": "How many rows match across every page",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Link": {
+                "description": "The next page as `<url>; rel=\"next\"`, sent only while rows remain",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The rows before the page moved since its token was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageMoved"
                 }
               }
             }
@@ -17775,6 +17941,31 @@
           "amounts"
         ],
         "title": "MomentAmounts"
+      },
+      "PageMoved": {
+        "properties": {
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "code": {
+            "type": "string",
+            "const": "page_moved",
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error",
+          "message",
+          "code"
+        ],
+        "title": "PageMoved",
+        "description": "The 410 that a `page_token` answers once the rows before its page moved. A reader reads the list again from its first page."
       },
       "PathOverlap": {
         "properties": {

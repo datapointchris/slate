@@ -12,6 +12,7 @@ import datetime as dt
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import chain
+from typing import Protocol
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
@@ -194,6 +195,16 @@ def issue_view(
     return view
 
 
+class ListedIssue(Protocol):
+    """What the list order reads of an issue, which a model and a light row of its columns both carry."""
+
+    id: UUID
+    number: int
+    placed_score: float | None
+    status: str
+    closed_ts: dt.datetime | None
+
+
 def list_order(readiness: IssueReadiness):
     """Unclosed work in queue order, so by score with unscored last; closed work after it, latest first.
 
@@ -201,11 +212,11 @@ def list_order(readiness: IssueReadiness):
     list of finished work answers is what finished most recently.
     """
 
-    def key(issue: models.Issue) -> tuple:
-        if issue.is_closed:
+    def key(issue: ListedIssue) -> tuple:
+        if issue.status in CLOSED_ISSUE_STATUSES:
             closed = issue.closed_ts.timestamp() if issue.closed_ts else float('-inf')
             return (1, -closed, issue.number)
-        return (0, readiness.sort_key(issue))
+        return (0, readiness.issue_sort_key(issue.id, issue.placed_score, issue.number))
 
     return key
 

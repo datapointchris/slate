@@ -611,6 +611,45 @@ conditions, served by HTTP content negotiation as GitHub serves
   picks the media type by `Accept`, never by a filter.
 - *Rejected:* changing the default answer. Every released CLI decodes it.
 
+## Each growing list answers one page and links the next
+
+`GET /issues`, `GET /initiatives`, `GET /queue` and `GET /worklogs` list
+collections that grow with use. Each takes `limit` and `page_token`, under
+either media type:
+
+- `X-Total-Count` counts the rows that match across every page.
+- `Link: </api/v1/issues?...&page_token=...>; rel="next"` names the next page
+  while rows remain, as RFC 8288 and GitHub's REST API do. A page with no
+  `Link` is the last.
+- `page_token` is opaque to a client. It holds the next page's offset and a
+  digest of the keys of every row before it. When those rows moved, because one
+  before the cut closed, was filed or was placed again, the route answers 410
+  with `code: page_moved`. The client reads the list again from its first page,
+  as a Kubernetes client lists again after an expired `continue`.
+- On `GET /queue` the page cuts `queue`, and `claimed` comes whole on every page.
+- With no `limit`, a route answers every row.
+
+`services/row_pages.py` holds the contract. Each route orders a light key for
+every matching row, cuts the page from those keys, and only then loads the
+page's rows whole. `GET /issues` sorts and filters its id, number, placed score,
+status and close time. `GET /queue` builds an issue row's record only for a row
+on the page or in `claimed`. `docs/api-memory.md` gives what that saves.
+
+The CLI reads a list a page at a time, at most 500 rows a request, and joins
+the pages as one answer. `--json` prints that answer as the API would have sent
+it whole: the paged list joined, and every other key from the first page. So a
+worklog list's `feed_cursor` is where the feed stood before the first read. An
+unset `--limit` reads every page. When a walk meets `page_moved`, the CLI reads
+the list again from its first page. It tries three times at most, then fails
+naming the route.
+
+- *Rejected:* an offset alone. When a row before the cut closes or moves, every
+  later row shifts by one. The next page then repeats or skips a row. Neither
+  page says so.
+- *Rejected:* a keyset cursor on the list's own order. The issue list orders by
+  placed score and queue slot. A write moves both. When a row's key moves past
+  the cursor, the next page skips that row with no sign.
+
 ## A new record reading like an open one files anyway, with a warning naming it
 
 Creating an issue, an initiative or an idea compares its title with every

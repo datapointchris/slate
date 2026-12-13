@@ -245,6 +245,12 @@ func AskForMediaType(ctx context.Context, mediaType string) (context.Context, *R
 	return context.WithValue(ctx, resourceAnswerKey{}, answer), answer
 }
 
+// AnswerAskedFor is the answer that ctx asks a request to keep, and false where it asks for none.
+func AnswerAskedFor(ctx context.Context) (*ResourceAnswer, bool) {
+	answer, asked := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
+	return answer, asked
+}
+
 // AnsweredHeader holds the header of the first 2xx answer to a request sent under the context
 // that KeepAnsweredHeader returned.
 type AnsweredHeader struct {

@@ -10,6 +10,7 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
+from fastapi import Response
 from fastapi import status
 from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
@@ -81,6 +82,11 @@ from slate.services.record_tags import set_record_tags
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
+from slate.services.row_pages import PAGE_ANSWERED
+from slate.services.row_pages import PageToken
+from slate.services.row_pages import in_key_order
+from slate.services.row_pages import page_of
+from slate.services.row_pages import with_page
 from slate.services.step_recommendations import issue_steps
 from slate.services.time_window import apply_time_window
 from slate.services.vocabulary import validate_lookup
@@ -249,10 +255,18 @@ def refuse_a_priority_filter(request: Request) -> None:
         )
 
 
-@router.get('', response_model=list[schemas.Issue], status_code=status.HTTP_200_OK, dependencies=[Depends(refuse_a_priority_filter)])
+@router.get(
+    '',
+    response_model=list[schemas.Issue],
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(refuse_a_priority_filter)],
+    responses=PAGE_ANSWERED,
+)
 @serves_resource(IssueResourceList)
 def read_many(
     session: DbSession,
+    request: Request,
+    response: Response,
     zone: RequestZone,
     window: TimeWindowQuery,
     groupings: GroupingsQuery,
@@ -275,8 +289,9 @@ def read_many(
     blocked: bool | None = Query(None, description='True for issues waiting on an unclosed dependency, false for the rest'),
     autofixable: bool | None = Query(None, description=AUTOFIXABLE_FILTER),
     limit: RowLimit = None,
+    page_token: PageToken = None,
 ):
-    """List issues, unclosed work first in queue order, closed work after it.
+    """List issues, unclosed work first in queue order, closed work after it, a page at a time.
 
     Queue order sorts by placed score, so an unscored issue lists after every
     scored one. Completed and canceled issues accumulate without bound, so the
@@ -287,8 +302,11 @@ def read_many(
 
     `closed_by` matches a prefix because an actor's prefix is its kind, so
     `claude-code/` reads every attended session's closes.
+
+    The order and every filter read only light columns, so only the page's issues load whole.
+    `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
     """
-    query = select(models.Issue).options(*ISSUE_LOAD_OPTIONS)
+    query = select(models.Issue.id, models.Issue.number, models.Issue.placed_score, models.Issue.status, models.Issue.closed_ts)
     if issue_status is None:
         query = query.where(models.Issue.status.not_in(CLOSED_ISSUE_STATUSES))
     elif issue_status != ALL_STATUSES:
@@ -319,15 +337,17 @@ def read_many(
     today, now = calendar_now(zone)
     readiness = measure_readiness(session, today, now)
     scores = score_all(session, now, zone)
-    issues = sorted(session.scalars(query).all(), key=list_order(readiness))
+    listed = sorted(session.execute(query).all(), key=list_order(readiness))
     if blocked is not None:
-        issues = [issue for issue in issues if (issue.id in readiness.blocked) == blocked]
+        listed = [row for row in listed if (row.id in readiness.blocked) == blocked]
     if band is not None:
-        issues = [issue for issue in issues if effective_band(scores, issue.number) == band]
-    issues = autofixable_filtered(issues, readiness, autofixable)
-    if limit is not None:
-        issues = issues[:limit]
-    return shape.answer(issue_views(session, issues, zone, readiness, scores))
+        listed = [row for row in listed if effective_band(scores, row.number) == band]
+    listed = autofixable_filtered(listed, readiness, autofixable)
+    page = page_of([row.id for row in listed], limit, page_token)
+    ids = [row.id for row in listed[page.start : page.end]]
+    loaded = session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.id.in_(ids))).all() if ids else ()
+    issues = in_key_order(ids, loaded, key=lambda issue: issue.id)
+    return with_page(shape.answer(issue_views(session, issues, zone, readiness, scores)), request, response, page)
 
 
 @router.post('', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)

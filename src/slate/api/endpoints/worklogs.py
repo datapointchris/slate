@@ -19,6 +19,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Query
+from fastapi import Request
 from fastapi import status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -45,7 +46,12 @@ from slate.schemas.resource import WorklogResourceList
 from slate.schemas.resource import WorklogResourceWritten
 from slate.services.record_lookup import resolve_record
 from slate.services.row_limit import RowLimit
-from slate.services.row_limit import apply_row_limit
+from slate.services.row_pages import PAGE_ANSWERED
+from slate.services.row_pages import PageToken
+from slate.services.row_pages import in_key_order
+from slate.services.row_pages import merged_answers
+from slate.services.row_pages import page_of
+from slate.services.row_pages import with_page
 from slate.services.worklog_views import WORKLOG_LOAD_OPTIONS
 from slate.services.worklog_views import current_worklog
 from slate.services.worklog_views import worklog_views
@@ -112,30 +118,33 @@ def refuse_joining_unless_live(worklog: models.Worklog, now: dt.datetime, effect
     )
 
 
-@router.get('', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
+@router.get(
+    '', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK, responses=merged_answers(FEED_CURSOR_ANSWERED, PAGE_ANSWERED)
+)
 @serves_resource(WorklogResourceList)
 def read_many(
     cursor: FeedCursorNow,
     session: DbSession,
+    request: Request,
     response: Response,
     shape: Shape,
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
     state: Annotated[WorklogStateFilter, Query(description='live is under way; expired lost its claim; ended is history')] = 'live',
     limit: RowLimit = None,
+    page_token: PageToken = None,
 ):
-    """Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first.
+    """Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.
 
     The default reads the live ones: what is under way now. Under a limit, the expired and ended
     reads keep the worklogs that most recently ran out or ended, however long ago each started.
     `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
-    carries it as `feed_cursor` too.
+    carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
+    reads the next page.
     """
     now = dt.datetime.now(dt.UTC)
     latest_first = models.Worklog.held_until(now) if state in ('expired', 'ended') else models.Worklog.started_ts
-    query = (
-        with_worklog_claim(select(models.Worklog)).options(*WORKLOG_LOAD_OPTIONS).order_by(latest_first.desc(), models.Worklog.id.desc())
-    )
+    query = with_worklog_claim(select(models.Worklog.id)).order_by(latest_first.desc(), models.Worklog.id.desc())
     if record is not None:
         number = resolve_record(session, record).number
         name_record(number)
@@ -151,8 +160,13 @@ def read_many(
         query = query.where(models.Worklog.is_expired(now))
     elif state == 'ended':
         query = query.where(models.Worklog.is_ended)
-    worklogs = worklog_views(session, list(session.scalars(apply_row_limit(query, limit)).all()), now)
-    return with_feed_cursor(shape.answer(worklogs, feed_cursor=str(cursor)), response, cursor)
+    ids = list(session.scalars(query).all())
+    page = page_of(ids, limit, page_token)
+    shown = ids[page.start : page.end]
+    loaded = session.scalars(with_worklog_claim(select(models.Worklog)).options(*WORKLOG_LOAD_OPTIONS).where(models.Worklog.id.in_(shown)))
+    worklogs = worklog_views(session, in_key_order(shown, loaded if shown else [], key=lambda worklog: worklog.id), now)
+    answer = with_feed_cursor(shape.answer(worklogs, feed_cursor=str(cursor)), response, cursor)
+    return with_page(answer, request, response, page)
 
 
 @router.get('/current', response_model=schemas.Worklog | None, status_code=status.HTTP_200_OK)

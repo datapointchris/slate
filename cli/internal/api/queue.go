@@ -133,10 +133,9 @@ func (c *Client) GetQueue(ctx context.Context, filter QueueFilter, zone DayZone)
 	if filter.For != 0 {
 		query.Set("for_record", strconv.Itoa(filter.For))
 	}
-	applyLimit(query, filter.Limit)
 	setZone(query, zone)
 	var queue Queue
-	if err := c.Get(ctx, withQuery("/queue", query), &queue); err != nil {
+	if _, err := c.readPages(ctx, "/queue", query, filter.Limit, "queue", &queue); err != nil {
 		return Queue{}, err
 	}
 	return queue, nil

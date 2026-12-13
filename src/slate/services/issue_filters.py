@@ -1,5 +1,8 @@
 """Narrowings an issue list and the ready queue share."""
 
+from typing import Protocol
+from uuid import UUID
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
@@ -27,7 +30,11 @@ def apply_label_filter(query: Select, label: str | None, session: Session) -> Se
     )
 
 
-def autofixable_filtered(issues: list[models.Issue], readiness: IssueReadiness, autofixable: bool | None) -> list[models.Issue]:
+class WithId(Protocol):
+    id: UUID
+
+
+def autofixable_filtered[Listed: WithId](issues: list[Listed], readiness: IssueReadiness, autofixable: bool | None) -> list[Listed]:
     """Autofixable is derived on every read, so it narrows rows already read rather than the query."""
     if autofixable is None:
         return issues

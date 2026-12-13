@@ -85,9 +85,8 @@ func (c *Client) ListInitiatives(ctx context.Context, filter InitiativeFilter, l
 			query.Set(name, value)
 		}
 	}
-	applyLimit(query, limit)
 	var initiatives []Initiative
-	if err := c.Get(ctx, withQuery("/initiatives", query), &initiatives); err != nil {
+	if _, err := c.readPages(ctx, "/initiatives", query, limit, "items", &initiatives); err != nil {
 		return nil, err
 	}
 	return initiatives, nil

@@ -97,6 +97,8 @@ from slate.services.record_lookup import resolve_initiative
 from slate.services.record_scores import Scores
 from slate.services.record_scores import score_all
 from slate.services.record_work import record_work
+from slate.services.row_pages import Page
+from slate.services.row_pages import page_of
 from slate.services.vocabulary import validate_lookup
 
 type Row = IssueRow | InitiativeRow | IdeaRow
@@ -327,9 +329,11 @@ def candidates_to_hold(session: Session, readiness: IssueReadiness, filters: Rea
     return HoldCandidates(issues=[issue for issue in ready if issue.number not in passed_over], passed_over=passed_over)
 
 
-def read_queue(session: Session, zone: str, filters: schemas.QueueFilter, limit: int | None) -> schemas.Queue:
+def read_queue(
+    session: Session, zone: str, filters: schemas.QueueFilter, limit: int | None, page_token: str | None
+) -> tuple[schemas.Queue, Page]:
     today, now = calendar_now(zone)
-    return queue_as_measured(session, zone, now, measure_readiness(session, today, now), filters, limit)
+    return queue_page_as_measured(session, zone, now, measure_readiness(session, today, now), filters, limit, page_token=page_token)
 
 
 def queue_as_measured(
@@ -342,10 +346,26 @@ def queue_as_measured(
     plans_hold: bool = True,
     scores: Scores | None = None,
 ) -> schemas.Queue:
+    """The queue's first `limit` rows from readiness already measured at `now`, as `queue_page_as_measured` reads them."""
+    return queue_page_as_measured(session, zone, now, readiness, filters, limit, plans_hold, scores)[0]
+
+
+def queue_page_as_measured(
+    session: Session,
+    zone: str,
+    now: dt.datetime,
+    readiness: IssueReadiness,
+    filters: schemas.QueueFilter,
+    limit: int | None,
+    plans_hold: bool = True,
+    scores: Scores | None = None,
+    page_token: str | None = None,
+) -> tuple[schemas.Queue, Page]:
     """The queue from readiness already measured at `now`, so a read that needs readiness for more shares its pass and its order.
 
     `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so nothing moves under it.
-    A read that scored already passes its `scores`, so the tracker is scored once.
+    A read that scored already passes its `scores`, so the tracker is scored once. The page cuts `queue`, and `claimed`
+    comes whole. An issue row's record is built only once its row is on the page or claimed.
     """
     held = live_claims_on_every_record(session, now)
     placement: QueuePlacement[Row] = QueuePlacement(held, held_plans(session, held) if plans_hold and filters.for_record is None else {})
@@ -359,22 +379,23 @@ def queue_as_measured(
         if work.kind == Kind.INITIATIVE and initiative is None:
             initiative = resolve_initiative(session, work.number)
 
+    unviewed: dict[int, models.Issue] = {}
     if filters.step in (None, 'decide', 'build'):
         issues = queued_issues(session, readiness, filters, filters.step, held, None if work is None else work.unblocks)
         merge_held_by = {
             number: readiness.merge_held_by.get(issue_id, ()) for number, issue_id in readiness.unclosed_issue_by_number.items()
         }
         rounds = plan_rounds(work.unblocks, merge_held_by) if work is not None else {}
-        for issue, view in zip(issues, issue_views(session, issues, zone, readiness, scores), strict=True):
+        for issue in issues:
             spot = issue_spot(readiness, issue, scores)
-            issue_row = IssueRow(
+            issue_row = IssueRow.model_construct(
                 **spot.row_fields(),
                 number=issue.number,
                 title=issue.title,
                 unblocks=[] if work is None else work.unblocks.get(issue.number, []),
                 round=rounds.get(issue.number),
-                record=view,
             )
+            unviewed[issue.number] = issue
             placement.place(spot, issue_row)
 
     if reads_other_kinds and filters.step not in ('discuss', 'decide') and (work is None or work.kind == Kind.INITIATIVE):
@@ -396,7 +417,12 @@ def queue_as_measured(
 
     name_overlaps(session, placement, held)
     queue = placement.queue_rows()
-    return schemas.Queue(queue=queue if limit is None else queue[:limit], claimed=placement.claimed_rows())
+    page = page_of([row.number for row in queue], limit, page_token)
+    shown, claimed = queue[page.start : page.end], placement.claimed_rows()
+    viewed = [row for row in [*shown, *claimed] if isinstance(row, IssueRow) and row.number in unviewed]
+    for row, view in zip(viewed, issue_views(session, [unviewed[row.number] for row in viewed], zone, readiness, scores), strict=True):
+        row.record = view
+    return schemas.Queue(queue=shown, claimed=claimed), page
 
 
 def open_initiative_rows(

@@ -106,6 +106,31 @@ Each list body grows by about a third under the resource, by its largest answer 
 *Rejected:* building the list of resources and serializing it whole. Its peak doubled the default's,
 because the rows, the resources and the joined body were live at once.
 
+## A page loads only its own rows whole
+
+A list route sorts and filters light keys for every matching row, and loads only the page's rows
+whole. `docs/records.md` gives the page's contract. Cutting the page after loading every row would
+leave most of the peak in place. One read of `GET /issues?status=all` shows each part, by its peak
+Python allocation:
+
+| Read | Peak | Body |
+| --- | --- | --- |
+| whole, default answer | 100.6 MiB | 26.7 MB |
+| whole, resource | 125.7 MiB | 28.8 MB |
+| `limit=500`, light keys first, as the route reads it, either answer | 35.2 MiB | 2.6–2.8 MB |
+| `limit=500`, cut after loading every row whole, either answer | 64.7 MiB | 2.6–2.8 MB |
+| every issue loaded whole, alone | 45.4 MiB | — |
+| the light columns of every issue | 1.9 MiB | — |
+| 500 issues loaded whole by id | 5.2 MiB | — |
+
+A page still pays for the readiness pass and the scores. Every read of a list measures both whole.
+The page's own views make up the rest.
+
+`tracemalloc` measured it on 2026-12-12, in a pytest process against the test Postgres. The
+database held `tests/test_data/synthetic_records.py` at scale 300, 5,100 issues. Each description
+was set to 3,850 bytes, the size of production's on 2026-12-01. Production then held 4,750 issues,
+and its whole read answered 27.6 MB.
+
 ## Reading it again
 
 The request line carries `query` and `response_bytes`, so a step in the memory curve can be matched

@@ -28,8 +28,8 @@ const (
 
 // worklogsStandIn stands in for slate's worklogs and totals routes. Preflight 4271.2 is live,
 // waiting, and links a commit, a pull request and a landing. 2103.1 is live with no step, no
-// session and no tokens. 3901.4 expired. The ended read answers as many as it asks for, so every
-// bound reads full. Record 4271's totals name 4271.1's estimate.
+// session and no tokens. 3901.4 expired. The ended read answers as many as it asks for and links a
+// next page, so every bound reads full. Record 4271's totals name 4271.1's estimate.
 type worklogsStandIn struct {
 	mu    sync.Mutex
 	asked []string
@@ -46,14 +46,18 @@ func (s *worklogsStandIn) serve(w http.ResponseWriter, r *http.Request) {
 		s.mu.Unlock()
 		switch query.Get("state") {
 		case api.WorklogStateLive:
+			w.Header().Set("X-Total-Count", "2")
 			answer = []api.Worklog{waitingPreflight(day), quietWorklog(day)}
 		case api.WorklogStateExpired:
+			w.Header().Set("X-Total-Count", "1")
 			answer = []api.Worklog{{
 				Name: "3901.4", RecordNumber: 3901, Sequence: 4, Step: new("build"), StartedTS: day, State: api.WorklogStateExpired, Stage: "committed",
 				Record: api.RecordSummary{Number: 3901, Kind: api.RecordKindInitiative, Title: "The garden keeps its own journal"},
 				Claim:  &api.Claim{ID: 3, RecordNumber: 3901, Holder: "claude-code/8224de10-0c78", Session: new("8224de10-0c78"), StartedTS: day, ExpiresTS: day, State: api.ClaimStateExpired},
 			}}
 		case api.WorklogStateEnded:
+			w.Header().Set("X-Total-Count", "1000")
+			w.Header().Set("Link", `</api/v1/worklogs?state=ended&page_token=next>; rel="next"`)
 			limit, _ := strconv.Atoi(query.Get("limit"))
 			var ended []api.Worklog
 			for at := range limit {

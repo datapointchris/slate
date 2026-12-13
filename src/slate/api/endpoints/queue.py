@@ -4,6 +4,8 @@ from typing import Annotated
 
 from fastapi import APIRouter
 from fastapi import Query
+from fastapi import Request
+from fastapi import Response
 from fastapi import status
 
 from slate import schemas
@@ -14,24 +16,39 @@ from slate.api.resource_answers import serves_resource
 from slate.schemas.resource import QueueOfResources
 from slate.services.queue_board import queue_board
 from slate.services.row_limit import RowLimit
+from slate.services.row_pages import PAGE_ANSWERED
+from slate.services.row_pages import PageToken
+from slate.services.row_pages import with_page
 from slate.services.work_queue import read_queue
 from slate.tracing.named_work import name_record
 
 router = APIRouter()
 
 
-@router.get('', response_model=schemas.Queue, status_code=status.HTTP_200_OK)
+@router.get('', response_model=schemas.Queue, status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(QueueOfResources)
-def read(session: DbSession, zone: RequestZone, filters: Annotated[schemas.QueueFilter, Query()], shape: Shape, limit: RowLimit = None):
+def read(
+    session: DbSession,
+    request: Request,
+    response: Response,
+    zone: RequestZone,
+    filters: Annotated[schemas.QueueFilter, Query()],
+    shape: Shape,
+    limit: RowLimit = None,
+    page_token: PageToken = None,
+):
     """Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 
     Each initiative's issues run together in its slot, in the order their ranks set. Held work
-    is listed apart in `claimed`, by holder. `limit` caps `queue` and never `claimed`. `for_record`
-    reads one record's work and everything it transitively waits on, ready or not.
+    is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
+    comes whole on every page. `for_record` reads one record's work and everything it
+    transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
+    rel="next" reads its next page.
     """
     if filters.for_record is not None:
         name_record(filters.for_record)
-    return shape.answer(read_queue(session, zone, filters, limit))
+    queue, page = read_queue(session, zone, filters, limit, page_token)
+    return with_page(shape.answer(queue), request, response, page)
 
 
 @router.get('/board', response_model=schemas.QueueBoard, status_code=status.HTTP_200_OK)
