@@ -8,6 +8,7 @@ from fastapi import status
 from sqlalchemy import update
 
 from slate import models
+from slate.services.row_limit import PAGE_ROWS_MAX
 from tests.test_data.synthetic_records import write_synthetic_records
 from tests.util import show_status_and_response
 
@@ -65,3 +66,14 @@ def test_a_page_whose_earlier_rows_moved_answers_410_so_the_reader_starts_again(
     assert link is not None, first.headers
     moved = client.get(f'http://testserver{link.group(1)}')
     assert (moved.status_code, moved.json()['code']) == (status.HTTP_410_GONE, 'page_moved'), show_status_and_response(moved)
+
+
+def test_a_read_with_no_limit_answers_one_bounded_page_and_a_larger_limit_is_refused(txn_api_logged_in):
+    client, session = txn_api_logged_in
+    write_synthetic_records(session, scale=30)
+    session.commit()
+    first = client.get('/issues?status=all')
+    over = client.get(f'/issues?status=all&limit={PAGE_ROWS_MAX + 1}')
+    shown = (len(first.json()), int(first.headers['X-Total-Count']) > PAGE_ROWS_MAX, 'rel="next"' in first.headers.get('Link', ''))
+    assert shown == (PAGE_ROWS_MAX, True, True), show_status_and_response(first)
+    assert over.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(over)

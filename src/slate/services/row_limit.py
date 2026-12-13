@@ -34,11 +34,15 @@ CappedRowLimit = Annotated[
 ]
 
 # A list that answers in pages takes a limit of its own, so its bound reaches no other route.
-# A client asks for at most PAGE_ROWS_MAX rows on one page.
+# A page holds at most PAGE_ROWS_MAX rows, and each paged route defaults its limit to it.
 PAGE_ROWS_MAX = 500
 PageLimit = Annotated[
-    int | None,
-    Query(ge=0, description='Return at most this many rows. Omit for every row; 0 returns none.'),
+    int,
+    Query(
+        ge=0,
+        le=PAGE_ROWS_MAX,
+        description=f'Return at most this many rows on this page: {PAGE_ROWS_MAX} when omitted, and no more. 0 returns none.',
+    ),
 ]
 
 # A list whose rows group under records bounds records rather than rows, so a cut
