@@ -150,6 +150,13 @@ count grows with the list, so a walk's time grows with the square of it.
 `time.perf_counter` measured each read on 2026-12-12, in a pytest process over
 the same 5,100 synthetic issues as the table above. 4,500 of them were unclosed.
 
+Holding a walk's order between its pages would cost memory instead. One pass
+kept 3.1 MiB of readiness and 16.4 MiB of scores, by `tracemalloc` over the same
+issues. Each walk in flight would hold both until it ended or expired. slate-api
+used 0.05 to 0.10 cores a day from 2026-12-10 to 2026-12-13, with no CPU limit,
+by `gold.k3s_container_minutes`. The same table shows its working set reaching
+445 MiB on 2026-12-08, against a 512 MiB limit. So the route spends CPU again on each page, and holds no order.
+
 ## Reading it again
 
 The request line carries `query` and `response_bytes`, so a step in the memory curve can be matched

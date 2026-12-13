@@ -661,6 +661,10 @@ the worklogs tab reads it.
 - *Rejected:* a keyset cursor on the list's own order. The issue list orders by
   placed score and queue slot. A write moves both. When a row's key moves past
   the cursor, the next page skips that row with no sign.
+- *Rejected:* holding each walk's order on the server between its pages, as an
+  Elasticsearch point in time does. Each walk in flight would hold its readiness
+  and scores, about 20 MiB at 5,100 issues. `docs/api-memory.md` weighs that
+  against the pass that each page runs again.
 
 ## A new record reading like an open one files anyway, with a warning naming it
 
