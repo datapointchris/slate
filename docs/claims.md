@@ -274,6 +274,11 @@ Releasing a record that nobody holds changes nothing and warns
 `nothing_to_release`. A person may release another holder's claim, to free work
 a dead session left, and the answer warns `released_anothers_claim`.
 
+`slate claims release <record> --step-finished` says that the holder finished
+the step. The claim still ends `released`. Its worklog ends `finished`, so the
+step reads as checked. That holds where the claim ran out too, because the
+holder's word on the work does not depend on the lease.
+
 ## A claim that runs out frees its record at once
 
 A claim's `state` is derived on every read, never stored:

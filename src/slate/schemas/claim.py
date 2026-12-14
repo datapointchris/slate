@@ -58,7 +58,7 @@ class ClaimExtend(RecordModel):
 
 
 class ClaimRelease(RecordModel):
-    """End the claim, handing its step back unfinished unless `step_finished` says the holder finished it."""
+    """End the claim, handing its step back unchecked unless `step_finished` says the holder finished it."""
 
     released_by: Actor
     step_finished: bool = Field(

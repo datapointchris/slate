@@ -127,6 +127,7 @@ def test_a_step_is_checked_once_its_go_ends_and_the_furthest_is_its_stage(txn_ap
     assert (ok(client.get(f'{WORKLOGS}/{initiative}.2'))['step'], read()[0]) == ('design', 'shape')
     ok(client.post(f'/claims/{initiative}/release', json={'released_by': 'claude-code/s3', 'step_finished': True}))
     assert read() == ('design', [('shape', f'{initiative}.1', 's3'), ('design', f'{initiative}.2', 's3')])
+    assert ok(client.get(f'{WORKLOGS}/{initiative}.2'))['outcome'] == 'finished'
 
     # A build coordinator hands on at a phase's end with a bare release, which leaves build unchecked.
     ok(client.post('/claims', json={'record': initiative, 'step': 'build', **holder}))

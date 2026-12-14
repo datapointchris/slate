@@ -303,8 +303,9 @@ type ClientInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// The release hands the step back unfinished, so it checks nothing, unless
-	// `step_finished` says the holder finished it. A person may release another
+	// A bare release hands the step back unfinished, so it checks nothing.
+	// `step_finished` says the holder finished the step, and ends the worklog
+	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
 	// only a claim its own client id holds.
 	//
@@ -317,8 +318,9 @@ type ClientInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// The release hands the step back unfinished, so it checks nothing, unless
-	// `step_finished` says the holder finished it. A person may release another
+	// A bare release hands the step back unfinished, so it checks nothing.
+	// `step_finished` says the holder finished the step, and ends the worklog
+	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
 	// only a claim its own client id holds.
 	//
@@ -2131,8 +2133,9 @@ func (c *Client) ClaimsExtendClaim(ctx context.Context, record string, params *C
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// The release hands the step back unfinished, so it checks nothing, unless
-// `step_finished` says the holder finished it. A person may release another
+// A bare release hands the step back unfinished, so it checks nothing.
+// `step_finished` says the holder finished the step, and ends the worklog
+// `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
 // only a claim its own client id holds.
 //
@@ -2155,8 +2158,9 @@ func (c *Client) ClaimsReleaseClaimWithBody(ctx context.Context, record string, 
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// The release hands the step back unfinished, so it checks nothing, unless
-// `step_finished` says the holder finished it. A person may release another
+// A bare release hands the step back unfinished, so it checks nothing.
+// `step_finished` says the holder finished the step, and ends the worklog
+// `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
 // only a claim its own client id holds.
 //
@@ -13218,8 +13222,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// The release hands the step back unfinished, so it checks nothing, unless
-	// `step_finished` says the holder finished it. A person may release another
+	// A bare release hands the step back unfinished, so it checks nothing.
+	// `step_finished` says the holder finished the step, and ends the worklog
+	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
 	// only a claim its own client id holds.
 	//
@@ -13232,8 +13237,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// The release hands the step back unfinished, so it checks nothing, unless
-	// `step_finished` says the holder finished it. A person may release another
+	// A bare release hands the step back unfinished, so it checks nothing.
+	// `step_finished` says the holder finished the step, and ends the worklog
+	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
 	// only a claim its own client id holds.
 	//
@@ -21512,8 +21518,9 @@ func (c *ClientWithResponses) ClaimsExtendClaimWithResponse(ctx context.Context,
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// The release hands the step back unfinished, so it checks nothing, unless
-// `step_finished` says the holder finished it. A person may release another
+// A bare release hands the step back unfinished, so it checks nothing.
+// `step_finished` says the holder finished the step, and ends the worklog
+// `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
 // only a claim its own client id holds.
 //
@@ -21532,8 +21539,9 @@ func (c *ClientWithResponses) ClaimsReleaseClaimWithBodyWithResponse(ctx context
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// The release hands the step back unfinished, so it checks nothing, unless
-// `step_finished` says the holder finished it. A person may release another
+// A bare release hands the step back unfinished, so it checks nothing.
+// `step_finished` says the holder finished the step, and ends the worklog
+// `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
 // only a claim its own client id holds.
 //

@@ -470,9 +470,9 @@ func newClaimsReleaseCommand() *cobra.Command {
 			"through with a warning. A record nobody holds changes nothing and warns.\n" +
 			"\n" +
 			"The claim's worklog ends released, and its step stays unchecked, because a\n" +
-			"release hands the work back unfinished. A holder that finished the step\n" +
-			"passes --step-finished, which ends the worklog finished and checks the step,\n" +
-			"as a design session does when it hands preflight to a new one.\n" +
+			"release hands the work back unfinished. When the holder finished the step, it\n" +
+			"passes --step-finished. The worklog then ends finished, which checks the\n" +
+			"step, even where the claim ran out. Pass it only when the step is done.\n" +
 			"\n" +
 			"--released-by " + narrowedActorHelp,
 		Example: "  slate claims release 412                    hand the work back unfinished\n" +

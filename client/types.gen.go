@@ -4675,7 +4675,7 @@ type ClaimOnRecord struct {
 // ClaimOnRecordState defines model for ClaimOnRecord.State.
 type ClaimOnRecordState string
 
-// ClaimRelease End the claim, handing its step back unfinished unless `step_finished` says the holder finished it.
+// ClaimRelease End the claim, handing its step back unchecked unless `step_finished` says the holder finished it.
 type ClaimRelease struct {
 	ReleasedBy string `json:"released_by"`
 

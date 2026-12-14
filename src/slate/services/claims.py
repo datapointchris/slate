@@ -64,18 +64,20 @@ def end_claim(
     Its open wait and its worklog end at the same moment, and the worklog's ending is named. The
     caller names the claim's own ending, because only it knows why the claim ended. The worklog
     ends with the claim's ending unless `worklog_outcome` names another, as a release of a finished
-    step ends it `finished`.
+    step ends it `finished`. That outcome holds on a claim that ran out too, signed by `ended_by`,
+    because whoever says the step is done speaks for the work rather than the lease.
     """
     ended_ts = claim.held_until(now)
+    worklog_ended_by = ended_by if worklog_outcome else None
     if claim.is_expired(now):
-        ending, ended_by, worklog_outcome = 'expired', None, None
+        ending, ended_by = 'expired', None
     claim.ending, claim.ended_ts, claim.ended_by = ending, ended_ts, ended_by
     wait = claim.open_wait
     if wait is not None:
         wait.ended_ts, wait.ended_by = ended_ts, ended_by
     worklog = claim.worklog
     if worklog is not None and worklog.ended_ts is None:
-        worklogs.end_worklog(worklog, worklog_outcome or ending, ended_ts, ended_by)
+        worklogs.end_worklog(worklog, worklog_outcome or ending, ended_ts, worklog_ended_by or ended_by)
         worklogs.name_worklog_ended(worklog, effects)
 
 
@@ -252,7 +254,8 @@ def release(
 ) -> models.Claim | None:
     """End the record's unended claim as released. A person may release another holder's, which it warns about.
 
-    The claim's worklog ends `released`, which checks no step, unless `step_finished` ends it `finished`.
+    The claim's worklog ends `released`, which hands its step back unchecked. Where `step_finished`
+    says the holder finished the step, the worklog ends `finished`, which checks it.
     """
     current = locked_unended_claim(session, number)
     if current is None:
@@ -265,9 +268,11 @@ def release(
             number,
         )
     if current.is_expired(now):
+        expired_at = effects.moment(current.expires_ts)
+        finished = ' Its worklog still ended finished, as --step-finished asked.' if step_finished else ''
         effects.did(
             WriteEffectCode.CLAIM_ENDED,
-            f'The claim on #{number} had expired at {effects.moment(current.expires_ts)}, so it ended as expired rather than released.',
+            f'The claim on #{number} had expired at {expired_at}, so it ended as expired rather than released.{finished}',
             number,
         )
     end_claim(current, 'released', now, released_by, effects, worklog_outcome=WORKLOG_FINISHED if step_finished else None)
