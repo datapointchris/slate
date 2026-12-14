@@ -40,8 +40,44 @@ Each hold opens a worklog on the record, named `<record>.<sequence>`, and the
 answer names it as `worklog_opened`. The holder's session joins it. A claim's
 `worklog` field carries the name. Every way a claim ends also ends its
 worklog, at the same moment and with the same outcome, and the answer names it
-as `worklog_ended`. An expired claim's worklog ends at the claim's
-`expires_ts`. [worklogs.md](worklogs.md) covers the worklog itself.
+as `worklog_ended`. When a release says its step is finished, the worklog's
+outcome differs, as the next section says. An expired claim's worklog ends at
+the claim's `expires_ts`. [worklogs.md](worklogs.md) covers the worklog itself.
+
+## A release hands its step back unfinished, unless it says the step is done
+
+`slate claims release <record>` ends the claim `released`. Its worklog ends
+`released` too. `released` checks no step, because letting go says nothing
+about whether the work is done. Two releases show why:
+
+- A build coordinator releases at each phase's end, while phases are still owed.
+- A person releases a dead session's claim to free its work.
+
+Neither finished the step.
+
+`slate claims release <record> --step-finished` says that the holder finished
+the step. The claim still ends `released`. Its worklog ends `finished`, so the
+step reads as checked. A holder passes it when it lets go with the step done,
+such as a design session that hands preflight to a new session.
+
+This is the split between ack and nack in an at-least-once work queue. SQS
+deletes a done message, and makes a message handed back visible again.
+RabbitMQ has `basic.ack` for done work, and `basic.nack` with requeue for work
+handed back. So a release is the nack. `--step-finished` adds the ack to the
+same write.
+
+Where the claim ran out, the claim ends `expired`. `--step-finished` still ends
+the worklog `finished`, because the holder's word on the work does not depend
+on the lease. Without the flag, the worklog of such a claim ends `expired`.
+That outcome checks nothing.
+
+- *Rejected:* a bare release that checks the step, with `--unfinished` for a
+  hand-back. Each caller that lets go partway would have to remember the flag.
+  When one forgot it, the release would check an unfinished step. Nothing would
+  show it.
+- *Rejected:* advancing to the next step before a bare release. No step follows
+  the last planned one. Each handoff would also leave behind an empty worklog of
+  the next step.
 
 The claim moves to a worklog that its holder's session starts or joins on the
 record later, so `worklog` names the go under way rather than the one that the
@@ -100,8 +136,9 @@ route.
   hold, run in turn. Nobody holds the record between the release and the
   hold, and a session that dies between a finish and a start leaves a claim
   with no live step worklog.
-- *Rejected:* releasing a dead session's claim and holding it again. The
-  release checks a step that the dead session never finished.
+- *Rejected:* releasing a dead session's claim and holding it again. Nobody
+  holds the record between the two. The new hold's worklog also follows none.
+  The chain of the claim's worklogs then breaks.
 
 ## A waiting claim still holds its record
 
@@ -236,11 +273,6 @@ live or ended. The answer names them as `claims_deleted`, and warns
 Releasing a record that nobody holds changes nothing and warns
 `nothing_to_release`. A person may release another holder's claim, to free work
 a dead session left, and the answer warns `released_anothers_claim`.
-
-`slate claims release <record> --step-finished` says that the holder finished
-the step. The claim still ends `released`. Its worklog ends `finished`, so the
-step reads as checked. That holds where the claim ran out too, because the
-holder's word on the work does not depend on the lease.
 
 ## A claim that runs out frees its record at once
 

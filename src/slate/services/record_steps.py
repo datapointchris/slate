@@ -1,12 +1,9 @@
 """Each initiative's checked steps and its stage, derived on every read from the worklogs that performed them.
 
-A step is checked on a record once a worklog naming it ended because its go did: finished by hand
-or by advancing to a later step, released, or ended by its record completing or its idea being
-promoted. A claim that ran out ended nobody's go, and a record dropped or canceled abandoned it, so
-neither checks a step. Neither does a move back to an earlier step, which leaves the step to do
-again, nor another session adopting a dead one's claim, which goes on with the step.
-`STEP_PERFORMING_OUTCOMES` names the outcomes that check one. An idea is
-shaped under the number its initiative keeps, so the shape step is the initiative's own worklog.
+A step is checked on a record once a worklog naming it ended with its go done.
+`STEP_PERFORMING_OUTCOMES` names those outcomes, and `docs/worklogs.md` says why each other outcome
+checks nothing. An idea is shaped under the number its initiative keeps, so the shape step is the
+initiative's own worklog.
 Steps come in `WORKLOG_STEPS` order, which `worklog_steps.position` mirrors, and the stage is the
 furthest of them. A step it marks as not planned stays checked.
 """

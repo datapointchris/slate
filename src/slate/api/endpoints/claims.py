@@ -208,6 +208,7 @@ def adopt_claim(record: RecordFromPath, request: schemas.ClaimAdopt, session: Db
 def release_claim(record: RecordFromPath, request: schemas.ClaimRelease, session: DbSession, caller: CurrentCaller, effects: Effects):
     """End the record's claim as released. A record holding none answers a warning, not an error.
 
+    A bare release hands the step back unfinished, so it checks nothing.
     `step_finished` says the holder finished the step, and ends the worklog
     `finished`, even where the claim ran out. A person may release another
     holder's claim, and the answer warns that it did. A scoped client releases

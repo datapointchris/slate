@@ -254,7 +254,8 @@ def release(
 ) -> models.Claim | None:
     """End the record's unended claim as released. A person may release another holder's, which it warns about.
 
-    The claim's worklog ends `released`, or `finished` where `step_finished` says the holder finished its step.
+    The claim's worklog ends `released`, which hands its step back unchecked. Where `step_finished`
+    says the holder finished the step, the worklog ends `finished`, which checks it.
     """
     current = locked_unended_claim(session, number)
     if current is None:
