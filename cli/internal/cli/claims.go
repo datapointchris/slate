@@ -203,7 +203,7 @@ func heldHonorsFilter(cmd *cobra.Command, client *api.Client, filter api.ReadyFi
 	if refused == nil {
 		return nil
 	}
-	if _, err := client.ReleaseClaim(cmd.Context(), number, holder, issueZone()); err != nil {
+	if _, err := client.ReleaseClaim(cmd.Context(), number, holder, false, issueZone()); err != nil {
 		return fmt.Errorf("%w, and releasing #%s failed: %w", refused, number, handleAPIError(err))
 	}
 	return fmt.Errorf("%w, and #%s was released", refused, number)
@@ -458,8 +458,9 @@ func newClaimsAdoptCommand() *cobra.Command {
 
 func newClaimsReleaseCommand() *cobra.Command {
 	var (
-		asJSON     bool
-		releasedBy string
+		asJSON       bool
+		releasedBy   string
+		stepFinished bool
 	)
 	cmd := &cobra.Command{
 		Use:   "release <record>",
@@ -468,8 +469,13 @@ func newClaimsReleaseCommand() *cobra.Command {
 			"now rather than when it runs out. Releasing another holder's claim goes\n" +
 			"through with a warning. A record nobody holds changes nothing and warns.\n" +
 			"\n" +
+			"The claim's worklog ends released. When the holder finished the step, it\n" +
+			"passes --step-finished. The worklog then ends finished, which checks the\n" +
+			"step, even where the claim ran out. Pass it only when the step is done.\n" +
+			"\n" +
 			"--released-by " + narrowedActorHelp,
-		Example:     "  slate claims release 412",
+		Example: "  slate claims release 412                    hand the work back unfinished\n" +
+			"  slate claims release 2804 --step-finished   let go once design is done",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -481,7 +487,7 @@ func newClaimsReleaseCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, err := client.ReleaseClaim(cmd.Context(), args[0], releasedBy, issueZone())
+			written, err := client.ReleaseClaim(cmd.Context(), args[0], releasedBy, stepFinished, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -489,6 +495,7 @@ func newClaimsReleaseCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&releasedBy, "released-by", actorIdentity(), "Who ended the claim")
+	cmd.Flags().BoolVar(&stepFinished, "step-finished", false, "The worklog's step is done, so the release checks it")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }

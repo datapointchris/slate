@@ -172,12 +172,14 @@ func (c *Client) AdoptClaim(ctx context.Context, record string, in ClaimAdoptInp
 	return written, nil
 }
 
-// ReleaseClaim ends the record's claim as released by releasedBy. The
-// answer's messages give each time in zone.
-func (c *Client) ReleaseClaim(ctx context.Context, record, releasedBy string, zone DayZone) (ClaimWritten, error) {
+// ReleaseClaim ends the record's claim as released by releasedBy. Its
+// worklog's step stays unchecked unless stepFinished says the holder finished
+// it. The answer's messages give each time in zone.
+func (c *Client) ReleaseClaim(ctx context.Context, record, releasedBy string, stepFinished bool, zone DayZone) (ClaimWritten, error) {
 	body := struct {
-		ReleasedBy string `json:"released_by"`
-	}{releasedBy}
+		ReleasedBy   string `json:"released_by"`
+		StepFinished bool   `json:"step_finished,omitempty"`
+	}{releasedBy, stepFinished}
 	var written ClaimWritten
 	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "release"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err

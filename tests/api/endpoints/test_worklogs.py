@@ -125,8 +125,9 @@ def test_a_step_is_checked_once_its_go_ends_and_the_furthest_is_its_stage(txn_ap
     ok(client.post('/claims', json={'record': initiative, 'step': 'design', **holder}))
     ok(client.post('/claims', json={'record': initiative, 'step': 'preflight', **holder}))
     assert (ok(client.get(f'{WORKLOGS}/{initiative}.2'))['step'], read()[0]) == ('design', 'shape')
-    ok(client.post(f'/claims/{initiative}/release', json={'released_by': 'claude-code/s3'}))
+    ok(client.post(f'/claims/{initiative}/release', json={'released_by': 'claude-code/s3', 'step_finished': True}))
     assert read() == ('design', [('shape', f'{initiative}.1', 's3'), ('design', f'{initiative}.2', 's3')])
+    assert ok(client.get(f'{WORKLOGS}/{initiative}.2'))['outcome'] == 'finished'
 
     ok(client.post(WORKLOGS, json={'record': initiative, 'opened_by': 'chris', 'step': 'shape'}), status.HTTP_201_CREATED)
     ok(client.post(f'{WORKLOGS}/{initiative}.3/finish', json={'finished_by': 'chris'}))

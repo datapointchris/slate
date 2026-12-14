@@ -58,7 +58,7 @@ A worklog's `outcome` says which ending it reached:
 
 | Outcome | Means |
 | --- | --- |
-| `finished` | `slate worklogs finish` ended it by hand, or `claims advance` moved its claim to a later step |
+| `finished` | `slate worklogs finish` ended it by hand, `claims advance` moved its claim to a later step, or `claims release --step-finished` let its claim go with the step done |
 | `moved_back` | `claims advance` moved its claim to an earlier step |
 | `released` | its claim was released |
 | `expired` | its claim's lease ran out, and it ended at the claim's `expires_ts` |

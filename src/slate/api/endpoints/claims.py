@@ -208,8 +208,10 @@ def adopt_claim(record: RecordFromPath, request: schemas.ClaimAdopt, session: Db
 def release_claim(record: RecordFromPath, request: schemas.ClaimRelease, session: DbSession, caller: CurrentCaller, effects: Effects):
     """End the record's claim as released. A record holding none answers a warning, not an error.
 
-    A person may release another holder's claim, and the answer warns that it
-    did. A scoped client releases only a claim its own client id holds.
+    `step_finished` says the holder finished the step, and ends the worklog
+    `finished`, even where the claim ran out. A person may release another
+    holder's claim, and the answer warns that it did. A scoped client releases
+    only a claim its own client id holds.
     """
     refuse_claiming_for_another(caller, request.released_by)
     if isinstance(caller, ScopedClient):
@@ -217,4 +219,5 @@ def release_claim(record: RecordFromPath, request: schemas.ClaimRelease, session
         if current is not None and current.holder != caller.client_id:
             raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_RELEASES_ITS_OWN}; #{record.number} is claimed by {current.holder}', logger)
     now = dt.datetime.now(dt.UTC)
-    return written(session, release(session, record.number, request.released_by, now, effects), now, effects)
+    released = release(session, record.number, request.released_by, request.step_finished, now, effects)
+    return written(session, released, now, effects)

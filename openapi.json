@@ -772,7 +772,7 @@
     "/api/v1/claims/{record}/release": {
       "post": {
         "summary": "Release Claim",
-        "description": "End the record's claim as released. A record holding none answers a warning, not an error.\n\nA person may release another holder's claim, and the answer warns that it\ndid. A scoped client releases only a claim its own client id holds.",
+        "description": "End the record's claim as released. A record holding none answers a warning, not an error.\n\n`step_finished` says the holder finished the step, and ends the worklog\n`finished`, even where the claim ran out. A person may release another\nholder's claim, and the answer warns that it did. A scoped client releases\nonly a claim its own client id holds.",
         "operationId": "claims_release_claim",
         "parameters": [
           {
@@ -10688,13 +10688,20 @@
             "type": "string",
             "minLength": 1,
             "title": "Released By"
+          },
+          "step_finished": {
+            "type": "boolean",
+            "title": "Step Finished",
+            "description": "The holder finished the worklog's step, so its worklog ends finished and the step reads as checked",
+            "default": false
           }
         },
         "type": "object",
         "required": [
           "released_by"
         ],
-        "title": "ClaimRelease"
+        "title": "ClaimRelease",
+        "description": "End the claim. `step_finished` says the holder finished the worklog's step, and ends the worklog finished."
       },
       "ClaimResume": {
         "properties": {
