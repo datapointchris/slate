@@ -54,9 +54,10 @@ needs a `summary`, which an idea lacks. An issue goes through every check that
 `POST /issues` runs, and starts `open`. A field of the other kind answers 422
 naming it.
 
-An issue takes its initiative's pursuits and holds none of its own. So a
-promotion to an issue drops each of the idea's pursuits, with a
-`pursuits_dropped` warning naming each.
+An issue in an initiative takes its initiative's pursuits and holds none of
+its own. So a promotion to an issue in an initiative drops each of the idea's
+pursuits, with a `pursuits_dropped` warning naming each. A promotion to an
+issue in no initiative keeps them, and `pursuits` on the request replaces them.
 
 The answer is the initiative's or the issue's write. A claim on the idea ends
 as `promoted`, named as `claim_ended`, because the work under that number is
@@ -150,8 +151,8 @@ One transaction does the whole fold:
    through the `ON UPDATE CASCADE` key on `comments`. Each document's old
    number and name are kept in `document_redirects`, mapped to its `id`, so a
    later fold that moves it again leaves no chain. Refs, tags and pursuits
-   move where the record lacks them. An issue holds no pursuits, so a fold into
-   one drops the idea's.
+   move where the record lacks them. An issue in an initiative holds no
+   pursuits, so a fold into one drops the idea's.
 5. **It retargets every redirect that led to the idea**, so a retired number
    always leads one step.
 6. **It deletes the idea's `ideas` and `records` rows** and keeps the number in

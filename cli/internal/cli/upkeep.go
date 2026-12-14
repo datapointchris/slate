@@ -44,7 +44,7 @@ func newUpkeepCommand() *cobra.Command {
 		Example: "  slate upkeep pending\n" +
 			"  slate upkeep run --json > brief.json\n" +
 			"  slate upkeep run --unscored 20\n" +
-			"  SLATE_UPKEEP_PASS=12 slate issues edit 57 --paths src/a.py\n" +
+			"  SLATE_UPKEEP_PASS=12 slate issues edit 57 --path src/a.py\n" +
 			"  slate upkeep leave 12 31 32 --note \"they fix different bugs\"\n" +
 			"  slate upkeep finish 12\n" +
 			"  slate upkeep undo 12",
@@ -131,6 +131,14 @@ func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time)
 		_, _ = fmt.Fprintf(out, "%d %s with no benefit judged; `slate upkeep run --unscored <n>` backfills them\n",
 			pending.Unscored, plural(pending.Unscored, "slot", "slots"))
 	}
+	if pending.Pathless > 0 {
+		_, _ = fmt.Fprintf(out, "%d open %s naming no paths; `slate upkeep run --pathless <n>` raises them\n",
+			pending.Pathless, plural(pending.Pathless, "issue", "issues"))
+	}
+	if pending.Pursuitless > 0 {
+		_, _ = fmt.Fprintf(out, "%d %s in no initiative reaching no pursuit; `slate upkeep run --pursuitless <n>` raises them\n",
+			pending.Pursuitless, plural(pending.Pursuitless, "issue", "issues"))
+	}
 	if pending.Rescorings > 0 {
 		_, _ = fmt.Fprintf(out, "%d %s to place; a pass run then finished with no agent places them\n",
 			pending.Rescorings, plural(pending.Rescorings, "rescoring", "rescorings"))
@@ -159,16 +167,16 @@ func humanAge(d time.Duration) string {
 	}
 }
 
-// maxUnscoredAsked is the most unscored slots one run may ask for, as the API caps it.
-const maxUnscoredAsked = 1000
+// maxBacklogAsked is the most records one run may ask a backlog for, as the API caps each.
+const maxBacklogAsked = 1000
 
 func newUpkeepRunCommand() *cobra.Command {
 	var (
-		asJSON   bool
-		unscored int
+		asJSON bool
+		asked  api.UpkeepBacklogs
 	)
 	cmd := &cobra.Command{
-		Use:   "run [--unscored <n>]",
+		Use:   "run [--unscored <n>] [--pathless <n>] [--pursuitless <n>]",
 		Short: "Open the one upkeep pass and print its brief",
 		Long: "Opens a pass over the changes since the last finished one and prints what its\n" +
 			"agent reads: the findings owed from before, the changes, the findings slate\n" +
@@ -179,19 +187,28 @@ func newUpkeepRunCommand() *cobra.Command {
 			"The brief lists each slot with no benefit judged that a change touched. A slot\n" +
 			"is an active initiative, an idea, or an issue in no active initiative. --unscored\n" +
 			"adds up to n more, head of today's order first, so a backfill judges the work\n" +
-			"nearest the front before the rest. A pass opens whether or not anything waits.",
-		Example:     "  slate upkeep run\n  slate upkeep run --unscored 20\n  slate upkeep run --json | jq .upkeep_pass.id",
+			"nearest the front before the rest.\n" +
+			"\n" +
+			"--pathless raises a missing_paths finding on up to n more open issues naming no\n" +
+			"paths, and --pursuitless a no_pursuit finding on up to n more issues in no\n" +
+			"initiative reaching no pursuit, head of today's order first. Each skips an issue\n" +
+			"a finding of its kind named before, and counts that kind's owed findings against\n" +
+			"n, so a pass that settled none adds none. A pass opens whether or not anything\n" +
+			"waits.",
+		Example:     "  slate upkeep run\n  slate upkeep run --unscored 20\n  slate upkeep run --pathless 5 --pursuitless 5\n  slate upkeep run --json | jq .upkeep_pass.id",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeUpkeepRun),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if unscored < 0 || unscored > maxUnscoredAsked {
-				return goclikit.UsageError(fmt.Errorf("--unscored %d: ask for 0 to %d slots", unscored, maxUnscoredAsked))
+			for flag, n := range map[string]int{"unscored": asked.Unscored, "pathless": asked.Pathless, "pursuitless": asked.Pursuitless} {
+				if n < 0 || n > maxBacklogAsked {
+					return goclikit.UsageError(fmt.Errorf("--%s %d: ask for 0 to %d", flag, n, maxBacklogAsked))
+				}
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			opened, err := client.OpenUpkeepPass(cmd.Context(), issueZone(), unscored)
+			opened, err := client.OpenUpkeepPass(cmd.Context(), issueZone(), asked)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -206,7 +223,9 @@ func newUpkeepRunCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the brief as JSON to stdout")
-	cmd.Flags().IntVar(&unscored, "unscored", 0, fmt.Sprintf("List up to n more unscored slots, head of today's order first (0 to %d)", maxUnscoredAsked))
+	cmd.Flags().IntVar(&asked.Unscored, "unscored", 0, fmt.Sprintf("List up to n more unscored slots, head of today's order first (0 to %d)", maxBacklogAsked))
+	cmd.Flags().IntVar(&asked.Pathless, "pathless", 0, fmt.Sprintf("Raise up to n more issues naming no paths, head of today's order first (0 to %d)", maxBacklogAsked))
+	cmd.Flags().IntVar(&asked.Pursuitless, "pursuitless", 0, fmt.Sprintf("Raise up to n more free issues reaching no pursuit, head of today's order first (0 to %d)", maxBacklogAsked))
 	return cmd
 }
 

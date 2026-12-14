@@ -12,6 +12,8 @@
     "due",
     "claims_ended",
     "unscored",
+    "pathless",
+    "pursuitless",
     "rescorings",
     "due_read_ts",
     "due_every_hours",
@@ -76,6 +78,16 @@
     },
     "unscored": {
       "description": "The open slots with no benefit judged in the cost unit in force: active initiatives, ideas, and issues in no active initiative. `slate upkeep run --unscored <n>` backfills them.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "pathless": {
+      "description": "The open issues naming no paths, that no missing_paths finding named before and no live claim holds. `slate upkeep run --pathless <n>` raises them.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "pursuitless": {
+      "description": "The issues in no initiative reaching no pursuit, that no no_pursuit finding named before and no live claim holds. `slate upkeep run --pursuitless <n>` raises them.",
       "type": "integer",
       "minimum": 0
     },

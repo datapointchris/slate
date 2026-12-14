@@ -672,8 +672,8 @@ type ClientInterface interface {
 	// rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 	// record's age counts from the idea. A field the request leaves out keeps what the record holds.
 	// The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-	// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-	// `pursuits_dropped` for each. A number another kind holds answers 409.
+	// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+	// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -688,8 +688,8 @@ type ClientInterface interface {
 	// rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 	// record's age counts from the idea. A field the request leaves out keeps what the record holds.
 	// The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-	// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-	// `pursuits_dropped` for each. A number another kind holds answers 409.
+	// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+	// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1472,9 +1472,11 @@ type ClientInterface interface {
 	// Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 	//
 	// The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-	// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-	// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-	// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+	// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+	// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+	// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+	// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+	// counts its writes.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1486,9 +1488,11 @@ type ClientInterface interface {
 	// Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 	//
 	// The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-	// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-	// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-	// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+	// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+	// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+	// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+	// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+	// counts its writes.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2840,8 +2844,8 @@ func (c *Client) IdeasPin(ctx context.Context, id string, params *IdeasPinParams
 // rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 // record's age counts from the idea. A field the request leaves out keeps what the record holds.
 // The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-// `pursuits_dropped` for each. A number another kind holds answers 409.
+// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2866,8 +2870,8 @@ func (c *Client) IdeasPromoteWithBody(ctx context.Context, id string, params *Id
 // rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 // record's age counts from the idea. A field the request leaves out keeps what the record holds.
 // The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-// `pursuits_dropped` for each. A number another kind holds answers 409.
+// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -4500,9 +4504,11 @@ func (c *Client) UpkeepReadMany(ctx context.Context, params *UpkeepReadManyParam
 // Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 //
 // The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+// counts its writes.
 //
 // Takes any type of body and a specified content type.
 //
@@ -4524,9 +4530,11 @@ func (c *Client) UpkeepOpenWithBody(ctx context.Context, params *UpkeepOpenParam
 // Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 //
 // The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+// counts its writes.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13611,8 +13619,8 @@ type ClientWithResponsesInterface interface {
 	// rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 	// record's age counts from the idea. A field the request leaves out keeps what the record holds.
 	// The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-	// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-	// `pursuits_dropped` for each. A number another kind holds answers 409.
+	// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+	// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13627,8 +13635,8 @@ type ClientWithResponsesInterface interface {
 	// rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 	// record's age counts from the idea. A field the request leaves out keeps what the record holds.
 	// The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-	// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-	// `pursuits_dropped` for each. A number another kind holds answers 409.
+	// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+	// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14483,9 +14491,11 @@ type ClientWithResponsesInterface interface {
 	// Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 	//
 	// The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-	// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-	// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-	// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+	// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+	// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+	// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+	// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+	// counts its writes.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14497,9 +14507,11 @@ type ClientWithResponsesInterface interface {
 	// Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 	//
 	// The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-	// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-	// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-	// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+	// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+	// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+	// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+	// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+	// counts its writes.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22109,8 +22121,8 @@ func (c *ClientWithResponses) IdeasPinWithResponse(ctx context.Context, id strin
 // rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 // record's age counts from the idea. A field the request leaves out keeps what the record holds.
 // The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-// `pursuits_dropped` for each. A number another kind holds answers 409.
+// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22131,8 +22143,8 @@ func (c *ClientWithResponses) IdeasPromoteWithBodyWithResponse(ctx context.Conte
 // rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
 // record's age counts from the idea. A field the request leaves out keeps what the record holds.
 // The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-// names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-// `pursuits_dropped` for each. A number another kind holds answers 409.
+// names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+// idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23497,9 +23509,11 @@ func (c *ClientWithResponses) UpkeepReadManyWithResponse(ctx context.Context, pa
 // Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 //
 // The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+// counts its writes.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23517,9 +23531,11 @@ func (c *ClientWithResponses) UpkeepOpenWithBodyWithResponse(ctx context.Context
 // Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 //
 // The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-// more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-// A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-// One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+// more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+// same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+// anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+// its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+// counts its writes.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

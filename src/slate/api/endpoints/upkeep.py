@@ -58,11 +58,13 @@ def open_(
     """Open the one pass and answer its brief. Its range runs from the last finished pass's end.
 
     The brief lists every unscored slot a change touched. A body's `unscored` adds up to that many
-    more, head of today's order first, for a backfill. A pass opens whether or not anything waits.
-    A pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.
-    One whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.
+    more, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the
+    same for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not
+    anything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and
+    its `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass
+    counts its writes.
     """
-    asked = body.unscored if body is not None else 0
+    asked = body if body is not None else schemas.UpkeepRun()
     brief = upkeep_passes.open_pass(session, caller_actor(caller), writing_session(), now(), zone, settings, effects, asked)
     session.commit()
     return effects.answer(schemas.UpkeepPassOpened, brief=brief)

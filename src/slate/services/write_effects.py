@@ -84,7 +84,7 @@ class WriteEffectCode(enum.StrEnum):
     # A warning on linking a ref that a record already carries.
     REF_ALREADY_LINKED = 'ref_already_linked'
 
-    # A warning on promoting or folding an idea into an issue, which reads its pursuits from its initiative and holds none.
+    # A warning on dropping an issue's own pursuits as it joins an initiative, or as an idea lands in an issue in one.
     PURSUITS_DROPPED = 'pursuits_dropped'
 
     # Side effects of folding an idea into the record that covers it: each row moved there, the

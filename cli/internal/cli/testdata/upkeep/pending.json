@@ -5,6 +5,8 @@
   "due": 2,
   "claims_ended": 0,
   "unscored": 2,
+  "pathless": 3,
+  "pursuitless": 1,
   "rescorings": 1,
   "due_read_ts": null,
   "due_every_hours": 6.0,

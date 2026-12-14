@@ -47,14 +47,12 @@ from slate.services.idea_promotion import idea_number
 from slate.services.idea_promotion import resolved_again
 from slate.services.record_lookup import resolve_idea
 from slate.services.record_lookup import resolve_record
+from slate.services.record_pursuits import holds_own_pursuits
 from slate.services.record_pursuits import pursuits_of
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
-
-# The kinds whose records hold pursuits of their own. An issue reads its initiative's.
-HOLD_PURSUITS = frozenset({Kind.IDEA, Kind.INITIATIVE})
 
 # How `fold_rows_into` carries each table whose one-column foreign key names `records.number`.
 CARRIED_BY_FOLD = {
@@ -196,7 +194,7 @@ def fold_rows_into(
     waits follow them; comments on the record, and checks; documents, each renamed
     `<name>-from-<idea>` where the target already holds its name and each old address kept, their
     line comments following through `ON UPDATE CASCADE`; refs, tags and pursuits as a union, or
-    pursuits dropped where the target is an issue. Each redirect that led to the idea then leads to
+    pursuits dropped where the target is an issue in an initiative. Each redirect that led to the idea then leads to
     the target, so none forms a chain. Last, the `ideas` and `records` rows go, which takes the
     duplicates the unions left, and the redirect is inserted.
 
@@ -246,8 +244,7 @@ def fold_rows_into(
     folded.refs = union_into(session, models.RecordRef, models.RecordRef.ref, idea, target)
     folded.tags = union_into(session, models.RecordTag, models.RecordTag.tag_id, idea, target)
     folded.step_outcomes = carry_step_outcomes(session, idea, target)
-    target_kind = session.scalar(select(models.Record.kind).where(models.Record.number == target))
-    if target_kind in HOLD_PURSUITS:
+    if holds_own_pursuits(session, target):
         folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
     else:
         folded.pursuits_dropped = pursuits_of(session, [idea]).get(idea, [])
@@ -378,7 +375,7 @@ def name_folded_rows(folded: FoldedRows, effects: WriteEffects) -> None:
     for pursuit in folded.pursuits_dropped:
         effects.warn(
             WriteEffectCode.PURSUITS_DROPPED,
-            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue takes its initiative's pursuits.",
+            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue in an initiative takes its initiative's pursuits.",
             pursuit.number,
         )
     if folded.benefit_carried:

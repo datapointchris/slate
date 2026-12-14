@@ -39,6 +39,7 @@ from slate.config import get_settings
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.record import Kind
+from slate.schemas.issue import IN_AN_INITIATIVE_TAKES_ITS_PURSUITS
 from slate.schemas.ready_filter import AUTOFIXABLE_FILTER
 from slate.schemas.record_scores import BAND_FILTER
 from slate.schemas.record_scores import Band
@@ -73,6 +74,9 @@ from slate.services.record_lookup import resolve_issue
 from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
 from slate.services.record_pins import unpin_record
+from slate.services.record_pursuits import drop_issue_pursuits
+from slate.services.record_pursuits import resolve_pursuits
+from slate.services.record_pursuits import set_record_pursuits
 from slate.services.record_refs import link_refs
 from slate.services.record_scores import effective_band
 from slate.services.record_scores import score_all
@@ -452,10 +456,10 @@ UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 
 # What a scoped client's update may carry, by each scope that reaches `ISSUE_UPDATE`.
 # slate.issues.close completes an issue whose fix merged, slate.records.plan moves an issue between
-# initiatives, tags it or specifies it, and slate.records.recheck accepts, closes or
+# initiatives, tags it, places it in a pursuit or specifies it, and slate.records.recheck accepts, closes or
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'paths', 'tags')
+SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'repo', 'paths', 'tags', 'pursuits')
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,
@@ -553,6 +557,12 @@ def update(
                 ensure_initiative_open(initiative)
                 joined = initiative
             issue.initiative_id = initiative.id
+    if (pursuits := update_data.pop('pursuits', None)) and issue.initiative_id is not None:
+        raise unprocessable(IN_AN_INITIATIVE_TAKES_ITS_PURSUITS)
+    if joined is not None:
+        drop_issue_pursuits(session, issue.number, effects)
+    elif pursuits is not None:
+        set_record_pursuits(session, issue.number, resolve_pursuits(session, pursuits))
     if 'parent' in update_data:
         ref = update_data.pop('parent')
         # The relationship, not the column, so a reopen in this same update walks

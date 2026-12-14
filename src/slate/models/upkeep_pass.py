@@ -6,8 +6,9 @@ cursor where the next pass opens. One whose lease ran out ends `abandoned` when 
 writes stay stamped. `services/upkeep_passes.py` holds every write, and `docs/upkeep.md` says why.
 
 A finding is something that the brief computed for an agent to judge: an overlap, a likely duplicate, a
-number named without an edge, a cluster, a record due for a check. It stays `owed` until a write
-stamped with a pass settles it as `written`, or the agent settles it as `left`. `key` names what
+number named without an edge, a cluster, a record due for a check, an issue naming no paths, or a
+free issue reaching no pursuit. It stays `owed` until a write stamped with a pass settles it as
+`written`, or the agent settles it as `left`. `key` names what
 it is about, so a later pass carries an owed finding rather than raising it again.
 """
 
@@ -41,7 +42,7 @@ PASS_STATES: list[str] = list(get_args(PassState))
 # The partial unique index holding one open pass, so two opens racing cannot both insert.
 ONE_OPEN_PASS = 'uq_upkeep_passes_one_open'
 
-FindingKind = Literal['overlap', 'duplicate', 'missing_edge', 'cluster', 'due']
+FindingKind = Literal['overlap', 'duplicate', 'missing_edge', 'cluster', 'due', 'missing_paths', 'no_pursuit']
 FINDING_KINDS: list[str] = list(get_args(FindingKind))
 FindingState = Literal['owed', 'written', 'left']
 FINDING_STATES: list[str] = list(get_args(FindingState))
@@ -112,7 +113,7 @@ class UpkeepFinding(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     key: Mapped[str] = mapped_column(Text, nullable=False)
     kind: Mapped[FindingKind] = mapped_column(Text, nullable=False)
-    # Every record it names. A stamped write to any of them settles it.
+    # Every record it names. A stamped write to any of them settles it, except where `SETTLED_ONLY_BY` names the write its kind needs.
     numbers: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)
     summary: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'"))

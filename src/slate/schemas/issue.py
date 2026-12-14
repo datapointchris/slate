@@ -37,6 +37,11 @@ Slug = Annotated[str, StringConstraints(pattern=r'^[a-z0-9]+(-[a-z0-9]+)*$')]
 # Two globs can meet in ways no prefix test sees, so a wildcard is refused rather than read literally.
 PATH_WILDCARDS = frozenset('*?[')
 
+IN_AN_INITIATIVE_TAKES_ITS_PURSUITS = (
+    "An issue in an initiative reads its initiative's pursuits and holds none of its own. "
+    'Place the initiative with `slate initiatives edit <n> --pursuit`, or move the issue out of it first.'
+)
+
 
 def normalized_path(raw: str) -> str:
     """The path as `services/issue_paths.py` compares it: segments joined by `/`, with no `.`, no empty segment and no leading `/`."""
@@ -81,6 +86,7 @@ class IssueCreate(RecordModel):
     `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
     `refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service
     carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
+    `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
     """
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
@@ -99,6 +105,7 @@ class IssueCreate(RecordModel):
     discovered_from: IssueRef | None = None
     labels: list[Slug] = []
     tags: list[str] = []
+    pursuits: list[int] = []
     depends_on: list[IssueRef] = []
     refs: list[RefText] = []
     pin_for: Actor | None = None
@@ -110,6 +117,12 @@ class IssueCreate(RecordModel):
             raise ValueError('pin_for and pin_via go together: the person whose pin it is, and the ref that carried it')
         return self
 
+    @model_validator(mode='after')
+    def pursuits_only_without_an_initiative(self):
+        if self.pursuits and self.initiative is not None:
+            raise ValueError(IN_AN_INITIATIVE_TAKES_ITS_PURSUITS)
+        return self
+
 
 class IssueUpdate(RecordModel):
     """Status moves through here, and the server stamps what a transition implies.
@@ -118,7 +131,8 @@ class IssueUpdate(RecordModel):
     a side effect the answer names. `closed_by` names who is closing it and is accepted only with the
     status that closes an open issue; the server stamps the signed-in user's
     email when it is left out. `duplicate_of` is accepted only alongside
-    `status: canceled`, and `labels`, `paths` and `tags` each replace the issue's whole set.
+    `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
+    set. `pursuits` is refused on an issue that stays in an initiative.
     """
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
@@ -140,6 +154,7 @@ class IssueUpdate(RecordModel):
     closed_by: Actor | None = None
     labels: NotNull[list[Slug]] = None
     tags: NotNull[list[str]] = None
+    pursuits: NotNull[list[int]] = None
 
 
 class Blocker(RecordSummary):
@@ -177,7 +192,7 @@ class Issue(InPursuits, ScoreStanding):
     on, which holds the merge of this issue's pull request and leaves `is_ready` alone.
     `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
     issue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a
-    `tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.
+    `tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.
     `flow_id` is the flow of the work that filed it. `last_check` is its latest check, and
     `check_request` someone asking that it be checked next, each null where there is none.
     `refs` is each key or URL that the issue names as what it came from, oldest first.

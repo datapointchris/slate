@@ -74,6 +74,10 @@ def of_kind(brief: dict, kind: str) -> list[dict]:
     return [finding for finding in brief['findings'] if finding['kind'] == kind]
 
 
+def owed_of_kind(brief: dict, kind: str) -> list[dict]:
+    return [finding for finding in brief['owed'] if finding['kind'] == kind]
+
+
 def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes(committed_api):
     person = committed_api.call_as(PERSON)
     first = file(person, 'Retry the upload when the network drops', repo='sync', paths=['src/upload.py'])
@@ -181,6 +185,46 @@ def test_an_unsettled_finding_heads_the_next_brief_and_leave_settles_it(committe
     assert [(finding['state'], finding['note']) for finding in left['left']] == [('left', 'one retries, the other gives up')]
     assert [finding['id'] for finding in finished(committed_api, upkeep)['left']] == [duplicate['id']]
     assert duplicate['id'] not in ids(opened(committed_api)['owed'])
+
+
+def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_backlog_counts_what_is_owed(committed_api):
+    person = committed_api.call_as(PERSON)
+    filed = file(person, 'Retry the upload when the network drops', repo='sync')
+    file(person, 'Log each dropped connection', repo='sync', paths=['src/log.py'])
+    held = file(person, 'Drop the stale upload queue', repo='sync')
+    ok(person.post('/claims', json={'record': held, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    (finding,) = of_kind(brief, 'missing_paths')
+    assert (finding['numbers'], finding['detail']['repo'], finding['detail']['listed_because']) == ([filed], 'sync', 'changed')
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='An upload resumes after the network returns'))
+    assert finding['id'] in ids(finished(committed_api, upkeep)['owed'])
+
+    person = committed_api.call_as(PERSON)
+    ok(person.post(f'/claims/{held}/release', json={'released_by': 'river'}, headers=under()))
+    assert ok(person.get('/upkeep/pending'))['pathless'] == 1
+    asked = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'pathless': 1}, headers=under(AGENT_SESSION)))['brief']
+    assert (ids(owed_of_kind(asked, 'missing_paths')), of_kind(asked, 'missing_paths')) == ([finding['id']], [])
+    upkeep = asked['upkeep_pass']['id']
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/upload.py']))
+    assert finding['id'] in ids(finished(committed_api, upkeep)['written'])
+
+    asked = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'pathless': 1}, headers=under(AGENT_SESSION)))['brief']
+    assert [(found['numbers'], found['detail']['listed_because']) for found in of_kind(asked, 'missing_paths')] == [([held], 'asked')]
+
+
+def test_a_free_issue_in_no_pursuit_is_owed_until_a_pass_places_it(committed_api):
+    person = committed_api.call_as(PERSON)
+    pursuit = ok(person.post('/pursuits', json={'name': 'Sync', 'summary': 'Uploads finish'}, headers=under()))['pursuit']['number']
+    filed = file(person, 'Retry the upload when the network drops', repo='sync', paths=['src/upload.py'])
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    (finding,) = of_kind(brief, 'no_pursuit')
+    assert finding['numbers'] == [filed]
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, pursuits=[pursuit]))
+    summary = finished(committed_api, upkeep)
+    assert finding['id'] in ids(summary['written'])
+    assert {'label': 'pursuit', 'text': f'{filed} placed in pursuit {pursuit}'} in summary['lines']
 
 
 def test_picking_a_plan_while_another_is_held_names_their_shared_paths(txn_api_logged_in):

@@ -137,7 +137,6 @@
     "autofix",
     "name",
     "not_planned_steps",
-    "pursuits",
     "status",
     "summary"
   ],
@@ -151,6 +150,7 @@
   ],
   "promote_shared_fields": [
     "description",
+    "pursuits",
     "tags"
   ],
   "idea_endings": [

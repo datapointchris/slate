@@ -1,8 +1,10 @@
-"""The pursuits each idea and initiative is in, the refusal of a number naming none, and the ones an issue reads as.
+"""The pursuits each record is in, the refusal of a number naming none, and the ones an issue reads as.
 
-An idea's and an initiative's pursuits are their rows in `record_pursuits`. An issue reads its
-initiative's, derived on every read, so placing an initiative in a pursuit or moving an issue
-between initiatives changes what the issue reads with nothing stored on the issue.
+An idea's and an initiative's pursuits are their rows in `record_pursuits`, and so are an issue's
+in no initiative. An issue in an initiative reads its initiative's, derived on every read, so placing
+an initiative in a pursuit or moving an issue between initiatives changes what the issue reads with
+nothing stored on the issue. Such an issue holds no rows of its own: joining an initiative drops
+them, because they would go stale on the next move.
 """
 
 from __future__ import annotations
@@ -18,7 +20,9 @@ from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy import ColumnElement
 from sqlalchemy import Select
+from sqlalchemy import and_
 from sqlalchemy import delete
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,6 +34,8 @@ from slate.services.names_near import names_near
 from slate.services.record_lookup import find_pursuit
 from slate.services.record_lookup import pursuit_names
 from slate.services.record_summaries import record_summaries
+from slate.services.write_effects import WriteEffectCode
+from slate.services.write_effects import WriteEffects
 
 
 def unknown_pursuits(session: Session, unknown: Sequence[int | str]) -> HTTPException:
@@ -106,10 +112,29 @@ def pursuits_of(session: Session, numbers: Collection[int]) -> dict[int, list[sc
 
 
 def issue_pursuits(session: Session, issues: Collection[models.Issue]) -> dict[int, list[schemas.PursuitSummary]]:
-    """Each issue's pursuits by its number: its initiative's. Each issue's `initiative` is read, so load it with the issue."""
-    initiative_of = {issue.number: issue.initiative.number for issue in issues if issue.initiative is not None}
-    held = pursuits_of(session, set(initiative_of.values()))
-    return {issue.number: held.get(initiative_of[issue.number], []) if issue.number in initiative_of else [] for issue in issues}
+    """Each issue's pursuits by its number: its initiative's, else its own. Each issue's `initiative` is read, so load it with the issue."""
+    read_from = {issue.number: issue.initiative.number if issue.initiative is not None else issue.number for issue in issues}
+    held = pursuits_of(session, set(read_from.values()))
+    return {number: held.get(source, []) for number, source in read_from.items()}
+
+
+def holds_own_pursuits(session: Session, number: int) -> bool:
+    """Whether the record's own rows are its pursuits: an idea, an initiative, or an issue in no initiative."""
+    kind = session.scalar(select(models.Record.kind).where(models.Record.number == number))
+    if kind != Kind.ISSUE:
+        return kind is not None
+    return session.scalar(select(models.Issue.initiative_id).where(models.Issue.number == number)) is None
+
+
+def drop_issue_pursuits(session: Session, number: int, effects: WriteEffects) -> None:
+    """Drop an issue's own pursuits as it joins an initiative, warning `pursuits_dropped` for each."""
+    for pursuit in pursuits_of(session, [number]).get(number, []):
+        effects.warn(
+            WriteEffectCode.PURSUITS_DROPPED,
+            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue in an initiative takes its initiative's pursuits.",
+            pursuit.number,
+        )
+    set_record_pursuits(session, number, [])
 
 
 def filtered_pursuit(session: Session, ref: int | str) -> models.Pursuit:
@@ -121,11 +146,12 @@ def filtered_pursuit(session: Session, ref: int | str) -> models.Pursuit:
 
 
 def in_pursuit(session: Session, kind: Kind, ref: int | str) -> ColumnElement[bool]:
-    """Whether a record of `kind` is in the pursuit: an idea or an initiative itself, an issue through its initiative."""
+    """Whether a record of `kind` is in the pursuit: an idea, an initiative or a free issue itself, else an issue through its initiative."""
     pursuit = filtered_pursuit(session, ref)
     members = select(models.RecordPursuit.record_number).where(models.RecordPursuit.pursuit_id == pursuit.id)
     if kind == Kind.ISSUE:
-        return models.Issue.initiative_id.in_(select(models.Initiative.id).where(models.Initiative.number.in_(members)))
+        through_initiative = models.Issue.initiative_id.in_(select(models.Initiative.id).where(models.Initiative.number.in_(members)))
+        return or_(through_initiative, and_(models.Issue.initiative_id.is_(None), models.Issue.number.in_(members)))
     return models.KIND_MODELS[kind].number.in_(members)
 
 
@@ -134,7 +160,7 @@ def narrowed_to_pursuit(query: Select, kind: Kind, ref: int | str | None, sessio
 
 
 def members_of(session: Session, pursuit_ids: Collection[UUID]) -> dict[UUID, list[schemas.RecordSummary]]:
-    """Each pursuit's ideas and initiatives by its id, in number order, whatever their status."""
+    """Each pursuit's own members by its id, in number order, whatever their status: ideas, initiatives and free issues."""
     if not pursuit_ids:
         return {}
     rows = session.execute(
