@@ -125,6 +125,14 @@ func honoredPursuitWrite(want *[]int, number int, carried []api.PursuitSummary) 
 		number, pursuitNumbersOrNone(got), pursuitNumbersOrNone(wanted))
 }
 
+// honoredIssuePursuitWrite skips an issue in an initiative, which answers with the initiative's pursuits.
+func honoredIssuePursuitWrite(want *[]int, issue api.IssueDetail) error {
+	if issue.Initiative != nil {
+		return nil
+	}
+	return honoredPursuitWrite(want, issue.Number, issue.Pursuits)
+}
+
 // pursuitList is each pursuit by number and name, as a detail line reads it.
 func pursuitList(pursuits []api.PursuitSummary) string {
 	shown := make([]string, 0, len(pursuits))

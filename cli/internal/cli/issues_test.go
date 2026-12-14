@@ -351,6 +351,35 @@ func TestIssuesCreate_CarriesAPersonsPinWithTheRefThatCarriedIt(t *testing.T) {
 	}
 }
 
+// An issue filed into an initiative answers with the initiative's pursuits,
+// which no --pursuit sent, so the filing succeeds without a pursuit error.
+func TestIssuesCreate_InAnInitiativeAnswersItsPursuitsWithoutError(t *testing.T) {
+	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/initiatives":
+			_, _ = w.Write([]byte(`[{"number":4769,"name":"Self-healing hosts","status":"active"}]`))
+		case "/api/v1/issues":
+			_, _ = w.Write([]byte(`{"issue":{"number":5237,"title":"t","status":"open",` +
+				`"initiative":{"number":4769,"name":"Self-healing hosts"},` +
+				`"pursuits":[{"number":2986,"name":"Self-Healing Fleet"}]}}`))
+		default:
+			_, _ = w.Write([]byte(`{}`))
+		}
+	}))
+	t.Cleanup(srv.Close)
+	asService(t, serviceIDP(t).URL, srv.URL, serviceSecret)
+
+	out, err := runService(t, "issues", "create", "--title", "t", "--initiative", "4769", "--session", "")
+	if err != nil {
+		t.Fatalf("issues create into an initiative: %v", err)
+	}
+	if !strings.Contains(out, "Filed #5237") {
+		t.Errorf("printed %q, want it to name #5237", out)
+	}
+}
+
 // An issue a session files links to the issue the session's worklog is on,
 // unless the flag names another or none.
 func TestIssuesCreate_DiscoveredFromDefaultsToTheSessionsIssue(t *testing.T) {

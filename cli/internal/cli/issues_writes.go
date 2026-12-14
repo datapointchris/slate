@@ -413,7 +413,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err := honoredTagWrite(&in.Tags, issue.Number, issue.Tags); err != nil {
 				return err
 			}
-			if err := honoredPursuitWrite(&in.Pursuits, issue.Number, issue.Pursuits); err != nil {
+			if err := honoredIssuePursuitWrite(&in.Pursuits, issue); err != nil {
 				return err
 			}
 			return honoredRefWrite(refs, issue.Number, issue.Refs)
@@ -750,10 +750,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
 		return err
 	}
-	if issue.Initiative != nil {
-		return nil
-	}
-	return honoredPursuitWrite(in.Pursuits, issue.Number, issue.Pursuits)
+	return honoredIssuePursuitWrite(in.Pursuits, issue)
 }
 
 func newIssuesDeleteCommand() *cobra.Command {

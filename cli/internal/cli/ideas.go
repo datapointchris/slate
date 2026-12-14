@@ -608,7 +608,7 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, f *
 	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
 		return err
 	}
-	return honoredPursuitWrite(in.Pursuits, issue.Number, issue.Pursuits)
+	return honoredIssuePursuitWrite(in.Pursuits, issue)
 }
 
 func newIdeasFoldCommand() *cobra.Command {
