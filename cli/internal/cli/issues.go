@@ -580,8 +580,11 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 	}
 	field("labels", strings.Join(issue.Labels, ", "))
 	field("tags", issueTagsLine(api.Project[api.Issue](issue)))
-	if issue.Initiative != nil && len(issue.Pursuits) > 0 {
+	switch {
+	case issue.Initiative != nil && len(issue.Pursuits) > 0:
 		field("pursuits", fmt.Sprintf("%s (from %d)", pursuitList(issue.Pursuits), issue.Initiative.Number))
+	case len(issue.Pursuits) > 0:
+		field("pursuits", pursuitList(issue.Pursuits))
 	}
 	field("paths", strings.Join(issue.Paths, ", "))
 	field("deferred", strValue(issue.DeferredUntilDate))

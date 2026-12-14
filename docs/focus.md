@@ -97,7 +97,8 @@ would read 1. `focus_weights` in `services/focus_standing.py` makes that choice.
 
 - **Each worklog's cost in the window splits evenly across the pursuits its
   record reaches.** An idea or an initiative reaches its own pursuits. An issue
-  reaches its initiative's, as an issue's read shows them. A worklog on an
+  reaches its initiative's, as an issue's read shows them, and an issue in no
+  initiative reaches its own. A worklog on an
   initiative in two pursuits gives each half its cost.
 - **`usage` is a pursuit's part of the cost that every pursuit drew.** The
   pursuits' usages sum to 1 where any drew some. `split_cost` is the split cost
@@ -113,7 +114,7 @@ spends, so a pursuit whose work reads the cache for hours drew far more than
 its output showed.
 
 The focus splits each worklog across the pursuits of its own record, or of its
-issue's initiative, as `services/record_pursuits.py` reads them
+issue's initiative where the issue is in one, as `services/record_pursuits.py` reads them
 for every record. `slate totals <pursuit>` counts a pursuit as a grouping over
 everything its work reaches, as [totals.md](totals.md) gives it. So a total's
 figure for a pursuit can exceed the focus's.

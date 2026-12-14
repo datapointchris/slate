@@ -3512,11 +3512,13 @@ func (e UnscoredSlotListedBecause) Valid() bool {
 
 // Defines values for UpkeepFindingKind.
 const (
-	Cluster     UpkeepFindingKind = "cluster"
-	Due         UpkeepFindingKind = "due"
-	Duplicate   UpkeepFindingKind = "duplicate"
-	MissingEdge UpkeepFindingKind = "missing_edge"
-	Overlap     UpkeepFindingKind = "overlap"
+	Cluster      UpkeepFindingKind = "cluster"
+	Due          UpkeepFindingKind = "due"
+	Duplicate    UpkeepFindingKind = "duplicate"
+	MissingEdge  UpkeepFindingKind = "missing_edge"
+	MissingPaths UpkeepFindingKind = "missing_paths"
+	NoPursuit    UpkeepFindingKind = "no_pursuit"
+	Overlap      UpkeepFindingKind = "overlap"
 )
 
 // Valid indicates whether the value is a known member of the UpkeepFindingKind enum.
@@ -3529,6 +3531,10 @@ func (e UpkeepFindingKind) Valid() bool {
 	case Duplicate:
 		return true
 	case MissingEdge:
+		return true
+	case MissingPaths:
+		return true
+	case NoPursuit:
 		return true
 	case Overlap:
 		return true
@@ -6307,7 +6313,7 @@ type InitiativeWritten struct {
 // on, which holds the merge of this issue's pull request and leaves `is_ready` alone.
 // `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
 // issue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a
-// `tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.
+// `tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.
 // `flow_id` is the flow of the work that filed it. `last_check` is its latest check, and
 // `check_request` someone asking that it be checked next, each null where there is none.
 // `refs` is each key or URL that the issue names as what it came from, oldest first.
@@ -6390,6 +6396,7 @@ type IssueEffectiveBand string
 // `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
 // `refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service
 // carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
+// `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
 type IssueCreate struct {
 	Acceptance        *string                       `json:"acceptance"`
 	Autofix           *bool                         `json:"autofix,omitempty"`
@@ -6403,6 +6410,7 @@ type IssueCreate struct {
 	Paths             *[]string                     `json:"paths,omitempty"`
 	PinFor            *string                       `json:"pin_for"`
 	PinVia            *string                       `json:"pin_via"`
+	Pursuits          *[]int                        `json:"pursuits,omitempty"`
 	Refs              *[]string                     `json:"refs,omitempty"`
 	Repo              *string                       `json:"repo"`
 	Status            *string                       `json:"status,omitempty"`
@@ -6780,7 +6788,7 @@ type IssueRow struct {
 	// on, which holds the merge of this issue's pull request and leaves `is_ready` alone.
 	// `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
 	// issue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a
-	// `tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.
+	// `tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.
 	// `flow_id` is the flow of the work that filed it. `last_check` is its latest check, and
 	// `check_request` someone asking that it be checked next, each null where there is none.
 	// `refs` is each key or URL that the issue names as what it came from, oldest first.
@@ -6951,7 +6959,8 @@ type IssueSummary struct {
 // a side effect the answer names. `closed_by` names who is closing it and is accepted only with the
 // status that closes an open issue; the server stamps the signed-in user's
 // email when it is left out. `duplicate_of` is accepted only alongside
-// `status: canceled`, and `labels`, `paths` and `tags` each replace the issue's whole set.
+// `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
+// set. `pursuits` is refused on an issue that stays in an initiative.
 type IssueUpdate struct {
 	Acceptance        *string                     `json:"acceptance"`
 	Autofix           *bool                       `json:"autofix"`
@@ -6964,6 +6973,7 @@ type IssueUpdate struct {
 	Labels            *[]string                   `json:"labels"`
 	Parent            *IssueUpdate_Parent         `json:"parent"`
 	Paths             *[]string                   `json:"paths"`
+	Pursuits          *[]int                      `json:"pursuits"`
 	Repo              *string                     `json:"repo"`
 	Status            *string                     `json:"status"`
 	StatusReason      *string                     `json:"status_reason"`
@@ -8587,9 +8597,12 @@ type UpkeepPassUndone struct {
 // passed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a
 // claim stopped holding since the last finished pass opened, where no live claim holds them now.
 // That pass may have been refused their judgment. `waiting` is true where `changes`, `due` or
-// `claims_ended` is above zero and no pass is live. Two counts leave `waiting` alone, because
-// neither needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
-// in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `rescorings`
+// `claims_ended` is above zero and no pass is live. The other counts leave `waiting` alone, because
+// none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
+// in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`
+// counts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no
+// pursuit, that no finding named before and no live claim holds. A runner opens a pass with
+// `--pathless` or `--pursuitless` to raise them. `rescorings`
 // counts the judged benefits and applied weights files since the last pass, by anyone but a pass.
 // A runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass
 // still open, live or lapsed.
@@ -8602,15 +8615,23 @@ type UpkeepPending struct {
 	Filings             int             `json:"filings"`
 	FromCursor          string          `json:"from_cursor"`
 	OpenPass            *UpkeepPassRead `json:"open_pass"`
+	Pathless            int             `json:"pathless"`
+	Pursuitless         int             `json:"pursuitless"`
 	Rescorings          int             `json:"rescorings"`
 	Unscored            int             `json:"unscored"`
 	Waiting             bool            `json:"waiting"`
 	WatermarkAgeSeconds float64         `json:"watermark_age_seconds"`
 }
 
-// UpkeepRun How a runner opens a pass. `unscored` asks for up to that many more unscored slots, head of today's order first.
+// UpkeepRun How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.
+//
+// `unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and
+// `pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only
+// records no finding named before, and counts its kind's owed findings against the number asked.
 type UpkeepRun struct {
-	Unscored *int `json:"unscored,omitempty"`
+	Pathless    *int `json:"pathless,omitempty"`
+	Pursuitless *int `json:"pursuitless,omitempty"`
+	Unscored    *int `json:"unscored,omitempty"`
 }
 
 // UpkeepSummary What a pass did: its changes read, its stamped writes, its placements, and its findings settled and still owed.

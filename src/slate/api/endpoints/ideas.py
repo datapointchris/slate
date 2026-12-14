@@ -60,7 +60,6 @@ from slate.services.record_lookup import resolve_idea
 from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
 from slate.services.record_pins import unpin_record
-from slate.services.record_pursuits import pursuits_of
 from slate.services.record_pursuits import resolve_pursuits
 from slate.services.record_pursuits import set_record_pursuits
 from slate.services.record_refs import link_refs
@@ -72,7 +71,6 @@ from slate.services.resources import record_of
 from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.write_effects import Effects
-from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 from slate.tracing.named_work import name_record
 
@@ -218,8 +216,8 @@ def promote(
     rank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the
     record's age counts from the idea. A field the request leaves out keeps what the record holds.
     The claim and each open worklog end as `promoted`, which closes the shape step, and the answer
-    names each. An issue holds no pursuits, so a promotion to one drops the idea's and warns
-    `pursuits_dropped` for each. A number another kind holds answers 409.
+    names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
+    idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
     """
     idea = lock_idea(session, id)
     name_record(idea.number)
@@ -265,13 +263,6 @@ def promote_to_issue(
     now: dt.datetime,
     effects: WriteEffects,
 ) -> schemas.IssueWritten:
-    for pursuit in pursuits_of(session, [idea.number]).get(idea.number, []):
-        effects.warn(
-            WriteEffectCode.PURSUITS_DROPPED,
-            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue takes its initiative's pursuits.",
-            pursuit.number,
-        )
-    set_record_pursuits(session, idea.number, [])
     promoted = turn_idea_into(session, idea, Kind.ISSUE, actor, now)
     issue = new_issue(
         session,

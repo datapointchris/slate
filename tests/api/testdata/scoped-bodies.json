@@ -22,6 +22,8 @@
           "acceptance",
           "initiative",
           "paths",
+          "pursuits",
+          "repo",
           "tags"
         ]
       }
@@ -74,6 +76,7 @@
           "initiative",
           "labels",
           "paths",
+          "pursuits",
           "refs",
           "repo",
           "status",
@@ -100,6 +103,7 @@
           "paths",
           "pin_for",
           "pin_via",
+          "pursuits",
           "refs",
           "repo",
           "status",

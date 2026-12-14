@@ -381,7 +381,9 @@
             "duplicate",
             "missing_edge",
             "cluster",
-            "due"
+            "due",
+            "missing_paths",
+            "no_pursuit"
           ]
         },
         "numbers": {

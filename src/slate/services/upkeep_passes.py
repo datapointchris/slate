@@ -3,10 +3,11 @@
 This is a Kubernetes-style reconciler. A runner opens a pass only when `pending` says something
 waits, starts an agent with the pass id, and finishes the pass once the agent exits. slate
 computes each finding that needs no judgment: plan overlaps, likely duplicates, numbers named without an
-edge, clusters of free issues, and records due for a check. The agent judges them with slate's
-ordinary verbs, each write stamped with the pass. A finding stays owed until a stamped write to one
-of its records settles it, or the agent leaves it, so a failed or unreached one heads the next
-brief. The cursor moves only at a finish, so the changes are read once while their findings carry.
+edge, clusters of free issues, records due for a check, issues naming no paths, and free issues
+reaching no pursuit. The agent judges them with slate's ordinary verbs, each write stamped with the
+pass. A finding stays owed until a stamped write to one of its records settles it, or the agent
+leaves it, so a failed or unreached one heads the next brief. `SETTLED_ONLY_BY` names the kinds
+that only one kind of write settles. The cursor moves only at a finish, so the changes are read once while their findings carry.
 
 One pass is open at a time, under a lease that each stamped write renews. `assemble_brief` builds
 what the agent reads, and `docs/upkeep.md` says why each part is there.
@@ -18,11 +19,13 @@ import datetime as dt
 import hashlib
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from functools import cached_property
 from itertools import chain
 from typing import Any
 from uuid import UUID
@@ -168,6 +171,20 @@ def settles_findings(row: Any) -> bool:
     if row.table_name != models.Record.__tablename__ or row.operation != 'update':
         return True
     return bool(set(row.changes) - TOUCHED_FIELDS - JUDGMENT_FIELDS - PLACEMENT_FIELDS)
+
+
+def names_paths(row: Any) -> bool:
+    """A stamped update that leaves an issue naming paths."""
+    return row.table_name == models.Issue.__tablename__ and row.operation == 'update' and bool((row.changes.get('paths') or {}).get('new'))
+
+
+def places_in_pursuit(row: Any) -> bool:
+    return row.table_name == models.RecordPursuit.__tablename__ and row.operation == 'insert'
+
+
+# The kinds that one kind of stamped write settles, and no other. A pass checks or accepts a filing
+# that names no paths, and neither write names them, so any write settling it would settle it for good.
+SETTLED_ONLY_BY: dict[str, Callable[[Any], bool]] = {'missing_paths': names_paths, 'no_pursuit': places_in_pursuit}
 
 
 def filed_change() -> ColumnElement[bool]:
@@ -373,6 +390,8 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
         due=due,
         claims_ended=claims_ended,
         unscored=len(unscored),
+        pathless=len(unraised(session, 'missing_paths', pathless_issues(session), now)),
+        pursuitless=len(unraised(session, 'no_pursuit', pursuitless_issues(session), now)),
         rescorings=rescorings,
         due_read_ts=due_read_ts(session),
         due_every_hours=DUE_EVERY.total_seconds() / 3600,
@@ -390,11 +409,11 @@ def open_pass(
     zone: str,
     settings: Settings,
     effects: WriteEffects,
-    unscored: int = 0,
+    asked: schemas.UpkeepRun,
 ) -> schemas.UpkeepBrief:
     """Open the one pass, abandoning a lapsed one, and answer its brief. A live one answers 409 naming its holder.
 
-    `unscored` asks the brief for up to that many unscored slots past those a change touched.
+    `asked` names how many more records each backlog lists past those a change touched.
     """
     epoch = current_epoch(session)
     held = open_pass_row(session, lock=True)
@@ -431,7 +450,7 @@ def open_pass(
     except IntegrityError:
         session.rollback()
         raise refusal('another pass opened at the same moment; `slate upkeep pending` names it', 'upkeep_pass_open') from None
-    brief = assemble_brief(session, upkeep, now, zone, settings, unscored)
+    brief = assemble_brief(session, upkeep, now, zone, settings, asked)
     logger.info(
         'upkeep_pass_opened',
         upkeep_pass=upkeep.id,
@@ -660,6 +679,111 @@ def due_findings(session: Session, zone: str, settings: Settings, read_due: bool
     return found
 
 
+class TodayOrder:
+    """Where today's order places each open record, measured once, and only where a backlog sorts by it."""
+
+    def __init__(self, session: Session, now: dt.datetime) -> None:
+        self.session, self.now = session, now
+
+    @cached_property
+    def records(self) -> dict[int, OpenRecord]:
+        return scorable_records(self.session)
+
+    @cached_property
+    def readiness(self) -> IssueReadiness:
+        return measure_readiness(self.session, self.now.date(), self.now)
+
+    def __call__(self, number: int) -> tuple:
+        record = self.records.get(number)
+        return today_order_key(self.readiness, record) if record is not None else (True, (), number)
+
+
+@dataclass(frozen=True)
+class IssueNaming:
+    """An open issue as a finding about its own fields names it."""
+
+    number: int
+    title: str
+    repo: str | None
+    initiative: int | None
+
+
+def issues_naming(session: Session, *where: ColumnElement[bool]) -> dict[int, IssueNaming]:
+    rows = session.execute(
+        select(models.Issue.number, models.Issue.title, models.Issue.repo, models.Initiative.number)
+        .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
+        .where(is_open(Kind.ISSUE), *where)
+    )
+    return {number: IssueNaming(number, title, repo, initiative) for number, title, repo, initiative in rows}
+
+
+def pathless_issues(session: Session) -> dict[int, IssueNaming]:
+    return issues_naming(session, models.Issue.paths == [])
+
+
+def pursuitless_issues(session: Session) -> dict[int, IssueNaming]:
+    """Each open issue in no initiative and in no pursuit, where any pursuit is active to place it in."""
+    if session.scalar(select(models.Pursuit.id).where(models.Pursuit.status == 'active').limit(1)) is None:
+        return {}
+    members = select(models.RecordPursuit.record_number)
+    return issues_naming(session, models.Issue.initiative_id.is_(None), models.Issue.number.not_in(members))
+
+
+def unraised(session: Session, kind: str, numbers: Iterable[int], now: dt.datetime) -> list[int]:
+    """Each number that no finding of `kind` named before and no live claim holds, in number order."""
+    raised = set(session.scalars(select(Finding.key).where(Finding.kind == kind)))
+    held = holding_claims(session, now)
+    return sorted(number for number in numbers if f'{kind}:{number}' not in raised and number not in held)
+
+
+def backlog(
+    session: Session, kind: str, candidates: Mapping[int, IssueNaming], changed: set[int], asked: int, now: dt.datetime, order: TodayOrder
+) -> list[tuple[IssueNaming, str]]:
+    """Each candidate a change touched, then the head of today's order, up to `asked` less the owed findings of `kind`.
+
+    Counting the owed ones keeps a pass whose agent settled none from piling more onto the next.
+    """
+    fresh = unraised(session, kind, candidates, now)
+    listed = [(number, 'changed') for number in fresh if number in changed]
+    owed = session.scalar(select(func.count()).select_from(Finding).where(Finding.kind == kind, Finding.state == 'owed')) or 0
+    if (room := asked - owed) > 0:
+        listed += [(number, 'asked') for number in sorted((n for n in fresh if n not in changed), key=order)[:room]]
+    return [(candidates[number], because) for number, because in listed]
+
+
+def missing_paths_findings(session: Session, changed: set[int], asked: int, now: dt.datetime, order: TodayOrder) -> list[Computed]:
+    """Each open issue naming no paths, so the overlap check reads it. `detail.repo` is the checkout to read them from."""
+    found = []
+    for issue, because in backlog(session, 'missing_paths', pathless_issues(session), changed, asked, now, order):
+        names = 'no paths' if issue.repo is not None else 'no repo and no paths'
+        found.append(
+            Computed(
+                key=f'missing_paths:{issue.number}',
+                kind='missing_paths',
+                numbers=[issue.number],
+                summary=f'#{issue.number} {issue.title!r} names {names}',
+                detail={'repo': issue.repo, 'initiative': issue.initiative, 'listed_because': because},
+            )
+        )
+    return found
+
+
+def no_pursuit_findings(session: Session, changed: set[int], asked: int, now: dt.datetime, order: TodayOrder) -> list[Computed]:
+    """Each issue in no initiative reaching no pursuit, so the focus factor reads it."""
+    found = []
+    for issue, because in backlog(session, 'no_pursuit', pursuitless_issues(session), changed, asked, now, order):
+        found.append(
+            Computed(
+                key=f'no_pursuit:{issue.number}',
+                kind='no_pursuit',
+                numbers=[issue.number],
+                summary=f'#{issue.number} {issue.title!r} is in no initiative and reaches no pursuit',
+                detail={'repo': issue.repo, 'listed_because': because},
+            )
+        )
+    return found
+
+
 def persist_findings(session: Session, upkeep: Pass, computed: list[Computed], now: dt.datetime) -> tuple[list[Finding], list[Finding]]:
     """Match each computed finding to one owed by its key, and store each new one. Answer the new ones and those carried.
 
@@ -747,12 +871,12 @@ def open_record_numbers(session: Session) -> set[int]:
     return {*issues, *initiatives}
 
 
-def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.datetime) -> list[dict[str, Any]]:
+def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.datetime, order: TodayOrder) -> list[dict[str, Any]]:
     """Each unscored slot a change touched, then each a claim let go, then up to `asked` more, head of today's order first.
 
     A change to an unpinned issue inside an active initiative touches the initiative's slot.
     """
-    records = scorable_records(session)
+    records = order.records
     unscored = unscored_slots(records, weights_in_force(session).unit)
     slots = {records[number].slot_without_own_score for number in touched if number in records}
     changed = [number for number in unscored if number in slots]
@@ -760,8 +884,7 @@ def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.d
     listed = [{'number': number, 'listed_because': 'changed'} for number in changed]
     listed += [{'number': number, 'listed_because': 'claim_ended'} for number in let_go]
     if asked:
-        readiness = measure_readiness(session, now.date(), now)
-        rest = sorted(set(unscored) - set(changed) - set(let_go), key=lambda number: today_order_key(readiness, records[number]))
+        rest = sorted(set(unscored) - set(changed) - set(let_go), key=order)
         listed += [{'number': number, 'listed_because': 'asked'} for number in rest[:asked]]
     return listed
 
@@ -796,21 +919,27 @@ def unscored_reads(session: Session, listed: Sequence[dict[str, Any]]) -> list[s
 
 
 def assemble_brief(
-    session: Session, upkeep: Pass, now: dt.datetime, zone: str, settings: Settings, unscored: int = 0
+    session: Session, upkeep: Pass, now: dt.datetime, zone: str, settings: Settings, asked: schemas.UpkeepRun
 ) -> schemas.UpkeepBrief:
-    """What the agent reads: the changes in the pass's range, each finding to judge, each slot to score, and what upkeep may not write."""
+    """What the agent reads: the changes in the pass's range, each finding to judge, each slot to score, and what upkeep may not write.
+
+    A restored pass reads every open record as touched. It raises the two backlog kinds only where
+    a change reached the record, so a restore does not raise one for every open issue.
+    """
     rows = range_rows(session, upkeep)
     reached = records_of_rows(session, rows)
-    touched = set().union(*reached.values()) if reached else set()
-    if upkeep.restored:
-        touched |= open_record_numbers(session)
+    changed = set().union(*reached.values()) if reached else set()
+    touched = changed | open_record_numbers(session) if upkeep.restored else changed
     issues = open_issues_naming_paths(session)
+    order = TodayOrder(session, now)
     computed = [
         *overlap_findings(session, touched, issues, now),
         *duplicate_findings(session, touched),
         *missing_edge_findings(session, touched),
         *cluster_findings(session, issues),
         *due_findings(session, zone, settings, upkeep.read_due),
+        *missing_paths_findings(session, changed, asked.pathless, now, order),
+        *no_pursuit_findings(session, changed, asked.pursuitless, now, order),
     ]
     new, carried = persist_findings(session, upkeep, computed, now)
     held_by_person = person_holds(session, touched)
@@ -818,7 +947,7 @@ def assemble_brief(
     upkeep.summary = {
         'held_by_person': [hold.model_dump(mode='json') for hold in held_by_person],
         'held_by_claim': [hold.model_dump(mode='json') for hold in held_by_claim],
-        'unscored': unscored_to_judge(session, touched, unscored, now),
+        'unscored': unscored_to_judge(session, touched, asked.unscored, now, order),
     }
     session.flush()
     return compose_brief(session, upkeep, rows, reached, new, carried, now)
@@ -926,8 +1055,9 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: s
     rows = stamped_rows(session, pass_stamps(session, upkeep))
     reached = records_of_rows(session, rows)
     written = set().union(*(reached[row.id] for row in rows if settles_findings(row)))
+    written_for = {kind: set().union(*(reached[row.id] for row in rows if settles(row))) for kind, settles in SETTLED_ONLY_BY.items()}
     for finding in session.scalars(select(Finding).where(Finding.state == 'owed').with_for_update()):
-        if written & set(finding.numbers):
+        if written_for.get(finding.kind, written) & set(finding.numbers):
             finding.state, finding.settled_pass_id, finding.settled_ts = 'written', upkeep.id, now
     upkeep.state, upkeep.ended_ts, upkeep.ended_by = 'finished', now, actor
     session.flush()
@@ -978,6 +1108,10 @@ def write_line(row: Any, numbers: list[int], titles: dict[int, str]) -> schemas.
     if row.table_name == models.RecordCheck.__tablename__ and row.operation == 'insert':
         verdict = (changes.get('verdict') or {}).get('new')
         return schemas.UpkeepLine(label='checked', text=f'{number} {verdict}')
+    if row.table_name == models.RecordPursuit.__tablename__ and row.operation == 'insert':
+        member = changes['record_number']['new']
+        pursuit = next((reached for reached in numbers if reached != member), None)
+        return schemas.UpkeepLine(label='pursuit', text=f'{member} placed in pursuit {pursuit}')
     if row.table_name == models.InitiativeFold.__tablename__ and row.operation == 'insert':
         return schemas.UpkeepLine(label='fold', text=f'{changes["number"]["new"]} into {changes["into_number"]["new"]}')
     if row.table_name == models.Initiative.__tablename__ and row.operation == 'insert':

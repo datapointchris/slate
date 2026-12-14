@@ -71,7 +71,7 @@ class Pursuit(NumberedRecord, Base):
 
 
 class RecordPursuit(Base):
-    """An idea or an initiative in a pursuit. The API refuses any other kind of member."""
+    """An idea, an initiative or an issue in no initiative, in a pursuit. The API refuses any other member."""
 
     __tablename__ = 'record_pursuits'
     record_number: Mapped[int] = mapped_column(BigInteger, ForeignKey('records.number', ondelete='CASCADE'), primary_key=True)

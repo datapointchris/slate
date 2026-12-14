@@ -324,17 +324,23 @@ on a `measure:` line, `none` where it is null.
 
 `record_pursuits` holds one row per member and pursuit, keyed on
 `(record_number, pursuit_id)`. Each half is an `ON DELETE CASCADE` key, one
-onto `records.number` and one onto `pursuits.id`. Only an idea or an initiative
-joins. The membership hangs off both records, so `slate show` prints a placing
-among the member's changes and the pursuit's, under the pursuit's name.
+onto `records.number` and one onto `pursuits.id`. An idea, an initiative or an
+issue in no initiative joins. The membership hangs off both records, so `slate
+show` prints a placing among the member's changes and the pursuit's, under the
+pursuit's name.
 
-An issue reads its initiative's pursuits, derived on every read as its
-inherited tags are. It has none of its own, so its read holds one list.
+An issue in an initiative reads its initiative's pursuits, derived on every
+read as its inherited tags are. It holds none of its own, so its read holds one
+list. A write setting `pursuits` on such an issue is refused with 422. An
+issue joining an initiative drops its own, warning `pursuits_dropped` for each,
+as a promotion or fold of an idea into such an issue does. A free issue's own
+rows are its pursuits, so the focus factor, a pursuit's members and `--pursuit`
+filters read them as an initiative's.
 
 Every idea, initiative and issue read, and each initiative on `GET
 /initiatives/board`, carries `pursuits` as `[{number, name}]`, in number order.
-`pursuits` on an idea or initiative create sets them, and on an update
-replaces the set. It takes numbers. A number naming no pursuit is refused
+`pursuits` on an idea, initiative or free issue create sets them, and on an
+update replaces the set. It takes numbers. A number naming no pursuit is refused
 with 422, naming every active one:
 
 ```text
@@ -413,8 +419,10 @@ placement under the pursuit's name.
 - *Rejected:* a membership keyed on the pursuit's number. `records.number`
   would accept an issue's number as a pursuit, and only `pursuits.id`
   makes the database refuse it.
-- *Rejected:* placing an issue in a pursuit itself. It moves with its
-  initiative, so its own membership would go stale on a move.
+- *Rejected:* placing an issue inside an initiative in a pursuit itself. It
+  moves with its initiative, so its own membership would go stale on a move.
+  An issue in no initiative has nothing to read, and every one scored −1 on
+  the focus factor (`docs/weights.md`) until it could hold its own.
 
 ## Every write answers what it wrote and what else it did
 

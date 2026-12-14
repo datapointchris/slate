@@ -60,6 +60,7 @@ type IssueCreateInput struct {
 	DiscoveredFrom    *string  `json:"discovered_from,omitempty"`
 	Labels            []string `json:"labels,omitempty"`
 	Tags              []string `json:"tags,omitempty"`
+	Pursuits          []int    `json:"pursuits,omitempty"`
 	DependsOn         []string `json:"depends_on,omitempty"`
 	Paths             []string `json:"paths,omitempty"`
 	Refs              []string `json:"refs,omitempty"`
@@ -91,6 +92,7 @@ type IssueUpdateInput struct {
 	Labels            *[]string `json:"labels,omitempty"`
 	Paths             *[]string `json:"paths,omitempty"`
 	Tags              *[]string `json:"tags,omitempty"`
+	Pursuits          *[]int    `json:"pursuits,omitempty"`
 }
 
 // IssueFilter narrows a list. A zero field narrows nothing. Repo is a pointer

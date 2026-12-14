@@ -455,18 +455,19 @@ func newIdeasPromoteCommand() *cobra.Command {
 			"worklog end as promoted, printed under the line, because promotion closes the\n" +
 			"shape step. A flag of the other kind is refused before any request.\n" +
 			"\n" +
-			"--description and --tag apply to both kinds, and each left out\n" +
-			"keeps the idea's own. --tag \"\" promotes it with none.\n" +
+			"--description, --tag and --pursuit apply to both kinds, and each left out\n" +
+			"keeps the idea's own. --tag \"\" or --pursuit \"\" promotes it with none.\n" +
 			"\n" +
 			"An initiative needs --summary, because an idea has none. --name defaults to\n" +
-			"the idea's title, and --pursuit to its pursuits; --pursuit \"\" leaves none.\n" +
+			"the idea's title.\n" +
 			"--status someday promotes it set aside and clears its pin. --not-planned names\n" +
 			"each step it will not run, so `slate next` never offers it; an idea marks none,\n" +
 			"so left out the initiative plans every step.\n" +
 			"\n" +
 			"An issue takes --repo, --path, --type, --acceptance, --initiative and --parent,\n" +
-			"and starts open. It reads its pursuits from its initiative, so the idea's are\n" +
-			"dropped with a warning naming each.\n" +
+			"and starts open. An issue in an initiative reads its initiative's pursuits, so\n" +
+			"with --initiative the idea's are dropped with a warning naming each, and\n" +
+			"--pursuit is refused.\n" +
 			"\n" +
 			"A number that is no longer an idea, such as one promoted already, is refused\n" +
 			"naming the kind it holds.",
@@ -500,7 +501,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 				in.Acceptance = valuedStrFlag(f, "acceptance", &acceptance)
 				in.Initiative = valuedStrFlag(f, "initiative", &initiative)
 				in.Parent = valuedStrFlag(f, "parent", &parent)
-				return promoteToIssue(cmd, args[0], in, asJSON)
+				return promoteToIssue(cmd, args[0], in, f, pursuits, asJSON)
 			}
 
 			if f.Changed("status") && !slices.Contains(promoteStatuses, status) {
@@ -567,7 +568,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&name, "name", "", "The initiative's name (default the idea's title)")
 	f.StringVar(&status, "status", "", "One of: "+strings.Join(promoteStatuses, ", ")+" (default active)")
 	f.BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
-	f.StringArrayVar(&pursuits, "pursuit", nil, "Pursuit the initiative is in, by number or exact name (repeatable; default the idea's, empty for none)")
+	f.StringArrayVar(&pursuits, "pursuit", nil, "Pursuit it is in, by number or exact name (repeatable; default the idea's, empty for none)")
 	f.StringArrayVar(&notPlanned, "not-planned", nil, notPlannedSetHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
 	f.StringVar(&repo, "repo", "", "Repo the issue is work on, by registry name (omit for work on no repo)")
@@ -582,10 +583,13 @@ func newIdeasPromoteCommand() *cobra.Command {
 }
 
 // promoteToIssue sends a promotion to an issue and prints what it did.
-func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, asJSON bool) error {
+func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, f *pflag.FlagSet, pursuits []string, asJSON bool) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
+	}
+	if in.Pursuits, err = pursuitsEdited(cmd, client, f, pursuits); err != nil {
+		return err
 	}
 	if asJSON {
 		return printWrittenResource(cmd, func(ctx context.Context) error {
@@ -601,7 +605,10 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, asJ
 	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
 		return err
 	}
-	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
+	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
+		return err
+	}
+	return honoredPursuitWrite(in.Pursuits, issue.Number, issue.Pursuits)
 }
 
 func newIdeasFoldCommand() *cobra.Command {

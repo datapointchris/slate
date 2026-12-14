@@ -14,6 +14,9 @@ from slate.services.record_lookup import resolve_initiative
 from slate.services.record_lookup import resolve_issue
 from slate.services.record_lookup import resolve_labels
 from slate.services.record_pins import carry_pin
+from slate.services.record_pursuits import drop_issue_pursuits
+from slate.services.record_pursuits import resolve_pursuits
+from slate.services.record_pursuits import set_record_pursuits
 from slate.services.record_refs import link_refs
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
@@ -68,7 +71,8 @@ def new_issue(
 
     Its record goes last and takes its writer's flow, as every new one does. In place of an idea, it
     keeps the idea's record, `id` and `created_ts`, with the place, pin and flow the record holds.
-    A record keeps its tags where `issue` names none, and a new one holds none.
+    A record keeps its tags where `issue` names none, and a new one holds none. Its pursuits go the
+    same way in no initiative, and in one they drop, warning `pursuits_dropped` for each.
     """
     if issue.status not in CREATE_STATUSES:
         raise unprocessable(f'A new issue starts as {" or ".join(CREATE_STATUSES)}, not {issue.status!r}')
@@ -106,6 +110,10 @@ def new_issue(
         carry_pin(db_issue.record, issue.pin_for, issue.pin_via)
     if 'tags' in issue.model_fields_set:
         set_record_tags(session, db_issue.number, tags)
+    if from_idea is not None and db_issue.initiative_id is not None:
+        drop_issue_pursuits(session, db_issue.number, effects)
+    elif 'pursuits' in issue.model_fields_set:
+        set_record_pursuits(session, db_issue.number, resolve_pursuits(session, issue.pursuits))
     link_refs(session, db_issue.number, issue.refs, None, linked_by, effects)
     # Each edge that the new issue adds touches it, so any loop closed by them runs through it.
     graph = read_wait_graph(session)

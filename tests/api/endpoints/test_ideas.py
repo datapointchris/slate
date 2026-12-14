@@ -89,7 +89,7 @@ def test_promotion_changes_the_kind_and_keeps_every_row(client, txn_api_logged_i
     assert {('ideas', 'insert'), ('ideas', 'delete'), ('records', 'update'), ('initiatives', 'insert')} <= written
 
 
-def test_promotion_to_an_issue_drops_pursuits_with_a_warning(client):
+def test_a_free_issue_keeps_its_pursuits_until_it_joins_an_initiative(client):
     pursuits = [
         ok(client.post('/pursuits', json={'name': name, 'summary': 'It holds work'}), status.HTTP_201_CREATED)['pursuit']['number']
         for name in ('Data Warehouse', 'Personal OS')
@@ -100,9 +100,18 @@ def test_promotion_to_an_issue_drops_pursuits_with_a_warning(client):
     issue = promoted['issue']
     assert (issue['number'], issue['id'], issue['status']) == (idea['number'], idea['id'], 'open')
     assert {field: issue[field] for field in fields} == fields
-    dropped = [(warning['record'], warning['message']) for warning in promoted['warnings'] if warning['code'] == 'pursuits_dropped']
+    assert [pursuit['number'] for pursuit in issue['pursuits']] == pursuits
+    assert [issue['number'] for issue in ok(client.get('/issues', params={'pursuit': pursuits[0]}))] == [idea['number']]
+
+    initiative = ok(
+        client.post('/initiatives', json={'name': 'Scheduled rounds', 'summary': 'Rounds run on time'}), status.HTTP_201_CREATED
+    )['initiative']
+    joined = ok(client.patch(f'/issues/{idea["number"]}', json={'initiative': initiative['number']}))
+    dropped = [(warning['record'], warning['message']) for warning in joined['warnings'] if warning['code'] == 'pursuits_dropped']
     assert [(number, f'#{number} ' in message) for number, message in dropped] == [(number, True) for number in pursuits]
-    assert ok(client.get(f'/records/{idea["number"]}'))['kind'] == 'issue'
+    assert joined['issue']['pursuits'] == []
+    placed = client.patch(f'/issues/{idea["number"]}', json={'pursuits': pursuits[:1]})
+    assert placed.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, placed.text
 
 
 def test_deleting_an_idea_takes_its_refs_claims_and_pin(client, txn_api_logged_in):

@@ -57,13 +57,13 @@ var PromoteKinds = []string{PromotedToInitiative, PromotedToIssue}
 // PromoteFieldsOfKind are the IdeaPromoteInput fields, by JSON name, that apply
 // to one kind alone. The API refuses one sent with the other kind.
 var PromoteFieldsOfKind = map[string][]string{
-	PromotedToInitiative: {"autofix", "name", "not_planned_steps", "pursuits", "status", "summary"},
+	PromotedToInitiative: {"autofix", "name", "not_planned_steps", "status", "summary"},
 	PromotedToIssue:      {"acceptance", "initiative", "parent", "paths", "repo", "type"},
 }
 
 // PromoteSharedFields are the IdeaPromoteInput fields, by JSON name, that apply
 // to either kind.
-var PromoteSharedFields = []string{"description", "tags"}
+var PromoteSharedFields = []string{"description", "pursuits", "tags"}
 
 // IdeaPromoteInput is what an idea becomes under its own number: Kind and the
 // fields of that kind. The API refuses a field of the other kind, and an API

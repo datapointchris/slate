@@ -13,7 +13,8 @@ runner drives one pass like this:
 ```bash
 slate upkeep pending --json          # waiting: true when a pass has work and none is open
 slate upkeep run --unscored 5 --json # opens the pass and prints its brief, with 5 more unscored slots
-SLATE_UPKEEP_PASS=12 slate issues edit 57 --paths src/a.py   # the agent's writes, each stamped
+slate upkeep run --pathless 5 --pursuitless 5 --json   # 5 more issues naming no paths, and 5 free issues in no pursuit
+SLATE_UPKEEP_PASS=12 slate issues edit 57 --path src/a.py    # the agent's writes, each stamped
 SLATE_UPKEEP_PASS=12 slate issues edit 58 --benefit-per-week 2 --benefit-reason "Every sync starts clean"
 slate upkeep leave 12 31 32 --note "the two plans change one file on purpose"
 slate upkeep finish 12               # settles, places each moved slot, moves the cursor, prints the summary
@@ -68,11 +69,15 @@ stays uncounted, because claims, worklogs and session reports are written all
 day. Claims end on unscored slots rarely.
 
 `waiting` is true when something counted and no pass is open under a live
-lease. Two more counts leave `waiting` alone, because neither needs an agent:
+lease. Four more counts leave `waiting` alone, because none needs an agent:
 
 - **`unscored`** counts the open slots with no benefit judged in the unit in
   force. To judge them, a runner opens a pass when `unscored` is above 0, with
   `run --unscored <n>`.
+- **`pathless`** counts the open issues naming no paths, and **`pursuitless`**
+  the issues in no initiative reaching no pursuit. Each leaves out an issue that
+  a finding of its kind named before, and one a live claim holds. A runner
+  raises them with `run --pathless <n>` and `run --pursuitless <n>`.
 - **`rescorings`** counts the benefits that someone judged outside a pass. It
   adds each weights file that was applied. Each moves scores and changes
   nothing that a brief reads. A runner places those slots with `run`, then
@@ -83,7 +88,8 @@ The CLI commits a JSON Schema of each `--json` answer:
 `upkeep-passes.schema.json`.
 
 ```json
-{"waiting": true, "changes": 14, "filings": 3, "due": 2, "claims_ended": 1, "unscored": 40, "rescorings": 1,
+{"waiting": true, "changes": 14, "filings": 3, "due": 2, "claims_ended": 1, "unscored": 40,
+ "pathless": 593, "pursuitless": 519, "rescorings": 1,
  "due_read_ts": "2026-11-30T18:00:00Z", "due_every_hours": 6,
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
@@ -147,7 +153,7 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 as `listed_because: changed`. Each slot that `claims_ended` counts follows, as
 `listed_because: claim_ended`. A pass lists such a slot once, because the next
 pass reads only claims that ended after it opened. `run --unscored <n>` adds up
-to n more, to the cap that `UpkeepRunRequest.unscored` declares, as
+to n more, to the cap that `UpkeepRun.unscored` declares, as
 `listed_because: asked`. They come head of today's order first. Each
 slot's `judged` turns true once a benefit is written, so a brief read again
 shows what is left. The agent judges each with `--benefit-per-week` and
@@ -169,6 +175,22 @@ kinds:
   initiative
 - **`due`**: every incoming filing, and once each `DUE_EVERY` up to
   `RECHECK_BATCH` other records due for a check
+- **`missing_paths`**: an open issue naming no paths, so the overlap check
+  above never reads it. Its `detail` holds `repo`, the checkout the agent
+  reads to name them, or null where the issue names no repo either. The agent
+  writes the repo first, then the paths.
+- **`no_pursuit`**: an issue in no initiative reaching no pursuit, so the
+  focus factor scores it −1 ([weights.md](weights.md)). The agent places it in
+  the pursuit its work serves, or leaves it with a note where none fits.
+
+Both raise one for each such issue that a change touched, a filing included,
+as `listed_because: changed`. `run --pathless <n>` and `run --pursuitless <n>`
+add up to n more, head of today's order first, as `listed_because: asked`.
+Each counts its kind's owed findings against n, so a pass whose agent settled
+none adds none to the next. A restored pass reads every open record as
+touched, but raises these two only where a change reached the record, so a
+restore raises no finding on every open issue. Neither raises one on a record
+that another holder's live claim holds, because the pass may not write it.
 
 ## A finding stays owed until a stamped write or a `leave` settles it
 
@@ -182,6 +204,13 @@ finding settles in one of two ways:
 
 A stamped write to a benefit or a placement alone settles nothing. It says
 nothing about what the finding names.
+
+`SETTLED_ONLY_BY` in `services/upkeep_passes.py` names two kinds that one kind
+of write settles, and no other. A `missing_paths` finding settles only when a
+stamped write leaves its issue naming paths. A `no_pursuit` finding settles
+only when a stamped write places its issue in a pursuit. A pass checks and
+accepts the filings that it reads, and neither write names paths or a pursuit.
+If either settled these findings, each would stay settled for good.
 
 Once a key settles, no later pass raises it again. When a pass fails or stops
 short, its owed findings head the next brief. `upkeep_findings` stays out of

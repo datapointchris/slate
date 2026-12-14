@@ -13,6 +13,7 @@ from slate.models.record_redirect import RedirectReason
 from slate.schemas.claim import Claim
 from slate.schemas.initiative import InitiativeRef
 from slate.schemas.initiative import NotPlannedStep
+from slate.schemas.issue import IN_AN_INITIATIVE_TAKES_ITS_PURSUITS
 from slate.schemas.issue import IssuePaths
 from slate.schemas.issue import IssueRef
 from slate.schemas.not_null import NotNull
@@ -68,11 +69,11 @@ IdeaStateFilter = Literal['open', 'ended', 'all']
 
 # Each kind's own fields on a promotion, each named as that kind's create names it.
 FIELDS_OF_KIND: dict[PromotedKind, frozenset[str]] = {
-    'initiative': frozenset({'summary', 'name', 'status', 'autofix', 'pursuits', 'not_planned_steps'}),
+    'initiative': frozenset({'summary', 'name', 'status', 'autofix', 'not_planned_steps'}),
     'issue': frozenset({'repo', 'paths', 'type', 'acceptance', 'initiative', 'parent'}),
 }
-# The fields a promotion to either kind takes.
-SHARED_FIELDS = frozenset({'description', 'tags'})
+# The fields a promotion to either kind takes. An issue in an initiative refuses `pursuits`.
+SHARED_FIELDS = frozenset({'description', 'tags', 'pursuits'})
 
 
 class IdeaFold(RecordModel):
@@ -124,6 +125,8 @@ class IdeaPromote(RecordModel):
                 raise ValueError(f'{", ".join(sent)} {"applies" if len(sent) == 1 else "apply"} to an {kind}, not an {self.kind}')
         if self.kind == 'initiative' and self.summary is None:
             raise ValueError('summary is required to promote an idea to an initiative, because an idea has none')
+        if self.pursuits and self.initiative is not None:
+            raise ValueError(IN_AN_INITIATIVE_TAKES_ITS_PURSUITS)
         return self
 
 

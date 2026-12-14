@@ -148,13 +148,13 @@ func pursuitNumbersOrNone(numbers []int) string {
 func newPursuitsCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "pursuits",
-		Short: "Name the conditions the work should bring about and hold, and the ideas and initiatives serving each",
+		Short: "Name the conditions the work should bring about and hold, and the work serving each",
 		Long: "A pursuit is a condition the work should bring about and hold, read from what\n" +
 			"is measured rather than from time spent. --measure names the command that reads\n" +
-			"where it stands. Ideas and initiatives join pursuits with --pursuit, and an\n" +
-			"issue reads its initiative's. A pursuit holds no work, so `slate next` never\n" +
-			"lists one and no claim holds one. Effort spread\n" +
-			"thin moves none of them, so `slate pursuits list` counts the active ones.",
+			"where it stands. Ideas, initiatives and issues in no initiative join pursuits\n" +
+			"with --pursuit, and an issue in an initiative reads its initiative's. A pursuit\n" +
+			"holds no work, so `slate next` never lists one and no claim holds one. Effort\n" +
+			"spread thin moves none of them, so `slate pursuits list` counts the active ones.",
 		Example: "  slate pursuits list                                         the active ones, with what is in each\n" +
 			"  slate pursuits create --name \"Data Warehouse\" --summary \"All data flows through the warehouse\" --measure \"warehouse-coverage --json\"\n" +
 			"  slate initiatives edit 2653 --pursuit \"Data Warehouse\"\n" +

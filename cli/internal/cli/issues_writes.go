@@ -202,6 +202,7 @@ func newIssuesCreateCommand() *cobra.Command {
 		dependsOn      []string
 		paths          []string
 		refs           []string
+		pursuits       []string
 		deferredUntil  string
 		autofix        bool
 		pinFor         string
@@ -216,7 +217,9 @@ func newIssuesCreateCommand() *cobra.Command {
 			strings.Join(api.IssueTypes, ", ") + " (default task). The placed score orders\n" +
 			"the work, and a pin puts it first.\n" +
 			"--status is " + strings.Join(createStatuses, " or ") + " (default open). --repo takes a registry name, and\n" +
-			"--initiative a number, name or id.\n" +
+			"--initiative a number, name or id. --pursuit places an issue in no initiative\n" +
+			"in a pursuit; one in an initiative reads its initiative's, so the two are refused\n" +
+			"together.\n" +
 			"\n" +
 			"Pass every field as a flag to file in one shot. Leave --title out at a\n" +
 			"terminal and the rest are asked for one at a time. Tab lists the choices for\n" +
@@ -304,6 +307,9 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err := refuseHalfAPin(pinFor, pinVia); err != nil {
 				return err
 			}
+			if joins, _ := f.GetString("initiative"); len(pursuits) > 0 && strings.TrimSpace(joins) != "" {
+				return goclikit.UsageError(errors.New("--pursuit places an issue in no initiative; an issue in --initiative reads its initiative's pursuits, so pass one or the other"))
+			}
 			answers := flagAnswers(cmd, "title", "type", "repo", "initiative", "label", "tag", "description", "acceptance")
 			missing := missingFlags(answers, "title")
 			if len(missing) > 0 && !interactive(cmd) {
@@ -359,6 +365,9 @@ func newIssuesCreateCommand() *cobra.Command {
 			if f.Changed("autofix") {
 				in.Autofix = &autofix
 			}
+			if in.Pursuits, err = pursuitNumbers(cmd, client, pursuits); err != nil {
+				return err
+			}
 			if strings.TrimSpace(pinFor) != "" {
 				in.PinFor, in.PinVia = &pinFor, &pinVia
 			}
@@ -404,6 +413,9 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err := honoredTagWrite(&in.Tags, issue.Number, issue.Tags); err != nil {
 				return err
 			}
+			if err := honoredPursuitWrite(&in.Pursuits, issue.Number, issue.Pursuits); err != nil {
+				return err
+			}
 			return honoredRefWrite(refs, issue.Number, issue.Refs)
 		},
 	}
@@ -415,6 +427,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.String("initiative", "", "Initiative this ships toward, by number, name or id")
 	f.StringArray("label", nil, "Label to carry (repeatable; see: slate labels list)")
 	f.StringArray("tag", nil, tagSetHelp)
+	f.StringArrayVar(&pursuits, "pursuit", nil, pursuitSetHelp+"; only for an issue in no initiative")
 	f.String("description", "", "What an agent could not find in the repo on its own")
 	f.String("acceptance", "", "How to verify it is done")
 	f.StringVar(&issueStatus, "status", "", "Where it starts: "+strings.Join(createStatuses, " or ")+" (default open)")
@@ -505,7 +518,7 @@ type issueEditFlags struct {
 	title, description, acceptance, repo              string
 	issueType                                         string
 	initiative, parent, discoveredFrom, deferredUntil string
-	labels, tags, paths                               []string
+	labels, tags, paths, pursuits                     []string
 	autofix                                           bool
 	benefit                                           benefitFlags
 	// judging is set once the benefit flags read as a judgment, so a run judging alone has something to change.
@@ -525,8 +538,10 @@ func newIssuesEditCommand() *cobra.Command {
 			"\n" +
 			"An empty value empties the field: --repo \"\" takes it off every repo and\n" +
 			"--deferred-until \"\" makes it ready today. --label replaces the whole set,\n" +
-			"and --label \"\" removes every label. --tag and --path do the same for its\n" +
-			"tags and the paths it changes. Its initiative's tags stay on it either way.\n" +
+			"and --label \"\" removes every label. --tag, --path and --pursuit do the same\n" +
+			"for its tags, the paths it changes and its pursuits. Its initiative's tags stay\n" +
+			"on it either way. --pursuit is refused on an issue in an initiative, which\n" +
+			"reads its initiative's pursuits, and joining one drops the issue's own.\n" +
 			"--title and --type cannot be emptied.\n" +
 			"--autofix=false keeps it and its children from an unattended fix.\n" +
 			"\n" +
@@ -540,6 +555,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
+			"  slate issues edit 412 --pursuit \"Fleet Security\"\n" +
 			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01\n" +
 			"  slate issues edit 412 --benefit-per-week 2000000 --benefit-reason \"Every sync after it starts clean\"",
 		SuggestFor:  editMistakenFor,
@@ -567,7 +583,7 @@ func newIssuesEditCommand() *cobra.Command {
 			default:
 				narrowGrant(cmd, editGrant(in, clear)...)
 			}
-			return runIssueUpdate(cmd, args[0], in, clear, asJSON, "Updated", judgment)
+			return runIssueUpdate(cmd, args[0], in, clear, v.pursuitsToNumber(cmd), asJSON, "Updated", judgment)
 		},
 	}
 	v.register(cmd)
@@ -590,6 +606,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringArrayVar(&v.labels, "label", nil, "Label (repeatable; replaces the set, empty removes every label)")
 	f.StringArrayVar(&v.tags, "tag", nil, tagReplaceHelp)
 	f.StringArrayVar(&v.paths, "path", nil, issuePathHelp+"; replaces the set, empty removes every path")
+	f.StringArrayVar(&v.pursuits, "pursuit", nil, pursuitReplaceHelp+"; only for an issue in no initiative")
 	f.BoolVar(&v.autofix, "autofix", false, autofixSetHelp)
 	v.benefit.register(cmd)
 }
@@ -603,7 +620,7 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 			return api.IssueUpdateInput{}, nil, goclikit.UsageError(fmt.Errorf("--%s cannot be emptied — every issue carries one", name))
 		}
 	}
-	for _, name := range []string{"label", "path"} {
+	for _, name := range []string{"label", "path", "pursuit"} {
 		if readFlagIntent(f, name) == flagMixesEmptyWithValues {
 			return api.IssueUpdateInput{}, nil, goclikit.UsageError(fmt.Errorf("--%s given both a value and an empty one — an empty value removes every %s, so pass one or the other", name, name))
 		}
@@ -654,6 +671,10 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		return api.IssueUpdateInput{}, nil, err
 	}
 	in.Tags = tags
+	if f.Changed("pursuit") {
+		// Empty here, and numbered by runIssueUpdate once its client can resolve a name.
+		in.Pursuits = &[]int{}
+	}
 
 	var clear []string
 	for name, field := range issueClearableFlags {
@@ -666,6 +687,15 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		return api.IssueUpdateInput{}, nil, goclikit.UsageError(errors.New("nothing to change — pass at least one field flag"))
 	}
 	return in, clear, nil
+}
+
+// pursuitsToNumber is each --pursuit an edit passed with a value, which
+// runIssueUpdate turns into numbers, and nil where it passed none or cleared them.
+func (v *issueEditFlags) pursuitsToNumber(cmd *cobra.Command) []string {
+	if readFlagIntent(cmd.Flags(), "pursuit") != flagCarriesValues {
+		return nil
+	}
+	return v.pursuits
 }
 
 // editGrant is the scopes an edit's body passes under for a service:
@@ -686,10 +716,17 @@ func editGrant(in api.IssueUpdateInput, clear []string) []string {
 
 // runIssueUpdate applies a PATCH, then the benefit judgment where the edit
 // carried one, and reports the issue it left.
-func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear []string, asJSON bool, verb string, judgment *api.BenefitJudgment) error {
+func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear, pursuits []string, asJSON bool, verb string, judgment *api.BenefitJudgment) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
+	}
+	if pursuits != nil {
+		numbers, err := pursuitNumbers(cmd, client, pursuits)
+		if err != nil {
+			return err
+		}
+		in.Pursuits = &numbers
 	}
 	if asJSON {
 		return printEditedWrite(cmd, client, judgment, func(ctx context.Context) error {
@@ -710,7 +747,13 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 	if judgeErr != nil {
 		return judgeErr
 	}
-	return honoredTagWrite(in.Tags, issue.Number, issue.Tags)
+	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
+		return err
+	}
+	if issue.Initiative != nil {
+		return nil
+	}
+	return honoredPursuitWrite(in.Pursuits, issue.Number, issue.Pursuits)
 }
 
 func newIssuesDeleteCommand() *cobra.Command {

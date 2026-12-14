@@ -152,9 +152,12 @@ class UpkeepPending(WireModel):
     passed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a
     claim stopped holding since the last finished pass opened, where no live claim holds them now.
     That pass may have been refused their judgment. `waiting` is true where `changes`, `due` or
-    `claims_ended` is above zero and no pass is live. Two counts leave `waiting` alone, because
-    neither needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
-    in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `rescorings`
+    `claims_ended` is above zero and no pass is live. The other counts leave `waiting` alone, because
+    none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
+    in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`
+    counts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no
+    pursuit, that no finding named before and no live claim holds. A runner opens a pass with
+    `--pathless` or `--pursuitless` to raise them. `rescorings`
     counts the judged benefits and applied weights files since the last pass, by anyone but a pass.
     A runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass
     still open, live or lapsed.
@@ -166,6 +169,8 @@ class UpkeepPending(WireModel):
     due: int
     claims_ended: int
     unscored: int
+    pathless: int
+    pursuitless: int
     rescorings: int
     due_read_ts: dt.datetime | None
     due_every_hours: float
@@ -175,11 +180,18 @@ class UpkeepPending(WireModel):
 
 
 class UpkeepRun(WireModel):
-    """How a runner opens a pass. `unscored` asks for up to that many more unscored slots, head of today's order first."""
+    """How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.
+
+    `unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and
+    `pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only
+    records no finding named before, and counts its kind's owed findings against the number asked.
+    """
 
     model_config = ConfigDict(extra='forbid')
 
-    unscored: int = Field(0, ge=0, le=1000)
+    unscored: int = Field(default=0, ge=0, le=1000)
+    pathless: int = Field(default=0, ge=0, le=1000)
+    pursuitless: int = Field(default=0, ge=0, le=1000)
 
 
 class UpkeepPassOpened(Written):

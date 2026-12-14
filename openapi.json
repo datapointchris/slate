@@ -2573,7 +2573,7 @@
     "/api/v1/ideas/{id}/promote": {
       "post": {
         "summary": "Promote",
-        "description": "Turn the idea into an initiative or an issue under its own number and `id`, in one transaction.\n\nEvery row on the number stays: its comments, documents, refs, tags, checks and waits, and the\nrank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the\nrecord's age counts from the idea. A field the request leaves out keeps what the record holds.\nThe claim and each open worklog end as `promoted`, which closes the shape step, and the answer\nnames each. An issue holds no pursuits, so a promotion to one drops the idea's and warns\n`pursuits_dropped` for each. A number another kind holds answers 409.",
+        "description": "Turn the idea into an initiative or an issue under its own number and `id`, in one transaction.\n\nEvery row on the number stays: its comments, documents, refs, tags, checks and waits, and the\nrank, pin and flow on its record. The new kind's row keeps the idea's `created_ts`, so the\nrecord's age counts from the idea. A field the request leaves out keeps what the record holds.\nThe claim and each open worklog end as `promoted`, which closes the shape step, and the answer\nnames each. An issue in an initiative holds no pursuits, so a promotion to one drops the\nidea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.",
         "operationId": "ideas_promote",
         "parameters": [
           {
@@ -7118,7 +7118,7 @@
     "/api/v1/upkeep/passes": {
       "post": {
         "summary": "Open ",
-        "description": "Open the one pass and answer its brief. Its range runs from the last finished pass's end.\n\nThe brief lists every unscored slot a change touched. A body's `unscored` adds up to that many\nmore, head of today's order first, for a backfill. A pass opens whether or not anything waits.\nA pass open under a live lease answers 409 with `code: upkeep_pass_open` and its `upkeep_pass`.\nOne whose lease lapsed is abandoned first, with a warning, and this pass counts its writes.",
+        "description": "Open the one pass and answer its brief. Its range runs from the last finished pass's end.\n\nThe brief lists every unscored slot a change touched. A body's `unscored` adds up to that many\nmore, head of today's order first, for a backfill, and its `pathless` and `pursuitless` do the\nsame for issues naming no paths and free issues reaching no pursuit. A pass opens whether or not\nanything waits. A pass open under a live lease answers 409 with `code: upkeep_pass_open` and\nits `upkeep_pass`. One whose lease lapsed is abandoned first, with a warning, and this pass\ncounts its writes.",
         "operationId": "upkeep_open",
         "parameters": [
           {
@@ -15929,7 +15929,7 @@
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's, since an issue joins none itself.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it."
       },
       "IssueCreate": {
         "properties": {
@@ -16076,6 +16076,14 @@
             "title": "Tags",
             "default": []
           },
+          "pursuits": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Pursuits",
+            "default": []
+          },
           "depends_on": {
             "items": {
               "anyOf": [
@@ -16137,7 +16145,7 @@
           "title"
         ],
         "title": "IssueCreate",
-        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.\n`refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service\ncarries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them."
+        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.\n`refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service\ncarries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
       },
       "IssueDependencySummary": {
         "properties": {
@@ -17572,12 +17580,26 @@
               }
             ],
             "title": "Tags"
+          },
+          "pursuits": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pursuits"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "IssueUpdate",
-        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `paths` and `tags` each replace the issue's whole set."
+        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole\nset. `pursuits` is refused on an issue that stays in an initiative."
       },
       "IssueWritten": {
         "properties": {
@@ -21674,7 +21696,9 @@
               "duplicate",
               "missing_edge",
               "cluster",
-              "due"
+              "due",
+              "missing_paths",
+              "no_pursuit"
             ],
             "title": "Kind"
           },
@@ -22155,6 +22179,14 @@
             "type": "integer",
             "title": "Unscored"
           },
+          "pathless": {
+            "type": "integer",
+            "title": "Pathless"
+          },
+          "pursuitless": {
+            "type": "integer",
+            "title": "Pursuitless"
+          },
           "rescorings": {
             "type": "integer",
             "title": "Rescorings"
@@ -22202,6 +22234,8 @@
           "due",
           "claims_ended",
           "unscored",
+          "pathless",
+          "pursuitless",
           "rescorings",
           "due_read_ts",
           "due_every_hours",
@@ -22210,7 +22244,7 @@
           "watermark_age_seconds"
         ],
         "title": "UpkeepPending",
-        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check once `due_every_hours` has\npassed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a\nclaim stopped holding since the last finished pass opened, where no live claim holds them now.\nThat pass may have been refused their judgment. `waiting` is true where `changes`, `due` or\n`claims_ended` is above zero and no pass is live. Two counts leave `waiting` alone, because\nneither needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
+        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check once `due_every_hours` has\npassed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a\nclaim stopped holding since the last finished pass opened, where no live claim holds them now.\nThat pass may have been refused their judgment. `waiting` is true where `changes`, `due` or\n`claims_ended` is above zero and no pass is live. The other counts leave `waiting` alone, because\nnone needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`\ncounts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no\npursuit, that no finding named before and no live claim holds. A runner opens a pass with\n`--pathless` or `--pursuitless` to raise them. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
       },
       "UpkeepRun": {
         "properties": {
@@ -22220,12 +22254,26 @@
             "minimum": 0.0,
             "title": "Unscored",
             "default": 0
+          },
+          "pathless": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Pathless",
+            "default": 0
+          },
+          "pursuitless": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Pursuitless",
+            "default": 0
           }
         },
         "additionalProperties": false,
         "type": "object",
         "title": "UpkeepRun",
-        "description": "How a runner opens a pass. `unscored` asks for up to that many more unscored slots, head of today's order first."
+        "description": "How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.\n\n`unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and\n`pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only\nrecords no finding named before, and counts its kind's owed findings against the number asked."
       },
       "UpkeepSummary": {
         "properties": {

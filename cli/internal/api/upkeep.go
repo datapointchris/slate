@@ -31,17 +31,21 @@ func (c *Client) GetUpkeepPending(ctx context.Context, zone DayZone) (UpkeepPend
 	return pending, err
 }
 
-type upkeepRunInput struct {
-	Unscored int `json:"unscored"`
+// UpkeepBacklogs is how many more records each backlog of a pass lists past
+// those a change touched, head of today's order first: unscored slots, issues
+// naming no paths, and issues in no initiative reaching no pursuit.
+type UpkeepBacklogs struct {
+	Unscored    int `json:"unscored,omitempty"`
+	Pathless    int `json:"pathless,omitempty"`
+	Pursuitless int `json:"pursuitless,omitempty"`
 }
 
-// OpenUpkeepPass opens the one pass and answers its brief. unscored asks the
-// brief for up to that many unscored slots past those a change touched, head
-// of today's order first. At 0 the request sends no body.
-func (c *Client) OpenUpkeepPass(ctx context.Context, zone DayZone, unscored int) (UpkeepPassOpened, error) {
+// OpenUpkeepPass opens the one pass and answers its brief, with each backlog
+// listing as many more records as asked. Asking for none sends no body.
+func (c *Client) OpenUpkeepPass(ctx context.Context, zone DayZone, asked UpkeepBacklogs) (UpkeepPassOpened, error) {
 	var body any
-	if unscored > 0 {
-		body = upkeepRunInput{Unscored: unscored}
+	if asked != (UpkeepBacklogs{}) {
+		body = asked
 	}
 	var opened UpkeepPassOpened
 	err := c.Send(ctx, http.MethodPost, withQuery("/upkeep/passes", zoneQuery(zone)), body, &opened)
