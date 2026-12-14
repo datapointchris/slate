@@ -4675,9 +4675,12 @@ type ClaimOnRecord struct {
 // ClaimOnRecordState defines model for ClaimOnRecord.State.
 type ClaimOnRecordState string
 
-// ClaimRelease defines model for ClaimRelease.
+// ClaimRelease End the claim, handing its step back unfinished unless `step_finished` says the holder finished it.
 type ClaimRelease struct {
 	ReleasedBy string `json:"released_by"`
+
+	// StepFinished The holder finished the worklog's step, so its worklog ends finished and the step reads as checked
+	StepFinished *bool `json:"step_finished,omitempty"`
 }
 
 // ClaimResume End the wait. A `session` named here goes back into the claim's worklog.

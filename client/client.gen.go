@@ -303,8 +303,10 @@ type ClientInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// A person may release another holder's claim, and the answer warns that it
-	// did. A scoped client releases only a claim its own client id holds.
+	// The release hands the step back unfinished, so it checks nothing, unless
+	// `step_finished` says the holder finished it. A person may release another
+	// holder's claim, and the answer warns that it did. A scoped client releases
+	// only a claim its own client id holds.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -315,8 +317,10 @@ type ClientInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// A person may release another holder's claim, and the answer warns that it
-	// did. A scoped client releases only a claim its own client id holds.
+	// The release hands the step back unfinished, so it checks nothing, unless
+	// `step_finished` says the holder finished it. A person may release another
+	// holder's claim, and the answer warns that it did. A scoped client releases
+	// only a claim its own client id holds.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2127,8 +2131,10 @@ func (c *Client) ClaimsExtendClaim(ctx context.Context, record string, params *C
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// A person may release another holder's claim, and the answer warns that it
-// did. A scoped client releases only a claim its own client id holds.
+// The release hands the step back unfinished, so it checks nothing, unless
+// `step_finished` says the holder finished it. A person may release another
+// holder's claim, and the answer warns that it did. A scoped client releases
+// only a claim its own client id holds.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2149,8 +2155,10 @@ func (c *Client) ClaimsReleaseClaimWithBody(ctx context.Context, record string, 
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// A person may release another holder's claim, and the answer warns that it
-// did. A scoped client releases only a claim its own client id holds.
+// The release hands the step back unfinished, so it checks nothing, unless
+// `step_finished` says the holder finished it. A person may release another
+// holder's claim, and the answer warns that it did. A scoped client releases
+// only a claim its own client id holds.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13210,8 +13218,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// A person may release another holder's claim, and the answer warns that it
-	// did. A scoped client releases only a claim its own client id holds.
+	// The release hands the step back unfinished, so it checks nothing, unless
+	// `step_finished` says the holder finished it. A person may release another
+	// holder's claim, and the answer warns that it did. A scoped client releases
+	// only a claim its own client id holds.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13222,8 +13232,10 @@ type ClientWithResponsesInterface interface {
 	//
 	// End the record's claim as released. A record holding none answers a warning, not an error.
 	//
-	// A person may release another holder's claim, and the answer warns that it
-	// did. A scoped client releases only a claim its own client id holds.
+	// The release hands the step back unfinished, so it checks nothing, unless
+	// `step_finished` says the holder finished it. A person may release another
+	// holder's claim, and the answer warns that it did. A scoped client releases
+	// only a claim its own client id holds.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21500,8 +21512,10 @@ func (c *ClientWithResponses) ClaimsExtendClaimWithResponse(ctx context.Context,
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// A person may release another holder's claim, and the answer warns that it
-// did. A scoped client releases only a claim its own client id holds.
+// The release hands the step back unfinished, so it checks nothing, unless
+// `step_finished` says the holder finished it. A person may release another
+// holder's claim, and the answer warns that it did. A scoped client releases
+// only a claim its own client id holds.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21518,8 +21532,10 @@ func (c *ClientWithResponses) ClaimsReleaseClaimWithBodyWithResponse(ctx context
 //
 // End the record's claim as released. A record holding none answers a warning, not an error.
 //
-// A person may release another holder's claim, and the answer warns that it
-// did. A scoped client releases only a claim its own client id holds.
+// The release hands the step back unfinished, so it checks nothing, unless
+// `step_finished` says the holder finished it. A person may release another
+// holder's claim, and the answer warns that it did. A scoped client releases
+// only a claim its own client id holds.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -29,7 +29,9 @@ These open a worklog:
 
 - **A hold.** Each claim opens its own worklog, and the hold's answer names it
   as `worklog_opened`. Every ending of the claim ends the worklog at the same
-  moment with the same outcome. [claims.md](claims.md) covers those endings.
+  moment with the same outcome. The one exception is `claims release
+  --step-finished`. It ends the worklog `finished`. [claims.md](claims.md)
+  covers those endings.
 - **`slate claims advance <record> --step <step>`**, for the next step of a
   record that the session holds. It ends the claim's worklog and opens one of
   `<step>` in the same transaction, and the claim and the session move into it.
@@ -58,9 +60,9 @@ A worklog's `outcome` says which ending it reached:
 
 | Outcome | Means |
 | --- | --- |
-| `finished` | `slate worklogs finish` ended it by hand, or `claims advance` moved its claim to a later step |
+| `finished` | `slate worklogs finish` ended it by hand, `claims advance` moved its claim to a later step, or `claims release --step-finished` let its claim go with the step done |
 | `moved_back` | `claims advance` moved its claim to an earlier step |
-| `released` | its claim was released |
+| `released` | its claim was released with the step unfinished |
 | `expired` | its claim's lease ran out, and it ended at the claim's `expires_ts` |
 | `adopted` | `claims adopt` gave its claim to another session |
 | `completed`, `canceled`, `dropped` | the record reached that closing status |
@@ -203,10 +205,17 @@ warning names the edit that sets it. Where it carries another, or has ended,
 the warning names `slate claims advance <record> --step <step>`, which opens a
 worklog of that step and moves the claim and the session to it.
 
-A step is checked on a record once a worklog of that step ended because its go
-did: finished by hand or by a move forward, released, or ended by the record
-completing or the idea being promoted. These outcomes check nothing:
+Once a worklog of a step ends with its go done, the step reads as checked on
+its record. These outcomes mean the go was done:
 
+- `finished`, by hand, by a move forward, or by a release with `--step-finished`
+- `completed`, when the record completed
+- `promoted`, when the idea was promoted
+
+These outcomes check nothing:
+
+- `released`, because a release hands the step back unfinished, as a build
+  coordinator does at each phase's end
 - `expired`, because a claim that ran out ended nobody's go
 - `dropped` and `canceled`, because the record abandoned it
 - `moved_back`, because the holder went back to an earlier step and left this

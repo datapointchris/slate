@@ -56,22 +56,26 @@ class ClaimRefused(HTTPException):
         super().__init__(status_code=status.HTTP_409_CONFLICT, detail=detail)
 
 
-def end_claim(claim: models.Claim, ending: str, now: dt.datetime, ended_by: str | None, effects: WriteEffects) -> None:
+def end_claim(
+    claim: models.Claim, ending: str, now: dt.datetime, ended_by: str | None, effects: WriteEffects, worklog_outcome: str | None = None
+) -> None:
     """End the claim as `ending`, or as expired at its expiry when its lease ran out first.
 
     Its open wait and its worklog end at the same moment, and the worklog's ending is named. The
-    caller names the claim's own ending, because only it knows why the claim ended.
+    caller names the claim's own ending, because only it knows why the claim ended. The worklog
+    ends with the claim's ending unless `worklog_outcome` names another, as a release of a finished
+    step ends it `finished`.
     """
     ended_ts = claim.held_until(now)
     if claim.is_expired(now):
-        ending, ended_by = 'expired', None
+        ending, ended_by, worklog_outcome = 'expired', None, None
     claim.ending, claim.ended_ts, claim.ended_by = ending, ended_ts, ended_by
     wait = claim.open_wait
     if wait is not None:
         wait.ended_ts, wait.ended_by = ended_ts, ended_by
     worklog = claim.worklog
     if worklog is not None and worklog.ended_ts is None:
-        worklogs.end_worklog(worklog, ending, ended_ts, ended_by)
+        worklogs.end_worklog(worklog, worklog_outcome or ending, ended_ts, ended_by)
         worklogs.name_worklog_ended(worklog, effects)
 
 
@@ -243,8 +247,13 @@ def extend(session: Session, number: int, holder: str, minutes: int, now: dt.dat
     return current
 
 
-def release(session: Session, number: int, released_by: str, now: dt.datetime, effects: WriteEffects) -> models.Claim | None:
-    """End the record's unended claim as released. A person may release another holder's, which it warns about."""
+def release(
+    session: Session, number: int, released_by: str, step_finished: bool, now: dt.datetime, effects: WriteEffects
+) -> models.Claim | None:
+    """End the record's unended claim as released. A person may release another holder's, which it warns about.
+
+    The claim's worklog ends `released`, which checks no step, unless `step_finished` ends it `finished`.
+    """
     current = locked_unended_claim(session, number)
     if current is None:
         effects.warn(WriteEffectCode.NOTHING_TO_RELEASE, f'#{number} holds no claim, so nothing was released.', number)
@@ -261,8 +270,15 @@ def release(session: Session, number: int, released_by: str, now: dt.datetime, e
             f'The claim on #{number} had expired at {effects.moment(current.expires_ts)}, so it ended as expired rather than released.',
             number,
         )
-    end_claim(current, 'released', now, released_by, effects)
-    logger.info('claim_released', record=number, holder=current.holder, released_by=released_by, ending=current.ending)
+    end_claim(current, 'released', now, released_by, effects, worklog_outcome=WORKLOG_FINISHED if step_finished else None)
+    logger.info(
+        'claim_released',
+        record=number,
+        holder=current.holder,
+        released_by=released_by,
+        ending=current.ending,
+        step_finished=step_finished,
+    )
     return current
 
 

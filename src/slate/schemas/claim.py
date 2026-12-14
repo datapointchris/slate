@@ -58,7 +58,12 @@ class ClaimExtend(RecordModel):
 
 
 class ClaimRelease(RecordModel):
+    """End the claim, handing its step back unfinished unless `step_finished` says the holder finished it."""
+
     released_by: Actor
+    step_finished: bool = Field(
+        default=False, description="The holder finished the worklog's step, so its worklog ends finished and the step reads as checked"
+    )
 
 
 class ClaimWaitStart(RecordModel):
