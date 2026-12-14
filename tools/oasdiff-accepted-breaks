@@ -1,6 +1,0 @@
-# Breaks accepted once: an upkeep finding's kind widened from a closed enum to an open string. Removed once the client/v* release carrying that change is cut.
-POST /api/v1/upkeep/passes removed the enum constraint from the `brief/findings/items/kind` response property for the response status `201` (shared schema: `UpkeepFinding`, also at `brief/owed/items/kind`)
-GET /api/v1/upkeep/passes/{pass_id} removed the enum constraint from the `findings/items/kind` response property for the response status `200` (shared schema: `UpkeepFinding`, also at `summary/left/items/kind`, `summary/owed/items/kind` and 1 more)
-GET /api/v1/upkeep/passes/{pass_id}/brief removed the enum constraint from the `findings/items/kind` response property for the response status `200` (shared schema: `UpkeepFinding`, also at `owed/items/kind`)
-POST /api/v1/upkeep/passes/{pass_id}/finish removed the enum constraint from the `summary/left/items/kind` response property for the response status `200` (shared schema: `UpkeepFinding`, also at `summary/owed/items/kind`, `summary/written/items/kind`)
-POST /api/v1/upkeep/passes/{pass_id}/leave removed the enum constraint from the `left/items/kind` response property for the response status `200`
