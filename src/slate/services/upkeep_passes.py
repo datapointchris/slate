@@ -737,24 +737,36 @@ def unraised(session: Session, kind: str, numbers: Iterable[int], now: dt.dateti
 
 
 def backlog(
-    session: Session, kind: str, candidates: Mapping[int, IssueNaming], changed: set[int], asked: int, now: dt.datetime, order: TodayOrder
+    session: Session,
+    kind: str,
+    candidates: Mapping[int, IssueNaming],
+    changed: set[int],
+    due: set[int],
+    asked: int,
+    now: dt.datetime,
+    order: TodayOrder,
 ) -> list[tuple[IssueNaming, str]]:
-    """Each candidate a change touched, then the head of today's order, up to `asked` less the owed findings of `kind`.
+    """Each candidate a change touched, each one due a check, then today's order up to `asked` less the owed findings of `kind`.
 
-    Counting the owed ones keeps a pass whose agent settled none from piling more onto the next.
+    A due record gets its missing parts as the regular cycle checks it, so no backfill is needed to
+    reach the whole backlog. Counting the owed ones keeps a pass whose agent settled none from
+    piling more onto the next.
     """
     fresh = unraised(session, kind, candidates, now)
     listed = [(number, 'changed') for number in fresh if number in changed]
+    listed += [(number, 'due') for number in fresh if number in due and number not in changed]
     owed = session.scalar(select(func.count()).select_from(Finding).where(Finding.kind == kind, Finding.state == 'owed')) or 0
     if (room := asked - owed) > 0:
-        listed += [(number, 'asked') for number in sorted((n for n in fresh if n not in changed), key=order)[:room]]
+        listed += [(number, 'asked') for number in sorted((n for n in fresh if n not in changed and n not in due), key=order)[:room]]
     return [(candidates[number], because) for number, because in listed]
 
 
-def missing_paths_findings(session: Session, changed: set[int], asked: int, now: dt.datetime, order: TodayOrder) -> list[Computed]:
+def missing_paths_findings(
+    session: Session, changed: set[int], due: set[int], asked: int, now: dt.datetime, order: TodayOrder
+) -> list[Computed]:
     """Each open issue naming no paths, so the overlap check reads it. `detail.repo` is the checkout to read them from."""
     found = []
-    for issue, because in backlog(session, 'missing_paths', pathless_issues(session), changed, asked, now, order):
+    for issue, because in backlog(session, 'missing_paths', pathless_issues(session), changed, due, asked, now, order):
         names = 'no paths' if issue.repo is not None else 'no repo and no paths'
         found.append(
             Computed(
@@ -768,10 +780,12 @@ def missing_paths_findings(session: Session, changed: set[int], asked: int, now:
     return found
 
 
-def no_pursuit_findings(session: Session, changed: set[int], asked: int, now: dt.datetime, order: TodayOrder) -> list[Computed]:
+def no_pursuit_findings(
+    session: Session, changed: set[int], due: set[int], asked: int, now: dt.datetime, order: TodayOrder
+) -> list[Computed]:
     """Each issue in no initiative reaching no pursuit, so the focus factor reads it."""
     found = []
-    for issue, because in backlog(session, 'no_pursuit', pursuitless_issues(session), changed, asked, now, order):
+    for issue, because in backlog(session, 'no_pursuit', pursuitless_issues(session), changed, due, asked, now, order):
         found.append(
             Computed(
                 key=f'no_pursuit:{issue.number}',
@@ -924,7 +938,8 @@ def assemble_brief(
     """What the agent reads: the changes in the pass's range, each finding to judge, each slot to score, and what upkeep may not write.
 
     A restored pass reads every open record as touched. It raises the two backlog kinds only where
-    a change reached the record, so a restore does not raise one for every open issue.
+    a change reached the record, or where the record is due a check, so a restore does not raise
+    one for every open issue.
     """
     rows = range_rows(session, upkeep)
     reached = records_of_rows(session, rows)
@@ -932,14 +947,16 @@ def assemble_brief(
     touched = changed | open_record_numbers(session) if upkeep.restored else changed
     issues = open_issues_naming_paths(session)
     order = TodayOrder(session, now)
+    due = due_findings(session, zone, settings, upkeep.read_due)
+    rechecked = {number for finding in due for number in finding.numbers}
     computed = [
         *overlap_findings(session, touched, issues, now),
         *duplicate_findings(session, touched),
         *missing_edge_findings(session, touched),
         *cluster_findings(session, issues),
-        *due_findings(session, zone, settings, upkeep.read_due),
-        *missing_paths_findings(session, changed, asked.pathless, now, order),
-        *no_pursuit_findings(session, changed, asked.pursuitless, now, order),
+        *due,
+        *missing_paths_findings(session, changed, rechecked, asked.pathless, now, order),
+        *no_pursuit_findings(session, changed, rechecked, asked.pursuitless, now, order),
     ]
     new, carried = persist_findings(session, upkeep, computed, now)
     held_by_person = person_holds(session, touched)

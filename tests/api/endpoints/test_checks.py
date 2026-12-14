@@ -3,6 +3,8 @@
 import datetime as dt
 
 from fastapi import status
+from sqlalchemy import func
+from sqlalchemy import update
 
 from slate import models
 from slate.config import get_settings
@@ -56,6 +58,8 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         'tail checked 31 days ago': issue(client, 'tail checked 31 days ago'),
         'tail checked 40 days ago': issue(client, 'tail checked 40 days ago'),
         'tail checked 8 days ago': issue(client, 'tail checked 8 days ago'),
+        'commit marked, placed': issue(client, 'commit marked, placed'),
+        'commit marked, unscored': issue(client, 'commit marked, unscored'),
         'claimed': issue(client, 'claimed'),
         'completed': issue(client, 'completed'),
     }
@@ -70,6 +74,8 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         ('tail checked 31 days ago', 31),
         ('tail checked 40 days ago', 40),
         ('tail checked 8 days ago', 8),
+        ('commit marked, placed', 2),
+        ('commit marked, unscored', 2),
     ):
         checked_days_ago(session, seeded[title], days)
     place_scores(
@@ -77,6 +83,7 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         {
             seeded['head checked 8 days ago']: 5.0,
             seeded['head checked 2 days ago']: 5.0,
+            seeded['commit marked, placed']: 4.0,
             seeded['never checked, high']: 3.0,
             initiative['initiative']['number']: 2.0,
             seeded['never checked, low']: 1.0,
@@ -84,6 +91,13 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
     )
     for title in ('requested first', 'requested second'):
         ok(client.put(f'/records/{seeded[title]}/check-request', json={'reason': 'its paths moved'}))
+    # A service client's mark, such as a commit's, joins the head and the stale records in today's order.
+    for title in ('commit marked, placed', 'commit marked, unscored', 'never checked, low'):
+        session.execute(
+            update(models.Record)
+            .where(models.Record.number == seeded[title])
+            .values(check_requested_ts=func.now(), check_requested_by='slate-svc-fleet-runs', check_requested_reason='a commit')
+        )
     ok(client.post('/claims', json={'record': seeded['claimed'], 'holder': 'claude-code/peer'}))
     ok(client.patch(f'/issues/{seeded["completed"]}', json={'status': 'completed'}))
 
@@ -99,8 +113,10 @@ def test_each_record_comes_due_at_the_first_rung_it_meets_and_held_ideas_and_clo
         ('never checked initiative', 'never_checked'),
         ('never checked, low', 'never_checked'),
         ('head checked 8 days ago', 'queue_head'),
-        ('tail checked 40 days ago', 'stale'),
+        ('commit marked, placed', 'requested'),
         ('tail checked 31 days ago', 'stale'),
+        ('tail checked 40 days ago', 'stale'),
+        ('commit marked, unscored', 'requested'),
     ]
     assert due[6]['kind'] == 'initiative' and due[6]['number'] == initiative['initiative']['number']
     assert [row['title'] for row in ok(client.get('/checks/due?limit=3'))] == [

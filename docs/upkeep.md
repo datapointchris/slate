@@ -186,7 +186,10 @@ kinds:
   the pursuit its work serves, or leaves it with a note where none fits.
 
 Both raise one for each such issue that a change touched, a filing included,
-as `listed_because: changed`. `run --pathless <n>` and `run --pursuitless <n>`
+as `listed_because: changed`. Both raise one for each such issue that the pass
+reads as due a check, as `listed_because: due`. So the regular check cycle
+fills each issue's missing parts as it reaches the issue, and no backfill is
+needed. `run --pathless <n>` and `run --pursuitless <n>`
 add up to n more, head of today's order first, as `listed_because: asked`.
 Each counts its kind's owed findings against n, so a pass whose agent settled
 none adds none to the next. A restored pass reads every open record as

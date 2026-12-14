@@ -202,9 +202,10 @@ func newChecksRequestCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "request <number> --reason <text>",
 		Short: "Mark an issue or an initiative to be checked next, ahead of its interval",
-		Long: "The mark puts the record in `slate checks due` after the incoming issues,\n" +
-			"until a check lands on it or `withdraw` clears it. A record already marked\n" +
-			"keeps the mark it has.",
+		Long: "A person's mark puts the record in `slate checks due` after the incoming\n" +
+			"issues. A service client's mark puts it in today's order, beside the queue's\n" +
+			"head and the stale records. The mark holds until a check lands on it or\n" +
+			"`withdraw` clears it. A record already marked keeps the mark it has.",
 		Example:     "  slate checks request 412 --reason \"The exporter it names was rewritten\"",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeChecksRequest),

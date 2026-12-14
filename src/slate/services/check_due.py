@@ -5,10 +5,16 @@ state of their own. Each record comes due at the first rung it meets:
 
 1. `incoming`: an issue nobody has accepted yet, with no check in `head_days`, oldest first. An
    upkeep pass takes every one, so none waits behind another
-2. `requested`: a record someone marked to be checked next, the oldest mark first
+2. `requested`: a record someone marked to be checked next
 3. `never_checked`: a record with no check, in queue order
 4. `queue_head`: one of the queue's first `head_rows` rows whose last check is `head_days` old
-5. `stale`: any other record whose last check is `days` old, the oldest check first
+5. `stale`: any other record whose last check is `days` old
+
+A person's mark comes next after the incoming issues, the oldest mark first, then the records never
+checked. A service client's mark, such as a commit that changed a file the record names, joins the
+queue's head and the stale records in one list in today's order. So an upkeep pass, which takes a
+batch of what is due, checks the work about to be taken first, and reaches the rest of the backlog
+as the higher rows clear.
 
 A record a live claim holds is never due, because a worker holds it. That counts each issue to build
 in the plan of a claimed initiative, as the queue lists it under that holder, through the same
@@ -29,9 +35,9 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.config import CheckSettings
+from slate.config import get_settings
 from slate.models.record import Kind
 from slate.schemas.queue import Step
-from slate.schemas.record_check import DUE_BECAUSE
 from slate.schemas.record_check import DueBecause
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
@@ -141,23 +147,36 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
     head_place = {row.number: place for place, row in enumerate(head)}
     head_cutoff, cutoff = now - dt.timedelta(days=settings.head_days), now - dt.timedelta(days=settings.days)
 
-    rungs: dict[DueBecause, list[tuple[Any, Candidate]]] = {rung: [] for rung in DUE_BECAUSE}
+    service = get_settings().oidc.service_client_id_prefix
+    incoming: list[tuple[Any, Candidate]] = []
+    marked: list[tuple[Any, Candidate]] = []
+    never: list[tuple[Any, Candidate]] = []
+    in_order: list[tuple[Any, DueBecause, Candidate]] = []
     for candidate in candidates:
         last = checks.get(candidate.number)
+        request = candidate.check_request
         if candidate.kind == 'issue' and candidate.status == INCOMING and (last is None or last.checked_ts < head_cutoff):
-            rungs['incoming'].append(((candidate.created_ts, candidate.number), candidate))
-        elif candidate.check_request is not None:
-            rungs['requested'].append(((candidate.check_request.requested_ts, candidate.number), candidate))
+            incoming.append(((candidate.created_ts, candidate.number), candidate))
+        elif request is not None and not request.requested_by.startswith(service):
+            marked.append(((request.requested_ts, candidate.number), candidate))
         elif last is None:
-            rungs['never_checked'].append((candidate.queue_key, candidate))
+            never.append((candidate.queue_key, candidate))
+        elif request is not None:
+            in_order.append((candidate.queue_key, 'requested', candidate))
         elif candidate.number in head_place and last.checked_ts < head_cutoff:
-            rungs['queue_head'].append((head_place[candidate.number], candidate))
+            in_order.append((candidate.queue_key, 'queue_head', candidate))
         elif last.checked_ts < cutoff:
-            rungs['stale'].append(((last.checked_ts, candidate.number), candidate))
+            in_order.append((candidate.queue_key, 'stale', candidate))
 
-    due: list[tuple[DueBecause, Candidate]] = []
-    for rung, placed in rungs.items():
-        due.extend((rung, candidate) for _, candidate in sorted(placed, key=lambda pair: pair[0]))
+    def first_of(placed: list[tuple[Any, Candidate]]) -> list[Candidate]:
+        return [candidate for _, candidate in sorted(placed, key=lambda pair: pair[0])]
+
+    due: list[tuple[DueBecause, Candidate]] = [
+        *(('incoming', candidate) for candidate in first_of(incoming)),
+        *(('requested', candidate) for candidate in first_of(marked)),
+        *(('never_checked', candidate) for candidate in first_of(never)),
+        *((rung, candidate) for _, rung, candidate in sorted(in_order, key=lambda placed: placed[0])),
+    ]
     if limit is not None:
         due = due[:limit]
     duplicates = likely_duplicates_of_open(session, [candidate.number for _, candidate in due])

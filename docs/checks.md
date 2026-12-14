@@ -66,14 +66,24 @@ says which as `due_because`:
 1. **`incoming`**: an issue nobody has accepted yet, oldest first, so a pass takes every one in
    the order filed. It stays on this rung until a check reads it, and returns once that check is older than
    `SLATE_CHECK_HEAD_DAYS`.
-2. **`requested`**: a record under a check request, the oldest request first
+2. **`requested`**: a record under a check request
 3. **`never_checked`**: a record with no check, in queue order
 4. **`queue_head`**: one of the queue's first `SLATE_CHECK_HEAD_ROWS` rows whose last check is
    older than `SLATE_CHECK_HEAD_DAYS`
-5. **`stale`**: any other record whose last check is older than `SLATE_CHECK_DAYS`, the oldest
-   check first
+5. **`stale`**: any other record whose last check is older than `SLATE_CHECK_DAYS`
 
 README's settings table gives each default.
+
+**The order runs the work about to be taken first, then the rest of the backlog.**
+
+- **A person's request follows the incoming issues, the oldest first,** then the records never
+  checked. A person's or a session's mark means check this next.
+- **A service client's request joins `queue_head` and `stale` in one list in today's order.**
+  fleet's daemon marks each open issue whose named file a commit changed after its last check. A
+  burst of commits would otherwise push the queue's head and the 30-day cycle behind every issue
+  that the commits named.
+- **An upkeep pass checks a batch of what is due.** So a busy day delays the low rows of the
+  order, and reaches them once the higher rows clear.
 
 The head is read more often because it is the work about to be taken. The head is the queue's
 first rows as `slate next` lists them, ideas included, so an idea takes a row and is never due.

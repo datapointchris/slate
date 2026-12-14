@@ -213,6 +213,31 @@ def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_bac
     assert [(found['numbers'], found['detail']['listed_because']) for found in of_kind(asked, 'missing_paths')] == [([held], 'asked')]
 
 
+def test_a_pass_that_reads_due_raises_each_due_issues_missing_paths_and_pursuit(committed_api):
+    person = committed_api.call_as(PERSON)
+    ok(person.post('/pursuits', json={'name': 'Sync', 'summary': 'Uploads finish'}, headers=under()))
+    held = file(person, 'Drop the stale upload queue', repo='sync')
+    ok(person.post('/claims', json={'record': held, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
+    first = opened(committed_api)
+    assert (of_kind(first, 'missing_paths'), of_kind(first, 'no_pursuit')) == ([], [])
+    finished(committed_api, first['upkeep_pass']['id'])
+    person = committed_api.call_as(PERSON)
+    ok(person.post(f'/claims/{held}/release', json={'released_by': 'river'}, headers=under()))
+    with committed_api.engine.begin() as connection:
+        connection.execute(text("UPDATE upkeep_passes SET opened_ts = opened_ts - interval '7 hours'"))
+
+    brief = opened(committed_api)
+    assert numbers(of_kind(brief, 'due')) == [[held]]
+    assert [
+        (found['kind'], found['numbers'], found['detail']['listed_because'])
+        for found in brief['findings']
+        if found['kind'] in ('missing_paths', 'no_pursuit')
+    ] == [
+        ('missing_paths', [held], 'due'),
+        ('no_pursuit', [held], 'due'),
+    ]
+
+
 def test_a_free_issue_in_no_pursuit_is_owed_until_a_pass_places_it(committed_api):
     person = committed_api.call_as(PERSON)
     pursuit = ok(person.post('/pursuits', json={'name': 'Sync', 'summary': 'Uploads finish'}, headers=under()))['pursuit']['number']
