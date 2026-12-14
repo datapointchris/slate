@@ -162,6 +162,8 @@ the judgment scores.
 
 Each finding carries an `id`, its `kind`, the `numbers` it is about, a
 `summary`, and `detail`. `FINDING_KINDS` in `models/upkeep_pass.py` lists the
+kinds. `openapi.json` publishes `kind` as an open string, because upkeep adds
+kinds as it learns to find more. A reader keeps a kind it does not know. The
 kinds:
 
 - **`overlap`**: each plan that a change touched, where it shares paths with

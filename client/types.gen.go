@@ -3510,39 +3510,6 @@ func (e UnscoredSlotListedBecause) Valid() bool {
 	}
 }
 
-// Defines values for UpkeepFindingKind.
-const (
-	Cluster      UpkeepFindingKind = "cluster"
-	Due          UpkeepFindingKind = "due"
-	Duplicate    UpkeepFindingKind = "duplicate"
-	MissingEdge  UpkeepFindingKind = "missing_edge"
-	MissingPaths UpkeepFindingKind = "missing_paths"
-	NoPursuit    UpkeepFindingKind = "no_pursuit"
-	Overlap      UpkeepFindingKind = "overlap"
-)
-
-// Valid indicates whether the value is a known member of the UpkeepFindingKind enum.
-func (e UpkeepFindingKind) Valid() bool {
-	switch e {
-	case Cluster:
-		return true
-	case Due:
-		return true
-	case Duplicate:
-		return true
-	case MissingEdge:
-		return true
-	case MissingPaths:
-		return true
-	case NoPursuit:
-		return true
-	case Overlap:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for UpkeepFindingState.
 const (
 	Left    UpkeepFindingState = "left"
@@ -8452,15 +8419,19 @@ type UpkeepBrief struct {
 
 // UpkeepFinding Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
 //
-// `numbers` are the records it names, and a stamped write to any of them settles it. `found_pass`
-// computed it first and `briefed_pass` carried it last.
+// `numbers` are the records it names, and a stamped write to any of them settles it. A
+// `missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`
+// finding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`
+// carried it last.
 type UpkeepFinding struct {
-	BriefedPass int                `json:"briefed_pass"`
-	Detail      map[string]any     `json:"detail"`
-	FoundPass   int                `json:"found_pass"`
-	ID          int                `json:"id"`
-	Key         string             `json:"key"`
-	Kind        UpkeepFindingKind  `json:"kind"`
+	BriefedPass int            `json:"briefed_pass"`
+	Detail      map[string]any `json:"detail"`
+	FoundPass   int            `json:"found_pass"`
+	ID          int            `json:"id"`
+	Key         string         `json:"key"`
+
+	// Kind What the brief computed. Upkeep adds kinds, so a reader keeps a kind it does not know. The known kinds: overlap, duplicate, missing_edge, cluster, due, missing_paths, no_pursuit.
+	Kind        string             `json:"kind"`
 	Note        *string            `json:"note"`
 	Numbers     []int              `json:"numbers"`
 	SettledPass *int               `json:"settled_pass"`
@@ -8468,9 +8439,6 @@ type UpkeepFinding struct {
 	State       UpkeepFindingState `json:"state"`
 	Summary     string             `json:"summary"`
 }
-
-// UpkeepFindingKind defines model for UpkeepFinding.Kind.
-type UpkeepFindingKind string
 
 // UpkeepFindingState defines model for UpkeepFinding.State.
 type UpkeepFindingState string

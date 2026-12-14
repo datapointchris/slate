@@ -5,11 +5,14 @@ beside its commands, and the data catalog generates its contracts from those fil
 """
 
 import datetime as dt
+from typing import Annotated
 from typing import Any
 from typing import Literal
+from typing import get_args
 
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import WithJsonSchema
 
 from slate.models.upkeep_pass import FindingKind
 from slate.models.upkeep_pass import FindingState
@@ -44,16 +47,33 @@ class UpkeepPassRead(WireModel):
     owed: int
 
 
+# Upkeep adds kinds as it learns to find more, so the wire carries an open string while slate writes only the kinds it knows.
+OpenFindingKind = Annotated[
+    FindingKind,
+    WithJsonSchema(
+        {
+            'type': 'string',
+            'description': (
+                'What the brief computed. Upkeep adds kinds, so a reader keeps a kind it does not know. '
+                'The known kinds: ' + ', '.join(get_args(FindingKind)) + '.'
+            ),
+        }
+    ),
+]
+
+
 class UpkeepFinding(WireModel):
     """Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
 
-    `numbers` are the records it names, and a stamped write to any of them settles it. `found_pass`
-    computed it first and `briefed_pass` carried it last.
+    `numbers` are the records it names, and a stamped write to any of them settles it. A
+    `missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`
+    finding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`
+    carried it last.
     """
 
     id: int
     key: str
-    kind: FindingKind
+    kind: OpenFindingKind
     numbers: list[int]
     summary: str
     detail: dict[str, Any]

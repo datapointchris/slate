@@ -21691,16 +21691,8 @@
           },
           "kind": {
             "type": "string",
-            "enum": [
-              "overlap",
-              "duplicate",
-              "missing_edge",
-              "cluster",
-              "due",
-              "missing_paths",
-              "no_pursuit"
-            ],
-            "title": "Kind"
+            "title": "Kind",
+            "description": "What the brief computed. Upkeep adds kinds, so a reader keeps a kind it does not know. The known kinds: overlap, duplicate, missing_edge, cluster, due, missing_paths, no_pursuit."
           },
           "numbers": {
             "items": {
@@ -21786,7 +21778,7 @@
           "note"
         ],
         "title": "UpkeepFinding",
-        "description": "Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.\n\n`numbers` are the records it names, and a stamped write to any of them settles it. `found_pass`\ncomputed it first and `briefed_pass` carried it last."
+        "description": "Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.\n\n`numbers` are the records it names, and a stamped write to any of them settles it. A\n`missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`\nfinding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`\ncarried it last."
       },
       "UpkeepFindingsLeft": {
         "properties": {

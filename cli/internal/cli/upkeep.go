@@ -256,8 +256,8 @@ func printUpkeepBrief(out io.Writer, brief api.UpkeepBrief) {
 	}
 	kind := ""
 	for _, finding := range brief.Findings {
-		if string(finding.Kind) != kind {
-			kind = string(finding.Kind)
+		if finding.Kind != kind {
+			kind = finding.Kind
 			_, _ = fmt.Fprintf(out, "\n%s\n", strings.ReplaceAll(kind, "_", " "))
 		}
 		_, _ = fmt.Fprintf(out, "  %d  %s\n", finding.ID, finding.Summary)
