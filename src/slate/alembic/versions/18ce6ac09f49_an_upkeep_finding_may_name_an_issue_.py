@@ -1,7 +1,7 @@
 """an upkeep finding may name an issue with no paths or a free issue in no pursuit
 
 Revision ID: 18ce6ac09f49
-Revises: c588ca8a658f
+Revises: 16eaf4a7677b
 Create Date: 2026-12-13 20:37:55.455093
 
 The release before never writes either kind, so it runs beside this check unchanged. A downgrade
@@ -12,7 +12,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = '18ce6ac09f49'
-down_revision = 'c588ca8a658f'
+down_revision = '16eaf4a7677b'
 branch_labels = None
 depends_on = None
 

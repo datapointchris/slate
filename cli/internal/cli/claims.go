@@ -469,7 +469,8 @@ func newClaimsReleaseCommand() *cobra.Command {
 			"now rather than when it runs out. Releasing another holder's claim goes\n" +
 			"through with a warning. A record nobody holds changes nothing and warns.\n" +
 			"\n" +
-			"The claim's worklog ends released. When the holder finished the step, it\n" +
+			"The claim's worklog ends released, and its step stays unchecked, because a\n" +
+			"release hands the work back unfinished. When the holder finished the step, it\n" +
 			"passes --step-finished. The worklog then ends finished, which checks the\n" +
 			"step, even where the claim ran out. Pass it only when the step is done.\n" +
 			"\n" +

@@ -148,8 +148,9 @@ def settle_claims(session: Session, idea: int, target: int, holder: str, now: dt
 
     Another holder's live claim on either refuses the fold. An unended claim whose lease ran out ends
     as expired, as a takeover ends one. Where `holder` holds both, its claim on the idea and that
-    claim's worklog end as a release ends them, and its claim on the target stays. Otherwise its claim
-    on the idea moves to the target with every other row.
+    claim's worklog end as a bare release ends them, and its claim on the target stays. The idea's
+    step stays unchecked, because the holder works on under the target's claim, whose worklog checks
+    the step when that go ends. Otherwise its claim on the idea moves to the target with every other row.
     """
     claims = unended_claims(session, [idea, target])
     for number, claim in sorted(claims.items()):
