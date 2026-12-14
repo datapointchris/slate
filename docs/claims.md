@@ -57,10 +57,8 @@ Neither finished the step.
 
 `slate claims release <record> --step-finished` says that the holder finished
 the step. The claim still ends `released`. Its worklog ends `finished`, so the
-step reads as checked. Two callers pass it:
-
-- a design session, when it hands preflight to a new session
-- the last step's session, once its release watch starts
+step reads as checked. A holder passes it when it lets go with the step done,
+such as a design session that hands preflight to a new session.
 
 This is the split between ack and nack in an at-least-once work queue. SQS
 deletes a done message, and makes a message handed back visible again.
@@ -68,8 +66,10 @@ RabbitMQ has `basic.ack` for done work, and `basic.nack` with requeue for work
 handed back. So a release is the nack. `--step-finished` adds the ack to the
 same write.
 
-When the claim had run out, the release ends it `expired` either way. That
-ending checks nothing.
+Where the claim ran out, the claim ends `expired`. `--step-finished` still ends
+the worklog `finished`, because the holder's word on the work does not depend
+on the lease. Without the flag, the worklog of such a claim ends `expired`.
+That outcome checks nothing.
 
 - *Rejected:* a bare release that checks the step, with `--unfinished` for a
   hand-back. Each caller that lets go partway would have to remember the flag.
@@ -273,11 +273,6 @@ live or ended. The answer names them as `claims_deleted`, and warns
 Releasing a record that nobody holds changes nothing and warns
 `nothing_to_release`. A person may release another holder's claim, to free work
 a dead session left, and the answer warns `released_anothers_claim`.
-
-`slate claims release <record> --step-finished` says that the holder finished
-the step. The claim still ends `released`. Its worklog ends `finished`, so the
-step reads as checked. That holds where the claim ran out too, because the
-holder's word on the work does not depend on the lease.
 
 ## A claim that runs out frees its record at once
 
