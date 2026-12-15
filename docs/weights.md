@@ -226,6 +226,9 @@ The bands are weeks to pay back, `cost ÷ benefit`:
 - **`quarter`**: 13 or fewer
 - **`longer`**: more than 13
 
+`no_benefit` and `unscored` follow them. `GET /vocabulary` serves every band as
+`bands`, in this order, and `slate vocabulary` prints them.
+
 The edge cases:
 
 - **No benefit judged, or one judged in a unit other than the one in force**:

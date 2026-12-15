@@ -17,8 +17,8 @@ func newVocabularyCommand() *cobra.Command {
 		Use:   "vocabulary",
 		Short: "List the values each closed flag accepts, by the command that takes it",
 		Long: "Each list is named for the command whose flag takes it: `issues --status`\n" +
-			"and `initiatives --status` accept different values. Statuses, types and steps\n" +
-			"are fixed by the API. Labels\n" +
+			"and `initiatives --status` accept different values. Statuses, types, steps\n" +
+			"and bands are fixed by the API. Bands come fastest payback first. Labels\n" +
 			"are made with `slate labels create` and tags with `slate tags create`, so they\n" +
 			"are the lists that grow. A --pursuit takes a pursuit `slate pursuits list`\n" +
 			"prints, by number or exact name.",
@@ -49,6 +49,7 @@ func printVocabulary(out io.Writer, v api.Vocabulary) {
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	_, _ = fmt.Fprintf(tw, "issues --status:\t%s\n", strings.Join(v.IssueStatuses, ", "))
 	_, _ = fmt.Fprintf(tw, "issues --type:\t%s\n", strings.Join(v.IssueTypes, ", "))
+	_, _ = fmt.Fprintf(tw, "issues --band:\t%s\n", strings.Join(v.Bands, ", "))
 	_, _ = fmt.Fprintf(tw, "initiatives --status:\t%s\n", strings.Join(v.InitiativeStatuses, ", "))
 	_, _ = fmt.Fprintf(tw, "pursuits --status:\t%s\n", strings.Join(v.PursuitStatuses, ", "))
 	_, _ = fmt.Fprintf(tw, "documents --kind:\t%s\n", strings.Join(v.DocumentKinds, ", "))

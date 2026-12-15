@@ -15,6 +15,7 @@ from slate.models.pursuit import PURSUIT_STATUSES
 from slate.models.record_check import CHECK_VERDICTS
 from slate.schemas.idea import IDEA_ENDINGS
 from slate.schemas.queue import QUEUE_STEPS
+from slate.schemas.record_scores import BANDS
 from slate.services.issue_views import label_views
 from slate.services.record_tags import tag_views
 
@@ -43,6 +44,7 @@ def read(session: DbSession):
         document_kinds=in_declared_order(document_kinds, DOCUMENT_KINDS),
         check_verdicts=in_declared_order(check_verdicts, CHECK_VERDICTS),
         idea_endings=IDEA_ENDINGS,
+        bands=list(BANDS),
         worklog_steps=[schemas.WorklogStep.model_validate(step) for step in worklog_steps],
         queue_steps=QUEUE_STEPS,
         labels=label_views(session),
