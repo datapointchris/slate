@@ -22474,6 +22474,13 @@
             "type": "array",
             "title": "Idea Endings"
           },
+          "bands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bands"
+          },
           "worklog_steps": {
             "items": {
               "$ref": "#/components/schemas/WorklogStep"
@@ -22512,13 +22519,14 @@
           "document_kinds",
           "check_verdicts",
           "idea_endings",
+          "bands",
           "worklog_steps",
           "queue_steps",
           "labels",
           "tags"
         ],
         "title": "Vocabulary",
-        "description": "Every value a closed field accepts, for a client building its pickers.\n\nA list one noun's field alone takes is named for that noun.\n`worklog_steps` comes in position order, the order a record goes through them. `queue_steps` is\nwhat a `GET /queue` row asks for: every worklog step, with `discuss` for an idea and `decide` for\na decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.\n`check_verdicts` is what a check on an issue or an initiative may find. `idea_endings` is each\n`how` that an item of `GET /ideas` reads in `became`."
+        "description": "Every value a closed field accepts, for a client building its pickers.\n\nA list one noun's field alone takes is named for that noun.\n`worklog_steps` comes in position order, the order a record goes through them. `queue_steps` is\nwhat a `GET /queue` row asks for: every worklog step, with `discuss` for an idea and `decide` for\na decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.\n`check_verdicts` is what a check on an issue or an initiative may find. `idea_endings` is each\n`how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest\npayback first, as `GET /issues?band=` takes it. A band may be added, so a reader keeps one it\ndoes not know."
       },
       "WeekClosed": {
         "properties": {
