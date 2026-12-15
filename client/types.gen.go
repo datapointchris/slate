@@ -8662,8 +8662,7 @@ type ValidationError_Loc_Item struct {
 // a decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.
 // `check_verdicts` is what a check on an issue or an initiative may find. `idea_endings` is each
 // `how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest
-// payback first, as `GET /issues?band=` takes it. A band may be added, so a reader keeps one it
-// does not know.
+// payback first, as `GET /issues?band=` takes it.
 type Vocabulary struct {
 	Bands              []string      `json:"bands"`
 	CheckVerdicts      []string      `json:"check_verdicts"`

@@ -226,8 +226,8 @@ The bands are weeks to pay back, `cost ÷ benefit`:
 - **`quarter`**: 13 or fewer
 - **`longer`**: more than 13
 
-`no_benefit` and `unscored` follow them. `GET /vocabulary` serves all six as
-`bands`, in this order, and `slate vocabulary --json` prints them.
+`no_benefit` and `unscored` follow them. `GET /vocabulary` serves every band as
+`bands`, in this order, and `slate vocabulary` prints them.
 
 The edge cases:
 

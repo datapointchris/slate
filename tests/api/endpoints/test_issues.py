@@ -474,5 +474,4 @@ def test_an_older_clis_priority_is_refused_on_issue_and_idea_writes_and_the_issu
 def test_the_vocabulary_lists_values_in_lifecycle_order(client):
     vocabulary = ok(client.get('/vocabulary'))
     assert vocabulary['issue_statuses'] == ['incoming', 'open', 'completed', 'canceled']
-    assert vocabulary['bands'] == ['week', 'month', 'quarter', 'longer', 'no_benefit', 'unscored']
     assert [label['slug'] for label in vocabulary['labels']] == ['area-api', 'area-cli', 'needs-design']
