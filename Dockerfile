@@ -32,6 +32,13 @@ LABEL org.opencontainers.image.source="https://github.com/datapointchris/slate" 
       org.opencontainers.image.description="slate's API: a work tracker built for coding agents" \
       org.opencontainers.image.licenses="MIT"
 
+# The base tag is rebuilt less often than Debian ships security fixes, so every package it carries
+# moves to the current security release here. The API runs from /app/.venv, which uv builds, so the
+# base Python's own pip goes: nothing here runs it, and it carries a vendored setuptools of its own.
+RUN apt-get update && apt-get upgrade -y && \
+    rm -rf /var/lib/apt/lists/* && apt-get clean && \
+    python -m pip uninstall --yes pip
+
 # A uid of its own, so files it writes to a mounted volume read as slate's and never as a person's.
 RUN groupadd --system --gid 10400 slate && \
     useradd --system --uid 10400 --gid slate --no-create-home --shell /usr/sbin/nologin slate
