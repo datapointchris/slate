@@ -132,7 +132,7 @@ def mega(tokens: float) -> str:
 
 
 def fits_one_session(estimate: schemas.Estimate | None) -> Condition:
-    """Whether the latest estimate's p50 cache read is at or under `ISSUE_SIZE_GATE_CACHE_READ_TOKENS`."""
+    """Whether the latest estimate's p50 cache read is at or under `ISSUE_SIZE_GATE_CACHE_READ`."""
     gate = get_settings().issue_size_gate.cache_read_tokens
     if estimate is None:
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate')
@@ -182,7 +182,7 @@ def record_conditions(
                 conditions.append(needs_person(claim))
             case 'FitsOneSession':
                 if fits_of is None:
-                    raise ValueError(f'the library gives a {kind} a FitsOneSession condition, and its read read no estimate')
+                    raise ValueError(f'the library gives a {kind} a FitsOneSession condition, and its caller passed none')
                 conditions.append(fits_of)
             case _:
                 raise ValueError(f'the library names the condition type {condition_type}, and slate builds no condition of it')

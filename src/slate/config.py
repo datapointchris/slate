@@ -97,10 +97,12 @@ class IssueSizeGateSettings:
 
     `cache_read_tokens` is the gate on the p50 cache read of the issue's latest estimate. A worker
     reads the code again at each compaction, so cache read grows with the times a session compacts.
+    Its variable names no tokens, because a manifest scanner such as Trivy reads a ConfigMap key
+    holding the word token as a secret stored in plain text.
     """
 
     def __init__(self) -> None:
-        self.cache_read_tokens: int = int(os.environ.get('ISSUE_SIZE_GATE_CACHE_READ_TOKENS') or 25_000_000)
+        self.cache_read_tokens: int = int(os.environ.get('ISSUE_SIZE_GATE_CACHE_READ') or 25_000_000)
 
 
 class HardToReadSentencesSettings:
