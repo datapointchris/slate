@@ -145,6 +145,12 @@ then prints `too little history: <count> records like it`.
   after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
+- **An edit to an open issue's description or paths writes a later estimate.**
+  The likeness reads both, and the description holds the `Lands:` line that
+  says how the issue lands. The same listener writes it, in a savepoint, and
+  logs `records_estimate_failed` where it fails, so the edit still commits.
+  No other write to an issue moves its estimate, so a commit linked to its
+  worklog leaves the size gate where it stood.
 - **slate estimates an initiative again whenever a worklog opens with a step
   on it, and marks the estimate with that step.** It does so whatever opened
   the worklog. A move back writes one too. When a worklog opens the step that

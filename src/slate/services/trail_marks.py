@@ -33,6 +33,11 @@ from slate import models
 from slate.services.change_feed import as_xid8
 from slate.services.change_feed import watermark
 
+# The audited writes that an estimate and its kinds are written beside.
+ESTIMATE_WRITTEN_BESIDE = (
+    "it is written beside its record's or a worklog's insert, a promotion, an issue's edit, or an upkeep finish's audited state"
+)
+
 # Each table, or `table.column`, that opts out of the trail, and why a write to it leaves no held score stale.
 # A test fails while the models declare an opt-out missing here.
 UNRECORDED_WRITES = {
@@ -41,8 +46,8 @@ UNRECORDED_WRITES = {
     'cost_amounts': "it is written beside its session's audited usage_reported_ts",
     'cost_moments': "it is written beside its session's audited usage_reported_ts",
     'feed_epochs': 'no score reads it',
-    'record_estimates': "it is written beside its record's or a worklog's insert, a promotion, or an upkeep finish's audited state",
-    'record_estimate_kinds': "it is written beside its record's or a worklog's insert, a promotion, or an upkeep finish's audited state",
+    'record_estimates': ESTIMATE_WRITTEN_BESIDE,
+    'record_estimate_kinds': ESTIMATE_WRITTEN_BESIDE,
     'upkeep_findings': 'no score reads it',
     'upkeep_passes.lease_until_ts': 'no score reads it',
 }

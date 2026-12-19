@@ -27,6 +27,8 @@ from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import DependencyHolds
 from slate.services.claim_views import unended_claim_views
+from slate.services.estimates import estimate_view
+from slate.services.estimates import latest_estimates
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
 from slate.services.issue_landing import landing
@@ -129,6 +131,7 @@ def issue_view(
     last_check: schemas.LastCheck | None,
     check_request: schemas.CheckRequest | None,
     standing: schemas.ScoreStanding,
+    estimate: schemas.Estimate | None,
 ) -> schemas.Issue:
     initiative = issue.initiative
     view = schemas.Issue(
@@ -186,12 +189,14 @@ def issue_view(
         is_ready=issue.id in readiness.ready,
         is_autofixable=issue.id in readiness.autofixable,
         landing=landing(issue.description),
+        estimate_id=estimate.id if estimate is not None else None,
         created_ts=issue.created_ts,
         updated_ts=issue.updated_ts,
         closed_ts=issue.closed_ts,
         closed_by=issue.closed_by,
     )
     view._ready_reason = readiness.ready_reason(issue.id, issue.number, issue.status)
+    view._latest_estimate = estimate
     return view
 
 
@@ -237,6 +242,7 @@ def issue_views(
     numbers = [issue.number for issue in issues]
     checks, requests = latest_checks(session, numbers), check_requests(session, numbers)
     refs = refs_of(session, numbers)
+    estimates = latest_estimates(session, numbers)
     return [
         issue_view(
             issue,
@@ -250,6 +256,7 @@ def issue_views(
             checks.get(issue.number),
             requests.get(issue.number),
             score_standing(scores, issue.number, issue.placed_score),
+            estimate_view(estimates[issue.number]) if issue.number in estimates else None,
         )
         for issue in issues
     ]
@@ -284,6 +291,7 @@ def issue_detail(session: Session, issue: models.Issue, zone: str, scores: Score
         children=[schemas.IssueSummary(id=c.id, number=c.number, title=c.title, status=c.status) for c in children],
     )
     detail._ready_reason = view._ready_reason
+    detail._latest_estimate = view._latest_estimate
     return detail
 
 

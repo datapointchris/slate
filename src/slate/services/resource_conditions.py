@@ -16,17 +16,23 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.config import get_settings
 from slate.schemas.resource import Condition
 from slate.schemas.resource_condition_types import CONDITION_KINDS
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.resource_condition_types import StillHoldsReason
 from slate.services.claim_views import unended_claim_views
+from slate.services.estimates import estimate_view
+from slate.services.estimates import latest_estimates
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
 from slate.services.record_checks import latest_checks
 
 ConditionStatus = Literal['True', 'False', 'Unknown']
+
+# The estimated kind that `FitsOneSession` reads against the size gate.
+SIZED_KIND = 'cache_read'
 
 # Each check verdict, `CHECK_VERDICTS` keyed as a check stores it, as the StillHolds reason it names
 # and whether the record still holds by it.
@@ -121,12 +127,43 @@ def needs_person(claim: schemas.Claim | None) -> Condition:
     return Condition(type='NeedsPerson', status='False', reason='NothingAsked')
 
 
+def mega(tokens: float) -> str:
+    return f'{tokens / 1_000_000:.1f}M'
+
+
+def fits_one_session(estimate: schemas.Estimate | None, gate: int | None = None) -> Condition:
+    """Whether the latest estimate's p50 cache read is at or under the gate, which defaults to the setting."""
+    gate = get_settings().issue_size_gate.cache_read_tokens if gate is None else gate
+    if estimate is None:
+        return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate')
+    p50 = next((kind.p50 for kind in estimate.kinds if kind.kind == SIZED_KIND), None)
+    if p50 is None:
+        message = (
+            f'too little history: {estimate.records_like_it} records like it'
+            if estimate.too_little_history
+            else f'the estimate counts no {SIZED_KIND}'
+        )
+        return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate', message=message)
+    if p50 > gate:
+        return Condition(
+            type='FitsOneSession', status='False', reason='EstimateOverGate', message=f'p50 cache read {mega(p50)} over {mega(gate)}'
+        )
+    return Condition(
+        type='FitsOneSession', status='True', reason='EstimateUnderGate', message=f'p50 cache read {mega(p50)} of {mega(gate)}'
+    )
+
+
 def record_conditions(
-    kind: str, claim: schemas.Claim | None, last_check: schemas.LastCheck | None, ready_of: Condition | None = None
+    kind: str,
+    claim: schemas.Claim | None,
+    last_check: schemas.LastCheck | None,
+    ready_of: Condition | None = None,
+    fits_of: Condition | None = None,
 ) -> list[Condition]:
     """Each condition type that `CONDITION_KINDS` names for the kind, in the library's order of types.
 
-    A kind that carries `Ready` passes its condition, because only an issue's read measures readiness.
+    A kind that carries `Ready` or `FitsOneSession` passes its condition, because only an issue's
+    read measures readiness and reads its latest estimate.
     """
     conditions: list[Condition] = []
     for condition_type, kinds in CONDITION_KINDS.items():
@@ -143,13 +180,17 @@ def record_conditions(
                 conditions += still_holds(last_check)
             case 'NeedsPerson':
                 conditions.append(needs_person(claim))
+            case 'FitsOneSession':
+                if fits_of is None:
+                    raise ValueError(f'the library gives a {kind} a FitsOneSession condition, and its read read no estimate')
+                conditions.append(fits_of)
             case _:
                 raise ValueError(f'the library names the condition type {condition_type}, and slate builds no condition of it')
     return conditions
 
 
 def issue_conditions(issue: schemas.Issue) -> list[Condition]:
-    return record_conditions('issue', issue.claim, issue.last_check, ready(issue))
+    return record_conditions('issue', issue.claim, issue.last_check, ready(issue), fits_one_session(issue._latest_estimate))
 
 
 def initiative_conditions(initiative: schemas.Initiative) -> list[Condition]:
@@ -163,8 +204,8 @@ def idea_conditions(idea: schemas.Idea) -> list[Condition]:
 def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordListed], zone: str) -> dict[int, list[Condition]]:
     """Each listed record's conditions, read in a few queries for the whole list rather than a read per record.
 
-    A list across kinds carries no claim, check or readiness, so this reads them for every listed
-    row. An issue's Ready reads the same readiness that a read of the issue would.
+    A list across kinds carries no claim, check, readiness or estimate, so this reads them for every
+    listed row. An issue's Ready and FitsOneSession read what a read of the issue would.
     """
     numbers = [row.number for row in rows]
     today, now = calendar_now(zone)
@@ -172,6 +213,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     checks = latest_checks(session, numbers)
     issue_numbers = [row.number for row in rows if row.kind == 'issue']
     readiness: IssueReadiness | None = measure_readiness(session, today, now) if issue_numbers else None
+    estimates = latest_estimates(session, issue_numbers) if issue_numbers else {}
     issues = {
         row.number: row
         for row in session.execute(
@@ -189,7 +231,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     conditions: dict[int, list[Condition]] = {}
     for row in rows:
         claim = claims.get(row.number)
-        ready_of = None
+        ready_of = fits_of = None
         if row.kind == 'issue':
             issue = issues[row.number]
             assert readiness is not None
@@ -206,5 +248,6 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
                 live_holder,
             )
             ready_of = ready_condition(reason, message)
-        conditions[row.number] = record_conditions(row.kind, claim, checks.get(row.number), ready_of)
+            fits_of = fits_one_session(estimate_view(estimates[row.number]) if row.number in estimates else None)
+        conditions[row.number] = record_conditions(row.kind, claim, checks.get(row.number), ready_of, fits_of)
     return conditions

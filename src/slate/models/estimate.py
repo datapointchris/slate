@@ -2,7 +2,8 @@
 
 slate writes a record's first estimate when the record is created, or at an upkeep pass's finish
 where it holds none. A promotion writes a later one beside it, and so does each step a worklog
-opens on an initiative. The first stays as written. Each estimate names the weights row whose kinds
+opens on an initiative. An edit to an open issue's description or paths writes one too. The first
+stays as written. Each estimate names the weights row whose kinds
 and unit it counts in, and how many records stood behind it. Under `TOO_LITTLE_HISTORY` records the
 percentiles stay null, and a read says so. An initiative's estimate from preflight on adds its
 root issues' estimates to an estimate of its own steps, and names the issues.
@@ -50,7 +51,7 @@ class RecordEstimate(Base):
     # The weights row whose kinds and unit it counts in, or null for slate's defaults.
     weights_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('applied_weights.id'), nullable=True)
     unit: Mapped[str] = mapped_column(Text, nullable=False)
-    # The step whose worklog opening wrote it, null for one a create, a promotion or an upkeep finish wrote.
+    # The step whose worklog opening wrote it, null for one a create, a promotion, an issue's edit or an upkeep finish wrote.
     step: Mapped[str | None] = mapped_column(Text, ForeignKey('worklog_steps.name'), nullable=True)
     # The completed records it was drawn from, nearest first. A summed estimate keeps those behind its own steps.
     like_numbers: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False)

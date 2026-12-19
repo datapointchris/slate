@@ -17,6 +17,10 @@ so a failed estimate leaves the record without one rather than failing its creat
 new kind writes a later one beside it. An open record that holds none, because it was created
 before the listener or its estimate failed, gains its first at an upkeep pass's finish.
 
+An edit to an open issue's description or paths writes a later estimate, by the same listener,
+because the likeness reads both. The description holds the `Lands:` line, so a change to how the
+issue lands writes one too. No other write to an issue moves its estimate.
+
 Each worklog opened with a step on an initiative writes a later estimate marked with that step, by
 the same listener. One that opens the step the latest estimate already carries writes none. From
 preflight on, the estimate sums two parts, so it covers what a nearest-neighbor estimate covers.
@@ -51,6 +55,7 @@ from sqlalchemy import union_all
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import UOWTransaction
+from sqlalchemy.orm.attributes import get_history
 
 from slate import models
 from slate import schemas
@@ -85,6 +90,10 @@ PATHS_RATIO = 0.5
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
+# The session key holding the numbers of the open issues whose estimated columns a transaction changed, which its commit estimates again.
+EDITED_ISSUES = 'estimates_edited_issues'
+# The issue columns that a likeness reads, so a change to one writes a later estimate.
+ESTIMATED_COLUMNS = ('description', 'paths')
 # The session key holding the step each worklog a transaction opened performs, by its record's number.
 STEP_OPENINGS = 'estimates_step_openings'
 # The steps whose estimate of an initiative sums its issues', because design has drafted them by then.
@@ -477,11 +486,24 @@ def record_estimates(session: Session, number: int) -> schemas.RecordEstimates |
 
 
 @event.listens_for(Session, 'after_flush')
-def note_new_records(session: Session, _flush_context: UOWTransaction) -> None:
-    """Note each issue, initiative and idea the flush inserted, and each step a worklog it inserted opens, which the commit estimates."""
+def note_records_to_estimate(session: Session, _flush_context: UOWTransaction) -> None:
+    """Note what the commit estimates: each record the flush inserted, and each step a worklog it inserted opens.
+
+    It notes each open issue whose estimated columns the flush changed too. After a flush,
+    `session.dirty` and each attribute's history still read as they did before it.
+    """
     created = {record.number for record in session.new if isinstance(record, ESTIMATED_KINDS)}
     if created:
         session.info.setdefault(NEW_RECORDS, set()).update(created)
+    edited = {
+        issue.number
+        for issue in session.dirty
+        if isinstance(issue, models.Issue)
+        and not issue.is_closed
+        and any(get_history(issue, column).has_changes() for column in ESTIMATED_COLUMNS)
+    }
+    if edited:
+        session.info.setdefault(EDITED_ISSUES, set()).update(edited)
     opened = {
         worklog.record_number: worklog.step for worklog in session.new if isinstance(worklog, models.Worklog) and worklog.step is not None
     }
@@ -490,15 +512,15 @@ def note_new_records(session: Session, _flush_context: UOWTransaction) -> None:
 
 
 @event.listens_for(Session, 'before_commit')
-def estimate_new_records(session: Session) -> None:
+def estimate_noted_records(session: Session) -> None:
     session.flush()
-    numbers = session.info.pop(NEW_RECORDS, None)
+    numbers = session.info.pop(NEW_RECORDS, set()) | session.info.pop(EDITED_ISSUES, set())
     openings = session.info.pop(STEP_OPENINGS, None)
     if numbers:
         try:
             with session.begin_nested():
                 write_estimates(session, numbers)
-        except Exception:  # an estimate only orders work, so its failure costs the estimate and never the create
+        except Exception:  # an estimate only orders work, so its failure costs the estimate and never the create or the edit
             logger.exception('records_estimate_failed', records=sorted(numbers))
     if openings:
         try:
@@ -509,6 +531,7 @@ def estimate_new_records(session: Session) -> None:
 
 
 @event.listens_for(Session, 'after_rollback')
-def forget_new_records(session: Session) -> None:
+def forget_noted_records(session: Session) -> None:
     session.info.pop(NEW_RECORDS, None)
+    session.info.pop(EDITED_ISSUES, None)
     session.info.pop(STEP_OPENINGS, None)
