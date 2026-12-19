@@ -4912,11 +4912,11 @@ type DueCheckKind string
 // Estimate One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 //
 // `too_little_history` is true under five records like it, and then every percentile is null and
-// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-// one that a create, a promotion, an issue's edit or an upkeep finish wrote. `summed_issues` names
-// the issues whose estimates it adds, kind by kind, to an estimate of the initiative's own steps.
-// That part is drawn from `like_numbers`, each counting only what its own worklogs spent.
-// `summed_issues` is null where the estimate was drawn whole from `like_numbers`.
+// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+// whole from `like_numbers`.
 type Estimate struct {
 	CostP10          *float64       `json:"cost_p10"`
 	CostP50          *float64       `json:"cost_p50"`
@@ -7699,21 +7699,21 @@ type RecordEstimates struct {
 	// First One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-	// one that a create, a promotion, an issue's edit or an upkeep finish wrote. `summed_issues` names
-	// the issues whose estimates it adds, kind by kind, to an estimate of the initiative's own steps.
-	// That part is drawn from `like_numbers`, each counting only what its own worklogs spent.
-	// `summed_issues` is null where the estimate was drawn whole from `like_numbers`.
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+	// whole from `like_numbers`.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-	// one that a create, a promotion, an issue's edit or an upkeep finish wrote. `summed_issues` names
-	// the issues whose estimates it adds, kind by kind, to an estimate of the initiative's own steps.
-	// That part is drawn from `like_numbers`, each counting only what its own worklogs spent.
-	// `summed_issues` is null where the estimate was drawn whole from `like_numbers`.
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+	// whole from `like_numbers`.
 	Latest Estimate   `json:"latest"`
 	Series []Estimate `json:"series"`
 }

@@ -17,9 +17,10 @@ so a failed estimate leaves the record without one rather than failing its creat
 new kind writes a later one beside it. An open record that holds none, because it was created
 before the listener or its estimate failed, gains its first at an upkeep pass's finish.
 
-An edit to an open issue's description or paths writes a later estimate, by the same listener,
-because the likeness reads both. The description holds the `Lands:` line, so a change to how the
-issue lands writes one too. No other write to an issue moves its estimate.
+When an edit to an open issue changes a column that its likeness reads, the same listener writes a
+later estimate. `LIKENESS_COLUMNS` derives those columns from the select that `likenesses` runs. A
+reopen writes one too, because the issue may have changed while it was closed. A title edit, any
+other status change, or a commit linked to the issue's worklog writes none.
 
 Each worklog opened with a step on an initiative writes a later estimate marked with that step, by
 the same listener. One that opens the step the latest estimate already carries writes none. From
@@ -41,6 +42,7 @@ from dataclasses import dataclass
 from typing import cast
 
 import structlog
+from sqlalchemy import Column
 from sqlalchemy import Row
 from sqlalchemy import Subquery
 from sqlalchemy import Text
@@ -56,10 +58,12 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import UOWTransaction
 from sqlalchemy.orm.attributes import get_history
+from sqlalchemy.sql import visitors
 
 from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
+from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.models.worklog import PREFLIGHT
 from slate.models.worklog import WORKLOG_STEPS
@@ -90,10 +94,8 @@ PATHS_RATIO = 0.5
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
-# The session key holding the numbers of the open issues whose estimated columns a transaction changed, which its commit estimates again.
+# The session key holding the numbers of the open issues whose likeness a transaction changed, or that it reopened.
 EDITED_ISSUES = 'estimates_edited_issues'
-# The issue columns that a likeness reads, so a change to one writes a later estimate.
-ESTIMATED_COLUMNS = ('description', 'paths')
 # The session key holding the step each worklog a transaction opened performs, by its record's number.
 STEP_OPENINGS = 'estimates_step_openings'
 # The steps whose estimate of an initiative sums its issues', because design has drafted them by then.
@@ -194,21 +196,32 @@ def own_step_amounts(session: Session, kinds: Collection[str], numbers: Collecti
     return by_number(rows, kinds)
 
 
+# What `likenesses` reads of each issue.
+ISSUE_LIKENESS = select(
+    models.Issue.number,
+    models.Issue.type,
+    models.Issue.repo,
+    models.Issue.initiative_id,
+    models.Issue.status,
+    func.coalesce(func.length(models.Issue.description), 0).label('length'),
+    func.cardinality(models.Issue.paths).label('paths'),
+    case((models.Issue.description.regexp_match(HAS_LANDS_LINE), models.Issue.description)).label('with_lands_line'),
+)
+# Each issue column that `ISSUE_LIKENESS` reads, so an edit that changes one writes a later estimate. The
+# number never changes, and the status only decides whether a record stands in the reference class.
+LIKENESS_COLUMNS: frozenset[str] = frozenset(
+    element.key
+    for selected in ISSUE_LIKENESS.selected_columns
+    for element in visitors.iterate(selected)
+    if isinstance(element, Column) and element.table is models.Issue.__table__
+) - {'number', 'status'}
+
+
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
     """What makes each issue, initiative and idea alike, by number: every one, or those `numbers` names."""
     promoted = set(session.scalars(select(models.Record.number).where(models.Record.promoted_ts.is_not(None))))
     found: dict[int, Likeness] = {}
-    issues = select(
-        models.Issue.number,
-        models.Issue.type,
-        models.Issue.repo,
-        models.Issue.initiative_id,
-        models.Issue.status,
-        func.coalesce(func.length(models.Issue.description), 0).label('length'),
-        func.cardinality(models.Issue.paths).label('paths'),
-        case((models.Issue.description.regexp_match(HAS_LANDS_LINE), models.Issue.description)).label('with_lands_line'),
-    )
-    for row in session.execute(issues.where(models.Issue.number.in_(numbers) if numbers is not None else true())):
+    for row in session.execute(ISSUE_LIKENESS.where(models.Issue.number.in_(numbers) if numbers is not None else true())):
         found[row.number] = Likeness(
             row.number,
             Kind.ISSUE,
@@ -485,12 +498,20 @@ def record_estimates(session: Session, number: int) -> schemas.RecordEstimates |
     return schemas.RecordEstimates(first=first, latest=series[-1], count=len(series), series=series)
 
 
+def likeness_changed(issue: models.Issue) -> bool:
+    return any(get_history(issue, column).has_changes() for column in LIKENESS_COLUMNS)
+
+
+def reopened(issue: models.Issue) -> bool:
+    return any(status in CLOSED_ISSUE_STATUSES for status in get_history(issue, 'status').deleted)
+
+
 @event.listens_for(Session, 'after_flush')
 def note_records_to_estimate(session: Session, _flush_context: UOWTransaction) -> None:
     """Note what the commit estimates: each record the flush inserted, and each step a worklog it inserted opens.
 
-    It notes each open issue whose estimated columns the flush changed too. After a flush,
-    `session.dirty` and each attribute's history still read as they did before it.
+    It notes each open issue whose likeness the flush changed, or that it reopened, too. After a
+    flush, `session.dirty` and each attribute's history still read as they did before it.
     """
     created = {record.number for record in session.new if isinstance(record, ESTIMATED_KINDS)}
     if created:
@@ -498,9 +519,7 @@ def note_records_to_estimate(session: Session, _flush_context: UOWTransaction) -
     edited = {
         issue.number
         for issue in session.dirty
-        if isinstance(issue, models.Issue)
-        and not issue.is_closed
-        and any(get_history(issue, column).has_changes() for column in ESTIMATED_COLUMNS)
+        if isinstance(issue, models.Issue) and not issue.is_closed and (likeness_changed(issue) or reopened(issue))
     }
     if edited:
         session.info.setdefault(EDITED_ISSUES, set()).update(edited)
