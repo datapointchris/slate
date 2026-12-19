@@ -2,7 +2,8 @@
 
 Each unit holds every `Ready` reason, a dependency chain, a merge-only edge, a shelved initiative, a
 deferral, a live claim, an expired claim, a claim waiting on a person, a check of each verdict, an
-idea, a pursuit and an ended worklog with a pull request. Each unit writes seventeen issues, so a
+estimate under the size gate and one over it, an idea, a pursuit and an ended worklog with a pull
+request. Each unit writes seventeen issues, so a
 scale of 600 writes 10,200.
 """
 
@@ -21,6 +22,9 @@ from slate.schemas.resource_condition_types import ReadyReason
 
 HOLDER = 'synthetic-holder'
 CLOSED_AT = dt.datetime(2026, 9, 1, 12, 0, tzinfo=dt.UTC)
+# The p50 cache read of the estimate under the default size gate and of the one over it.
+UNDER_GATE = 3_500_000.0
+OVER_GATE = 105_600_000.0
 
 
 @dataclass
@@ -122,6 +126,24 @@ def unit_rows(index: int, today: dt.date) -> Unit:
     )
 
 
+def estimate(record_number: int, cache_read_p50: float, first: bool = True) -> models.RecordEstimate:
+    """An issue's estimate whose p50 cache read is `cache_read_p50`."""
+    written = models.RecordEstimate(
+        record_number=record_number,
+        first=first,
+        record_kind='issue',
+        unit='units',
+        like_numbers=[],
+        cost_p10=1.0,
+        cost_p50=2.0,
+        cost_p90=3.0,
+    )
+    written.kinds.append(
+        models.RecordEstimateKind(kind='cache_read', p10=cache_read_p50 / 2, p50=cache_read_p50, p90=cache_read_p50 * 2, records_with_it=5)
+    )
+    return written
+
+
 def claim(record_number: int, expires_ts: dt.datetime) -> models.Claim:
     return models.Claim(record_number=record_number, holder=HOLDER, expires_ts=expires_ts)
 
@@ -138,6 +160,7 @@ def unit_links(session: Session, unit: Unit, now: dt.datetime) -> None:
     session.add(claim(unit.expired.number, now - dt.timedelta(hours=1)))
     for verdict, record in zip(sorted(CHECK_VERDICTS), unit.checked, strict=True):
         session.add(models.RecordCheck(record_number=record.number, checked_by=HOLDER, verdict=verdict, evidence='synthetic'))
+    session.add_all([estimate(unit.claimed.number, UNDER_GATE), estimate(unit.expired.number, OVER_GATE)])
     for joined in (unit.initiatives[0].number, unit.ideas[0].number):
         session.add(models.RecordPursuit(record_number=joined, pursuit_id=unit.pursuit.id))
     worklog = models.Worklog(

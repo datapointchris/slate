@@ -1,17 +1,21 @@
 import datetime as dt
 import hashlib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from fastapi import status
+from sqlalchemy import delete
 from sqlalchemy import text
 
+from slate import models
 from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from tests.api.endpoints.test_upkeep import PERSON
 from tests.api.endpoints.test_upkeep import file
 from tests.api.endpoints.test_upkeep import finished
 from tests.api.endpoints.test_upkeep import ok
 from tests.api.endpoints.test_upkeep import opened
+from tests.test_data.synthetic_records import estimate
 
 WEIGHTS_FILES = Path(__file__).parents[3] / 'cli' / 'internal' / 'cli' / 'testdata' / 'weights'
 TOKENS = WEIGHTS_FILES / 'slate-weights.yaml'
@@ -75,16 +79,16 @@ def test_weights_set_from_a_file_rescore_the_queue_and_keep_every_earlier_row(co
     assert 'cost.basis' in refused.json()['message'] and 'cost.kinds' in refused.json()['message']
 
 
-def message(key: str, written: dt.datetime, uncached_input: int, output: int) -> dict:
-    amounts = {'uncached_input': uncached_input, 'cache_write': 0, 'cache_read': 0, 'output': output}
+def message(key: str, written: dt.datetime, uncached_input: int, output: int, cache_read: int = 0) -> dict:
+    amounts = {'uncached_input': uncached_input, 'cache_write': 0, 'cache_read': cache_read, 'output': output}
     return {'key': key, 'spent_ts': written.isoformat(), 'model': 'claude-opus-5-5', 'amounts': amounts}
 
 
-def spend(client, number: int, session: str, uncached_input: int, output: int) -> None:
+def spend(client, number: int, session: str, uncached_input: int, output: int, cache_read: int = 0) -> None:
     opened = {'record': number, 'opened_by': f'claude-code/{session}', 'session': session, 'step': 'build'}
     ok(client.post('/worklogs', json=opened))
     started = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{number}.1'))['spans'][0]['started_ts'])
-    usage = [message(f'{session}-m', started + dt.timedelta(seconds=1), uncached_input, output)]
+    usage = [message(f'{session}-m', started + dt.timedelta(seconds=1), uncached_input, output, cache_read)]
     ok(client.put(f'/sessions/{session}/amounts', json={'moments': usage}))
 
 
@@ -256,3 +260,74 @@ def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_hol
     assert ok(person.get(f'/records/{plan}'))['score']['cost_basis'] == 'estimate'
     assert [ok(person.get(f'/records/{number}'))['estimate']['first']['first'] for number in (crash, reboot)] == [True, True]
     assert ok(person.get(f'/records/{done}'))['estimate'] is None
+
+
+def test_fits_one_session(txn_api_logged_in):
+    """Six completed issues read 1M to 6M from the cache, so an estimate drawn from them reads a p50 of 3.5M, under the 25M gate.
+
+    Each row sets its issue's latest estimate, or edits the issue, then reads the condition from the
+    issue's read, the issue list and the list across kinds, which agree. The repo row is
+    `slate issues edit --repo`, which moves the likeness without touching the description.
+    """
+    client, session = txn_api_logged_in
+    ok(client.put('/weights', json={'file': TOKENS.read_text()}))
+    for step in range(1, 7):
+        done = file(client, f'Sync step {step}', repo='sync')
+        spend(client, done, f'done-{step}', uncached_input=100, output=0, cache_read=step * 1_000_000)
+        ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
+
+    def estimates_of(number: int) -> dict | None:
+        return ok(client.get(f'/records/{number}'))['estimate']
+
+    def latest_at(cache_read_p50: float) -> Callable[[int], None]:
+        def write(number: int) -> None:
+            session.add(estimate(number, cache_read_p50, first=False))
+            session.flush()
+
+        return write
+
+    def unestimated(number: int) -> None:
+        session.execute(delete(models.RecordEstimate).where(models.RecordEstimate.record_number == number))
+        session.flush()
+
+    def over_then_edited(edit: dict) -> Callable[[int], None]:
+        def write(number: int) -> None:
+            latest_at(105_600_000)(number)
+            ok(client.patch(f'/issues/{number}', json={'title': 'A title edit writes no estimate'}))
+            assert (estimates_of(number) or {}).get('count') == 2
+            ok(client.patch(f'/issues/{number}', json=edit))
+
+        return write
+
+    table = [
+        ('no estimate', unestimated, ('Unknown', 'NoEstimate'), None, 0),
+        ('under the gate', latest_at(24_900_000), ('True', 'EstimateUnderGate'), 24_900_000, 2),
+        ('over the gate', latest_at(105_600_000), ('False', 'EstimateOverGate'), 105_600_000, 2),
+        (
+            'an edit to the description',
+            over_then_edited({'description': 'Sync the manifest.\n\nLands: main'}),
+            ('True', 'EstimateUnderGate'),
+            3_500_000,
+            3,
+        ),
+        ('an edit to the repo', over_then_edited({'repo': 'sync-manifests'}), ('True', 'EstimateUnderGate'), 3_500_000, 3),
+    ]
+    resource = {'Accept': RESOURCE_MEDIA_TYPE}
+    for row, arrange, condition, cache_read_p50, count in table:
+        number = file(client, f'Sync {row}', repo='sync')
+        arrange(number)
+        name = f'slate/records/{number}'
+        by_id = ok(client.get(f'/issues/{number}', headers=resource))['status']
+        listed = next(item['status'] for item in ok(client.get('/issues', headers=resource))['items'] if item['name'] == name)
+        across = next(item['status'] for item in ok(client.get('/records?limit=1000', headers=resource))['items'] if item['name'] == name)
+        fits = [next(each for each in status['conditions'] if each['type'] == 'FitsOneSession') for status in (by_id, listed, across)]
+        assert fits[1:] == fits[:1] * 2, (row, fits)
+        assert (fits[0]['status'], fits[0]['reason']) == condition, row
+        estimates = estimates_of(number)
+        latest = estimates['latest'] if estimates else None
+        assert (by_id['estimate_id'], listed['estimate_id']) == ((latest['id'],) * 2 if latest else (None, None)), row
+        assert (estimates['count'] if estimates else 0) == count, row
+        if cache_read_p50 is not None:
+            assert latest is not None
+            assert next(kind['p50'] for kind in latest['kinds'] if kind['kind'] == 'cache_read') == pytest.approx(cache_read_p50), row
+            assert f'{cache_read_p50 / 1_000_000:.1f}M' in fits[0]['message'] and '25.0M' in fits[0]['message'], row

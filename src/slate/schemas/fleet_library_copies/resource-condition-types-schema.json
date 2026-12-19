@@ -29,7 +29,8 @@
     {"$ref": "#/$defs/Held"},
     {"$ref": "#/$defs/StillHolds"},
     {"$ref": "#/$defs/NeedsPerson"},
-    {"$ref": "#/$defs/Admitted"}
+    {"$ref": "#/$defs/Admitted"},
+    {"$ref": "#/$defs/FitsOneSession"}
   ],
   "$defs": {
     "Ready": {
@@ -132,6 +133,21 @@
           ]
         }
       }
+    },
+    "FitsOneSession": {
+      "description": "Whether the issue's latest estimate fits one worker session, as slate's size gate on estimated cache read decides. A session's worker re-reads the code at each compaction, so an issue over the gate splits along parts that land on their own, or says why it stays whole. The status flags a split and never forces one.",
+      "x-normal": "True",
+      "x-kinds": ["issue"],
+      "properties": {
+        "type": {"const": "FitsOneSession"},
+        "reason": {
+          "oneOf": [
+            {"const": "NoEstimate", "description": "The issue has no estimate, so nothing measures its size, and the status is Unknown."},
+            {"const": "EstimateOverGate", "description": "The latest estimate's p50 cache read is over the gate, and the message gives both."},
+            {"const": "EstimateUnderGate", "description": "The latest estimate's p50 cache read is at or under the gate."}
+          ]
+        }
+      }
     }
   },
   "examples": [
@@ -139,6 +155,7 @@
     {"type": "Held", "status": "False", "reason": "NoClaim"},
     {"type": "StillHolds", "status": "True", "reason": "Holds", "message": "checked 2026-11-23"},
     {"type": "NeedsPerson", "status": "False", "reason": "NothingAsked"},
-    {"type": "Admitted", "status": "True", "reason": "Started", "message": "admitted 2026-12-03 23:19:38 EST"}
+    {"type": "Admitted", "status": "True", "reason": "Started", "message": "admitted 2026-12-03 23:19:38 EST"},
+    {"type": "FitsOneSession", "status": "False", "reason": "EstimateOverGate", "message": "p50 cache read 105.6M over 25.0M"}
   ]
 }

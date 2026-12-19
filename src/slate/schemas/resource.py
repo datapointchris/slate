@@ -253,6 +253,7 @@ class IssueListedStatus(ScoreStanding):
     is_ready: bool
     is_autofixable: bool
     landing: Landing
+    estimate_id: int | None
     closed_ts: dt.datetime | None
     closed_by: str | None
 

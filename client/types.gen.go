@@ -4768,7 +4768,7 @@ type Condition struct {
 	Reason  string          `json:"reason"`
 	Status  ConditionStatus `json:"status"`
 
-	// Type One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted.
+	// Type One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted, FitsOneSession.
 	Type string `json:"type"`
 }
 
@@ -4912,11 +4912,11 @@ type DueCheckKind string
 // Estimate One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 //
 // `too_little_history` is true under five records like it, and then every percentile is null and
-// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
-// estimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn
-// from `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null
-// where the estimate was drawn whole from `like_numbers`.
+// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+// whole from `like_numbers`.
 type Estimate struct {
 	CostP10          *float64       `json:"cost_p10"`
 	CostP50          *float64       `json:"cost_p50"`
@@ -6286,7 +6286,8 @@ type InitiativeWritten struct {
 // `refs` is each key or URL that the issue names as what it came from, oldest first.
 // `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
 // marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
-// its description's last `Lands:` line names it.
+// its description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,
+// null where it has none, so a reader sees that a new estimate was written without reading it.
 type Issue struct {
 	Acceptance        *string                  `json:"acceptance"`
 	Autofix           bool                     `json:"autofix"`
@@ -6312,6 +6313,7 @@ type Issue struct {
 	EffectiveBand     IssueEffectiveBand       `json:"effective_band"`
 	EffectiveScore    *float64                 `json:"effective_score"`
 	EffectiveTags     []string                 `json:"effective_tags"`
+	EstimateID        *int                     `json:"estimate_id"`
 	FlowID            *string                  `json:"flow_id"`
 	ID                string                   `json:"id"`
 	Initiative        *InitiativeSummary       `json:"initiative"`
@@ -6484,6 +6486,7 @@ type IssueDetail struct {
 	EffectiveBand     IssueDetailEffectiveBand `json:"effective_band"`
 	EffectiveScore    *float64                 `json:"effective_score"`
 	EffectiveTags     []string                 `json:"effective_tags"`
+	EstimateID        *int                     `json:"estimate_id"`
 	FlowID            *string                  `json:"flow_id"`
 	ID                string                   `json:"id"`
 	Initiative        *InitiativeSummary       `json:"initiative"`
@@ -6609,6 +6612,7 @@ type IssueListedStatus struct {
 	EffectiveBand     IssueListedStatusEffectiveBand `json:"effective_band"`
 	EffectiveScore    *float64                       `json:"effective_score"`
 	EffectiveTags     []string                       `json:"effective_tags"`
+	EstimateID        *int                           `json:"estimate_id"`
 	ID                string                         `json:"id"`
 	InitiativeWaitsOn []RecordSummary                `json:"initiative_waits_on"`
 	IsAutofixable     bool                           `json:"is_autofixable"`
@@ -6761,7 +6765,8 @@ type IssueRow struct {
 	// `refs` is each key or URL that the issue names as what it came from, oldest first.
 	// `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
 	// marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
-	// its description's last `Lands:` line names it.
+	// its description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,
+	// null where it has none, so a reader sees that a new estimate was written without reading it.
 	Record             Issue        `json:"record"`
 	Round              *int         `json:"round"`
 	Score              *float64     `json:"score"`
@@ -6848,6 +6853,7 @@ type IssueStatus struct {
 	EffectiveScore    *float64                 `json:"effective_score"`
 	EffectiveTags     []string                 `json:"effective_tags"`
 	Estimate          *RecordEstimates         `json:"estimate"`
+	EstimateID        *int                     `json:"estimate_id"`
 	ID                string                   `json:"id"`
 	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
 	IsAutofixable     bool                     `json:"is_autofixable"`
@@ -7693,21 +7699,21 @@ type RecordEstimates struct {
 	// First One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-	// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
-	// estimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn
-	// from `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null
-	// where the estimate was drawn whole from `like_numbers`.
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+	// whole from `like_numbers`.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
 	//
 	// `too_little_history` is true under five records like it, and then every percentile is null and
-	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for
-	// one that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose
-	// estimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn
-	// from `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null
-	// where the estimate was drawn whole from `like_numbers`.
+	// `kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null
+	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
+	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
+	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
+	// whole from `like_numbers`.
 	Latest Estimate   `json:"latest"`
 	Series []Estimate `json:"series"`
 }

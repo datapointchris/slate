@@ -11812,7 +11812,7 @@
           "kinds"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, null for\none that a create, a promotion or an upkeep finish wrote. `summed_issues` names the issues whose\nestimates it adds, kind by kind, to an estimate of the initiative's own steps. That part is drawn\nfrom `like_numbers`, each counting only what its own worklogs spent. `summed_issues` is null\nwhere the estimate was drawn whole from `like_numbers`."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`."
       },
       "FeedRestored": {
         "properties": {
@@ -15835,6 +15835,17 @@
           "landing": {
             "$ref": "#/components/schemas/Landing"
           },
+          "estimate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Id"
+          },
           "created_ts": {
             "type": "string",
             "format": "date-time",
@@ -15923,13 +15934,14 @@
           "is_ready",
           "is_autofixable",
           "landing",
+          "estimate_id",
           "created_ts",
           "updated_ts",
           "closed_ts",
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
       },
       "IssueCreate": {
         "properties": {
@@ -16665,6 +16677,17 @@
           "landing": {
             "$ref": "#/components/schemas/Landing"
           },
+          "estimate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Id"
+          },
           "created_ts": {
             "type": "string",
             "format": "date-time",
@@ -16765,6 +16788,7 @@
           "is_ready",
           "is_autofixable",
           "landing",
+          "estimate_id",
           "created_ts",
           "updated_ts",
           "closed_ts",
@@ -23886,7 +23910,7 @@
           "type": {
             "type": "string",
             "title": "Type",
-            "description": "One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted."
+            "description": "One of the types that resource-condition-types-schema.json defines, which owns the set and adds to it. A reader keeps a type it does not know. The known types: Ready, Held, StillHolds, NeedsPerson, Admitted, FitsOneSession."
           },
           "status": {
             "type": "string",
@@ -26342,6 +26366,17 @@
           "landing": {
             "$ref": "#/components/schemas/Landing"
           },
+          "estimate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Id"
+          },
           "closed_ts": {
             "anyOf": [
               {
@@ -26403,6 +26438,7 @@
           "is_ready",
           "is_autofixable",
           "landing",
+          "estimate_id",
           "closed_ts",
           "closed_by"
         ],
@@ -27191,6 +27227,17 @@
           "landing": {
             "$ref": "#/components/schemas/Landing"
           },
+          "estimate_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Id"
+          },
           "closed_ts": {
             "anyOf": [
               {
@@ -27267,6 +27314,7 @@
           "is_ready",
           "is_autofixable",
           "landing",
+          "estimate_id",
           "closed_ts",
           "closed_by",
           "child_issues"

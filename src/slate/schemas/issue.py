@@ -22,6 +22,7 @@ from slate.schemas.record_check import LastCheck
 from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
+from slate.schemas.record_scores import Estimate
 from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.wire_model import WireModel
@@ -198,7 +199,8 @@ class Issue(InPursuits, ScoreStanding):
     `refs` is each key or URL that the issue names as what it came from, oldest first.
     `pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture
     marked now, and null where the person pinned it themselves. `landing` is how the issue lands, as
-    its description's last `Lands:` line names it.
+    its description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,
+    null where it has none, so a reader sees that a new estimate was written without reading it.
     """
 
     id: UUID
@@ -243,6 +245,7 @@ class Issue(InPursuits, ScoreStanding):
     is_ready: bool
     is_autofixable: bool
     landing: Landing
+    estimate_id: int | None = None
     created_ts: dt.datetime
     updated_ts: dt.datetime
     closed_ts: dt.datetime | None = None
@@ -250,6 +253,9 @@ class Issue(InPursuits, ScoreStanding):
     # The reason that the resource's `Ready` condition names, set from the readiness that the read
     # measured. No default answer carries it.
     _ready_reason: ReadyReason | None = PrivateAttr(default=None)
+    # The latest estimate, whose cache read the resource's `FitsOneSession` condition reads. No
+    # default answer carries it beyond `estimate_id`.
+    _latest_estimate: Estimate | None = PrivateAttr(default=None)
 
 
 class IssueDetail(Issue, RecordParts):

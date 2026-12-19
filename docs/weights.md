@@ -145,6 +145,18 @@ then prints `too little history: <count> records like it`.
   after the record's work began.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
+- **An edit that changes a column an open issue's likeness reads writes a
+  later estimate.** `LIKENESS_COLUMNS` in `services/estimates.py` derives
+  those columns from the select that `likenesses` runs, so a column the
+  likeness gains joins the trigger with it. The description is one of them,
+  and it holds the `Lands:` line that says how the issue lands. A reopen
+  writes one too, because the issue may have changed while it was closed.
+  The same listener writes it, in a savepoint, and logs
+  `records_estimate_failed` where it fails, so the edit still commits.
+- **A title edit, any other status change, or a commit linked to the issue's
+  worklog writes no estimate.** A summed step on the issue's initiative
+  estimates it again, as the next items say, and so does an upkeep finish
+  where it holds none.
 - **slate estimates an initiative again whenever a worklog opens with a step
   on it, and marks the estimate with that step.** It does so whatever opened
   the worklog. A move back writes one too. When a worklog opens the step that

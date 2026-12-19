@@ -557,6 +557,7 @@ as when a dependency closes or a deferral day arrives.
 | `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
+| `FitsOneSession` | issue | `NoEstimate`, `EstimateOverGate`, `EstimateUnderGate`, by the latest estimate's p50 cache read against `ISSUE_SIZE_GATE_CACHE_READ` |
 
 `first_ready_reason` in `services/issue_readiness.py` is the one readiness
 predicate. `measure_readiness` puts an issue in `ready` when that function
@@ -564,6 +565,12 @@ answers `NothingBlocks`. `IssueReadiness.ready_reason` calls the same function.
 So `NothingBlocks` names exactly the issues that `is_ready` marks ready. A
 merge-only edge names no reason. A blocked issue's message names each record
 from `blocked_by`.
+
+`FitsOneSession` moves whenever slate writes an issue a later estimate, and so
+does the issue's `status.estimate_id`. An upkeep finish and a summed step on
+an initiative each write one with no write to the issue. An estimate is no
+trail row, so the change feed names no change to the issue then. To track
+estimates, compare `estimate_id` across list reads instead.
 
 `record_conditions` builds each kind's conditions from `CONDITION_KINDS`. That
 table is generated from the library's `x-kinds`, so a kind takes a new type
