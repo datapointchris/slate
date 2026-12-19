@@ -142,7 +142,7 @@
         "type": {"const": "FitsOneSession"},
         "reason": {
           "oneOf": [
-            {"const": "NoEstimate", "description": "The issue has no estimate, so nothing measures its size, and the status is Unknown."},
+            {"const": "NoEstimate", "description": "No estimate measures the issue's size. It has none, or its latest drew on too little history or counts no cache read. The status is Unknown."},
             {"const": "EstimateOverGate", "description": "The latest estimate's p50 cache read is over the gate, and the message gives both."},
             {"const": "EstimateUnderGate", "description": "The latest estimate's p50 cache read is at or under the gate."}
           ]
