@@ -7,7 +7,7 @@ toolchain go1.26.12
 require (
 	charm.land/bubbletea/v2 v2.1.1
 	github.com/datapointchris/goclikit v0.9.0
-	github.com/datapointchris/gofleetresources v0.4.0
+	github.com/datapointchris/gofleetresources v0.6.0
 	github.com/datapointchris/goselfupdate v0.11.0
 	github.com/datapointchris/gotermboard v0.73.0
 	github.com/datapointchris/gotermstyle v0.6.0
