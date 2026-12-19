@@ -131,9 +131,9 @@ def mega(tokens: float) -> str:
     return f'{tokens / 1_000_000:.1f}M'
 
 
-def fits_one_session(estimate: schemas.Estimate | None, gate: int | None = None) -> Condition:
-    """Whether the latest estimate's p50 cache read is at or under the gate, which defaults to the setting."""
-    gate = get_settings().issue_size_gate.cache_read_tokens if gate is None else gate
+def fits_one_session(estimate: schemas.Estimate | None) -> Condition:
+    """Whether the latest estimate's p50 cache read is at or under `ISSUE_SIZE_GATE_CACHE_READ_TOKENS`."""
+    gate = get_settings().issue_size_gate.cache_read_tokens
     if estimate is None:
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate')
     p50 = next((kind.p50 for kind in estimate.kinds if kind.kind == SIZED_KIND), None)
