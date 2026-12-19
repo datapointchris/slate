@@ -588,6 +588,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 	}
 	field("paths", strings.Join(issue.Paths, ", "))
 	field("deferred", strValue(issue.DeferredUntilDate))
+	field("documents", documentsField(issue.Documents))
 	field("created", localDay(issue.CreatedTS))
 	field("last check", lastCheckNote(issue.LastCheck))
 	field("check next", checkRequestNote(issue.CheckRequest))

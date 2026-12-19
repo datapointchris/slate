@@ -779,6 +779,7 @@ func printIdeaDetail(out io.Writer, idea api.IdeaDetail, conditions []api.Condit
 	if idea.Claim != nil {
 		_, _ = fmt.Fprintf(out, "  claim:       %s\n", claimNote(*idea.Claim, now))
 	}
+	_, _ = fmt.Fprintf(out, "  documents:   %s\n", documentsField(idea.Documents))
 	_, _ = fmt.Fprintf(out, "  created:     %s\n", localDay(idea.CreatedTS))
 	if description := strValue(idea.Description); description != "" {
 		_, _ = fmt.Fprintf(out, "\nDescription:\n%s\n", indent(description, "  "))

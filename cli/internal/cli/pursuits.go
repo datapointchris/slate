@@ -545,12 +545,12 @@ func printPursuits(out io.Writer, pursuits []api.Pursuit) {
 
 // printPursuitShown is what every show of a pursuit prints.
 func printPursuitShown(out io.Writer, shown pursuitShown, conditions []api.Condition, now time.Time) {
-	printPursuitDetail(out, api.Project[api.Pursuit](shown.PursuitDetail), shown.InitiativeRows, conditions)
+	printPursuitDetail(out, api.Project[api.Pursuit](shown.PursuitDetail), shown.InitiativeRows, shown.Documents, conditions)
 	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	printChanges(out, shown.Changes, now)
 }
 
-func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initiative, conditions []api.Condition) {
+func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initiative, documents []api.DocumentSummary, conditions []api.Condition) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(pursuit.Number)), p.Bold(pursuit.Name))
 	_, _ = fmt.Fprintf(out, "  summary:      %s\n", pursuit.Summary)
@@ -572,6 +572,7 @@ func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initia
 	}
 	printMembers(out, "initiatives:", pursuit.Initiatives, initiativeCountsLines(p, counted))
 	printMembers(out, "ideas:", pursuit.Ideas, nil)
+	_, _ = fmt.Fprintf(out, "  %-13s %s\n", "documents:", documentsField(documents))
 	if description := strValue(pursuit.Description); description != "" {
 		_, _ = fmt.Fprintf(out, "\nDescription:\n%s\n", indent(description, "  "))
 	}

@@ -351,6 +351,21 @@ func printDocumentsTable(out io.Writer, documents []api.DocumentSummary, now tim
 	_ = tw.Flush()
 }
 
+// documentsField is the documents line in every record kind's show header:
+// each document's name and latest version, or none. The header is what a
+// reader sees first, so `slate documents show <record> <name>` follows it
+// without a list of the record's documents in between.
+func documentsField(documents []api.DocumentSummary) string {
+	if len(documents) == 0 {
+		return "none"
+	}
+	named := make([]string, 0, len(documents))
+	for _, document := range documents {
+		named = append(named, fmt.Sprintf("%s v%d", document.Name, document.Latest.Version))
+	}
+	return strings.Join(named, ", ")
+}
+
 func printDocument(out io.Writer, document api.Document, now time.Time) {
 	p := gotermstyle.PaletteFor(out)
 	shown := document.Version

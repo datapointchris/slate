@@ -43,6 +43,8 @@ func newShowCommand() *cobra.Command {
 			"A record prints what its kind's own show prints: `slate show 412` and\n" +
 			"`slate issues show 412` read the same. An issue, initiative or idea shows its\n" +
 			"score, each factor with its weight, its payback band, and its cost estimate.\n" +
+			"Every record's header names its documents and their latest versions, or none,\n" +
+			"so `slate documents show 412 <name>` reads one with no list first.\n" +
 			"--changes ends a record's show with its latest changes, newest first: each\n" +
 			"write to the record and to the rows hanging off it. --json prints the\n" +
 			"resource, which carries the score, the estimate, an initiative's issues and a\n" +

@@ -210,7 +210,7 @@ func readInitiativeIssues(cmd *cobra.Command, client *api.Client, initiative api
 
 func printInitiativeShown(cmd *cobra.Command, shown initiativeShown, conditions []api.Condition) {
 	out, now := cmd.OutOrStdout(), time.Now()
-	printInitiativeDetail(out, api.Project[api.Initiative](shown.InitiativeDetail), conditions)
+	printInitiativeDetail(out, api.Project[api.Initiative](shown.InitiativeDetail), shown.Documents, conditions)
 	printRecordParts(out, api.Project[api.RecordParts](shown), now)
 	_, _ = fmt.Fprintf(out, "\nUnclosed issues (%d):\n", len(shown.Issues))
 	if len(shown.Issues) == 0 {
@@ -766,7 +766,7 @@ func printInitiativesTable(out io.Writer, initiatives []api.Initiative, sort str
 	}
 }
 
-func printInitiativeDetail(out io.Writer, initiative api.Initiative, conditions []api.Condition) {
+func printInitiativeDetail(out io.Writer, initiative api.Initiative, documents []api.DocumentSummary, conditions []api.Condition) {
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(initiative.Number)), p.Bold(initiative.Name))
 	_, _ = fmt.Fprintf(out, "  summary:    %s\n", initiative.Summary)
@@ -790,6 +790,7 @@ func printInitiativeDetail(out io.Writer, initiative api.Initiative, conditions 
 		initiative.IssueCount, initiative.OpenCount, initiative.CompletedCount, initiative.CanceledCount)
 	_, _ = fmt.Fprintf(out, "  repos:      %s\n", repoList(initiative.Repos))
 	_, _ = fmt.Fprintf(out, "  steps:      %s\n", paintedStepMarks(p, initiative.Steps, api.Strings(initiative.NotPlannedSteps)))
+	_, _ = fmt.Fprintf(out, "  documents:  %s\n", documentsField(documents))
 	if len(initiative.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:       %s\n", strings.Join(initiative.Tags, ", "))
 	}
