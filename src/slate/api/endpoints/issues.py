@@ -101,6 +101,7 @@ from slate.services.wait_cycles import refuse_wait_loop
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
+from slate.tracing.named_work import name_old_footprint_keys
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
@@ -360,6 +361,7 @@ def read_many(
 @serves_resource(IssueResourceWritten)
 def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects, shape: Shape):
     """File an issue. Under slate.pins.carry, a service's filing carries the pin of the person it files for."""
+    name_old_footprint_keys(issue.model_fields_set)
     if isinstance(caller, ScopedClient):
         refuse_a_scoped_filing(issue, caller.scopes)
     elif issue.pin_for is not None:
@@ -535,6 +537,7 @@ def update(
     effects: Effects,
     shape: Shape,
 ):
+    name_old_footprint_keys(update.model_fields_set)
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('issue_update', number=issue.number, fields=sorted(update_data))
     now = dt.datetime.now(dt.UTC)
