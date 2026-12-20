@@ -41,6 +41,7 @@ const (
 	issueGroupFile      = "file"
 	issueGroupLifecycle = "lifecycle"
 	issueGroupOrder     = "order"
+	issueGroupForest    = "forest"
 )
 
 func newIssuesCommand() *cobra.Command {
@@ -84,6 +85,7 @@ func newIssuesCommand() *cobra.Command {
 		&cobra.Group{ID: issueGroupFile, Title: "Filing:"},
 		&cobra.Group{ID: issueGroupLifecycle, Title: "Lifecycle:"},
 		&cobra.Group{ID: issueGroupOrder, Title: "Order:"},
+		&cobra.Group{ID: issueGroupForest, Title: "Carrying the change through its workforest:"},
 	)
 	add := func(group string, commands ...*cobra.Command) {
 		for _, c := range commands {
@@ -114,6 +116,12 @@ func newIssuesCommand() *cobra.Command {
 		goclikit.WithRecoveryHints(newIssuesReorderCommand(), issueHints...),
 		goclikit.WithRecoveryHints(newIssuesPinCommand(), issueHints...),
 		goclikit.WithRecoveryHints(newIssuesUnpinCommand(), issueHints...),
+	)
+	add(issueGroupForest,
+		goclikit.WithRecoveryHints(newIssuesStartCommand(), issueHints...),
+		goclikit.WithRecoveryHints(newIssuesDiffCommand(), issueHints...),
+		goclikit.WithRecoveryHints(newIssuesPushCommand(), issueHints...),
+		goclikit.WithRecoveryHints(newIssuesLandCommand(), issueHints...),
 	)
 	return cmd
 }
