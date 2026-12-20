@@ -39,7 +39,8 @@ func servePlanViews(t *testing.T) http.HandlerFunc {
 	issueRow := func(number, round int, title, repoName string, initiative int, unblocks []int, holder *string) api.QueueRow {
 		row := api.QueueRow{Kind: api.RecordKindIssue, Number: number, Title: title, Step: "build", Unblocks: unblocks, Round: &round, Holder: holder}
 		row.Record = map[string]any{
-			"number": number, "title": title, "repo": repoName, "status": "open", "paths": []string{"cmd/" + repoName},
+			"number": number, "title": title, "status": "open",
+			"footprint":   []map[string]any{{"repo": repoName, "paths": []string{"cmd/" + repoName}, "joined_by": "declared", "joined_ts": "2026-01-01T00:00:00Z"}},
 			"description": "Change " + title + ".", "initiative": map[string]any{"number": initiative, "name": "plan", "status": "active"},
 		}
 		return row

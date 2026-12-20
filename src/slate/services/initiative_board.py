@@ -36,7 +36,7 @@ from slate import schemas
 from slate.schemas.record_scores import BANDS
 from slate.services.claim_views import claim_view
 from slate.services.claim_views import live_claims_on_every_record
-from slate.services.footprint import first_repo_and_paths
+from slate.services.footprint import first_repo
 from slate.services.footprint import footprint_views
 from slate.services.footprint import member_repos_or_none
 from slate.services.initiative_progress import issue_state
@@ -182,7 +182,7 @@ def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: Issu
         state=issue_state(issue, claim, readiness),
         type=issue.type,
         footprint=footprint_views(issue.footprint),
-        repo=first_repo_and_paths(issue.footprint)[0],
+        repo=first_repo(issue.footprint),
         holder=claim.holder if claim is not None else None,
         closed_ts=issue.closed_ts,
     )

@@ -585,8 +585,7 @@ ago then leads the list, however long ago it started, where a list by start woul
 
 **The panel is the worklog whole.** It holds the claim and each wait of its holder, the open
 one in yellow, each session's span, and each link with its repo and when it was linked. The `wrote` line names each document version the worklog wrote. Then a table of amounts
-by kind: the worklog's own, the estimate a preflight set on it where it holds one, and its
-record's total. Each kind's title takes two lines, its key's first word over the rest, so the
+by kind: the worklog's own and its record's total. Each kind's title takes two lines, its key's first word over the rest, so the
 table fits a panel a third of a 200-column screen wide. A worklog with no reported amounts says
 `none reported`.
 

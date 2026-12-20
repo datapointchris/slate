@@ -239,22 +239,7 @@ func amountDigits(amount float64) string {
 	return groupedDigits(digits) + "." + fraction
 }
 
-// estimateLine names each kind's estimate, never a total across them, with a
-// dash for a kind not estimated.
-func estimateLine(e api.TokenEstimate) string {
-	return countsThenKinds(mapped(api.EstimateByKind(e), countOrDash))
-}
-
 func tokenKindWord(kind string) string { return strings.ReplaceAll(kind, "_", " ") }
-
-// countsThenKinds takes one count per kind, in api.TokenKinds' order.
-func countsThenKinds(counts []string) string {
-	parts := make([]string, len(counts))
-	for at, count := range counts {
-		parts[at] = count + " " + tokenKindWord(api.TokenKinds[at])
-	}
-	return strings.Join(parts, " · ")
-}
 
 // spentKinds is each kind the amounts hold: the token kinds in api.TokenKinds' order, then any
 // other by name.
@@ -281,21 +266,6 @@ func kindsThenAmounts(amounts api.Amounts, write func(float64) string) string {
 		parts[at] = tokenKindWord(kind) + " " + write(amounts[kind])
 	}
 	return strings.Join(parts, " · ")
-}
-
-func mapped[T any](values []T, write func(T) string) []string {
-	written := make([]string, len(values))
-	for at, value := range values {
-		written[at] = write(value)
-	}
-	return written
-}
-
-func countOrDash(n *int) string {
-	if n == nil {
-		return "—"
-	}
-	return groupedDigits(*n)
 }
 
 // groupedDigits writes n with a comma between each group of three digits.

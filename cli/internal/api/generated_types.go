@@ -141,7 +141,6 @@ type (
 	Tag                           = slateclient.Tag
 	TagDeleted                    = slateclient.TagDeleted
 	TagWritten                    = slateclient.TagWritten
-	TokenEstimate                 = slateclient.TokenEstimate
 	TotalsScope                   = slateclient.TotalsScope
 	UnattributedUsage             = slateclient.UnattributedUsage
 	UndeclaredKind                = slateclient.UndeclaredKind

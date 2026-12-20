@@ -710,8 +710,6 @@ type tokenRow struct {
 	said  gotermboard.Cell
 }
 
-func shortCount(count int) string { return shortTokenCount(float64(count)) }
-
 func spentRow(label string, amounts api.Amounts) tokenRow {
 	if amounts == nil {
 		return tokenRow{label: label, said: gotermboard.C("none reported", dimCode)}
@@ -723,24 +721,11 @@ func spentRow(label string, amounts api.Amounts) tokenRow {
 	return tokenRow{label: label, kinds: kinds}
 }
 
-// estimatedRow is an estimate's counts, with a dash for a kind not estimated.
-func estimatedRow(label string, estimate api.TokenEstimate) tokenRow {
-	return tokenRow{label: label, kinds: mapped(api.EstimateByKind(estimate), func(count *int) string {
-		if count == nil {
-			return "—"
-		}
-		return shortCount(*count)
-	})}
-}
-
-// tokenLines is a table of amounts by kind: the worklog's own, the estimate a preflight set on
-// it where it holds one, and its record's total as GET /totals answers it.
+// tokenLines is a table of amounts by kind: the worklog's own, and its record's total as GET
+// /totals answers it.
 func (b *worklogsBoard) tokenLines(worklog api.Worklog) []gotermboard.Line {
 	number := strconv.Itoa(worklog.RecordNumber)
 	rows := []tokenRow{spentRow("this worklog", api.AmountsOf(worklog.Amounts))}
-	if worklog.Estimate != nil {
-		rows = append(rows, estimatedRow("its estimate", *worklog.Estimate))
-	}
 	totals, read := b.totals.Value()[worklog.RecordNumber]
 	fault := b.lastTotalsFault.Load()
 	if fault != nil && fault.record != worklog.RecordNumber {

@@ -1,9 +1,7 @@
 """The repos an issue's change reaches, one row per repo, each with the paths it changes there.
 
 A member is `declared` where a person or a filing named it, and otherwise joined by the sha of the
-commit whose link added it. `services/footprint.py` holds every write. Two triggers keep
-`issues.repo` and `issues.paths` equal to the first declared member in `FOOTPRINT_ORDER`, so a
-reader of those columns reads each issue as the footprint holds it.
+commit whose link added it. `services/footprint.py` holds every write.
 """
 
 from __future__ import annotations
@@ -51,7 +49,7 @@ class FootprintMember(Base):
         return f'FootprintMember(repo={self.repo!r}, paths={self.paths!r}, joined_by={self.joined_by!r})'
 
 
-# Footprint order. `issues.repo`, an answer's `repo` and `paths`, and every list of an issue's members read it.
+# Footprint order. Every list of an issue's members reads it, and so does each answer's one repo of an issue.
 FOOTPRINT_ORDER = (FootprintMember.position, FootprintMember.repo)
 
 
@@ -62,8 +60,3 @@ def declared_members(*members: tuple[str, Iterable[str]] | str) -> list[Footprin
         FootprintMember(repo=repo, paths=sorted(set(paths)), joined_by=DECLARED, position=position)
         for position, (repo, paths) in enumerate(pairs)
     ]
-
-
-def first_declared(members: Iterable[FootprintMember]) -> FootprintMember | None:
-    """The member that `issues.repo` and an answer's `repo` and `paths` read: the first declared one, in footprint order."""
-    return next((member for member in members if member.is_declared), None)

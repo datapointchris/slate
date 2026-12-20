@@ -178,8 +178,6 @@ func TestIdeasFold_NamesWhatMovedOrWhatRefusedIt(t *testing.T) {
 func TestIdeasPromote_EachFieldOfAPromotionHasAFlag(t *testing.T) {
 	fields := slices.Concat(api.PromoteSharedFields, api.PromoteFieldsOfKind[api.PromotedToInitiative], api.PromoteFieldsOfKind[api.PromotedToIssue])
 	slices.Sort(fields)
-	// The API still takes repo and paths, and --repo and --path send footprint in their place.
-	fields = slices.DeleteFunc(fields, func(field string) bool { return field == "repo" || field == "paths" })
 	flagged := slices.Compact(slices.Sorted(slices.Values(slices.Concat(slices.Collect(maps.Values(promoteFieldsOfFlag))...))))
 	if !slices.Equal(fields, flagged) {
 		t.Errorf("the flags set %v, a promotion takes %v", flagged, fields)

@@ -46,8 +46,6 @@ UNRECORDED_WRITES = {
     'cost_amounts': "it is written beside its session's audited usage_reported_ts",
     'cost_moments': "it is written beside its session's audited usage_reported_ts",
     'feed_epochs': 'no score reads it',
-    'issues.paths': 'a trigger writes it beside its audited footprint_members row',
-    'issues.repo': 'a trigger writes it beside its audited footprint_members row',
     'record_estimates': ESTIMATE_WRITTEN_BESIDE,
     'record_estimate_kinds': ESTIMATE_WRITTEN_BESIDE,
     'upkeep_findings': 'no score reads it',

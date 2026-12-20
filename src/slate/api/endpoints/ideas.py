@@ -72,7 +72,6 @@ from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffects
-from slate.tracing.named_work import name_old_footprint_keys
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
@@ -220,7 +219,6 @@ def promote(
     names each. An issue in an initiative holds no pursuits, so a promotion to one drops the
     idea's and warns `pursuits_dropped` for each. A number another kind holds answers 409.
     """
-    name_old_footprint_keys(request.model_fields_set)
     idea = lock_idea(session, id)
     name_record(idea.number)
     now = dt.datetime.now(dt.UTC)

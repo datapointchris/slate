@@ -289,7 +289,7 @@ func (b *roundsBoard) roundIssueRead(item planRoundItem, width int) []gotermboar
 		lines = append(lines, gotermboard.Line{gotermboard.C("held by      ", dimCode), gotermboard.C(*item.Holder, gotermboard.Yellow)})
 	}
 	if issue := item.row.Issue; issue != nil {
-		if paths := footprintPaths(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)); len(paths) > 0 {
+		if paths := footprintPaths(issue.Footprint); len(paths) > 0 {
 			lines = append(lines, gotermboard.Line{}, heading("Paths · "+strconv.Itoa(len(paths))))
 			for _, path := range paths {
 				lines = append(lines, plainLine("  "+path))

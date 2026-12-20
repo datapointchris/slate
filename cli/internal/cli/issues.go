@@ -440,7 +440,7 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	header := []string{"#", "BAND", "TYPE", "STATUS", "REPO"}
 	rows := make([][]string, len(issues))
 	for i, issue := range issues {
-		repos := strings.Join(api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)), ",")
+		repos := strings.Join(api.FootprintRepos(issue.Footprint), ",")
 		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(repos)}
 	}
 	widths := make([]int, len(header))
@@ -622,7 +622,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
 	field("band", withPin(scoreLine(api.Project[api.ScoreStanding](issue)), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
-	footprint := api.Footprint(issue.Footprint, issue.Repo, issue.Paths)
+	footprint := issue.Footprint
 	if len(footprint) > 1 {
 		field("members", footprintMemberLines(footprint))
 	} else {

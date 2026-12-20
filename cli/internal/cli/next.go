@@ -241,7 +241,7 @@ func queueRowCells(row api.QueueRow) []string {
 		if row.Issue.Initiative != nil {
 			initiative = strconv.Itoa(row.Issue.Initiative.Number)
 		}
-		repo = orDash(strings.Join(api.FootprintRepos(api.Footprint(row.Issue.Footprint, row.Issue.Repo, row.Issue.Paths)), ", "))
+		repo = orDash(strings.Join(api.FootprintRepos(row.Issue.Footprint), ", "))
 	case row.Initiative != nil:
 		repo = orDash(strings.Join(row.Initiative.Repos, ", "))
 	}
@@ -444,8 +444,8 @@ func planRounds(read api.Queue) []planRound {
 			continue
 		}
 		item := planRoundItem{
-			row: row, Number: row.Number, Title: row.Title, Repo: row.Issue.Repo, Holder: row.Holder,
-			Repos: api.FootprintRepos(api.Footprint(row.Issue.Footprint, row.Issue.Repo, row.Issue.Paths)),
+			row: row, Number: row.Number, Title: row.Title, Repo: api.FirstDeclaredRepo(row.Issue.Footprint), Holder: row.Holder,
+			Repos: api.FootprintRepos(row.Issue.Footprint),
 			After: listed(after[row.Number]), MergesAfter: listed(mergesAfter[row.Number]),
 		}
 		if row.Issue.Initiative != nil {

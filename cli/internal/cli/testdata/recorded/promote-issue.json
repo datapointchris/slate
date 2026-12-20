@@ -46,9 +46,15 @@
     "title": "Neutral title 1",
     "description": "Neutral description 1.",
     "acceptance": "Neutral acceptance 1.",
-    "repo": "docs",
-    "paths": [
-      "docs"
+    "footprint": [
+      {
+        "repo": "docs",
+        "paths": [
+          "docs"
+        ],
+        "joined_by": "declared",
+        "joined_ts": "2026-11-23T20:08:24.048789Z"
+      }
     ],
     "type": "task",
     "status": "open",

@@ -95,11 +95,13 @@ def test_a_free_issue_keeps_its_pursuits_until_it_joins_an_initiative(client):
         for name in ('Data Warehouse', 'Personal OS')
     ]
     idea = new_idea(client, pursuits=pursuits)
-    fields = {'repo': 'webapp', 'paths': ['src/rounds'], 'type': 'feature', 'acceptance': 'Rounds start on time'}
-    promoted = ok(client.post(f'{IDEAS}/{idea["number"]}/promote', json={'kind': 'issue', **fields}))
+    fields = {'type': 'feature', 'acceptance': 'Rounds start on time'}
+    footprint = [{'repo': 'webapp', 'paths': ['src/rounds']}]
+    promoted = ok(client.post(f'{IDEAS}/{idea["number"]}/promote', json={'kind': 'issue', 'footprint': footprint, **fields}))
     issue = promoted['issue']
     assert (issue['number'], issue['id'], issue['status']) == (idea['number'], idea['id'], 'open')
     assert {field: issue[field] for field in fields} == fields
+    assert [{'repo': member['repo'], 'paths': member['paths']} for member in issue['footprint']] == footprint
     assert [pursuit['number'] for pursuit in issue['pursuits']] == pursuits
     assert [issue['number'] for issue in ok(client.get('/issues', params={'pursuit': pursuits[0]}))] == [idea['number']]
 

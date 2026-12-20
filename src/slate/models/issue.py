@@ -9,7 +9,6 @@ from uuid import uuid7
 
 from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
-from sqlalchemy import Column
 from sqlalchemy import Date
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
@@ -20,7 +19,6 @@ from sqlalchemy import SmallInteger
 from sqlalchemy import Text
 from sqlalchemy import Uuid
 from sqlalchemy import text
-from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
@@ -33,7 +31,6 @@ from slate.models.record import Kind
 from slate.models.record import NumberedRecord
 from slate.models.record import record_link
 from slate.models.record_change import KNOWN_BY
-from slate.models.record_change import RECORDED
 
 if TYPE_CHECKING:
     from slate.models.initiative import Initiative
@@ -141,15 +138,8 @@ class Issue(NumberedRecord, Base):
         passive_deletes=True,
     )
 
-    # `repo` and `paths` are declared for `alembic check` and left out of the mapper, so the ORM neither
-    # selects nor writes them. Triggers keep them equal to the first declared footprint member for a
-    # reader of the columns. Leaving them out of the mapper lets the migration that drops them run
-    # while this code serves. The trail leaves them out, because each change reaches it as the member row's.
-    __mapper_args__ = {'exclude_properties': ['repo', 'paths']}
     __table_args__: tuple[SchemaItem, ...] = (
         *record_link(RECORD_KIND),
-        Column('repo', Text, nullable=True, index=True, info={RECORDED: False}),
-        Column('paths', ARRAY(Text), nullable=False, server_default=text("'{}'"), info={RECORDED: False}),
         CheckConstraint('priority BETWEEN 0 AND 4', name='issue_priority_range'),
         CheckConstraint(
             "status <> 'canceled' OR status_reason IS NOT NULL OR duplicate_of_id IS NOT NULL",

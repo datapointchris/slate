@@ -19,7 +19,6 @@ from typing import get_args
 
 from sqlalchemy import BigInteger
 from sqlalchemy import CheckConstraint
-from sqlalchemy import Column
 from sqlalchemy import ColumnElement
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
@@ -82,14 +81,6 @@ if list(REVIEWED_STEPS) != [step for step in WORKLOG_STEPS if step != BUILD]:
     raise RuntimeError(f'ReviewedStep names {REVIEWED_STEPS}; it holds every step of StepName but {BUILD}, in order')
 
 
-def estimate_column(kind: str) -> str:
-    """The `worklogs` column holding a preflight's estimate of one kind that `TokenEstimate` names."""
-    return f'estimated_{kind}_tokens'
-
-
-ESTIMATED_TOKEN_KINDS = ('uncached_input', 'cache_write', 'cache_read', 'output')
-
-
 # What a worklog produced, and the stage each brings it to, in the order a change reaches main. A
 # plan document written in it is `planned`. A landing is a commit or a pull request reaching the
 # main branch. A worklog that produced nothing is started.
@@ -148,20 +139,11 @@ class Worklog(Base):
     spans: Mapped[list[WorklogSpan]] = relationship(back_populates='worklog', order_by='(WorklogSpan.started_ts, WorklogSpan.id)')
     links: Mapped[list[WorklogLink]] = relationship(back_populates='worklog', order_by='(WorklogLink.linked_ts, WorklogLink.id)')
 
-    # A preflight's estimate by kind, which no write sets. Each is declared for `alembic check` and left
-    # out of the mapper, so the migration that drops it can run while this code serves.
-    __mapper_args__ = {'exclude_properties': [estimate_column(kind) for kind in ESTIMATED_TOKEN_KINDS]}
     __table_args__ = (
-        *(Column(estimate_column(kind), BigInteger, nullable=True) for kind in ESTIMATED_TOKEN_KINDS),
         UniqueConstraint('record_number', 'sequence', name='uq_worklogs_one_per_sequence_on_a_record'),
         CheckConstraint('sequence >= 1', name='sequence_counts_from_one'),
         CheckConstraint('(ended_ts IS NULL) = (outcome IS NULL)', name='worklog_outcome_is_whole'),
         CheckConstraint('ended_by IS NULL OR ended_ts IS NOT NULL', name='worklog_ended_by_only_when_ended'),
-        CheckConstraint(
-            'estimated_uncached_input_tokens >= 0 AND estimated_cache_write_tokens >= 0'
-            ' AND estimated_cache_read_tokens >= 0 AND estimated_output_tokens >= 0',
-            name='estimated_tokens_are_not_negative',
-        ),
     )
 
     @property

@@ -31,8 +31,6 @@
             "joined_ts": "2026-01-01T00:00:00Z"
           }
         ],
-        "repo": "synthetic",
-        "paths": [],
         "type": "task",
         "deferred_until_date": null,
         "autofix": false,
@@ -185,7 +183,7 @@
         },
         "estimate": {
           "first": {
-            "id": 16,
+            "id": 15,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -202,7 +200,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 16,
+            "id": 15,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -221,7 +219,7 @@
           "count": 1,
           "series": [
             {
-              "id": 16,
+              "id": 15,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
@@ -323,7 +321,7 @@
           "kind": "unknown",
           "line": null
         },
-        "estimate_id": 16,
+        "estimate_id": 15,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": []
@@ -602,8 +600,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -706,7 +702,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 5,
+              "estimate_id": 3,
               "closed_ts": null,
               "closed_by": null
             }
@@ -740,8 +736,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -1140,8 +1134,6 @@
             "joined_ts": "2026-01-01T00:00:00Z"
           }
         ],
-        "repo": "synthetic",
-        "paths": [],
         "type": "task",
         "deferred_until_date": null,
         "autofix": false,
@@ -1174,7 +1166,7 @@
         },
         "estimate": {
           "first": {
-            "id": 13,
+            "id": 12,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1191,7 +1183,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 13,
+            "id": 12,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1210,7 +1202,7 @@
           "count": 1,
           "series": [
             {
-              "id": 13,
+              "id": 12,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
@@ -1299,7 +1291,7 @@
           "kind": "unknown",
           "line": null
         },
-        "estimate_id": 13,
+        "estimate_id": 12,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": [
@@ -1350,7 +1342,6 @@
         "former_names": [],
         "opened_by": "synthetic-holder",
         "follows": null,
-        "estimate": null,
         "ended_ts": "2026-01-01T00:00:00Z",
         "outcome": "finished",
         "ended_by": "synthetic-holder",
@@ -1419,8 +1410,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -1523,7 +1512,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 5,
+            "estimate_id": 3,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1560,8 +1549,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -1697,8 +1684,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -1789,7 +1774,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 3,
+            "estimate_id": 5,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1823,8 +1808,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -1943,8 +1926,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2059,8 +2040,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2188,8 +2167,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2298,8 +2275,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2388,7 +2363,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 12,
+            "estimate_id": 19,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2420,8 +2395,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2506,7 +2479,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 13,
+            "estimate_id": 12,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2538,8 +2511,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": "2026-01-01",
             "autofix": false,
@@ -2631,7 +2602,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 14,
+            "estimate_id": 13,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2663,8 +2634,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2756,7 +2725,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 15,
+            "estimate_id": 14,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2788,8 +2757,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -2887,7 +2854,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 16,
+            "estimate_id": 15,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2919,8 +2886,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -3012,7 +2977,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 18,
+            "estimate_id": 16,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3049,8 +3014,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -3171,8 +3134,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -3263,7 +3224,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 19,
+            "estimate_id": 18,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3297,8 +3258,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -3426,8 +3385,6 @@
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
-            "repo": "synthetic",
-            "paths": [],
             "type": "task",
             "deferred_until_date": null,
             "autofix": false,
@@ -5097,8 +5054,6 @@
                       "joined_ts": "2026-01-01T00:00:00Z"
                     }
                   ],
-                  "repo": "synthetic",
-                  "paths": [],
                   "type": "task",
                   "deferred_until_date": null,
                   "autofix": false,
@@ -5201,7 +5156,7 @@
                     "kind": "unknown",
                     "line": null
                   },
-                  "estimate_id": 5,
+                  "estimate_id": 3,
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -5357,8 +5312,6 @@
                       "joined_ts": "2026-01-01T00:00:00Z"
                     }
                   ],
-                  "repo": "synthetic",
-                  "paths": [],
                   "type": "task",
                   "deferred_until_date": null,
                   "autofix": false,
@@ -5480,8 +5433,6 @@
                     "joined_ts": "2026-01-01T00:00:00Z"
                   }
                 ],
-                "repo": "synthetic",
-                "paths": [],
                 "type": "task",
                 "deferred_until_date": null,
                 "autofix": false,
@@ -5758,8 +5709,6 @@
                     "joined_ts": "2026-01-01T00:00:00Z"
                   }
                 ],
-                "repo": "synthetic",
-                "paths": [],
                 "type": "task",
                 "deferred_until_date": null,
                 "autofix": false,
@@ -6060,8 +6009,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -6164,7 +6111,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 5,
+              "estimate_id": 3,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6320,8 +6267,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -6635,8 +6580,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -6725,7 +6668,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 12,
+              "estimate_id": 19,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6775,8 +6718,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -6868,7 +6809,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 18,
+              "estimate_id": 16,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6923,8 +6864,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -7063,8 +7002,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -7155,7 +7092,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 19,
+              "estimate_id": 18,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7295,8 +7232,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -7388,7 +7323,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 15,
+              "estimate_id": 14,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7438,8 +7373,6 @@
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
-              "repo": "synthetic",
-              "paths": [],
               "type": "task",
               "deferred_until_date": null,
               "autofix": false,
@@ -7537,7 +7470,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 16,
+              "estimate_id": 15,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7583,8 +7516,6 @@
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
-          "repo": "synthetic",
-          "paths": [],
           "type": "task",
           "deferred_until_date": null,
           "autofix": false,
@@ -7946,8 +7877,6 @@
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
-          "repo": "synthetic",
-          "paths": [],
           "type": "task",
           "deferred_until_date": null,
           "autofix": false,
@@ -8107,8 +8036,6 @@
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
-          "repo": "synthetic",
-          "paths": [],
           "type": "task",
           "deferred_until_date": null,
           "autofix": false,
@@ -8275,8 +8202,6 @@
           "description": null,
           "acceptance": null,
           "footprint": [],
-          "repo": null,
-          "paths": [],
           "type": "task",
           "deferred_until_date": null,
           "autofix": false,
@@ -8425,7 +8350,6 @@
           "former_names": [],
           "opened_by": "test-person",
           "follows": null,
-          "estimate": null,
           "ended_ts": null,
           "outcome": null,
           "ended_by": null,

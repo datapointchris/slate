@@ -609,9 +609,6 @@ func printWorklogDetail(out io.Writer, worklog api.Worklog, conditions []api.Con
 	if worklog.Amounts != nil {
 		_, _ = fmt.Fprintf(out, "  spent:     %s\n", spentLine(api.AmountsOf(worklog.Amounts)))
 	}
-	if worklog.Estimate != nil {
-		_, _ = fmt.Fprintf(out, "  estimate:  %s\n", estimateLine(*worklog.Estimate))
-	}
 	if len(worklog.Spans) > 0 {
 		_, _ = fmt.Fprintf(out, "\nSessions (%d):\n", len(worklog.Spans))
 		for _, span := range worklog.Spans {

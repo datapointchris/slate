@@ -14,7 +14,7 @@ from .crud_test import ApiCrudTester
 
 ISSUES = '/issues'
 
-NEW_ISSUE = schemas.IssueCreate(title='Write the issues CLI', repo='webapp', type='feature')
+NEW_ISSUE = schemas.IssueCreate.model_validate({'title': 'Write the issues CLI', 'footprint': [{'repo': 'webapp'}], 'type': 'feature'})
 
 
 @pytest.fixture
@@ -125,17 +125,19 @@ class TestCreate:
         assert 'completed' in detail
 
     def test_paths_are_kept_as_prefixes_on_a_repo_and_a_wildcard_is_refused(self, client):
-        assert create(client, repo='webapp', paths=['./src/api/', 'src//api', 'docs'])['paths'] == ['docs', 'src/api']
-        refused(client.post(ISSUES, json={'title': 'x', 'paths': ['src']}), 422)
-        refused(client.post(ISSUES, json={'title': 'x', 'repo': 'webapp', 'paths': ['src/*.py']}), 422)
+        created = create(client, footprint=[{'repo': 'webapp', 'paths': ['./src/api/', 'src//api', 'docs']}])
+        assert created['footprint'][0]['paths'] == ['docs', 'src/api']
+        refused(client.post(ISSUES, json={'title': 'x', 'footprint': [{'repo': 'webapp', 'paths': ['src/*.py']}]}), 422)
 
     def test_a_title_reading_like_an_open_issue_files_and_names_it(self, client):
         bug = issue(client, 'Ready bug with high priority')
-        answer = ok(client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'repo': 'webapp'}), 201)
+        answer = ok(client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'webapp'}]}), 201)
         assert answer['warnings'][0]['code'] == 'possible_duplicate'
         assert answer['warnings'][0]['record'] == bug['number']
 
-        elsewhere = ok(client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'repo': 'mobile'}), 201)
+        elsewhere = ok(
+            client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'mobile'}]}), 201
+        )
         assert bug['number'] not in [warning['record'] for warning in elsewhere['warnings']]
 
 
