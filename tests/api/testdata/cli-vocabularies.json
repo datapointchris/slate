@@ -111,7 +111,8 @@
     "design",
     "plan",
     "review",
-    "retro"
+    "retro",
+    "review-round"
   ],
   "queue_steps": [
     "discuss",

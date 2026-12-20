@@ -10,7 +10,11 @@ import (
 )
 
 // DocumentKinds is what a document's --kind accepts.
-var DocumentKinds = []string{"research", "design", "plan", "review", "retro"}
+var DocumentKinds = []string{"research", "design", "plan", "review", "retro", "review-round"}
+
+// DocumentKindReviewRound is the record of one fleet review round over an
+// issue's pull requests, which the fleet daemon writes as round-<k>.
+const DocumentKindReviewRound = "review-round"
 
 // DocumentWriteInput is the body for PUT /documents/{record}/{name}. Kind is
 // needed to create the document, and must be its own when given after. Fields

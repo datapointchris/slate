@@ -194,7 +194,9 @@ func newDocumentsWriteCommand() *cobra.Command {
 			"`write 412 plan` needs no --kind. A second document of one kind takes another\n" +
 			"name, as `write 412 cli-plan --kind plan`. A review checks one phase's built\n" +
 			"work against the plan mid-build, as `write 412 phase-2-review --kind review`,\n" +
-			"and a retro looks back once the build is done.\n" +
+			"and a retro looks back once the build is done. A review-round is the record of\n" +
+			"one review round over an issue's pull requests, which fleet's daemon writes as\n" +
+			"round-<k>, and whose next version holds the author's dispositions.\n" +
 			"\n" +
 			"The version is written as the login slate runs under, and names the session\n" +
 			"and the worklog it is in. A session in no worklog warns, since the version then\n" +
