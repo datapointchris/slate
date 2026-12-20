@@ -18,10 +18,10 @@ const footprintPathHelp = "File or directory it changes, from its repo's root (r
 
 // pathsByRepo assigns each --path to the repo it is in. A path written
 // <repo>:<path> goes to that repo, which must be one of reached. A bare path
-// goes to the one repo reached, and is refused where two or more are, because
+// goes to the one repo declared, and is refused where two or more are, because
 // it names none of them. A prefix that the registry knows, and that reached
 // lacks, is refused rather than read as a path holding a colon.
-func pathsByRepo(reached, paths []string, registry *repos.Registry) (map[string][]string, error) {
+func pathsByRepo(declared, reached, paths []string, registry *repos.Registry) (map[string][]string, error) {
 	assigned := map[string][]string{}
 	for _, raw := range paths {
 		if repo, path, named := strings.Cut(raw, ":"); named {
@@ -36,14 +36,14 @@ func pathsByRepo(reached, paths []string, registry *repos.Registry) (map[string]
 				return nil, goclikit.UsageError(fmt.Errorf("--path %q names repo %s, which the issue does not reach; name it in --repo, which takes every repo the issue reaches", raw, repo))
 			}
 		}
-		switch len(reached) {
+		switch len(declared) {
 		case 0:
 			return nil, goclikit.UsageError(fmt.Errorf("--path %q needs the repo it is in; pass --repo", raw))
 		case 1:
-			assigned[reached[0]] = append(assigned[reached[0]], raw)
+			assigned[declared[0]] = append(assigned[declared[0]], raw)
 		default:
-			return nil, goclikit.UsageError(fmt.Errorf("--path %q names no repo, and the issue reaches %s; write it as <repo>:<path>, such as %s:%s",
-				raw, strings.Join(reached, ", "), reached[0], raw))
+			return nil, goclikit.UsageError(fmt.Errorf("--path %q names no repo, and the issue declares %s; write it as <repo>:<path>, such as %s:%s",
+				raw, strings.Join(declared, ", "), declared[0], raw))
 		}
 	}
 	return assigned, nil
@@ -75,7 +75,7 @@ func declaredFootprint(repoValues, paths []string) (footprintBody, error) {
 	if err != nil {
 		return footprintBody{}, err
 	}
-	assigned, err := pathsByRepo(reached, paths, registry)
+	assigned, err := pathsByRepo(reached, reached, paths, registry)
 	if err != nil {
 		return footprintBody{}, err
 	}
@@ -102,39 +102,66 @@ type footprintEdit struct {
 }
 
 // apply turns the edit into the body's fields against the footprint as it
-// stands. A repo the edit keeps keeps its paths unless --path names the set. An
-// issue reaching one repo before and after takes repo and paths, as every API
-// release reads them. Any other edit sends the whole footprint, which replaces
-// every member, a commit's included.
+// stands, counting declared members as the API does. --repo names every repo
+// the issue declares, so a commit's member it leaves out is removed. Without
+// it, the declared repos stay, and a --path naming a commit's member declares
+// that member. --path replaces the paths of the declared repos, and a repo the
+// edit keeps keeps its paths unless --path names the set. While the issue
+// declares at most one repo before and after, and the edit removes no commit's
+// member, the body takes repo and paths, so the API keeps every commit's
+// member. Any other edit sends the whole footprint, each commit's member that
+// stays included.
 func (e footprintEdit) apply(current []api.FootprintMember, registry *repos.Registry, in *api.IssueUpdateInput, clear *[]string) error {
 	held := map[string][]string{}
-	reached := make([]string, 0, len(current))
+	var declared, committed []string
 	for _, member := range current {
 		held[member.Repo] = member.Paths
-		reached = append(reached, member.Repo)
+		if member.JoinedBy == api.Declared {
+			declared = append(declared, member.Repo)
+		} else {
+			committed = append(committed, member.Repo)
+		}
 	}
+	wanted, reached := declared, append(slices.Clone(declared), committed...)
 	if e.setRepos {
-		reached = e.repos
+		wanted, reached = e.repos, e.repos
 	}
-	members := make([]api.DeclaredMember, len(reached))
-	for i, repo := range reached {
-		members[i] = api.DeclaredMember{Repo: repo, Paths: held[repo]}
-	}
+	var assigned map[string][]string
 	if e.setPaths {
-		assigned, err := pathsByRepo(reached, e.paths, registry)
-		if err != nil {
+		var err error
+		if assigned, err = pathsByRepo(wanted, reached, e.paths, registry); err != nil {
 			return err
 		}
-		for i := range members {
-			members[i].Paths = assigned[members[i].Repo]
+		for _, repo := range committed {
+			if _, named := assigned[repo]; named && !slices.Contains(wanted, repo) {
+				wanted = append(slices.Clone(wanted), repo)
+			}
 		}
 	}
-	if len(current) <= 1 && len(members) <= 1 {
-		if e.setRepos && len(members) == 1 {
-			in.Repo = &members[0].Repo
+	members := make([]api.DeclaredMember, 0, len(current)+len(wanted))
+	for _, repo := range wanted {
+		member := api.DeclaredMember{Repo: repo, Paths: held[repo]}
+		if e.setPaths {
+			member.Paths = assigned[repo]
 		}
-		if e.setPaths && len(members) == 1 {
-			paths := append([]string{}, members[0].Paths...)
+		members = append(members, member)
+	}
+	removesCommitted := false
+	for _, repo := range committed {
+		switch {
+		case slices.Contains(wanted, repo):
+		case e.setRepos:
+			removesCommitted = true
+		default:
+			members = append(members, api.DeclaredMember{Repo: repo, Paths: held[repo]})
+		}
+	}
+	if len(declared) <= 1 && len(wanted) <= 1 && !removesCommitted {
+		if len(wanted) == 1 && (e.setRepos || len(declared) == 0 || declared[0] != wanted[0]) {
+			in.Repo = &wanted[0]
+		}
+		if e.setPaths && len(wanted) == 1 {
+			paths := append([]string{}, assigned[wanted[0]]...)
 			in.Paths = &paths
 		}
 		return nil

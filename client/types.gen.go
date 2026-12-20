@@ -5114,7 +5114,7 @@ type FocusWritten struct {
 //
 // `joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the
 // commit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint
-// order, by `joined_ts` and then `repo`.
+// order: declared members in the order a write named them, and a commit's member after the last held.
 type FootprintMember struct {
 	JoinedBy string    `json:"joined_by"`
 	JoinedTS time.Time `json:"joined_ts"`
@@ -8839,9 +8839,8 @@ type WorkTotals struct {
 // `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
 // session last reported them, and is null while none of its spans holds a reported moment.
 // `document_versions` is every version a session wrote while in it, oldest first. `step` is the
-// step of its record's life it performed, null where it names none. `estimate` is the tokens by
-// kind a preflight set for its record's work, null where no kind was estimated. No write sets it,
-// because slate estimates each record itself. `flow_id` is its
+// step of its record's life it performed, null where it names none. `estimate` is null, because
+// slate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its
 // record's flow, whatever flow the session that opened it worked under. `former_names` is each
 // name it held before a fold moved it to another record, oldest first, and each still reads it.
 type Worklog struct {
@@ -9061,9 +9060,8 @@ type WorklogWritten struct {
 	// `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
 	// session last reported them, and is null while none of its spans holds a reported moment.
 	// `document_versions` is every version a session wrote while in it, oldest first. `step` is the
-	// step of its record's life it performed, null where it names none. `estimate` is the tokens by
-	// kind a preflight set for its record's work, null where no kind was estimated. No write sets it,
-	// because slate estimates each record itself. `flow_id` is its
+	// step of its record's life it performed, null where it names none. `estimate` is null, because
+	// slate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its
 	// record's flow, whatever flow the session that opened it worked under. `former_names` is each
 	// name it held before a fold moved it to another record, oldest first, and each still reads it.
 	Worklog Worklog `json:"worklog"`

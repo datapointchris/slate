@@ -319,8 +319,10 @@ func newWorklogsLinkCommand() *cobra.Command {
 			"A commit with --repo grows its issue's footprint: a repo the issue does not\n" +
 			"reach joins it by the commit's sha, and each --path that no path of that repo\n" +
 			"covers joins that repo's paths. A path the API refuses is left out, named in\n" +
-			"a warning, and the link still lands. A commit adding nothing, as a merge does,\n" +
-			"changes nothing. --path names a file the commit changed, from its repo's root.\n" +
+			"a warning, and the link still lands. On a repo the issue reaches, a commit\n" +
+			"naming no path its member lacks, as a merge does, changes nothing. On a repo\n" +
+			"it does not reach, the repo still joins, with no paths. --path names a file\n" +
+			"the commit changed, from its repo's root.\n" +
 			"\n" +
 			"With no worklog named, it links to the one this session is in, as `current`\n" +
 			"prints it, and a session in none is refused. A post-commit hook reads `current`\n" +

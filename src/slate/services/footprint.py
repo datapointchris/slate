@@ -4,9 +4,9 @@ A create declares its members through `Issue.footprint`. An edit replaces them h
 of its own: `footprint` names the whole set, and `repo` and `paths` name the one declared member. A
 commit link grows the footprint in one upsert, so two links landing at once cannot lose a path.
 
-`repo` and `paths` on an answer are the first declared member's, which `first_declared` picks in the
-order `Issue.footprint` loads. A query reading many issues uses `FIRST_DECLARED_REPO` or
-`member_repos` rather than loading every member.
+`repo` and `paths` on an answer are the first declared member's, which `first_declared` picks in
+`FOOTPRINT_ORDER`, as `Issue.footprint` loads. A query reading many issues uses
+`FIRST_DECLARED_REPO` or `member_repos` rather than loading every member.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.models.footprint_member import DECLARED
+from slate.models.footprint_member import FOOTPRINT_ORDER
 from slate.models.footprint_member import declared_members
 from slate.models.footprint_member import first_declared
 from slate.schemas.issue import normalized_path
@@ -48,7 +49,7 @@ Member = models.FootprintMember
 FIRST_DECLARED_REPO = (
     select(Member.repo)
     .where(Member.issue_id == models.Issue.id, Member.joined_by == DECLARED)
-    .order_by(Member.joined_ts, Member.repo)
+    .order_by(*FOOTPRINT_ORDER)
     .limit(1)
     .correlate(models.Issue)
     .scalar_subquery()
@@ -83,7 +84,7 @@ def has_no_member() -> ColumnElement[bool]:
 def member_repos() -> Any:
     """Each repo an issue's footprint reaches, in footprint order, or null where it reaches none."""
     return (
-        select(func.array_agg(aggregate_order_by(Member.repo, Member.joined_ts, Member.repo)))
+        select(func.array_agg(aggregate_order_by(Member.repo, *FOOTPRINT_ORDER)))
         .where(Member.issue_id == models.Issue.id)
         .correlate(models.Issue)
         .scalar_subquery()
@@ -107,7 +108,7 @@ def members_by_number(session: Session, numbers: Collection[int]) -> dict[int, l
         select(models.Issue.number, Member)
         .join(Member, Member.issue_id == models.Issue.id)
         .where(models.Issue.number.in_(list(numbers)))
-        .order_by(Member.joined_ts, Member.repo)
+        .order_by(*FOOTPRINT_ORDER)
     )
     found: dict[int, list[models.FootprintMember]] = {}
     for number, member in rows:
@@ -161,20 +162,22 @@ def refuse_one_member_edit(issue: models.Issue, declared: list[models.FootprintM
 
 @dataclass(frozen=True)
 class FootprintEdit:
-    """The declared members an update leaves, by repo. `replaces_every_member` removes every other member, whoever added it."""
+    """The declared members an update leaves, by repo, in order. `replaces_every_member` removes every other member, whoever added it."""
 
     wanted: dict[str, list[str]]
     replaces_every_member: bool
 
 
-def footprint_edit(issue: models.Issue, update_data: dict[str, Any]) -> FootprintEdit | None:
-    """The footprint an update asks for, taking `footprint`, `repo` and `paths` out of it, or None where it names none.
+def footprint_edit(issue: models.Issue, update: schemas.IssueUpdate, update_data: dict[str, Any]) -> FootprintEdit | None:
+    """The footprint an update asks for, taking `footprint`, `repo` and `paths` out of its data, or None where it names none.
 
-    `footprint` names every member. `repo` and `paths` replace the one declared member, so an issue
-    declaring two or more refuses them, and a member that a commit link added stays.
+    `footprint` names every member, read from the validated update so a member sent with no paths
+    has none. `repo` and `paths` replace the one declared member, so an issue declaring two or more
+    refuses them, and a member that a commit link added stays.
     """
     if 'footprint' in update_data:
-        return FootprintEdit({member['repo']: member['paths'] for member in update_data.pop('footprint')}, replaces_every_member=True)
+        del update_data['footprint']
+        return FootprintEdit({member.repo: member.paths for member in update.footprint or []}, replaces_every_member=True)
     if 'repo' not in update_data and 'paths' not in update_data:
         return None
     declared = [member for member in issue.footprint if member.is_declared]
@@ -187,37 +190,44 @@ def footprint_edit(issue: models.Issue, update_data: dict[str, Any]) -> Footprin
     return FootprintEdit({} if repo is None else {repo: paths}, replaces_every_member=False)
 
 
-def replace_declared(session: Session, issue: models.Issue, edit: FootprintEdit, now: dt.datetime) -> bool:
-    """Declare each member the edit wants and remove each member it drops, saying whether any row changed.
+def replace_declared(session: Session, issue: models.Issue, edit: FootprintEdit, now: dt.datetime) -> tuple[bool, list[str]]:
+    """Declare each member the edit wants, in its order, and remove each member it drops.
 
-    The upsert runs before the delete, so the first declared member moves once and `issues.repo`
-    moves with it once.
+    Answers whether any row changed, and each repo removed. The upsert runs before the delete, so
+    the first declared member moves once and `issues.repo` moves with it once.
     """
     changed = False
     if edit.wanted:
         statement = insert(Member).values(
             [
-                {'issue_id': issue.id, 'repo': repo, 'paths': paths, 'joined_by': DECLARED, 'joined_ts': now}
-                for repo, paths in edit.wanted.items()
+                {'issue_id': issue.id, 'repo': repo, 'paths': paths, 'joined_by': DECLARED, 'joined_ts': now, 'position': position}
+                for position, (repo, paths) in enumerate(edit.wanted.items())
             ]
         )
         upserted = statement.on_conflict_do_update(
             index_elements=[Member.issue_id, Member.repo],
-            set_={'paths': statement.excluded.paths, 'joined_by': DECLARED},
-            where=or_(Member.paths.is_distinct_from(statement.excluded.paths), Member.joined_by != DECLARED),
+            set_={'paths': statement.excluded.paths, 'joined_by': DECLARED, 'position': statement.excluded.position},
+            where=or_(
+                Member.paths.is_distinct_from(statement.excluded.paths),
+                Member.joined_by != DECLARED,
+                Member.position != statement.excluded.position,
+            ),
         )
         changed = bool(session.execute(upserted.returning(Member.repo)).all())
     dropped = delete(Member).where(Member.issue_id == issue.id, Member.repo.not_in(list(edit.wanted)))
     if not edit.replaces_every_member:
         dropped = dropped.where(Member.joined_by == DECLARED)
-    changed = bool(session.execute(dropped.returning(Member.repo)).all()) or changed
+    removed = list(session.execute(dropped.returning(Member.repo)).scalars())
     session.expire(issue, ['footprint'])
-    return changed
+    return changed or bool(removed), removed
 
 
-def apply_footprint_edit(session: Session, issue: models.Issue, edit: FootprintEdit, now: dt.datetime) -> None:
-    """Write the edit, so an open issue whose members changed writes a later estimate."""
-    if replace_declared(session, issue, edit, now):
+def apply_footprint_edit(session: Session, issue: models.Issue, edit: FootprintEdit, now: dt.datetime, effects: WriteEffects) -> None:
+    """Write the edit, naming each repo it removes, so an open issue whose members changed writes a later estimate."""
+    changed, removed = replace_declared(session, issue, edit, now)
+    for repo in removed:
+        effects.did(WriteEffectCode.FOOTPRINT_MEMBER_LEFT, f"{repo} left #{issue.number}'s footprint", issue.number)
+    if changed:
         note_footprint_edit(session, issue)
 
 
@@ -238,14 +248,15 @@ def grow_footprint(
 ) -> None:
     """Add the commit's repo to the issue's footprint, joined by its sha, or add to that member the paths none of its own covers.
 
-    A path the grammar refuses is left out and named. A commit adding no path to a member, as a merge
-    does, changes nothing. The growth writes no later estimate, so a build's own commits never move
-    its estimate mid-build.
+    A new member goes after the last. A path the grammar refuses is left out and named. A commit
+    adding no path to a member, as a merge does, changes nothing. The growth writes no later
+    estimate, so a build's own commits never move its estimate mid-build.
     """
     kept, refused = split_paths(paths)
     for raw, reason in refused:
         effects.warn(WriteEffectCode.PATH_REFUSED, f"Left {raw!r} out of #{issue.number}'s footprint: {reason}", issue.number)
-    statement = insert(Member).values(issue_id=issue.id, repo=repo, paths=kept, joined_by=sha, joined_ts=now)
+    after_the_last = select(func.coalesce(func.max(Member.position) + 1, 0)).where(Member.issue_id == issue.id).scalar_subquery()
+    statement = insert(Member).values(issue_id=issue.id, repo=repo, paths=kept, joined_by=sha, joined_ts=now, position=after_the_last)
     upserted = statement.on_conflict_do_update(
         index_elements=[Member.issue_id, Member.repo], set_={'paths': GROWN_PATHS}, where=ADDS_A_PATH
     )

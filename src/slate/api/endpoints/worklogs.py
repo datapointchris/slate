@@ -5,9 +5,9 @@ one, and record what one produced. A session holding the record's claim takes th
 `GET /worklogs/current` is the call a commit hook makes to stamp a commit with the worklog its
 session is in.
 
-A scoped client acts only under its own client id, and joins, edits and finishes only a worklog it
-opened. `slate.worklogs.observe` is the one exception: it joins a session that commits nothing to
-any live worklog.
+A scoped client acts only under its own client id, and writes only to a worklog it opened.
+`slate.worklogs.observe` is the one exception: it joins a session that commits nothing to any live
+worklog.
 """
 
 import datetime as dt
@@ -95,7 +95,7 @@ def written(session: Session, worklog: models.Worklog, now: dt.datetime, effects
 
 
 def refuse_anothers_worklog(caller: OIDCIdentity | ScopedClient, worklog: models.Worklog) -> None:
-    """A scoped client joins, edits and finishes only a worklog it opened, since its token names no worker to answer for another's."""
+    """A scoped client writes only to a worklog it opened, since its token names no worker to answer for another's."""
     if isinstance(caller, ScopedClient) and worklog.opened_by != caller.client_id:
         raise ForbiddenException(
             f'{Refusal.SCOPED_CLIENT_WRITES_ITS_OWN_WORKLOGS}; {worklog.name} was opened by {worklog.opened_by}', logger

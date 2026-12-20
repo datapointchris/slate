@@ -27,6 +27,7 @@ from sqlalchemy.orm import relationship
 from sqlalchemy.sql.schema import SchemaItem
 
 from slate.database.base import Base
+from slate.models.footprint_member import FOOTPRINT_ORDER
 from slate.models.footprint_member import FootprintMember
 from slate.models.record import Kind
 from slate.models.record import NumberedRecord
@@ -135,15 +136,15 @@ class Issue(NumberedRecord, Base):
     # `services/footprint.py` writes every later change with statements of its own.
     footprint: Mapped[list[FootprintMember]] = relationship(
         FootprintMember,
-        order_by=(FootprintMember.joined_ts, FootprintMember.repo),
+        order_by=FOOTPRINT_ORDER,
         cascade='all, delete-orphan',
         passive_deletes=True,
     )
 
     # `repo` and `paths` are declared for `alembic check` and left out of the mapper, so the ORM neither
-    # selects nor writes them. Triggers keep them equal to the first declared footprint member for
-    # the release before, and the migration that drops them runs while this release still serves.
-    # The trail leaves them out, because each change reaches it as the member row's.
+    # selects nor writes them. Triggers keep them equal to the first declared footprint member for a
+    # reader of the columns. Leaving them out of the mapper lets the migration that drops them run
+    # while this code serves. The trail leaves them out, because each change reaches it as the member row's.
     __mapper_args__ = {'exclude_properties': ['repo', 'paths']}
     __table_args__: tuple[SchemaItem, ...] = (
         *record_link(RECORD_KIND),

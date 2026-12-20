@@ -55,7 +55,7 @@ ISSUE_COLUMNS = (
         models.Issue.placed_score,
         models.Issue.initiative_id,
     ),
-    selectinload(models.Issue.footprint).load_only(models.FootprintMember.repo, models.FootprintMember.joined_ts),
+    selectinload(models.Issue.footprint).load_only(models.FootprintMember.repo),
     selectinload(models.Issue.initiative).load_only(
         models.Initiative.number,
         models.Initiative.name,

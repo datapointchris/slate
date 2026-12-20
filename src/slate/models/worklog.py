@@ -148,9 +148,8 @@ class Worklog(Base):
     spans: Mapped[list[WorklogSpan]] = relationship(back_populates='worklog', order_by='(WorklogSpan.started_ts, WorklogSpan.id)')
     links: Mapped[list[WorklogLink]] = relationship(back_populates='worklog', order_by='(WorklogLink.linked_ts, WorklogLink.id)')
 
-    # A preflight's estimate by kind, held only by worklogs from before an estimate became the record's
-    # own. Each is declared for `alembic check` and left out of the mapper, so the migration that drops
-    # it runs while this release still serves.
+    # A preflight's estimate by kind, which no write sets. Each is declared for `alembic check` and left
+    # out of the mapper, so the migration that drops it can run while this code serves.
     __mapper_args__ = {'exclude_properties': [estimate_column(kind) for kind in ESTIMATED_TOKEN_KINDS]}
     __table_args__ = (
         *(Column(estimate_column(kind), BigInteger, nullable=True) for kind in ESTIMATED_TOKEN_KINDS),

@@ -12,12 +12,17 @@ import (
 // Each --repo and --path form, and the footprint each one sends: a bare path in
 // the one repo, a path naming its repo, a bare path among two repos, and an
 // issue whose answer carries repo and paths but no footprint, as an API
-// release before footprints answers.
+// release before footprints answers. An edit counts declared members only, so
+// a commit's member, which the post-commit hook adds, leaves a one-repo edit
+// in the old shape.
 func TestPathFlagForms(t *testing.T) {
 	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
-	twoRepos := `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"],"footprint":[` +
-		`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"},` +
-		`{"repo":"web","paths":["ui/y.ts"],"joined_by":"a1b2c3d","joined_ts":"2026-12-02T00:00:00Z"}]}`
+	issueWith := func(webJoinedBy string) string {
+		return `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"],"footprint":[` +
+			`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"},` +
+			`{"repo":"web","paths":["ui/y.ts"],"joined_by":"` + webJoinedBy + `","joined_ts":"2026-12-02T00:00:00Z"}]}`
+	}
+	committedWeb, declaredWeb := issueWith("a1b2c3d"), issueWith("declared")
 	cases := []struct {
 		name  string
 		args  []string
@@ -49,14 +54,20 @@ func TestPathFlagForms(t *testing.T) {
 		{
 			name:  "a --repo replacing two members",
 			args:  []string{"issues", "edit", "412", "--repo", "api", "--repo", "docs"},
-			issue: twoRepos,
+			issue: committedWeb,
 			sent:  `{"footprint":[{"paths":["src/x.py"],"repo":"api"},{"repo":"docs"}]}`,
 		},
 		{
-			name:  "a bare path on an issue in two repos",
+			name:  "a bare path on an issue declaring one repo beside a commit's",
 			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
-			issue: twoRepos,
-			error: `the issue reaches api, web; write it as <repo>:<path>`,
+			issue: committedWeb,
+			sent:  `{"paths":["src/z.py"]}`,
+		},
+		{
+			name:  "a bare path on an issue declaring two repos",
+			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
+			issue: declaredWeb,
+			error: `the issue declares api, web; write it as <repo>:<path>`,
 		},
 	}
 	for _, c := range cases {

@@ -5,7 +5,6 @@ from fastapi import status
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
 from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
-from slate.schemas.issue import BOTH_FOOTPRINT_SHAPES
 from tests.conftest import TEST_PERSON
 from tests.util import show_status_and_response
 
@@ -26,16 +25,17 @@ def numbers_in(client, repo: str) -> list[int]:
 def test_footprint_members(txn_api_logged_in):
     client, _ = txn_api_logged_in
     both = client.post('/issues', json={'title': 'Serve the schema', 'repo': 'api', 'footprint': [{'repo': 'web'}]})
-    assert both.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT and BOTH_FOOTPRINT_SHAPES in both.text
+    assert both.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(both)
 
+    # The body `slate issues create --repo web --repo api` sends: web, listed first, is the issue's `repo`.
     footprint = [{'repo': 'web', 'paths': ['ui/schema.ts']}, {'repo': 'api', 'paths': ['src/schema.py']}]
     spread = ok(
         client.post('/issues', json={'title': 'Serve the schema to the web client', 'footprint': footprint}), status.HTTP_201_CREATED
     )
     spread = spread['issue']
-    assert members(spread) == [('api', ['src/schema.py'], 'declared'), ('web', ['ui/schema.ts'], 'declared')]
+    assert members(spread) == [('web', ['ui/schema.ts'], 'declared'), ('api', ['src/schema.py'], 'declared')]
     spec = ok(client.get(f'/issues/{spread["number"]}', headers={'Accept': RESOURCE_MEDIA_TYPE}))['spec']
-    assert (spec['repo'], spec['paths'], members(spec)) == ('api', ['src/schema.py'], members(spread))
+    assert (spec['repo'], spec['paths'], members(spec)) == ('web', ['ui/schema.ts'], members(spread))
 
     old = ok(
         client.post('/issues', json={'title': 'Cache the parsed schema', 'repo': 'api', 'paths': ['src/cache.py']}), status.HTTP_201_CREATED
@@ -48,7 +48,12 @@ def test_footprint_members(txn_api_logged_in):
     assert members(moved) == [('web', ['src/cache.py'], 'declared')]
     refused = client.patch(f'/issues/{spread["number"]}', json={'paths': ['src/routes.py']})
     assert refused.status_code == status.HTTP_409_CONFLICT, show_status_and_response(refused)
-    assert f'slate issues edit {spread["number"]} --repo api --repo web --path <repo>:<path>' in refused.json()['message']
+    assert f'slate issues edit {spread["number"]} --repo web --repo api --path <repo>:<path>' in refused.json()['message']
+
+    # The body `slate issues edit N --repo api --repo docs --path api:src/z.py` sends, docs with no paths.
+    edited = ok(client.patch(f'/issues/{spread["number"]}', json={'footprint': [{'repo': 'api', 'paths': ['src/z.py']}, {'repo': 'docs'}]}))
+    assert members(edited['issue']) == [('api', ['src/z.py'], 'declared'), ('docs', [], 'declared')]
+    assert edited['issue']['repo'] == 'api' and 'footprint_member_left' in [effect['code'] for effect in edited['side_effects']]
 
 
 def test_commit_link_grows_footprint(committed_api):
@@ -68,7 +73,7 @@ def test_commit_link_grows_footprint(committed_api):
         return [(effect['code'], effect['message']) for effect in answer['side_effects'] + answer['warnings']]
 
     joined = link('a1b2c3d', 'web', ['ui/schema.ts'])
-    assert effects(joined) == [('footprint_grew', f"web joined #{number}'s footprint by commit a1b2c3d")]
+    assert [code for code, _ in effects(joined)] == ['footprint_grew']
     grown = link('b2c3d4e', 'api', ['src/routes.py', '../secrets.env'])
     assert [code for code, _ in effects(grown)] == ['footprint_grew', 'path_refused']
     assert "'../secrets.env'" in effects(grown)[1][1]

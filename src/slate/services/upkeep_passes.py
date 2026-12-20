@@ -88,6 +88,7 @@ from slate.services.plan_overlaps import shared_paths
 from slate.services.record_changes import KIND_TABLES
 from slate.services.record_changes import key_parts
 from slate.services.record_changes import records_of_rows
+from slate.services.record_changes import trail_key
 from slate.services.record_scores import OpenRecord
 from slate.services.record_scores import place
 from slate.services.record_scores import scorable_records
@@ -852,13 +853,14 @@ def own_rows(session: Session, numbers: set[int]) -> dict[tuple[str, str], int]:
     for table, model in KIND_TABLES.items():
         for id_, number in session.execute(select(model.id, model.number).where(model.number.in_(sorted(numbers)))):
             rows[(table, str(id_))] = number
+    table = models.FootprintMember.__tablename__
     members = (
         select(models.FootprintMember.issue_id, models.FootprintMember.repo, models.Issue.number)
         .join(models.Issue, models.Issue.id == models.FootprintMember.issue_id)
         .where(models.Issue.number.in_(sorted(numbers)))
     )
-    for issue_id, repo, number in session.execute(members):
-        rows[(models.FootprintMember.__tablename__, f'{issue_id},{repo}')] = number
+    for member in session.execute(members).mappings():
+        rows[(table, trail_key(table, member))] = member['number']
     return rows
 
 

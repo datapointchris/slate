@@ -5,12 +5,13 @@ Revises: 18ce6ac09f49
 Create Date: 2026-12-19 19:57:32.659989
 
 The release before reads and writes `issues.repo` and `issues.paths`, and this one reads and writes
-only `footprint_members`. Two triggers keep them equal while both serve, and after a rollback:
+only `footprint_members`. Two triggers keep them equal while both serve, and after a rollback.
+Footprint order is `position`, then `repo`:
 
-- A write to either column upserts the issue's declared member for the new repo, with the new paths,
-  and removes the declared member of the repo it replaced.
-- A write to a declared member sets both columns from the first declared member, by `joined_ts` and
-  then `repo`, or to no repo and no paths where none is left.
+- A write to either column names the first declared member. A new repo takes the place of the one
+  it replaced, with the new paths, so it stays first. Clearing the repo removes every declared member.
+- A write to a declared member sets both columns from the first declared member, or to no repo and
+  no paths where none is left.
 
 Each trigger does nothing when another trigger fired it, as `pg_trigger_depth()` reads, so neither
 write fires the other back. The triggers come before the copy, so a write by the release before
@@ -30,19 +31,27 @@ depends_on = None
 
 MEMBERS_FOLLOW_COLUMNS = """
 CREATE FUNCTION footprint_members_follow_issue_columns() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    first_position smallint;
 BEGIN
     IF pg_trigger_depth() > 1 THEN
         RETURN NULL;
     END IF;
-    IF TG_OP = 'UPDATE' AND OLD.repo IS NOT NULL AND OLD.repo IS DISTINCT FROM NEW.repo THEN
-        DELETE FROM footprint_members WHERE issue_id = NEW.id AND repo = OLD.repo AND joined_by = 'declared';
+    IF NEW.repo IS NULL THEN
+        DELETE FROM footprint_members WHERE issue_id = NEW.id AND joined_by = 'declared';
+        RETURN NULL;
     END IF;
-    IF NEW.repo IS NOT NULL THEN
-        INSERT INTO footprint_members AS member (issue_id, repo, paths, joined_by, joined_ts)
-        VALUES (NEW.id, NEW.repo, NEW.paths, 'declared', now())
-        ON CONFLICT (issue_id, repo) DO UPDATE SET paths = EXCLUDED.paths, joined_by = 'declared'
-        WHERE member.paths IS DISTINCT FROM EXCLUDED.paths OR member.joined_by <> 'declared';
+    IF TG_OP = 'UPDATE' AND OLD.repo IS NOT NULL THEN
+        SELECT position INTO first_position FROM footprint_members
+        WHERE issue_id = NEW.id AND repo = OLD.repo AND joined_by = 'declared';
+        IF OLD.repo IS DISTINCT FROM NEW.repo THEN
+            DELETE FROM footprint_members WHERE issue_id = NEW.id AND repo = OLD.repo AND joined_by = 'declared';
+        END IF;
     END IF;
+    INSERT INTO footprint_members AS member (issue_id, repo, paths, joined_by, joined_ts, position)
+    VALUES (NEW.id, NEW.repo, NEW.paths, 'declared', now(), COALESCE(first_position, 0))
+    ON CONFLICT (issue_id, repo) DO UPDATE SET paths = EXCLUDED.paths, joined_by = 'declared', position = EXCLUDED.position
+    WHERE member.paths IS DISTINCT FROM EXCLUDED.paths OR member.joined_by <> 'declared' OR member.position <> EXCLUDED.position;
     RETURN NULL;
 END
 $$
@@ -75,7 +84,7 @@ BEGIN
     SELECT repo, paths INTO first_repo, first_paths
     FROM footprint_members
     WHERE issue_id = target AND joined_by = 'declared'
-    ORDER BY joined_ts, repo
+    ORDER BY position, repo
     LIMIT 1;
     UPDATE issues SET repo = first_repo, paths = COALESCE(first_paths, '{}')
     WHERE id = target AND (repo IS DISTINCT FROM first_repo OR paths IS DISTINCT FROM COALESCE(first_paths, '{}'));
@@ -109,6 +118,7 @@ def upgrade() -> None:
         sa.Column('paths', postgresql.ARRAY(sa.Text()), server_default=sa.text("'{}'"), nullable=False),
         sa.Column('joined_by', sa.Text(), nullable=False),
         sa.Column('joined_ts', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
+        sa.Column('position', sa.SmallInteger(), server_default=sa.text('0'), nullable=False),
         sa.ForeignKeyConstraint(['issue_id'], ['issues.id'], name=op.f('fk_footprint_members_issue_id_issues'), ondelete='CASCADE'),
         sa.PrimaryKeyConstraint('issue_id', 'repo', name=op.f('pk_footprint_members')),
     )
@@ -127,3 +137,10 @@ def downgrade() -> None:
     op.drop_table('footprint_members')
     op.execute('DROP FUNCTION footprint_members_follow_issue_columns()')
     op.execute('DROP FUNCTION issue_columns_follow_footprint_members()')
+    # A run ending below head declares nothing, so the registry goes back to what the revision before recorded.
+    op.execute(
+        "UPDATE audit_trail_tables SET ignored_columns = array_remove(array_remove(ignored_columns, 'paths'), 'repo')"
+        " WHERE table_schema = 'public' AND table_name = 'issues'"
+    )
+    op.execute("DELETE FROM audit_trail_tables WHERE table_schema = 'public' AND table_name = 'footprint_members'")
+    op.execute('SELECT audit_trail_reconcile()')

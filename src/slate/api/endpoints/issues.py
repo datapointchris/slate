@@ -584,7 +584,7 @@ def update(
         set_labels(session, issue, update_data.pop('labels'))
     if 'tags' in update_data:
         set_record_tags(session, issue.number, resolve_tags(session, update_data.pop('tags')))
-    footprint = footprint_edit(issue, update_data)
+    footprint = footprint_edit(issue, update, update_data)
 
     change = apply_status_transition(session, issue, update_data, now, effects, signed_in=signed_in)
     refuse_loop_on_change(session, issue, joined, adopted_by, change.reopened)
@@ -593,7 +593,7 @@ def update(
         setattr(issue, attr, value)
     issue.updated_ts = now
     if footprint is not None:
-        apply_footprint_edit(session, issue, footprint, now)
+        apply_footprint_edit(session, issue, footprint, now, effects)
     # After the row is whole, because reading the claim flushes it, and a later change would reach
     # the audit trail as a second write.
     if change.closing:

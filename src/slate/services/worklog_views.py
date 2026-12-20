@@ -61,7 +61,7 @@ def worklog_stage(worklog: models.Worklog, versions: list[schemas.DocumentVersio
 
 
 def worklog_estimate(_worklog: models.Worklog) -> schemas.TokenEstimate | None:
-    """None, because no write sets a worklog's estimate and the mapper leaves its columns out. A record's own estimate replaces it."""
+    """None, because no write sets a worklog's estimate and the mapper leaves its columns out. A record serves its own estimate."""
     return None
 
 

@@ -496,28 +496,38 @@ warnings, and how a claim expires and ends.
 An issue's `footprint` is a list of members, one for each repo its change
 reaches. A member holds the `paths` the change makes in that repo, from its
 root. `joined_by` is `declared` for a member that a write named, or the sha of
-the commit whose link added it, and `joined_ts` is when it joined. The list is
-in `joined_ts` order, then by repo. Each row is a row of `footprint_members`.
+the commit whose link added it, and `joined_ts` is when it joined. Declared
+members come in the order a write named them, and a member that a commit adds
+goes after the last one held. Each row is a row of `footprint_members`, and its
+`position` holds that order.
 
 Every answer carrying an issue carries `footprint` beside `repo` and `paths`,
-which name the first declared member, for a client that reads one repo. A
-create takes `repo` and `paths`, or `footprint` with every repo and its paths,
-and refuses both with a 422. An update's `footprint` replaces every member,
-whoever added it. Its `repo` and `paths` replace the one declared member, and a
-member that a commit added stays. On an issue declaring two or more repos they
-name no one member, so they are refused with a 409 naming the
-`slate issues edit` that sends the footprint. In the CLI, `--repo` repeats,
-and `--path` names its repo as `<repo>:<path>` wherever two or more repos are
-reached. A bare path among two repos is refused, because it names neither.
+which name the first declared member, for a client that reads one repo. That
+is the repo a person listed first. A create takes `repo` and `paths`, or
+`footprint` with every repo and its paths, and refuses both with a 422. An
+update's `footprint` replaces every member, whoever added it, and
+`footprint_member_left` names each repo it removes. Its `repo` and `paths`
+replace the one declared member, and a member that a commit added stays. On an
+issue declaring two or more repos they name no one member, so they are refused
+with a 409 naming the `slate issues edit` that sends the footprint.
+
+In the CLI, `--repo` repeats, and `--path` names its repo as `<repo>:<path>`
+wherever two or more repos are declared. A bare path goes to the one declared
+repo, and is refused among two, because it names neither. `issues edit`
+counts declared members as the API does. While an issue declares at most one
+repo before and after, it sends `repo` and `paths`, so a member that a commit
+added stays. `--repo` names the whole set, so a commit's member that it leaves
+out is removed. A `--path` naming a commit's member declares it.
 
 A commit link with a repo grows its issue's footprint, as
 [worklogs.md](worklogs.md) says. A growth writes no later estimate, because a
 build's own commits would otherwise move its estimate mid-build. An edit
 through the issue routes that changes the footprint writes one.
 
-`issues.repo` and `issues.paths` still hold the first declared member, for the
-API release before this one. Triggers mirror them both ways: a write to either
-column becomes the declared member, and a write to a declared member sets both.
+`issues.repo` and `issues.paths` hold the first declared member, for a reader
+that does not read `footprint`. Triggers mirror them both ways. A write to
+either column names the first declared member, so a new repo takes the place
+of the one it replaced. A write to a declared member sets both columns.
 `pg_trigger_depth()` stops each trigger running inside the other. The trail
 leaves both columns out, because each change reaches it as the member's row.
 

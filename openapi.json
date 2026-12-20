@@ -12311,7 +12311,7 @@
           "joined_ts"
         ],
         "title": "FootprintMember",
-        "description": "One repo an issue's change reaches, with the paths it changes there.\n\n`joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the\ncommit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint\norder, by `joined_ts` and then `repo`."
+        "description": "One repo an issue's change reaches, with the paths it changes there.\n\n`joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the\ncommit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint\norder: declared members in the order a write named them, and a commit's member after the last held."
       },
       "Forecast": {
         "properties": {
@@ -23257,7 +23257,7 @@
           "document_versions"
         ],
         "title": "Worklog",
-        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `estimate` is the tokens by\nkind a preflight set for its record's work, null where no kind was estimated. No write sets it,\nbecause slate estimates each record itself. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
+        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `estimate` is null, because\nslate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
       },
       "WorklogFinish": {
         "properties": {

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.models.footprint_member import FOOTPRINT_ORDER
 from slate.models.footprint_member import FootprintMember as Member
 from slate.models.record import Kind
 from slate.services.claim_views import live_claims_on_every_record
@@ -57,7 +58,7 @@ def open_issues_naming_paths(session: Session) -> list[PathIssue]:
         .join(Member, Member.issue_id == models.Issue.id)
         .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
         .where(is_open(Kind.ISSUE), Member.paths != [])
-        .order_by(models.Issue.number, Member.joined_ts, Member.repo)
+        .order_by(models.Issue.number, *FOOTPRINT_ORDER)
     ).all()
     found: dict[int, PathIssue] = {}
     for number, title, initiative, repo, paths in rows:

@@ -135,6 +135,8 @@ class WriteEffectCode(enum.StrEnum):
     # A commit link adding a repo or paths to its issue's footprint, and a path it left out.
     FOOTPRINT_GREW = 'footprint_grew'
     PATH_REFUSED = 'path_refused'
+    # An edit removing a repo from an issue's footprint, a commit's member included.
+    FOOTPRINT_MEMBER_LEFT = 'footprint_member_left'
 
     # Warnings on a claim write that changed nothing, or went through without the lease asked for.
     ALREADY_HELD = 'already_held'
