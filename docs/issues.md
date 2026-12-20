@@ -509,15 +509,20 @@ update's `footprint` replaces every member, whoever added it, and
 `footprint_member_left` names each repo it removes. Its `repo` and `paths`
 replace the one declared member, and a member that a commit added stays. On an
 issue declaring two or more repos they name no one member, so they are refused
-with a 409 naming the `slate issues edit` that sends the footprint.
+with a 409 naming the `slate issues edit` that sends the footprint. A create,
+update or idea promotion whose body still names `repo` or `paths` lists them
+on its request line as `sent_old_footprint_keys`, such as `repo,paths`. A
+count of those lines shows when no client sends the one-repo shape.
 
 In the CLI, `--repo` repeats, and `--path` names its repo as `<repo>:<path>`
 wherever two or more repos are declared. A bare path goes to the one declared
-repo, and is refused among two, because it names neither. `issues edit`
-counts declared members as the API does. While an issue declares at most one
-repo before and after, it sends `repo` and `paths`, so a member that a commit
-added stays. `--repo` names the whole set, so a commit's member that it leaves
-out is removed. A `--path` naming a commit's member declares it.
+repo, and is refused among two, because it names neither. Every write sends
+`footprint` alone, one repo or many. `issues edit` counts declared members as
+the API does, and sends the whole footprint, because the API removes each
+member that it leaves out. So a commit's member that stays goes in it, and
+the API then counts that member as declared. `--repo` names the whole set, so
+a commit's member that it leaves out is removed. A `--path` naming a commit's
+member declares it.
 
 Four `slate issues` verbs carry a change across its members, each through
 dotfiles' `worktree forest`. `start` holds the claim at step `build`, unless

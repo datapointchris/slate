@@ -60,36 +60,24 @@ func distinctRepos(values []string) []string {
 	return distinct
 }
 
-// footprintBody is a new record's --repo and --path flags as its request
-// names them. One repo or none takes repo and paths, as every API release
-// reads them, and two or more take footprint, each repo with its paths.
-type footprintBody struct {
-	repo      *string
-	paths     []string
-	footprint []api.DeclaredMember
-}
-
-func declaredFootprint(repoValues, paths []string) (footprintBody, error) {
+// declaredFootprint is a new record's --repo and --path flags as the footprint
+// its request sends: each repo a declared member with its paths, and none where
+// no --repo is given.
+func declaredFootprint(repoValues, paths []string) ([]api.DeclaredMember, error) {
 	reached := distinctRepos(repoValues)
 	registry, err := repos.Load(repos.DefaultPath())
 	if err != nil {
-		return footprintBody{}, err
+		return nil, err
 	}
 	assigned, err := pathsByRepo(reached, reached, paths, registry)
 	if err != nil {
-		return footprintBody{}, err
+		return nil, err
 	}
-	switch len(reached) {
-	case 0:
-		return footprintBody{}, nil
-	case 1:
-		return footprintBody{repo: &reached[0], paths: assigned[reached[0]]}, nil
+	var members []api.DeclaredMember
+	for _, repo := range reached {
+		members = append(members, api.DeclaredMember{Repo: repo, Paths: assigned[repo]})
 	}
-	members := make([]api.DeclaredMember, len(reached))
-	for i, repo := range reached {
-		members[i] = api.DeclaredMember{Repo: repo, Paths: assigned[repo]}
-	}
-	return footprintBody{footprint: members}, nil
+	return members, nil
 }
 
 // footprintEdit is what an edit's --repo and --path flags ask of the issue's
@@ -101,17 +89,16 @@ type footprintEdit struct {
 	setPaths bool
 }
 
-// apply turns the edit into the body's fields against the footprint as it
+// apply turns the edit into the body's footprint against the footprint as it
 // stands, counting declared members as the API does. --repo names every repo
 // the issue declares, so a commit's member it leaves out is removed. Without
 // it, the declared repos stay, and a --path naming a commit's member declares
 // that member. --path replaces the paths of the declared repos, and a repo the
-// edit keeps keeps its paths unless --path names the set. While the issue
-// declares at most one repo before and after, and the edit removes no commit's
-// member, the body takes repo and paths, so the API keeps every commit's
-// member. Any other edit sends the whole footprint, each commit's member that
-// stays included.
-func (e footprintEdit) apply(current []api.FootprintMember, registry *repos.Registry, in *api.IssueUpdateInput, clear *[]string) error {
+// edit keeps keeps its paths unless --path names the set. The body sends the
+// whole footprint, because the API removes each member it leaves out. So each
+// commit's member that stays goes in it, and the API then counts that member
+// as declared.
+func (e footprintEdit) apply(current []api.FootprintMember, registry *repos.Registry, in *api.IssueUpdateInput) error {
 	held := map[string][]string{}
 	var declared, committed []string
 	for _, member := range current {
@@ -146,28 +133,11 @@ func (e footprintEdit) apply(current []api.FootprintMember, registry *repos.Regi
 		}
 		members = append(members, member)
 	}
-	removesCommitted := false
 	for _, repo := range committed {
-		switch {
-		case slices.Contains(wanted, repo):
-		case e.setRepos:
-			removesCommitted = true
-		default:
+		if !e.setRepos && !slices.Contains(wanted, repo) {
 			members = append(members, api.DeclaredMember{Repo: repo, Paths: held[repo]})
 		}
 	}
-	if len(declared) <= 1 && len(wanted) <= 1 && !removesCommitted {
-		if len(wanted) == 1 && (e.setRepos || len(declared) == 0 || declared[0] != wanted[0]) {
-			in.Repo = &wanted[0]
-		}
-		if e.setPaths && len(wanted) == 1 {
-			paths := append([]string{}, assigned[wanted[0]]...)
-			in.Paths = &paths
-		}
-		return nil
-	}
-	in.Repo, in.Paths = nil, nil
-	*clear = slices.DeleteFunc(*clear, func(field string) bool { return field == "repo" })
 	in.Footprint = &members
 	return nil
 }

@@ -385,7 +385,7 @@ func newIdeasEditCommand() *cobra.Command {
 
 // promoteFieldsOfFlag is each field a flag of `ideas promote` sets, by the
 // JSON name that api.PromoteFieldsOfKind and api.PromoteSharedFields use.
-// --repo sets repo, or footprint where it names two or more repos.
+// --repo and --path both set footprint, each repo with its paths.
 var promoteFieldsOfFlag = map[string][]string{
 	"description": {"description"},
 	"tag":         {"tags"},
@@ -395,8 +395,8 @@ var promoteFieldsOfFlag = map[string][]string{
 	"autofix":     {"autofix"},
 	"pursuit":     {"pursuits"},
 	"not-planned": {"not_planned_steps"},
-	"repo":        {"repo", "footprint"},
-	"path":        {"paths"},
+	"repo":        {"footprint"},
+	"path":        {"footprint"},
 	"type":        {"type"},
 	"acceptance":  {"acceptance"},
 	"initiative":  {"initiative"},
@@ -502,7 +502,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 				if err != nil {
 					return err
 				}
-				in.Repo, in.Paths, in.Footprint = footprint.repo, footprint.paths, footprint.footprint
+				in.Footprint = footprint
 				in.Type = valuedStrFlag(f, "type", &issueType)
 				in.Acceptance = valuedStrFlag(f, "acceptance", &acceptance)
 				in.Initiative = valuedStrFlag(f, "initiative", &initiative)

@@ -80,7 +80,6 @@ type IssueCreateInput struct {
 	Title             string           `json:"title"`
 	Description       *string          `json:"description,omitempty"`
 	Acceptance        *string          `json:"acceptance,omitempty"`
-	Repo              *string          `json:"repo,omitempty"`
 	Type              *string          `json:"type,omitempty"`
 	Status            *string          `json:"status,omitempty"`
 	DeferredUntilDate *string          `json:"deferred_until_date,omitempty"`
@@ -92,7 +91,6 @@ type IssueCreateInput struct {
 	Tags              []string         `json:"tags,omitempty"`
 	Pursuits          []int            `json:"pursuits,omitempty"`
 	DependsOn         []string         `json:"depends_on,omitempty"`
-	Paths             []string         `json:"paths,omitempty"`
 	Footprint         []DeclaredMember `json:"footprint,omitempty"`
 	Refs              []string         `json:"refs,omitempty"`
 	PinFor            *string          `json:"pin_for,omitempty"`
@@ -109,7 +107,6 @@ type IssueUpdateInput struct {
 	Title             *string           `json:"title,omitempty"`
 	Description       *string           `json:"description,omitempty"`
 	Acceptance        *string           `json:"acceptance,omitempty"`
-	Repo              *string           `json:"repo,omitempty"`
 	Type              *string           `json:"type,omitempty"`
 	Status            *string           `json:"status,omitempty"`
 	StatusReason      *string           `json:"status_reason,omitempty"`
@@ -121,7 +118,6 @@ type IssueUpdateInput struct {
 	DuplicateOf       *string           `json:"duplicate_of,omitempty"`
 	ClosedBy          *string           `json:"closed_by,omitempty"`
 	Labels            *[]string         `json:"labels,omitempty"`
-	Paths             *[]string         `json:"paths,omitempty"`
 	Footprint         *[]DeclaredMember `json:"footprint,omitempty"`
 	Tags              *[]string         `json:"tags,omitempty"`
 	Pursuits          *[]int            `json:"pursuits,omitempty"`

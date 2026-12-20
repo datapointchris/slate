@@ -12,9 +12,9 @@ import (
 // Each --repo and --path form, and the footprint each one sends: a bare path in
 // the one repo, a path naming its repo, a bare path among two repos, and an
 // issue whose answer carries repo and paths but no footprint, as an API
-// release before footprints answers. An edit counts declared members only, so
-// a commit's member, which the post-commit hook adds, leaves a one-repo edit
-// in the old shape.
+// release before footprints answers. Every write sends footprint alone, and
+// an edit keeps a commit's member, which the post-commit hook adds, by naming
+// it there.
 func TestPathFlagForms(t *testing.T) {
 	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
 	issueWith := func(webJoinedBy string) string {
@@ -33,7 +33,7 @@ func TestPathFlagForms(t *testing.T) {
 		{
 			name: "a bare path in the one repo",
 			args: []string{"issues", "create", "--title", "t", "--session", "", "--repo", "api", "--path", "src/x.py"},
-			sent: `{"paths":["src/x.py"],"repo":"api"}`,
+			sent: `{"footprint":[{"paths":["src/x.py"],"repo":"api"}]}`,
 		},
 		{
 			name: "a path naming its repo among two",
@@ -49,7 +49,7 @@ func TestPathFlagForms(t *testing.T) {
 			name:  "an answer with no footprint read as its one member",
 			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
 			issue: `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"]}`,
-			sent:  `{"paths":["src/z.py"]}`,
+			sent:  `{"footprint":[{"paths":["src/z.py"],"repo":"api"}]}`,
 		},
 		{
 			name:  "a --repo replacing two members",
@@ -61,7 +61,7 @@ func TestPathFlagForms(t *testing.T) {
 			name:  "a bare path on an issue declaring one repo beside a commit's",
 			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
 			issue: committedWeb,
-			sent:  `{"paths":["src/z.py"]}`,
+			sent:  `{"footprint":[{"paths":["src/z.py"],"repo":"api"},{"paths":["ui/y.ts"],"repo":"web"}]}`,
 		},
 		{
 			name:  "a bare path on an issue declaring two repos",

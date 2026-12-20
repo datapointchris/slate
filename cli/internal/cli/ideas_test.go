@@ -42,7 +42,7 @@ func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *t
 			"promote-issue.json",
 			"",
 			[]string{"ideas", "promote", "4245", "--to", "issue", "--repo", "docs", "--path", "docs", "--type", "task", "--acceptance", "It reads right."},
-			map[string]any{"kind": "issue", "repo": "docs", "paths": []any{"docs"}, "type": "task", "acceptance": "It reads right."},
+			map[string]any{"kind": "issue", "footprint": []any{map[string]any{"repo": "docs", "paths": []any{"docs"}}}, "type": "task", "acceptance": "It reads right."},
 			"Promoted #4245 to an issue in docs, under the same number.",
 		},
 		{
@@ -178,7 +178,9 @@ func TestIdeasFold_NamesWhatMovedOrWhatRefusedIt(t *testing.T) {
 func TestIdeasPromote_EachFieldOfAPromotionHasAFlag(t *testing.T) {
 	fields := slices.Concat(api.PromoteSharedFields, api.PromoteFieldsOfKind[api.PromotedToInitiative], api.PromoteFieldsOfKind[api.PromotedToIssue])
 	slices.Sort(fields)
-	flagged := slices.Sorted(slices.Values(slices.Concat(slices.Collect(maps.Values(promoteFieldsOfFlag))...)))
+	// The API still takes repo and paths, and --repo and --path send footprint in their place.
+	fields = slices.DeleteFunc(fields, func(field string) bool { return field == "repo" || field == "paths" })
+	flagged := slices.Compact(slices.Sorted(slices.Values(slices.Concat(slices.Collect(maps.Values(promoteFieldsOfFlag))...))))
 	if !slices.Equal(fields, flagged) {
 		t.Errorf("the flags set %v, a promotion takes %v", flagged, fields)
 	}

@@ -351,7 +351,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			}
 			in := api.IssueCreateInput{
 				Title: answers.Get("title"), Labels: answers.All("label"), Tags: answers.All("tag"), DependsOn: dependsOn,
-				Repo: footprint.repo, Paths: footprint.paths, Footprint: footprint.footprint, Refs: refs,
+				Footprint: footprint, Refs: refs,
 			}
 			optional := map[string]**string{
 				"type": &in.Type, "initiative": &in.Initiative,
@@ -504,9 +504,9 @@ func sessionIssue(ctx context.Context, client *api.Client, session string) (*str
 
 // issueClearableFlags maps each edit flag an empty value clears to the field it
 // empties. --label, --tag and --path are left out, because each empties to []
-// rather than null.
+// rather than null. So is --repo, which empties the footprint.
 var issueClearableFlags = map[string]string{
-	"description": "description", "acceptance": "acceptance", "repo": "repo",
+	"description": "description", "acceptance": "acceptance",
 	"initiative": "initiative", "parent": "parent", "discovered-from": "discovered_from",
 	"deferred-until": "deferred_until_date",
 }
@@ -753,7 +753,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 		if err != nil {
 			return err
 		}
-		if err := footprint.apply(api.Footprint(issue.Footprint, issue.Repo, issue.Paths), registry, &in, &clear); err != nil {
+		if err := footprint.apply(api.Footprint(issue.Footprint, issue.Repo, issue.Paths), registry, &in); err != nil {
 			return err
 		}
 	}

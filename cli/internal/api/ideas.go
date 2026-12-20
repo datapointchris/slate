@@ -83,8 +83,6 @@ type IdeaPromoteInput struct {
 	// NotPlannedSteps left empty plans every step, because an idea marks none.
 	NotPlannedSteps []string `json:"not_planned_steps,omitempty"`
 
-	Repo       *string          `json:"repo,omitempty"`
-	Paths      []string         `json:"paths,omitempty"`
 	Footprint  []DeclaredMember `json:"footprint,omitempty"`
 	Type       *string          `json:"type,omitempty"`
 	Acceptance *string          `json:"acceptance,omitempty"`
