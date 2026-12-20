@@ -246,19 +246,14 @@ A step the initiative marks as not planned is a fact apart from its checks.
 can. Marking one never unchecks it, and a worklog of a marked step still checks
 it. [issues.md](issues.md) covers the marks and how `next` skips them.
 
-## A worklog's read answers its estimate null, because slate estimates each record itself
+## A worklog holds no estimate, because slate estimates each record itself
 
-Some preflight worklogs hold an older estimate of the tokens their record's work
-would spend, one nullable `estimated_<kind>_tokens` column for each kind that
-[sessions.md](sessions.md) counts. slate estimates each record itself
-([weights.md](weights.md)), and a record's read serves that estimate at
-`status.estimate`. So no write sets a worklog's columns: `PATCH /worklogs/{name}`
-takes only `step`, and `slate worklogs edit` takes only `--step`.
-
-The mapper leaves the columns out, so the migration that drops them can run
-while this code serves. A worklog's read therefore answers `estimate` null. The
-warehouse's `otel.worklogs` keeps each estimate that fleet's import read before
-then, and the import rewrites a worklog's row only when the worklog changes.
+slate estimates each record itself ([weights.md](weights.md)), and a record's
+read serves that estimate at `status.estimate`. So a worklog carries no
+estimate of its own: `PATCH /worklogs/{name}` takes only `step`, and
+`slate worklogs edit` takes only `--step`. The warehouse's `otel.worklogs`
+keeps each older preflight estimate that fleet's import read while worklogs
+held one.
 
 ## A service writes worklogs under its own client id
 

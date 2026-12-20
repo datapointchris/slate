@@ -662,7 +662,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{
 			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"},
 			openIssue,
-			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","repo":"slate"}`},
+			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","footprint":[{"repo":"slate","paths":[],"joined_by":"declared","joined_ts":"2026-01-01T00:00:00Z"}]}`},
 		},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
 		{

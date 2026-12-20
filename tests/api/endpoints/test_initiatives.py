@@ -105,7 +105,7 @@ def test_a_short_name_is_answered_with_the_initiative_it_meant(client):
 def test_counts_partition_the_issues_and_repos_name_the_work_done_or_left(client):
     created = {
         repo: wrote(
-            client.post('/issues', json={'title': repo, 'repo': repo, 'initiative': 'Ship the issue tracker'}),
+            client.post('/issues', json={'title': repo, 'footprint': [{'repo': repo}], 'initiative': 'Ship the issue tracker'}),
             'issue',
             status.HTTP_201_CREATED,
         )
@@ -339,8 +339,8 @@ def test_the_board_counts_each_issue_in_one_state_rolls_them_up_and_counts_only_
     urgent, low, someday = created('Urgent board'), created('Low board'), created('Later', status='someday')
     empty = created('Empty board')
 
-    def filed(initiative: int, title: str, **fields) -> int:
-        issue = {'title': title, 'initiative': initiative, 'repo': 'zeta', **fields}
+    def filed(initiative: int, title: str, repo: str = 'zeta', **fields) -> int:
+        issue = {'title': title, 'initiative': initiative, 'footprint': [{'repo': repo}], **fields}
         return wrote(client.post('/issues', json=issue), 'issue', status.HTTP_201_CREATED)['number']
 
     blocker = filed(urgent, 'Blocker', repo='alpha')
@@ -521,7 +521,8 @@ def test_shared_paths_count_every_open_issue_of_each_plan_with_the_claimed_plans
 
     def issue(initiative: int, path: str, **fields) -> int:
         created = client.post(
-            '/issues', json={'title': f'Change {path}', 'initiative': initiative, 'repo': 'webapp', 'paths': [path], **fields}
+            '/issues',
+            json={'title': f'Change {path}', 'initiative': initiative, 'footprint': [{'repo': 'webapp', 'paths': [path]}], **fields},
         )
         return wrote(created, 'issue', status.HTTP_201_CREATED)['number']
 

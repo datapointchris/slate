@@ -52,14 +52,15 @@ type DeclaredMember struct {
 // member a commit link added reads that commit's sha.
 const Declared = "declared"
 
-// Footprint is an issue's footprint as an answer gives it. Where the answer
-// names none but names a repo, as an API release before footprints answers,
-// it is that repo and its paths as the one declared member.
-func Footprint(footprint []FootprintMember, repo *string, paths []string) []FootprintMember {
-	if len(footprint) > 0 || repo == nil {
-		return footprint
+// FirstDeclaredRepo is the repo of a footprint's first declared member, in its
+// order, or nil where it declares none.
+func FirstDeclaredRepo(footprint []FootprintMember) *string {
+	for _, member := range footprint {
+		if member.JoinedBy == Declared {
+			return &member.Repo
+		}
 	}
-	return []FootprintMember{{Repo: *repo, Paths: paths, JoinedBy: Declared}}
+	return nil
 }
 
 // FootprintRepos is each repo of a footprint, in its order.

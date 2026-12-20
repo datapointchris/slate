@@ -101,7 +101,6 @@ from slate.services.wait_cycles import refuse_wait_loop
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
-from slate.tracing.named_work import name_old_footprint_keys
 from slate.tracing.named_work import name_record
 
 logger = structlog.get_logger()
@@ -361,7 +360,6 @@ def read_many(
 @serves_resource(IssueResourceWritten)
 def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, caller: CurrentCaller, effects: Effects, shape: Shape):
     """File an issue. Under slate.pins.carry, a service's filing carries the pin of the person it files for."""
-    name_old_footprint_keys(issue.model_fields_set)
     if isinstance(caller, ScopedClient):
         refuse_a_scoped_filing(issue, caller.scopes)
     elif issue.pin_for is not None:
@@ -462,7 +460,7 @@ UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 # initiatives, tags it, places it in a pursuit or specifies it, and slate.records.recheck accepts, closes or
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'repo', 'paths', 'footprint', 'tags', 'pursuits')
+SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'footprint', 'tags', 'pursuits')
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,
@@ -537,7 +535,6 @@ def update(
     effects: Effects,
     shape: Shape,
 ):
-    name_old_footprint_keys(update.model_fields_set)
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('issue_update', number=issue.number, fields=sorted(update_data))
     now = dt.datetime.now(dt.UTC)
@@ -587,7 +584,7 @@ def update(
         set_labels(session, issue, update_data.pop('labels'))
     if 'tags' in update_data:
         set_record_tags(session, issue.number, resolve_tags(session, update_data.pop('tags')))
-    footprint = footprint_edit(issue, update, update_data)
+    footprint = footprint_edit(update, update_data)
 
     change = apply_status_transition(session, issue, update_data, now, effects, signed_in=signed_in)
     refuse_loop_on_change(session, issue, joined, adopted_by, change.reopened)

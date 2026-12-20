@@ -40,7 +40,7 @@ from slate.models.record import Kind
 from slate.schemas.queue import Step
 from slate.schemas.record_check import DueBecause
 from slate.services.claim_views import live_claims_on_every_record
-from slate.services.footprint import first_repo_and_paths
+from slate.services.footprint import first_repo
 from slate.services.footprint import footprint_views
 from slate.services.footprint import members_by_number
 from slate.services.held_plans import held_plans
@@ -187,7 +187,7 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
             title=candidate.title,
             status=candidate.status,
             footprint=footprint_views(members.get(candidate.number, ())),
-            repo=first_repo_and_paths(members.get(candidate.number, ()))[0],
+            repo=first_repo(members.get(candidate.number, ())),
             due_because=rung,
             last_check=checks.get(candidate.number),
             check_request=candidate.check_request,

@@ -84,18 +84,6 @@
       "type": "object",
       "additionalProperties": {"type": "number", "minimum": 0}
     },
-    "estimate": {
-      "description": "A preflight's estimate of a piece of work's tokens by kind, null for a kind not estimated.",
-      "type": "object",
-      "additionalProperties": false,
-      "required": ["uncached_input", "cache_write", "cache_read", "output"],
-      "properties": {
-        "uncached_input": {"type": ["integer", "null"], "minimum": 0},
-        "cache_write": {"type": ["integer", "null"], "minimum": 0},
-        "cache_read": {"type": ["integer", "null"], "minimum": 0},
-        "output": {"type": ["integer", "null"], "minimum": 0}
-      }
-    },
     "wait": {
       "description": "A stretch the claim's holder spent waiting. ended_ts is null while it waits still.",
       "type": "object",
@@ -178,7 +166,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "name", "former_names", "record_number", "sequence", "record", "opened_by", "step", "follows", "estimate",
+        "name", "former_names", "record_number", "sequence", "record", "opened_by", "step", "follows",
         "started_ts", "ended_ts", "outcome", "ended_by", "flow_id", "held_until", "state", "stage", "claim", "waits",
         "amounts", "spans", "links", "document_versions"
       ],
@@ -193,10 +181,6 @@
         "follows": {
           "description": "The worklog that `slate claims advance` or `slate claims adopt` ended to open this one, null where none did.",
           "type": ["string", "null"]
-        },
-        "estimate": {
-          "description": "A preflight's estimate of its record's work by kind, which no write sets. Null where it estimates no kind.",
-          "oneOf": [{"type": "null"}, {"$ref": "#/definitions/estimate"}]
         },
         "started_ts": {"type": "string", "format": "date-time"},
         "ended_ts": {"type": ["string", "null"], "format": "date-time"},

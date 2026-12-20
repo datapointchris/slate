@@ -1,11 +1,11 @@
 """Every write to an issue's footprint, and the reads of it that SQL queries share.
 
-A create declares its members through `Issue.footprint`. An edit replaces them here with statements
-of its own: `footprint` names the whole set, and `repo` and `paths` name the one declared member. A
-commit link grows the footprint in one upsert, so two links landing at once cannot lose a path.
+A create declares its members through `Issue.footprint`. An edit's `footprint` names the whole set,
+and replaces them here with statements of its own. A commit link grows the footprint in one upsert,
+so two links landing at once cannot lose a path.
 
-`repo` and `paths` on an answer are the first declared member's, which `first_declared` picks in
-`FOOTPRINT_ORDER`, as `Issue.footprint` loads. A query reading many issues uses
+An answer that names one repo of an issue names the first declared member's, which `first_repo`
+picks in `FOOTPRINT_ORDER`, as `Issue.footprint` loads. A query reading many issues uses
 `FIRST_DECLARED_REPO` or `member_repos` rather than loading every member.
 """
 
@@ -14,11 +14,8 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Collection
 from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import Any
 
-from fastapi import HTTPException
-from fastapi import status
 from sqlalchemy import ColumnElement
 from sqlalchemy import any_
 from sqlalchemy import delete
@@ -37,7 +34,6 @@ from slate import schemas
 from slate.models.footprint_member import DECLARED
 from slate.models.footprint_member import FOOTPRINT_ORDER
 from slate.models.footprint_member import declared_members
-from slate.models.footprint_member import first_declared
 from slate.schemas.issue import normalized_path
 from slate.services.estimates import note_footprint_edit
 from slate.services.write_effects import WriteEffectCode
@@ -125,83 +121,42 @@ def member_repos_or_none(members: Iterable[models.FootprintMember | schemas.Foot
     return [member.repo for member in members] or [None]
 
 
-def first_repo_and_paths(members: Iterable[models.FootprintMember]) -> tuple[str | None, list[str]]:
-    first = first_declared(members)
-    return (None, []) if first is None else (first.repo, list(first.paths))
-
-
-def unprocessable(detail: str) -> HTTPException:
-    return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
-
-
-def ensure_paths_have_a_repo(repo: str | None, paths: list[str]) -> None:
-    """A path is read in the issue's repo, so on no repo it names nothing to compare."""
-    if paths and repo is None:
-        raise unprocessable(f"Paths are relative to the issue's repo, and this issue is on none: {', '.join(paths)}. Give it a repo.")
+def first_repo(members: Iterable[models.FootprintMember | schemas.FootprintMember]) -> str | None:
+    """The first declared member's repo, in footprint order, or None where the issue declares none."""
+    return next((member.repo for member in members if member.joined_by == DECLARED), None)
 
 
 def created_members(issue: schemas.IssueCreate) -> list[models.FootprintMember]:
-    """The declared members of a new issue: its `footprint`, else its `repo` with its `paths`, else none."""
-    if issue.footprint is not None:
-        return declared_members(*((member.repo, member.paths) for member in issue.footprint))
-    ensure_paths_have_a_repo(issue.repo, issue.paths)
-    return [] if issue.repo is None else declared_members((issue.repo, issue.paths))
+    """The declared members of a new issue, as its `footprint` names them, or none."""
+    return declared_members(*((member.repo, member.paths) for member in issue.footprint or []))
 
 
-def refuse_one_member_edit(issue: models.Issue, declared: list[models.FootprintMember]) -> None:
-    repos = [member.repo for member in declared]
-    flags = ' '.join(f'--repo {repo}' for repo in repos)
-    raise HTTPException(
-        status_code=status.HTTP_409_CONFLICT,
-        detail=(
-            f'#{issue.number} declares {len(repos)} repos ({", ".join(repos)}), so repo and paths name no one of them. '
-            f'Send footprint with every repo and its paths, as `slate issues edit {issue.number} {flags} --path <repo>:<path>` does.'
-        ),
-    )
+# The members an update declares, by repo, in the order it names them.
+type FootprintEdit = dict[str, list[str]]
 
 
-@dataclass(frozen=True)
-class FootprintEdit:
-    """The declared members an update leaves, by repo, in order. `replaces_every_member` removes every other member, whoever added it."""
+def footprint_edit(update: schemas.IssueUpdate, update_data: dict[str, Any]) -> FootprintEdit | None:
+    """The footprint an update asks for, taken out of its data, or None where it names none.
 
-    wanted: dict[str, list[str]]
-    replaces_every_member: bool
-
-
-def footprint_edit(issue: models.Issue, update: schemas.IssueUpdate, update_data: dict[str, Any]) -> FootprintEdit | None:
-    """The footprint an update asks for, taking `footprint`, `repo` and `paths` out of its data, or None where it names none.
-
-    `footprint` names every member, read from the validated update so a member sent with no paths
-    has none. `repo` and `paths` replace the one declared member, so an issue declaring two or more
-    refuses them, and a member that a commit link added stays.
+    It is read from the validated update, so a member sent with no paths has none.
     """
-    if 'footprint' in update_data:
-        del update_data['footprint']
-        return FootprintEdit({member.repo: member.paths for member in update.footprint or []}, replaces_every_member=True)
-    if 'repo' not in update_data and 'paths' not in update_data:
+    if 'footprint' not in update_data:
         return None
-    declared = [member for member in issue.footprint if member.is_declared]
-    if len(declared) > 1:
-        refuse_one_member_edit(issue, declared)
-    held = declared[0] if declared else None
-    repo = update_data.pop('repo') if 'repo' in update_data else (held.repo if held else None)
-    paths = update_data.pop('paths') if 'paths' in update_data else (list(held.paths) if held else [])
-    ensure_paths_have_a_repo(repo, paths)
-    return FootprintEdit({} if repo is None else {repo: paths}, replaces_every_member=False)
+    del update_data['footprint']
+    return {member.repo: member.paths for member in update.footprint or []}
 
 
-def replace_declared(session: Session, issue: models.Issue, edit: FootprintEdit, now: dt.datetime) -> tuple[bool, list[str]]:
-    """Declare each member the edit wants, in its order, and remove each member it drops.
+def replace_declared(session: Session, issue: models.Issue, wanted: FootprintEdit, now: dt.datetime) -> tuple[bool, list[str]]:
+    """Declare each member the edit wants, in its order, and remove every other member, whoever added it.
 
-    Answers whether any row changed, and each repo removed. The upsert runs before the delete, so
-    the first declared member moves once and `issues.repo` moves with it once.
+    Answers whether any row changed, and each repo removed.
     """
     changed = False
-    if edit.wanted:
+    if wanted:
         statement = insert(Member).values(
             [
                 {'issue_id': issue.id, 'repo': repo, 'paths': paths, 'joined_by': DECLARED, 'joined_ts': now, 'position': position}
-                for position, (repo, paths) in enumerate(edit.wanted.items())
+                for position, (repo, paths) in enumerate(wanted.items())
             ]
         )
         upserted = statement.on_conflict_do_update(
@@ -214,9 +169,7 @@ def replace_declared(session: Session, issue: models.Issue, edit: FootprintEdit,
             ),
         )
         changed = bool(session.execute(upserted.returning(Member.repo)).all())
-    dropped = delete(Member).where(Member.issue_id == issue.id, Member.repo.not_in(list(edit.wanted)))
-    if not edit.replaces_every_member:
-        dropped = dropped.where(Member.joined_by == DECLARED)
+    dropped = delete(Member).where(Member.issue_id == issue.id, Member.repo.not_in(list(wanted)))
     removed = list(session.execute(dropped.returning(Member.repo)).scalars())
     session.expire(issue, ['footprint'])
     return changed or bool(removed), removed

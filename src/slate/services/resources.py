@@ -31,6 +31,7 @@ from slate.schemas.resource_collections import PULL_REQUEST_NAME_TEMPLATE
 from slate.schemas.resource_collections import RECORD_NAME_TEMPLATE
 from slate.schemas.resource_collections import WORKLOG_NAME_TEMPLATE
 from slate.services.estimates import record_estimates
+from slate.services.footprint import first_repo
 from slate.services.idea_views import idea_detail
 from slate.services.initiative_views import counted_initiatives
 from slate.services.initiative_views import initiative_detail
@@ -119,7 +120,7 @@ def issue_metadata(issue: schemas.Issue) -> shape.ResourceMetadata:
         shape.Relation(type='DependsOn' if edge.holds == HOLDS_START else 'MergesAfter', name=record_name(edge.number))
         for edge in issue.depends_on
     ]
-    identifiers = shape.ResourceIdentifiers(slate_record=issue.number, flow=issue.flow_id, repo=issue.repo)
+    identifiers = shape.ResourceIdentifiers(slate_record=issue.number, flow=issue.flow_id, repo=first_repo(issue.footprint))
     return shape.ResourceMetadata(
         created=issue.created_ts, updated=issue.updated_ts, owners=owners, relations=relations, identifiers=identifiers
     )

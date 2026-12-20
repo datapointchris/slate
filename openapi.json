@@ -13402,25 +13402,6 @@
             "title": "Not Planned Steps",
             "default": []
           },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths",
-            "default": []
-          },
           "footprint": {
             "anyOf": [
               {
@@ -15630,25 +15611,6 @@
             ],
             "title": "Acceptance"
           },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths",
-            "default": []
-          },
           "footprint": {
             "items": {
               "$ref": "#/components/schemas/FootprintMember"
@@ -15994,8 +15956,6 @@
           "title",
           "description",
           "acceptance",
-          "repo",
-          "paths",
           "footprint",
           "type",
           "status",
@@ -16039,7 +15999,7 @@
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false, or when its footprint holds two or more\nmembers, because an unattended fix lands one commit in one repo. `footprint` is every repo the\nchange reaches, in footprint order. `repo` and `paths` are its first declared member's, or null\nand empty where it declares none. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false, or when its footprint holds two or more\nmembers, because an unattended fix lands one commit in one repo. `footprint` is every repo the\nchange reaches, in footprint order. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
       },
       "IssueCreate": {
         "properties": {
@@ -16068,25 +16028,6 @@
               }
             ],
             "title": "Acceptance"
-          },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths",
-            "default": []
           },
           "footprint": {
             "anyOf": [
@@ -16269,7 +16210,7 @@
           "title"
         ],
         "title": "IssueCreate",
-        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.\n`footprint` declares every repo the change reaches, each with its paths, in place of `repo` and\n`paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.\n`pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,\nand `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
+        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`footprint` declares every repo the change reaches, each with the files and directories the work\nchanges there. `refs` are linked as the caller, each once.\n`pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,\nand `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
       },
       "IssueDependencySummary": {
         "properties": {
@@ -16494,25 +16435,6 @@
               }
             ],
             "title": "Acceptance"
-          },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths",
-            "default": []
           },
           "footprint": {
             "items": {
@@ -16871,8 +16793,6 @@
           "title",
           "description",
           "acceptance",
-          "repo",
-          "paths",
           "footprint",
           "type",
           "status",
@@ -17532,31 +17452,6 @@
             ],
             "title": "Acceptance"
           },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Paths"
-          },
           "footprint": {
             "anyOf": [
               {
@@ -17758,7 +17653,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "IssueUpdate",
-        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole\nset. `pursuits` is refused on an issue that stays in an initiative.\n\n`footprint` replaces every member, declaring each repo it names with its paths and removing each\nother member, whoever added it. `repo` and `paths` replace the one declared member, and a member\nthat a commit link added stays. On an issue declaring two or more repos they are refused with a\n409, because they name no one member. An update sending both shapes is refused."
+        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `tags` and `pursuits` each replace the issue's whole\nset. `pursuits` is refused on an issue that stays in an initiative.\n\n`footprint` replaces every member, declaring each repo it names with its paths and removing each\nother member, whoever added it."
       },
       "IssueWritten": {
         "properties": {
@@ -21467,68 +21362,6 @@
         ],
         "title": "TagWritten"
       },
-      "TokenEstimate": {
-        "properties": {
-          "uncached_input": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Uncached Input"
-          },
-          "cache_write": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cache Write"
-          },
-          "cache_read": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Cache Read"
-          },
-          "output": {
-            "anyOf": [
-              {
-                "type": "integer",
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Output"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "uncached_input",
-          "cache_write",
-          "cache_read",
-          "output"
-        ],
-        "title": "TokenEstimate",
-        "description": "A preflight's estimate of a piece of work's tokens by kind, never summed across kinds and never priced.\n\n`uncached_input` is input read past the prompt cache, `cache_write` input written to the cache,\n`cache_read` input read from the cache, and `output` the model's own output. A kind left null\nwas not estimated, which differs from an estimate of zero."
-      },
       "TotalsScope": {
         "properties": {
           "record": {
@@ -23086,16 +22919,6 @@
             ],
             "title": "Follows"
           },
-          "estimate": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TokenEstimate"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "started_ts": {
             "type": "string",
             "format": "date-time",
@@ -23241,7 +23064,6 @@
           "opened_by",
           "step",
           "follows",
-          "estimate",
           "started_ts",
           "ended_ts",
           "outcome",
@@ -23258,7 +23080,7 @@
           "document_versions"
         ],
         "title": "Worklog",
-        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `estimate` is null, because\nslate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
+        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
       },
       "WorklogFinish": {
         "properties": {
@@ -26885,24 +26707,6 @@
             "type": "array",
             "title": "Footprint"
           },
-          "repo": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Repo"
-          },
-          "paths": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Paths"
-          },
           "type": {
             "type": "string",
             "title": "Type"
@@ -26998,8 +26802,6 @@
           "description",
           "acceptance",
           "footprint",
-          "repo",
-          "paths",
           "type",
           "deferred_until_date",
           "autofix",
@@ -27013,7 +26815,7 @@
           "depends_on"
         ],
         "title": "IssueSpec",
-        "description": "What an issue's author set.\n\n`initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.\n`footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first\ndeclared member's, or null and empty where it declares none."
+        "description": "What an issue's author set.\n\n`initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.\n`footprint` is every repo the change reaches, in footprint order."
       },
       "IssueStatus": {
         "properties": {
@@ -28454,16 +28256,6 @@
             ],
             "title": "Follows"
           },
-          "estimate": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TokenEstimate"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "ended_ts": {
             "anyOf": [
               {
@@ -28576,7 +28368,6 @@
           "former_names",
           "opened_by",
           "follows",
-          "estimate",
           "ended_ts",
           "outcome",
           "ended_by",

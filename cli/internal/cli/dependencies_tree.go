@@ -161,8 +161,8 @@ func treeRecords(issues []api.Issue, initiatives []api.Initiative) map[string]tr
 		id := strconv.Itoa(issue.Number)
 		byID[id] = treeRecord{
 			ID: id, UUID: issue.ID, Kind: api.RecordKindIssue, Number: issue.Number,
-			Title: issue.Title, Status: issue.Status, Repo: issue.Repo, DependsOn: deps, MergeOnly: mergeOnly,
-			Repos: api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)),
+			Title: issue.Title, Status: issue.Status, Repo: api.FirstDeclaredRepo(issue.Footprint), DependsOn: deps, MergeOnly: mergeOnly,
+			Repos: api.FootprintRepos(issue.Footprint),
 		}
 	}
 	for _, initiative := range initiatives {

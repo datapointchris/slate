@@ -60,11 +60,6 @@ def worklog_stage(worklog: models.Worklog, versions: list[schemas.DocumentVersio
     return max(stages, key=WORKLOG_STAGES.index, default='started')
 
 
-def worklog_estimate(_worklog: models.Worklog) -> schemas.TokenEstimate | None:
-    """None, because no write sets a worklog's estimate and the mapper leaves its columns out. A record serves its own estimate."""
-    return None
-
-
 def worklog_view(
     worklog: models.Worklog,
     record: schemas.RecordSummary,
@@ -95,7 +90,6 @@ def worklog_view(
         opened_by=worklog.opened_by,
         step=worklog.step,
         follows=follows,
-        estimate=worklog_estimate(worklog),
         started_ts=worklog.started_ts,
         ended_ts=worklog.ended_ts,
         outcome=worklog.outcome,

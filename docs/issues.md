@@ -501,18 +501,14 @@ members come in the order a write named them, and a member that a commit adds
 goes after the last one held. Each row is a row of `footprint_members`, and its
 `position` holds that order.
 
-Every answer carrying an issue carries `footprint` beside `repo` and `paths`,
-which name the first declared member, for a client that reads one repo. That
-is the repo a person listed first. A create takes `repo` and `paths`, or
-`footprint` with every repo and its paths, and refuses both with a 422. An
-update's `footprint` replaces every member, whoever added it, and
-`footprint_member_left` names each repo it removes. Its `repo` and `paths`
-replace the one declared member, and a member that a commit added stays. On an
-issue declaring two or more repos they name no one member, so they are refused
-with a 409 naming the `slate issues edit` that sends the footprint. A create,
-update or idea promotion whose body still names `repo` or `paths` lists them
-on its request line as `sent_old_footprint_keys`, such as `repo,paths`. A
-count of those lines shows when no client sends the one-repo shape.
+Every answer carrying an issue carries `footprint`, and a create, an update or
+an idea's promotion to an issue names its repos there. An update's `footprint`
+replaces every member, whoever added it, and `footprint_member_left` names each
+repo it removes. A body naming `repo` or `paths` answers 422 with a message
+naming `slate update`, because only a CLI from before `footprint` sends them.
+Where an answer names one repo for an issue, as the plan board and a
+resource's `identifiers` do, it is the first declared member's, the repo a
+person listed first.
 
 In the CLI, `--repo` repeats, and `--path` names its repo as `<repo>:<path>`
 wherever two or more repos are declared. A bare path goes to the one declared
@@ -593,13 +589,6 @@ A commit link with a repo grows its issue's footprint, as
 [worklogs.md](worklogs.md) says. A growth writes no later estimate, because a
 build's own commits would otherwise move its estimate mid-build. An edit
 through the issue routes that changes the footprint writes one.
-
-`issues.repo` and `issues.paths` hold the first declared member, for a reader
-that does not read `footprint`. Triggers mirror them both ways. A write to
-either column names the first declared member, so a new repo takes the place
-of the one it replaced. A write to a declared member sets both columns.
-`pg_trigger_depth()` stops each trigger running inside the other. The trail
-leaves both columns out, because each change reaches it as the member's row.
 
 A directory covers everything under it, the way a git pathspec without
 wildcards does. Two paths overlap when they are equal or one is a directory

@@ -93,8 +93,7 @@ func waitingPreflight(day time.Time) api.Worklog {
 	waiting := api.ClaimWait{WaitingOn: "the user reading its work plan", StartedTS: day.Add(30 * time.Minute)}
 	return api.Worklog{
 		Name: "4271.2", RecordNumber: 4271, Sequence: 2, Step: new("preflight"), StartedTS: day, State: api.WorklogStateLive, Stage: "planned",
-		Record:   api.RecordSummary{Number: 4271, Kind: api.RecordKindInitiative, Title: "Reminders fire on a date"},
-		Estimate: &api.TokenEstimate{Output: new(2396329)},
+		Record: api.RecordSummary{Number: 4271, Kind: api.RecordKindInitiative, Title: "Reminders fire on a date"},
 		Claim: &api.Claim{
 			ID: 7, RecordNumber: 4271, Holder: "claude-code/" + session, Session: &session, StartedTS: day, ExpiresTS: day.Add(24 * time.Hour),
 			State: api.ClaimStateLive, Waiting: &waiting,
@@ -165,7 +164,7 @@ func TestTheWorklogsTabReadsEachStateBoundedAndUnfoldsAWorklogIntoItsWork(t *tes
 	for _, want := range []string{
 		"waits on the user reading its work plan", "cda42040 ", "commit docs abc1234 ", "pull request repo owner/repo#40 ",
 		"landing repo ssh://host/owner/repo ", "wrote 4271/plan v1",
-		"this worklog 523 763.0k 58.5M 352.0k", "its estimate — — — 2.4M",
+		"this worklog 523 763.0k 58.5M 352.0k",
 		"4271 all its work 12.9k 15.9M 1.2B 5.3M",
 	} {
 		if !strings.Contains(panel, want) {

@@ -1,5 +1,6 @@
 import datetime as dt
 from typing import Annotated
+from typing import Any
 from uuid import UUID
 
 from pydantic import AfterValidator
@@ -68,7 +69,7 @@ IssuePaths = Annotated[list[IssuePath], AfterValidator(distinct_paths)]
 
 RepoName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
-BOTH_FOOTPRINT_SHAPES = 'repo and paths name the one repo of an issue, and footprint names every repo with its paths. Send one or the other'
+OLD_FOOTPRINT_KEYS = ('repo', 'paths')
 
 
 class DeclaredFootprintMember(WireModel):
@@ -89,9 +90,14 @@ def distinct_members(members: list[DeclaredFootprintMember] | None) -> list[Decl
 DeclaredFootprint = Annotated[list[DeclaredFootprintMember], AfterValidator(distinct_members)]
 
 
-def refuse_both_footprint_shapes(footprint: list[DeclaredFootprintMember] | None, repo: str | None, paths: list[str] | None) -> None:
-    if footprint is not None and (repo is not None or paths):
-        raise ValueError(BOTH_FOOTPRINT_SHAPES)
+def refuse_old_footprint_keys(data: Any) -> Any:
+    """Refuse `repo` and `paths` by name, so a client still sending them learns to send `footprint`, and how to get a CLI that does."""
+    if isinstance(data, dict) and (sent := [key for key in OLD_FOOTPRINT_KEYS if key in data]):
+        raise ValueError(
+            f'{" and ".join(sent)} {"is" if len(sent) == 1 else "are"} not a field: footprint names each repo an issue reaches, '
+            'with its paths there. `slate update` installs a CLI that sends it'
+        )
+    return data
 
 
 class IssueSummary(RecordModel):
@@ -112,9 +118,8 @@ class IssueDependencySummary(IssueSummary):
 class IssueCreate(RecordModel):
     """`status` takes `incoming` for work filed by a machine, which waits there until accepted.
 
-    `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
-    `footprint` declares every repo the change reaches, each with its paths, in place of `repo` and
-    `paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.
+    `footprint` declares every repo the change reaches, each with the files and directories the work
+    changes there. `refs` are linked as the caller, each once.
     `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
     and `pin_via` is the ref that carried it to them.
     `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
@@ -125,8 +130,6 @@ class IssueCreate(RecordModel):
     title: str
     description: str | None = None
     acceptance: str | None = None
-    repo: str | None = None
-    paths: IssuePaths = []
     footprint: DeclaredFootprint | None = None
     type: str = 'task'
     status: str = 'open'
@@ -143,6 +146,11 @@ class IssueCreate(RecordModel):
     pin_for: Actor | None = None
     pin_via: RefText | None = None
 
+    @model_validator(mode='before')
+    @classmethod
+    def refuse_repo_and_paths(cls, data: Any) -> Any:
+        return refuse_old_footprint_keys(data)
+
     @model_validator(mode='after')
     def pin_names_its_person_and_carrier(self):
         if (self.pin_for is None) != (self.pin_via is None):
@@ -155,11 +163,6 @@ class IssueCreate(RecordModel):
             raise ValueError(IN_AN_INITIATIVE_TAKES_ITS_PURSUITS)
         return self
 
-    @model_validator(mode='after')
-    def one_footprint_shape(self):
-        refuse_both_footprint_shapes(self.footprint, self.repo, self.paths)
-        return self
-
 
 class IssueUpdate(RecordModel):
     """Status moves through here, and the server stamps what a transition implies.
@@ -168,13 +171,11 @@ class IssueUpdate(RecordModel):
     a side effect the answer names. `closed_by` names who is closing it and is accepted only with the
     status that closes an open issue; the server stamps the signed-in user's
     email when it is left out. `duplicate_of` is accepted only alongside
-    `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
+    `status: canceled`, and `labels`, `tags` and `pursuits` each replace the issue's whole
     set. `pursuits` is refused on an issue that stays in an initiative.
 
     `footprint` replaces every member, declaring each repo it names with its paths and removing each
-    other member, whoever added it. `repo` and `paths` replace the one declared member, and a member
-    that a commit link added stays. On an issue declaring two or more repos they are refused with a
-    409, because they name no one member. An update sending both shapes is refused.
+    other member, whoever added it.
     """
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
@@ -182,8 +183,6 @@ class IssueUpdate(RecordModel):
     title: NotNull[str] = None
     description: str | None = None
     acceptance: str | None = None
-    repo: str | None = None
-    paths: NotNull[IssuePaths] = None
     footprint: NotNull[DeclaredFootprint] = None
     type: NotNull[str] = None
     status: NotNull[str] = None
@@ -199,10 +198,10 @@ class IssueUpdate(RecordModel):
     tags: NotNull[list[str]] = None
     pursuits: NotNull[list[int]] = None
 
-    @model_validator(mode='after')
-    def one_footprint_shape(self):
-        refuse_both_footprint_shapes(self.footprint, self.repo, self.paths)
-        return self
+    @model_validator(mode='before')
+    @classmethod
+    def refuse_repo_and_paths(cls, data: Any) -> Any:
+        return refuse_old_footprint_keys(data)
 
 
 class Blocker(RecordSummary):
@@ -231,8 +230,7 @@ class Issue(InPursuits, ScoreStanding):
     `autofix` is the issue's own setting, and `is_autofixable` is false when it,
     its initiative's or an unclosed parent's is false, or when its footprint holds two or more
     members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
-    change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
-    and empty where it declares none. `claim` is the issue's
+    change reaches, in footprint order. `claim` is the issue's
     unended claim, live or expired, and null when nobody holds it. `rank` orders
     it among its initiative's issues. `initiative_waits_on` is each record an
     unclosed issue waits on through its initiative, open or closed, as
@@ -258,8 +256,6 @@ class Issue(InPursuits, ScoreStanding):
     title: str
     description: str | None = None
     acceptance: str | None = None
-    repo: str | None = None
-    paths: list[str] = []
     footprint: list[FootprintMember] = []
     type: str
     status: str

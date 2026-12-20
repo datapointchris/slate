@@ -17,11 +17,6 @@ var TokenKinds = []string{"uncached_input", "cache_write", "cache_read", "output
 // "cache_read" or "hours". The weights in force weigh each into one cost.
 type Amounts = slateclient.AmountsByKind
 
-// EstimateByKind is each kind's estimate, in TokenKinds' order, nil where the kind is not estimated.
-func EstimateByKind(e TokenEstimate) []*int {
-	return []*int{e.UncachedInput, e.CacheWrite, e.CacheRead, e.Output}
-}
-
 // MomentAmounts is one moment a session spent at, with its amount in each
 // kind. Key is the reporter's key for the moment, unique across sessions.
 type MomentAmounts struct {

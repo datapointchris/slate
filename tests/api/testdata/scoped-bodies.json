@@ -22,9 +22,7 @@
           "acceptance",
           "footprint",
           "initiative",
-          "paths",
           "pursuits",
-          "repo",
           "tags"
         ]
       }
@@ -77,10 +75,8 @@
           "footprint",
           "initiative",
           "labels",
-          "paths",
           "pursuits",
           "refs",
-          "repo",
           "status",
           "tags",
           "title",
@@ -103,12 +99,10 @@
           "footprint",
           "initiative",
           "labels",
-          "paths",
           "pin_for",
           "pin_via",
           "pursuits",
           "refs",
-          "repo",
           "status",
           "tags",
           "title",

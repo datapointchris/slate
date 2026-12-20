@@ -192,10 +192,14 @@ def test_a_hold_warns_about_each_open_dependency_and_each_claimed_dependent(clie
 def test_a_hold_names_another_holders_issue_changing_the_same_code(client):
     """A directory covers every file under it, and the same path on another repo is other code."""
     held = number(client, 'Ready bug with high priority')
-    ok(client.patch(f'{ISSUES}/{held}', json={'paths': ['src/api']}))
+    ok(client.patch(f'{ISSUES}/{held}', json={'footprint': [{'repo': 'webapp', 'paths': ['src/api']}]}))
     hold(client, held, 'agent-a')
-    elsewhere = ok(client.post(ISSUES, json={'title': 'Same path, other repo', 'repo': 'mobile', 'paths': ['src/api']}), 201)
-    meets = ok(client.post(ISSUES, json={'title': 'Touches a file under it', 'repo': 'webapp', 'paths': ['src/api/main.py']}), 201)
+    elsewhere = ok(
+        client.post(ISSUES, json={'title': 'Same path, other repo', 'footprint': [{'repo': 'mobile', 'paths': ['src/api']}]}), 201
+    )
+    meets = ok(
+        client.post(ISSUES, json={'title': 'Touches a file under it', 'footprint': [{'repo': 'webapp', 'paths': ['src/api/main.py']}]}), 201
+    )
 
     answer = hold(client, meets['issue']['number'], 'agent-b')
     assert codes(answer['warnings']) == [('claimed_overlapping_paths', held)]

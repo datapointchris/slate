@@ -46,8 +46,12 @@ def refused(response, code: str) -> dict:
     return response.json()
 
 
-def file(client, title: str, headers: dict[str, str] | None = None, **fields) -> int:
-    return ok(client.post('/issues', json={'title': title, **fields}, headers=headers or under()))['issue']['number']
+def file(
+    client, title: str, headers: dict[str, str] | None = None, repo: str | None = None, paths: list[str] | None = None, **fields
+) -> int:
+    """File an issue, declaring `repo` with `paths` as its one footprint member where a repo is given."""
+    footprint = {'footprint': [{'repo': repo, 'paths': paths or []}]} if repo else {}
+    return ok(client.post('/issues', json={'title': title, **footprint, **fields}, headers=headers or under()))['issue']['number']
 
 
 def opened(api) -> dict:
@@ -130,15 +134,26 @@ def test_a_persons_reversal_holds_against_upkeep_and_a_sessions_filing_does_not(
     person = committed_api.call_as(PERSON)
     filed = file(person, 'Cache the parsed schema', headers=under('person-session'), repo='api', paths=['src/schema.py'])
     upkeep = opened(committed_api)['upkeep_pass']['id']
-    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']))
-    ok(committed_api.call_as(PERSON).patch(f'/issues/{filed}', json={'paths': ['src/schema.py']}, headers=under()))
+    ok(
+        as_agent(
+            committed_api, 'PATCH', f'/issues/{filed}', upkeep, footprint=[{'repo': 'api', 'paths': ['src/schema.py', 'src/cache.py']}]
+        )
+    )
+    ok(
+        committed_api.call_as(PERSON).patch(
+            f'/issues/{filed}', json={'footprint': [{'repo': 'api', 'paths': ['src/schema.py']}]}, headers=under()
+        )
+    )
     finished(committed_api, upkeep)
 
     brief = opened(committed_api)
     upkeep = brief['upkeep_pass']['id']
     assert [(hold['number'], hold['field'], hold['written_by']) for hold in brief['held_by_person']] == [(filed, 'paths', 'river')]
     held = refused(
-        as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person'
+        as_agent(
+            committed_api, 'PATCH', f'/issues/{filed}', upkeep, footprint=[{'repo': 'api', 'paths': ['src/schema.py', 'src/cache.py']}]
+        ),
+        'upkeep_held_by_person',
     )
     assert (held['record'], held['field']) == (filed, 'paths')
     ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, acceptance='The schema parses once a run'))
@@ -152,7 +167,10 @@ def test_a_live_claim_holds_its_record_against_an_upkeep_edit_and_a_fold_of_its_
     brief = opened(committed_api)
     assert [(held['number'], held['holder']) for held in brief['held_by_claim']] == [(filed, 'claude-code/worker')]
     held = refused(
-        as_agent(committed_api, 'PATCH', f'/issues/{filed}', brief['upkeep_pass']['id'], paths=['src/cache.py']), 'upkeep_held_by_claim'
+        as_agent(
+            committed_api, 'PATCH', f'/issues/{filed}', brief['upkeep_pass']['id'], footprint=[{'repo': 'api', 'paths': ['src/cache.py']}]
+        ),
+        'upkeep_held_by_claim',
     )
     assert held['record'] == filed
 
@@ -206,7 +224,7 @@ def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_bac
     asked = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'pathless': 1}, headers=under(AGENT_SESSION)))['brief']
     assert (ids(owed_of_kind(asked, 'missing_paths')), of_kind(asked, 'missing_paths')) == ([finding['id']], [])
     upkeep = asked['upkeep_pass']['id']
-    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, paths=['src/upload.py']))
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, footprint=[{'repo': 'sync', 'paths': ['src/upload.py']}]))
     assert finding['id'] in ids(finished(committed_api, upkeep)['written'])
 
     asked = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'pathless': 1}, headers=under(AGENT_SESSION)))['brief']
@@ -313,8 +331,12 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
     kept = file(person, 'Cache the parsed schema', repo='api', paths=['src/schema.py'])
     moved = file(person, 'Cache the parsed routes', repo='api', paths=['src/routes.py'])
     upkeep = opened(committed_api)['upkeep_pass']['id']
-    ok(as_agent(committed_api, 'PATCH', f'/issues/{kept}', upkeep, paths=['src/schema.py', 'src/cache.py']))
-    ok(as_agent(committed_api, 'PATCH', f'/issues/{moved}', upkeep, paths=['src/routes.py', 'src/cache.py']))
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{kept}', upkeep, footprint=[{'repo': 'api', 'paths': ['src/schema.py', 'src/cache.py']}]))
+    ok(
+        as_agent(
+            committed_api, 'PATCH', f'/issues/{moved}', upkeep, footprint=[{'repo': 'api', 'paths': ['src/routes.py', 'src/cache.py']}]
+        )
+    )
     ok(as_agent(committed_api, 'POST', f'/issues/{moved}/dependencies', upkeep, depends_on=kept))
     summary = finished(committed_api, upkeep)
     assert [(write['table'], write['number']) for write in summary['writes']] == [
@@ -329,7 +351,7 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
     ]
     assert summary['undo'] == f'slate upkeep undo {upkeep}'
     person = committed_api.call_as(PERSON)
-    ok(person.patch(f'/issues/{moved}', json={'paths': ['src/router.py']}, headers=under()))
+    ok(person.patch(f'/issues/{moved}', json={'footprint': [{'repo': 'api', 'paths': ['src/router.py']}]}, headers=under()))
 
     assert committed_api.call_as(AGENT).post(f'/upkeep/passes/{upkeep}/undo').status_code == status.HTTP_403_FORBIDDEN
     undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
@@ -340,10 +362,14 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
         (moved, 'issue_dependencies', '*', 'written_back'),
     }
     issue = ok(person.get(f'/issues/{kept}'))
-    assert (issue['paths'], ok(person.get(f'/issues/{moved}'))['paths']) == (['src/schema.py'], ['src/router.py'])
+    moved_issue = ok(person.get(f'/issues/{moved}'))
+    assert (issue['footprint'][0]['paths'], moved_issue['footprint'][0]['paths']) == (['src/schema.py'], ['src/router.py'])
 
     again = opened(committed_api)['upkeep_pass']['id']
-    refused(as_agent(committed_api, 'PATCH', f'/issues/{kept}', again, paths=['src/schema.py', 'src/cache.py']), 'upkeep_held_by_person')
+    refused(
+        as_agent(committed_api, 'PATCH', f'/issues/{kept}', again, footprint=[{'repo': 'api', 'paths': ['src/schema.py', 'src/cache.py']}]),
+        'upkeep_held_by_person',
+    )
 
 
 def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_api):

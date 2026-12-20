@@ -19,6 +19,15 @@ REMOVED_ONCE_UNREAD: dict[str, set[str]] = {
     'f721a977feb1': {'initiatives.idea_id'},
     # The release before reads it only in PUT /sessions/{id}/usage, which no running CLI sends.
     'f13009c8e6d3': {'message_tokens'},
+    # The release before declares each on its table for `alembic check` and leaves it out of its mapper.
+    '657a67634477': {
+        'issues.repo',
+        'issues.paths',
+        'worklogs.estimated_uncached_input_tokens',
+        'worklogs.estimated_cache_write_tokens',
+        'worklogs.estimated_cache_read_tokens',
+        'worklogs.estimated_output_tokens',
+    },
 }
 
 

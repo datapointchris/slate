@@ -753,7 +753,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 		if err != nil {
 			return err
 		}
-		if err := footprint.apply(api.Footprint(issue.Footprint, issue.Repo, issue.Paths), registry, &in); err != nil {
+		if err := footprint.apply(issue.Footprint, registry, &in); err != nil {
 			return err
 		}
 	}

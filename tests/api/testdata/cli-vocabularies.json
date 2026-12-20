@@ -146,8 +146,6 @@
     "footprint",
     "initiative",
     "parent",
-    "paths",
-    "repo",
     "type"
   ],
   "promote_shared_fields": [

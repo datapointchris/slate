@@ -56,7 +56,6 @@ from slate.schemas.record_scores import ScoreFactor
 from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.resource_condition_types import ConditionType
 from slate.schemas.tokens import AmountsByKind
-from slate.schemas.tokens import TokenEstimate
 from slate.schemas.wire_model import WireModel
 from slate.schemas.work_totals import WorkTotals
 from slate.schemas.worklog import CheckedStep
@@ -205,16 +204,13 @@ class IssueSpec(WireModel):
     """What an issue's author set.
 
     `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
-    `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
-    declared member's, or null and empty where it declares none.
+    `footprint` is every repo the change reaches, in footprint order.
     """
 
     title: str
     description: str | None
     acceptance: str | None
     footprint: list[FootprintMember]
-    repo: str | None
-    paths: list[str]
     type: str
     deferred_until_date: dt.date | None
     autofix: bool
@@ -443,7 +439,6 @@ class WorklogStatus(WireModel):
     former_names: list[str]
     opened_by: str
     follows: str | None
-    estimate: TokenEstimate | None
     ended_ts: dt.datetime | None
     outcome: str | None
     ended_by: str | None

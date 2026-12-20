@@ -201,7 +201,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     ),
     (PLAN, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): (
         '/issues/{issue}',
-        {'initiative': '{initiative}', 'acceptance': 'It answers 200', 'paths': ['src/slate']},
+        {'initiative': '{initiative}', 'acceptance': 'It answers 200', 'footprint': [{'repo': 'slate', 'paths': ['src/slate']}]},
         status.HTTP_200_OK,
     ),
     (PLAN, 'POST', f'{API_PREFIX}/issues/{{id}}/rank'): ('/issues/{step}/rank', {'after': '{next_step}'}, status.HTTP_200_OK),

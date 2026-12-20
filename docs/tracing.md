@@ -107,9 +107,7 @@ that a trace store keeps longer than it should.
 Every log line written under a span carries `trace_id`, `span_id` and
 `trace_flags`, the fields from which an OpenTelemetry Collector's filelog
 receiver reads a line's trace. The request line also names the route's template,
-and the `record`, `worklog` and `session` that the route named. An issue write
-whose body still names `repo` or `paths` adds `sent_old_footprint_keys`, as
-`docs/issues.md` says. The setters keep
+and the `record`, `worklog` and `session` that the route named. The setters keep
 those for the line apart from the span, so a span that the sampler drops still
 leaves the line its record.
 

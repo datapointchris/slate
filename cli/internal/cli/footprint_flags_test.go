@@ -46,12 +46,6 @@ func TestPathFlagForms(t *testing.T) {
 			error: `write it as <repo>:<path>, such as api:src/x.py`,
 		},
 		{
-			name:  "an answer with no footprint read as its one member",
-			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
-			issue: `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"]}`,
-			sent:  `{"footprint":[{"paths":["src/z.py"],"repo":"api"}]}`,
-		},
-		{
 			name:  "a --repo replacing two members",
 			args:  []string{"issues", "edit", "412", "--repo", "api", "--repo", "docs"},
 			issue: committedWeb,

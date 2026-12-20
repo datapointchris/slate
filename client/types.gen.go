@@ -5382,9 +5382,7 @@ type IdeaPromote struct {
 	Name            *string                       `json:"name"`
 	NotPlannedSteps *[]IdeaPromoteNotPlannedSteps `json:"not_planned_steps,omitempty"`
 	Parent          *IdeaPromote_Parent           `json:"parent"`
-	Paths           *[]string                     `json:"paths,omitempty"`
 	Pursuits        *[]int                        `json:"pursuits"`
-	Repo            *string                       `json:"repo"`
 	Status          *IdeaPromoteStatus            `json:"status,omitempty"`
 	Summary         *string                       `json:"summary"`
 	Tags            *[]string                     `json:"tags"`
@@ -6298,8 +6296,7 @@ type InitiativeWritten struct {
 // `autofix` is the issue's own setting, and `is_autofixable` is false when it,
 // its initiative's or an unclosed parent's is false, or when its footprint holds two or more
 // members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
-// change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
-// and empty where it declares none. `claim` is the issue's
+// change reaches, in footprint order. `claim` is the issue's
 // unended claim, live or expired, and null when nobody holds it. `rank` orders
 // it among its initiative's issues. `initiative_waits_on` is each record an
 // unclosed issue waits on through its initiative, open or closed, as
@@ -6365,7 +6362,6 @@ type Issue struct {
 	Number             int              `json:"number"`
 	OpenChildCount     int              `json:"open_child_count"`
 	Parent             *IssueSummary    `json:"parent"`
-	Paths              []string         `json:"paths"`
 	PinnedBy           *string          `json:"pinned_by"`
 	PinnedSession      *string          `json:"pinned_session"`
 	PinnedTS           *time.Time       `json:"pinned_ts"`
@@ -6374,7 +6370,6 @@ type Issue struct {
 	Pursuits           []PursuitSummary `json:"pursuits"`
 	Rank               float64          `json:"rank"`
 	Refs               []RecordRef      `json:"refs"`
-	Repo               *string          `json:"repo"`
 	ScoreInheritedFrom *int             `json:"score_inherited_from"`
 	Status             string           `json:"status"`
 	StatusReason       *string          `json:"status_reason"`
@@ -6393,9 +6388,8 @@ type IssueEffectiveBand string
 
 // IssueCreate `status` takes `incoming` for work filed by a machine, which waits there until accepted.
 //
-// `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
-// `footprint` declares every repo the change reaches, each with its paths, in place of `repo` and
-// `paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.
+// `footprint` declares every repo the change reaches, each with the files and directories the work
+// changes there. `refs` are linked as the caller, each once.
 // `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
 // and `pin_via` is the ref that carried it to them.
 // `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
@@ -6410,12 +6404,10 @@ type IssueCreate struct {
 	Initiative        *IssueCreate_Initiative       `json:"initiative"`
 	Labels            *[]string                     `json:"labels,omitempty"`
 	Parent            *IssueCreate_Parent           `json:"parent"`
-	Paths             *[]string                     `json:"paths,omitempty"`
 	PinFor            *string                       `json:"pin_for"`
 	PinVia            *string                       `json:"pin_via"`
 	Pursuits          *[]int                        `json:"pursuits,omitempty"`
 	Refs              *[]string                     `json:"refs,omitempty"`
-	Repo              *string                       `json:"repo"`
 	Status            *string                       `json:"status,omitempty"`
 	Tags              *[]string                     `json:"tags,omitempty"`
 	Title             string                        `json:"title"`
@@ -6542,7 +6534,6 @@ type IssueDetail struct {
 	Number             int              `json:"number"`
 	OpenChildCount     int              `json:"open_child_count"`
 	Parent             *IssueSummary    `json:"parent"`
-	Paths              []string         `json:"paths"`
 	PinnedBy           *string          `json:"pinned_by"`
 	PinnedSession      *string          `json:"pinned_session"`
 	PinnedTS           *time.Time       `json:"pinned_ts"`
@@ -6552,7 +6543,6 @@ type IssueDetail struct {
 	Rank               float64          `json:"rank"`
 	RedirectedFrom     []RedirectedFrom `json:"redirected_from"`
 	Refs               []RecordRef      `json:"refs"`
-	Repo               *string          `json:"repo"`
 	ScoreInheritedFrom *int             `json:"score_inherited_from"`
 	Status             string           `json:"status"`
 	StatusReason       *string          `json:"status_reason"`
@@ -6616,8 +6606,7 @@ type IssueListedResource struct {
 	// Spec What an issue's author set.
 	//
 	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
-	// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
-	// declared member's, or null and empty where it declares none.
+	// `footprint` is every repo the change reaches, in footprint order.
 	Spec IssueSpec `json:"spec"`
 
 	// Status What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
@@ -6743,8 +6732,7 @@ type IssueResource struct {
 	// Spec What an issue's author set.
 	//
 	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
-	// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
-	// declared member's, or null and empty where it declares none.
+	// `footprint` is every repo the change reaches, in footprint order.
 	Spec IssueSpec `json:"spec"`
 
 	// Status An issue's status read whole. `child_issues` is its default answer's `children`.
@@ -6789,8 +6777,7 @@ type IssueRow struct {
 	// `autofix` is the issue's own setting, and `is_autofixable` is false when it,
 	// its initiative's or an unclosed parent's is false, or when its footprint holds two or more
 	// members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
-	// change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
-	// and empty where it declares none. `claim` is the issue's
+	// change reaches, in footprint order. `claim` is the issue's
 	// unended claim, live or expired, and null when nobody holds it. `rank` orders
 	// it among its initiative's issues. `initiative_waits_on` is each record an
 	// unclosed issue waits on through its initiative, open or closed, as
@@ -6833,8 +6820,7 @@ type IssueRowStep string
 // IssueSpec What an issue's author set.
 //
 // `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
-// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
-// declared member's, or null and empty where it declares none.
+// `footprint` is every repo the change reaches, in footprint order.
 type IssueSpec struct {
 	Acceptance        *string                  `json:"acceptance"`
 	Autofix           bool                     `json:"autofix"`
@@ -6847,9 +6833,7 @@ type IssueSpec struct {
 	Initiative        *InitiativeSummary       `json:"initiative"`
 	Labels            []string                 `json:"labels"`
 	Parent            *IssueSummary            `json:"parent"`
-	Paths             []string                 `json:"paths"`
 	Refs              []RecordRef              `json:"refs"`
-	Repo              *string                  `json:"repo"`
 	Tags              []string                 `json:"tags"`
 	Title             string                   `json:"title"`
 	Type              string                   `json:"type"`
@@ -6977,13 +6961,11 @@ type IssueSummary struct {
 // a side effect the answer names. `closed_by` names who is closing it and is accepted only with the
 // status that closes an open issue; the server stamps the signed-in user's
 // email when it is left out. `duplicate_of` is accepted only alongside
-// `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
+// `status: canceled`, and `labels`, `tags` and `pursuits` each replace the issue's whole
 // set. `pursuits` is refused on an issue that stays in an initiative.
 //
 // `footprint` replaces every member, declaring each repo it names with its paths and removing each
-// other member, whoever added it. `repo` and `paths` replace the one declared member, and a member
-// that a commit link added stays. On an issue declaring two or more repos they are refused with a
-// 409, because they name no one member. An update sending both shapes is refused.
+// other member, whoever added it.
 type IssueUpdate struct {
 	Acceptance        *string                     `json:"acceptance"`
 	Autofix           *bool                       `json:"autofix"`
@@ -6996,9 +6978,7 @@ type IssueUpdate struct {
 	Initiative        *IssueUpdate_Initiative     `json:"initiative"`
 	Labels            *[]string                   `json:"labels"`
 	Parent            *IssueUpdate_Parent         `json:"parent"`
-	Paths             *[]string                   `json:"paths"`
 	Pursuits          *[]int                      `json:"pursuits"`
-	Repo              *string                     `json:"repo"`
 	Status            *string                     `json:"status"`
 	StatusReason      *string                     `json:"status_reason"`
 	Tags              *[]string                   `json:"tags"`
@@ -8375,18 +8355,6 @@ type TagWritten struct {
 	Warnings []WriteEffect `json:"warnings"`
 }
 
-// TokenEstimate A preflight's estimate of a piece of work's tokens by kind, never summed across kinds and never priced.
-//
-// `uncached_input` is input read past the prompt cache, `cache_write` input written to the cache,
-// `cache_read` input read from the cache, and `output` the model's own output. A kind left null
-// was not estimated, which differs from an estimate of zero.
-type TokenEstimate struct {
-	CacheRead     *int `json:"cache_read"`
-	CacheWrite    *int `json:"cache_write"`
-	Output        *int `json:"output"`
-	UncachedInput *int `json:"uncached_input"`
-}
-
 // TotalsScope What the totals cover, as the read named it. Each field left null narrows nothing.
 type TotalsScope struct {
 	Record  *RecordSummary `json:"record"`
@@ -8842,8 +8810,7 @@ type WorkTotals struct {
 // `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
 // session last reported them, and is null while none of its spans holds a reported moment.
 // `document_versions` is every version a session wrote while in it, oldest first. `step` is the
-// step of its record's life it performed, null where it names none. `estimate` is null, because
-// slate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its
+// step of its record's life it performed, null where it names none. `flow_id` is its
 // record's flow, whatever flow the session that opened it worked under. `former_names` is each
 // name it held before a fold moved it to another record, oldest first, and each still reads it.
 type Worklog struct {
@@ -8852,7 +8819,6 @@ type Worklog struct {
 	DocumentVersions []DocumentVersionRef `json:"document_versions"`
 	EndedBy          *string              `json:"ended_by"`
 	EndedTS          *time.Time           `json:"ended_ts"`
-	Estimate         *TokenEstimate       `json:"estimate"`
 	FlowID           *string              `json:"flow_id"`
 	Follows          *string              `json:"follows"`
 	FormerNames      []string             `json:"former_names"`
@@ -9014,7 +8980,6 @@ type WorklogStatus struct {
 	DocumentVersions []DocumentVersionRef `json:"document_versions"`
 	EndedBy          *string              `json:"ended_by"`
 	EndedTS          *time.Time           `json:"ended_ts"`
-	Estimate         *TokenEstimate       `json:"estimate"`
 	Follows          *string              `json:"follows"`
 	FormerNames      []string             `json:"former_names"`
 	HeldUntil        *time.Time           `json:"held_until"`
@@ -9063,8 +9028,7 @@ type WorklogWritten struct {
 	// `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
 	// session last reported them, and is null while none of its spans holds a reported moment.
 	// `document_versions` is every version a session wrote while in it, oldest first. `step` is the
-	// step of its record's life it performed, null where it names none. `estimate` is null, because
-	// slate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its
+	// step of its record's life it performed, null where it names none. `flow_id` is its
 	// record's flow, whatever flow the session that opened it worked under. `former_names` is each
 	// name it held before a fold moved it to another record, oldest first, and each still reads it.
 	Worklog Worklog `json:"worklog"`

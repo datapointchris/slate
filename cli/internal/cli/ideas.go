@@ -608,7 +608,7 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, f *
 		return handleArgumentAPIError(err)
 	}
 	issue := written.Issue
-	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strings.Join(api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)), ", "))); err != nil {
+	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strings.Join(api.FootprintRepos(issue.Footprint), ", "))); err != nil {
 		return err
 	}
 	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
