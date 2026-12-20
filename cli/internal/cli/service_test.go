@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -9,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -490,6 +492,47 @@ func routePatterns(reaches map[string][]string) map[string][]route {
 	return patterns
 }
 
+// serviceRun is one command run as a service, the body the API answers it, and
+// the body each path answers that differs.
+type serviceRun struct {
+	args   []string
+	body   string
+	byPath map[string]string
+	// setup lays out what a run reads beside the API, such as a forest.
+	setup func(t *testing.T)
+}
+
+// forestVerbRuns runs each forest verb on a one-member forest, laid out as far as the verb needs.
+func forestVerbRuns(heldClaim, worklog, wroteWorklog string) []serviceRun {
+	issue := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"Carry the change","status":"open",` +
+		`"footprint":[{"repo":"alpha","paths":[],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"}],` +
+		`"landing":{"kind":"pull-request","line":"a pull request"}}`
+	linking := map[string]string{"/api/v1/worklogs": "[" + worklog + "]", "/api/v1/worklogs/412.1/links": wroteWorklog}
+	laid := func(t *testing.T) string {
+		return newForestFixture(t, "alpha").lay(t, "412", "carry-the-change").Dir("alpha")
+	}
+	committed := func(t *testing.T) string {
+		alpha := laid(t)
+		commit(t, alpha, "a.txt", "feat: add a")
+		return alpha
+	}
+	opened := func(t *testing.T) {
+		alpha := committed(t)
+		gitIn(t, alpha, "push", "--quiet", "-u", "origin", "carry-the-change")
+		gh := exec.CommandContext(context.Background(), "gh", "pr", "create", "--head", "carry-the-change", "--title", "t", "--body-file", "-")
+		gh.Dir, gh.Stdin = alpha, strings.NewReader("b")
+		if out, err := gh.CombinedOutput(); err != nil {
+			t.Fatalf("gh pr create: %v\n%s", err, out)
+		}
+	}
+	return []serviceRun{
+		{args: []string{"issues", "start", "412"}, body: issue, byPath: map[string]string{"/api/v1/claims": heldClaim}, setup: func(t *testing.T) { newForestFixture(t, "alpha") }},
+		{args: []string{"issues", "diff", "412"}, body: issue, setup: func(t *testing.T) { committed(t) }},
+		{args: []string{"issues", "push", "412"}, body: issue, byPath: linking, setup: func(t *testing.T) { committed(t) }},
+		{args: []string{"issues", "land", "412"}, body: issue, byPath: linking, setup: opened},
+	}
+}
+
 // Each command a service may run is run as one, through a provider holding
 // every scope the API lists and an API admitting each request as the real one
 // admits the scopes its token carries. Each person-only command runs on a
@@ -722,19 +765,27 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"initiatives", "reopen", "Practical help guides"}, `{}`, nil},
 		{[]string{"changes", "export", "3.81244/records/412", "--json"}, `{"sent":["3.81244/records/412"],"unknown":[]}`, nil},
 	}
+	runs := make([]serviceRun, 0, len(calls))
+	for _, call := range calls {
+		runs = append(runs, serviceRun{args: call.args, body: call.body, byPath: call.byPath})
+	}
+	runs = append(runs, forestVerbRuns(heldClaim, worklog, wroteWorklog)...)
 
 	var (
 		mu sync.Mutex
 		// used is each command's scopes that reached a request one of its runs sent.
 		used = map[string]map[string]bool{}
 	)
-	for _, call := range calls {
+	for _, call := range runs {
 		command, _, err := NewRootCommand().Find(call.args)
 		if err != nil {
 			t.Fatalf("%v names no command: %v", call.args, err)
 		}
 		path := command.CommandPath()
 		t.Run(strings.Join(call.args, " "), func(t *testing.T) {
+			if call.setup != nil {
+				call.setup(t)
+			}
 			var sent int
 			// carried is the scopes this run's token carries, and needed the
 			// ones among them that admitted one of its requests.

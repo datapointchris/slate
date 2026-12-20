@@ -519,6 +519,62 @@ repo before and after, it sends `repo` and `paths`, so a member that a commit
 added stays. `--repo` names the whole set, so a commit's member that it leaves
 out is removed. A `--path` naming a commit's member declares it.
 
+Four `slate issues` verbs carry a change across its members, each through
+dotfiles' `worktree forest`. `start` holds the claim at step `build`, unless
+this session holds it, and lays out the workforest: a worktree of each
+member's registry checkout under one root, all on a branch named for the
+issue's title. The root's `.footprint.json` carries the issue's number as its
+label, and the other verbs find the forest by it. `diff`, `push` and `land`
+each read the members in `worktree forest order`'s order. `diff` prints each
+member's commits as one diff, each path named `<repo>/<path>`. `push` runs
+`worktree forest push`, then reads from git which branches origin holds. It
+opens or updates one pull request for each member holding commits, and links
+it to the issue's worklog. A body opens as the issue's description, then a line
+for each member's pull request where more than one member holds commits, then
+a line `Opened by Claude Code session <id>.`. fleet's `ownPullRequest` passes
+a run's hand-off on a pull request whose body names the run's session. A later
+`push` rewrites only the member lines, and adds its session's line where the
+body lacks it, so a section that a session wrote in the body stays. `land`
+merges the members in order and links each landing. The issue's `Lands:` line
+picks the route. A pull request merges through gh as a merge commit, and
+`main` lands every branch through `worktree forest land`, then reads from git
+that origin's default branch holds each member's head. Where the `Lands:` line
+asks for a review round, a pull request merges only once a round's comment
+stands on it. A member's pull request is the one the issue links on the
+forest's branch, else an open one there. A merged pull request that the issue
+does not link came from an earlier branch of the same name, and stays as it
+is. Each verb reconciles, so a second run changes nothing, and a run that stops
+partway leaves what it did linked for the next run to finish.
+
+A Go member's pin trails its library where its `go.mod` requires the module
+at a commit whose source for the module differs from the library's merged
+head. The source is the module's own directory, less each module nested in it,
+and a version that git cannot name trails too. That is the test by which
+`worktree forest push` re-pins a requirement, so the next `push` moves each
+pin that `land` refuses.
+
+| Verb | Case | Prints | Exit |
+| --- | --- | --- | --- |
+| `start` | the issue holds no member | `<n> has no members; add one with slate issues edit --repo` | 1 |
+| `start` | the forest stands, and a member joined since | `added <repo> to <root>` on stderr, and the root | 0 |
+| `start` | another issue's forest holds the title's slug | `<root> holds the forest labeled <m>, and <n>'s title slugs to the same name; retitle <n>, or drop that forest`, and no claim held | 1 |
+| `diff` | no member holds a commit | nothing | 0 |
+| `diff`, `push`, `land` | a member has no tree | `<repo> has no tree in <root>; run slate issues start <n>` | 1 |
+| `diff`, `push`, `land` | the forest holds a member with commits that the footprint leaves out | `<repo> holds <k> commit(s) in <root>, and <n>'s footprint leaves it out; name it again with slate issues edit <n> --repo, or drop its commits` | 1 |
+| `diff`, `push`, `land` | `worktree forest order` prints neither a requirement nor that none joins two members | that, and what it printed on stderr | 1 |
+| `push` | a push answers 403 | `<pushed> pushed; <repo> refused: not in this run's reach; the coordinator declares it and dispatches again` | 1 |
+| `push` | no member holds a commit | `nothing to push` | 0 |
+| `push` | a member's linked pull request has merged | `<repo>#<k> merged, so nothing to open` | 0 |
+| `land` | a pull request's merge state is not `CLEAN` | the member, its pull request, the state, and each member merged before it | 1 |
+| `land` | the issue lands through a round, and none has finished on a pull request | the member, its pull request, `no review round has finished on it`, and each member merged before it | 1 |
+| `land` | a Go member's pin trails its merged library | `<repo> pins <module> at <sha12 or version>, behind <library>'s merge; run slate issues push <n>` | 1 |
+| `land` | every member has merged | `already landed` | 0 |
+| any | slate gives no answer | the request, and why no answer came | 4 |
+
+- *Rejected:* an `--order` flag on `land`. The members' manifests are the one
+  source of the order, so a pair that no manifest joins lands in the
+  footprint's order.
+
 A commit link with a repo grows its issue's footprint, as
 [worklogs.md](worklogs.md) says. A growth writes no later estimate, because a
 build's own commits would otherwise move its estimate mid-build. An edit
