@@ -506,11 +506,12 @@ func (e DepthHistoryDepth) Valid() bool {
 
 // Defines values for DocumentWriteKind.
 const (
-	DocumentWriteKindDesign   DocumentWriteKind = "design"
-	DocumentWriteKindPlan     DocumentWriteKind = "plan"
-	DocumentWriteKindResearch DocumentWriteKind = "research"
-	DocumentWriteKindRetro    DocumentWriteKind = "retro"
-	DocumentWriteKindReview   DocumentWriteKind = "review"
+	DocumentWriteKindDesign      DocumentWriteKind = "design"
+	DocumentWriteKindPlan        DocumentWriteKind = "plan"
+	DocumentWriteKindResearch    DocumentWriteKind = "research"
+	DocumentWriteKindRetro       DocumentWriteKind = "retro"
+	DocumentWriteKindReview      DocumentWriteKind = "review"
+	DocumentWriteKindReviewRound DocumentWriteKind = "review-round"
 )
 
 // Valid indicates whether the value is a known member of the DocumentWriteKind enum.
@@ -525,6 +526,8 @@ func (e DocumentWriteKind) Valid() bool {
 	case DocumentWriteKindRetro:
 		return true
 	case DocumentWriteKindReview:
+		return true
+	case DocumentWriteKindReviewRound:
 		return true
 	default:
 		return false

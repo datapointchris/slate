@@ -121,6 +121,7 @@ func newIssuesCommand() *cobra.Command {
 		goclikit.WithRecoveryHints(newIssuesStartCommand(), issueHints...),
 		goclikit.WithRecoveryHints(newIssuesDiffCommand(), issueHints...),
 		goclikit.WithRecoveryHints(newIssuesPushCommand(), issueHints...),
+		goclikit.WithRecoveryHints(newIssuesReviewCommand(), issueHints...),
 		goclikit.WithRecoveryHints(newIssuesLandCommand(), issueHints...),
 	)
 	return cmd

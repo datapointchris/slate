@@ -76,7 +76,7 @@
         "changes": {
           "rows": [
             {
-              "id": 99,
+              "id": 100,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claim_waits",
               "record_id": "1",
@@ -115,7 +115,7 @@
               "referenced_names": {}
             },
             {
-              "id": 87,
+              "id": 88,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claims",
               "record_id": "3",
@@ -374,7 +374,7 @@
         "changes": {
           "rows": [
             {
-              "id": 98,
+              "id": 99,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_checks",
               "record_id": "7",
@@ -419,7 +419,7 @@
               "referenced_names": {}
             },
             {
-              "id": 90,
+              "id": 91,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_pursuits",
               "record_id": "6,00000000-0000-0000-0000-000000000000",

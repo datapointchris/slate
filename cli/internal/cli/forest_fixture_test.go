@@ -18,7 +18,8 @@ import (
 )
 
 // testStubEnv names the tool the test binary stands in for when a stub on
-// PATH runs it, so the forest verbs' tests need neither dotfiles' worktree nor gh.
+// PATH runs it, so the forest verbs' tests need none of dotfiles' worktree,
+// gh or fleet.
 const (
 	testStubEnv    = "SLATE_CLI_TEST_STUB"
 	ghStubStateEnv = "SLATE_CLI_TEST_GH_STATE"
@@ -32,6 +33,8 @@ func runTestStub(name string, args []string) int {
 		err = stubWorktree(args)
 	case "gh":
 		err = stubGH(args)
+	case "fleet":
+		err = stubFleet(args)
 	default:
 		err = fmt.Errorf("no stub %s", name)
 	}
@@ -110,7 +113,7 @@ func newForestFixture(t *testing.T, names ...string) *forestFixture {
 		t.Fatal(err)
 	}
 	bin := filepath.Join(fx.dir, "bin")
-	for _, tool := range []string{"worktree", "gh"} {
+	for _, tool := range []string{"worktree", "gh", "fleet"} {
 		script := fmt.Sprintf("#!/bin/sh\n%s=%s exec %q \"$@\"\n", testStubEnv, tool, binary)
 		writeFile(t, filepath.Join(bin, tool), script)
 		if err := os.Chmod(filepath.Join(bin, tool), 0o755); err != nil {
@@ -263,6 +266,48 @@ func stubForestNew(slug string, flags []string) error {
 	}
 	_, _ = fmt.Println(root)
 	return nil
+}
+
+// stubFleet records each call beside the gh stub's state, one JSON line of its arguments each.
+func stubFleet(args []string) error {
+	raw, err := json.Marshal(args)
+	if err != nil {
+		return err
+	}
+	calls, err := os.OpenFile(fleetCallsPath(), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := calls.Write(append(raw, '\n')); err != nil {
+		_ = calls.Close()
+		return err
+	}
+	return calls.Close()
+}
+
+func fleetCallsPath() string {
+	return filepath.Join(filepath.Dir(os.Getenv(ghStubStateEnv)), "fleet-calls.jsonl")
+}
+
+// readFleetCalls is every call the fleet stub recorded, oldest first.
+func readFleetCalls(t *testing.T) [][]string {
+	t.Helper()
+	raw, err := os.ReadFile(fleetCallsPath())
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var calls [][]string
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		var call []string
+		if err := json.Unmarshal([]byte(line), &call); err != nil {
+			t.Fatal(err)
+		}
+		calls = append(calls, call)
+	}
+	return calls
 }
 
 // ghPullRequest is one pull request the gh stub keeps, by its repo's origin name.

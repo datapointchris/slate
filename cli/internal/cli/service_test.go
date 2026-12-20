@@ -529,6 +529,7 @@ func forestVerbRuns(heldClaim, worklog, wroteWorklog string) []serviceRun {
 		{args: []string{"issues", "start", "412"}, body: issue, byPath: map[string]string{"/api/v1/claims": heldClaim}, setup: func(t *testing.T) { newForestFixture(t, "alpha") }},
 		{args: []string{"issues", "diff", "412"}, body: issue, setup: func(t *testing.T) { committed(t) }},
 		{args: []string{"issues", "push", "412"}, body: issue, byPath: linking, setup: func(t *testing.T) { committed(t) }},
+		{args: []string{"issues", "review", "412"}, body: issue, byPath: linking, setup: opened},
 		{args: []string{"issues", "land", "412"}, body: issue, byPath: linking, setup: opened},
 	}
 }

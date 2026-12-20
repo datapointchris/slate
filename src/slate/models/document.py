@@ -33,7 +33,9 @@ from slate.models.record_change import WRITERS_FLOW
 
 # What a document is for. A worklog that wrote a plan has reached its `planned` stage. A review
 # checks a phase's built work against the plan mid-build, and a retro looks back once it is built.
-DocumentKindName = Literal['research', 'design', 'plan', 'review', 'retro']
+# A review-round is the record of one fleet review round over an issue's pull requests, which the
+# fleet daemon writes as `round-<k>`. It is no review, so a check reading reviews never counts one.
+DocumentKindName = Literal['research', 'design', 'plan', 'review', 'retro', 'review-round']
 DOCUMENT_KINDS: list[str] = list(get_args(DocumentKindName))
 PLAN: DocumentKindName = 'plan'
 
