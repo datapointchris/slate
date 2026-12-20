@@ -428,7 +428,7 @@ func newClaimsAdoptCommand() *cobra.Command {
 			if strings.TrimSpace(holder) == "" {
 				return goclikit.UsageError(errors.New("--holder cannot be empty — the claim names who holds it"))
 			}
-			in := api.ClaimAdoptInput{Holder: holder, FromSession: from, Minutes: defaultClaimMinutes, AgentPlace: agentPlace(os.Getenv(claudeCodeSessionEnv))}
+			in := api.ClaimAdoptInput{Holder: holder, FromSession: sessionOfHolder(from), Minutes: defaultClaimMinutes, AgentPlace: agentPlace(os.Getenv(claudeCodeSessionEnv))}
 			if step != "" {
 				if err := validStep(step); err != nil {
 					return err
@@ -449,7 +449,7 @@ func newClaimsAdoptCommand() *cobra.Command {
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimSummary("Adopted", written.Claim, time.Now()))
 		},
 	}
-	cmd.Flags().StringVar(&from, "from", "", "The session whose claim this takes over (required)")
+	cmd.Flags().StringVar(&from, "from", "", "The session whose claim this takes over, as its id or the holder name that show prints (required)")
 	addStepFlag(cmd, &step, "The step the claim takes, where the dead session's worklog already ended")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)

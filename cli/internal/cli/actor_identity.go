@@ -1,6 +1,21 @@
 package cli
 
-import "os"
+import (
+	"os"
+	"strings"
+)
+
+// sessionOfHolder reads the session id out of a Claude holder name that
+// actorIdentity wrote, such as claude-code/<session>. Any other value passes through.
+func sessionOfHolder(value string) string {
+	if !strings.HasPrefix(value, "claude-code") {
+		return value
+	}
+	if i := strings.LastIndex(value, "/"); i >= 0 {
+		return value[i+1:]
+	}
+	return value
+}
 
 // actorWorkerEnv names the variable a scheduler sets to say which of its
 // workers is running, so what the worker does is signed with that name.
