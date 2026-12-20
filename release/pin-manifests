@@ -11,8 +11,8 @@ kustomize path under it, names the image slate as --image, and labels every
 object and pod template app.kubernetes.io/version: --version. Then builds each
 path, so one that will not build fails here, and prints the paths, one a line.
 
-The release pushes <directory> as the manifests artifact. validate.yml checks
-each path it prints.
+The release pushes <directory> as the manifests artifact. validate.yml lints
+the committed deploy/ that this copies.
 EOF
 }
 
