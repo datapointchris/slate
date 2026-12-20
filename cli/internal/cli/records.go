@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -32,7 +33,7 @@ func newShowCommand() *cobra.Command {
 		limit       int
 	)
 	cmd := &cobra.Command{
-		Use:        "show <number, name or collection>",
+		Use:        "show <number, name or collection>...",
 		SuggestFor: []string{"get", "view", "record", "records"},
 		Short:      "Show the idea, initiative, issue, pursuit, worklog or collection a number or name names",
 		Long: "Ideas, initiatives, issues and pursuits share one number sequence, so a\n" +
@@ -41,7 +42,11 @@ func newShowCommand() *cobra.Command {
 			"same: slate/records/412 and slate/worklogs/412.2. slate/records and\n" +
 			"slate/worklogs name each collection whole, and print its list.\n\n" +
 			"A record prints what its kind's own show prints: `slate show 412` and\n" +
-			"`slate issues show 412` read the same. An issue, initiative or idea shows its\n" +
+			"`slate issues show 412` read the same. Several numbers or names print each in\n" +
+			"turn, whatever their kinds, so `slate show 1501 412` reads an initiative and an\n" +
+			"issue in one call. Each is checked before any is read, and the first that\n" +
+			"fails to read ends the command. With --json each prints as its own resource.\n" +
+			"An issue, initiative or idea shows its\n" +
 			"score, each factor with its weight, its payback band, and its cost estimate.\n" +
 			"Every record's header names its documents and their latest versions, or none,\n" +
 			"so `slate documents show 412 <name>` reads one with no list first.\n" +
@@ -49,6 +54,7 @@ func newShowCommand() *cobra.Command {
 			"write to the record and to the rows hanging off it. --json prints the\n" +
 			"resource, which carries the score, the estimate, an initiative's issues and a\n" +
 			"pursuit's initiatives, and its changes only when --changes is set.\n\n" +
+			"--follow and --since take one number or name.\n" +
 			"--follow prints the read, then one line per change to what it names, as the\n" +
 			"change feed serves it, until interrupted. With --json the read and each\n" +
 			"change print as one JSON line each, a change as its CloudEvent. Each event's\n" +
@@ -57,23 +63,42 @@ func newShowCommand() *cobra.Command {
 			"goes on. A restore of slate's database ends every cursor, so a follow reads\n" +
 			"its subject again, prints one line saying so, and goes on. A feed that stops\n" +
 			"answering exits 4. An interrupt prints the cursor to resume at, then exits 130.",
-		Example: "  slate show 412\n  slate show '#1501' --json\n  slate show 412.2\n" +
+		Example: "  slate show 412\n  slate show '#1501' --json\n  slate show 1501 412\n  slate show 412.2\n" +
 			"  slate show slate/records/412 --follow\n  slate show slate/records --follow --json\n" +
 			"  slate show slate/worklogs --since 3.81234.5501",
-		Args:        cobra.ExactArgs(1),
+		Args:        cobra.MinimumNArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			target, err := parseShown(args[0])
-			if err != nil {
-				return err
+			targets := make([]shown, len(args))
+			for i, arg := range args {
+				target, err := parseShown(arg)
+				if err != nil {
+					return err
+				}
+				if err := checkFollowFlags(cmd, target, since); err != nil {
+					return err
+				}
+				targets[i] = target
 			}
-			if err := checkFollowFlags(cmd, target, since); err != nil {
-				return err
+			if len(targets) > 1 && (follow || since != "") {
+				return goclikit.UsageError(errors.New("--follow and --since watch one number or name; pass one, or drop the flag to read each in turn"))
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if len(targets) > 1 {
+				for i, target := range targets {
+					if i > 0 && !asJSON {
+						_, _ = fmt.Fprintln(cmd.OutOrStdout())
+					}
+					if _, err := showOnce(cmd, client, target, asJSON, changeCount); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			target := targets[0]
 			watch := &feedWatch{cmd: cmd, client: client, target: target, asJSON: asJSON}
 			switch {
 			case since != "":

@@ -58,10 +58,19 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 			t.Errorf("no case shows a %s", kind)
 		}
 	}
+	args := []string{"show"}
 	for _, c := range cases {
 		out, err := runService(t, "show", c.arg)
 		if err != nil || !strings.Contains(out, c.want) || !strings.Contains(out, "conditions: ") {
 			t.Errorf("slate show %s = %q, %v; want it to print %q and its conditions", c.arg, out, err, c.want)
+		}
+		args = append(args, c.arg)
+	}
+	// Several numbers read every kind in one call, each as its own show prints it.
+	out, err := runService(t, args...)
+	for _, c := range cases {
+		if err != nil || !strings.Contains(out, c.want) {
+			t.Errorf("slate %s = %q, %v; want it to print %q", strings.Join(args, " "), out, err, c.want)
 		}
 	}
 }
