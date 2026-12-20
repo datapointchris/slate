@@ -2,10 +2,12 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -42,8 +44,9 @@ func newIssuesLandCommand() *cobra.Command {
 			"\n" +
 			"A pull request merges through gh as a merge commit once its merge state reads\n" +
 			"CLEAN. A member whose state reads otherwise stops the landing there. Where the\n" +
-			"Lands: line asks for a review round, a pull request merges only once a round's\n" +
-			"comment stands on it. A Go member stops the landing where its go.mod pins a\n" +
+			"Lands: line asks for a review round, a pull request merges only once a finished\n" +
+			"review-round document on the issue names it, or a round's comment stands on it,\n" +
+			"as a round on the bare pull request posts. A Go member stops the landing where its go.mod pins a\n" +
 			"merged library at a commit whose module source differs from the merged head.\n" +
 			"`push` re-pins it by the same test. The pull request a member lands is the one\n" +
 			"the issue links on the forest's branch, else an open one there. A merged pull\n" +
@@ -123,6 +126,8 @@ type landing struct {
 	changed  bool
 	linked   int
 	worklog  string
+	// rounds is each review-round document's record on the issue, read once.
+	rounds []roundRecord
 }
 
 // report prints what the run did. A run that changed nothing and stopped on
@@ -221,7 +226,7 @@ func (l *landing) pullRequests() error {
 		if err := l.pinsFollowMerges(member, pr.HeadRefOid, heads); err != nil {
 			return err
 		}
-		if err := l.requireRound(repo, member, name, pr.Number); err != nil {
+		if err := l.requireRound(repo, member, name, *pr); err != nil {
 			return err
 		}
 		settled, err := settledMergeState(ctx, repo, pr.Number)
@@ -258,11 +263,21 @@ func (l *landing) pullRequests() error {
 }
 
 // requireRound refuses a pull request with no finished review round, where
-// the issue's Lands: line asks for one.
-func (l *landing) requireRound(repo pullrequests.Repo, member, name string, number int) error {
+// the issue's Lands: line asks for one. A round over the issue records itself
+// as a review-round document naming the pull request, and a round on the bare
+// pull request as a comment opening with reviewRoundMarker.
+func (l *landing) requireRound(repo pullrequests.Repo, member, name string, pr pullrequests.PullRequest) error {
 	if l.issue.Landing.Kind != landsAsPullRequestAndRound {
 		return nil
 	}
+	named, err := l.roundDocumentNames(pr.URL)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if named {
+		return nil
+	}
+	number := pr.Number
 	comments, err := repo.Comments(l.cmd.Context(), number)
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
@@ -271,6 +286,50 @@ func (l *landing) requireRound(repo pullrequests.Repo, member, name string, numb
 		return nil
 	}
 	return fmt.Errorf("%s  %s  no review round has finished on it, and %d lands through one; %s", member, name, l.issue.Number, l.mergedBefore())
+}
+
+// roundRecord is what land reads of a review-round document's fields: when the
+// round finished, and each pull request it read.
+type roundRecord struct {
+	Finished     string             `json:"finished"`
+	PullRequests []roundPullRequest `json:"pull_requests"`
+}
+
+// roundPullRequest is one pull request a round read, by its URL.
+type roundPullRequest struct {
+	URL string `json:"url"`
+}
+
+// roundDocumentNames reports whether a finished review-round document on the
+// issue names the pull request at url. The issue's documents are read once.
+func (l *landing) roundDocumentNames(url string) (bool, error) {
+	if l.rounds == nil {
+		list, err := l.client.ListDocuments(l.cmd.Context(), api.DocumentFilter{Record: strconv.Itoa(l.issue.Number)}, nil)
+		if err != nil {
+			return false, fmt.Errorf("reading %d's round documents: %w", l.issue.Number, handleAPIError(err))
+		}
+		l.rounds = []roundRecord{}
+		for _, document := range list.Documents {
+			if document.Kind != api.DocumentKindReviewRound || document.Latest.Fields == nil {
+				continue
+			}
+			raw, err := json.Marshal(*document.Latest.Fields)
+			if err != nil {
+				return false, err
+			}
+			var record roundRecord
+			if err := json.Unmarshal(raw, &record); err != nil {
+				return false, fmt.Errorf("%s's fields do not read as a round: %w", document.Address, err)
+			}
+			l.rounds = append(l.rounds, record)
+		}
+	}
+	for _, record := range l.rounds {
+		if record.Finished != "" && slices.ContainsFunc(record.PullRequests, func(pr roundPullRequest) bool { return pr.URL == url }) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // landedRef is what a merged pull request's landing links: its merge commit, else its URL.

@@ -519,7 +519,7 @@ repo before and after, it sends `repo` and `paths`, so a member that a commit
 added stays. `--repo` names the whole set, so a commit's member that it leaves
 out is removed. A `--path` naming a commit's member declares it.
 
-Four `slate issues` verbs carry a change across its members, each through
+Five `slate issues` verbs carry a change across its members, each through
 dotfiles' `worktree forest`. `start` holds the claim at step `build`, unless
 this session holds it, and lays out the workforest: a worktree of each
 member's registry checkout under one root, all on a branch named for the
@@ -534,13 +534,20 @@ for each member's pull request where more than one member holds commits, then
 a line `Opened by Claude Code session <id>.`. fleet's `ownPullRequest` passes
 a run's hand-off on a pull request whose body names the run's session. A later
 `push` rewrites only the member lines, and adds its session's line where the
-body lacks it, so a section that a session wrote in the body stays. `land`
+body lacks it, so a section that a session wrote in the body stays. `review`
+finds each member's open pull request on the forest's branch and runs
+`fleet agents pr-review dispatch --issue <n>`. fleet's daemon reads the same
+pull requests from the links `push` made, runs one round over all of them, and
+records it as the issue's `round-<k>` document, of kind `review-round`. That
+kind keeps a round's record apart from a phase's `review`. `land`
 merges the members in order and links each landing. The issue's `Lands:` line
 picks the route. A pull request merges through gh as a merge commit, and
 `main` lands every branch through `worktree forest land`, then reads from git
 that origin's default branch holds each member's head. Where the `Lands:` line
-asks for a review round, a pull request merges only once a round's comment
-stands on it. A member's pull request is the one the issue links on the
+asks for a review round, a pull request merges only once a finished
+`review-round` document on the issue names it in `fields.pull_requests`. A
+round on the bare pull request records itself as a comment opening with
+`<!-- pr-review-round `, and that comment passes it too. A member's pull request is the one the issue links on the
 forest's branch, else an open one there. A merged pull request that the issue
 does not link came from an earlier branch of the same name, and stays as it
 is. Each verb reconciles, so a second run changes nothing, and a run that stops
@@ -565,8 +572,10 @@ pin that `land` refuses.
 | `push` | a push answers 403 | `<pushed> pushed; <repo> refused: not in this run's reach; the coordinator declares it and dispatches again` | 1 |
 | `push` | no member holds a commit | `nothing to push` | 0 |
 | `push` | a member's linked pull request has merged | `<repo>#<k> merged, so nothing to open` | 0 |
+| `review` | no member holds an open pull request on the forest's branch | `<n> has no open pull request; run slate issues push <n>` | 1 |
+| `review` | fleet's dispatch fails | the dispatch, and how fleet exited | 1 |
 | `land` | a pull request's merge state is not `CLEAN` | the member, its pull request, the state, and each member merged before it | 1 |
-| `land` | the issue lands through a round, and none has finished on a pull request | the member, its pull request, `no review round has finished on it`, and each member merged before it | 1 |
+| `land` | the issue lands through a round, and neither a finished round document nor a round comment names a pull request | the member, its pull request, `no review round has finished on it`, and each member merged before it | 1 |
 | `land` | a Go member's pin trails its merged library | `<repo> pins <module> at <sha12 or version>, behind <library>'s merge; run slate issues push <n>` | 1 |
 | `land` | every member has merged | `already landed` | 0 |
 | any | slate gives no answer | the request, and why no answer came | 4 |

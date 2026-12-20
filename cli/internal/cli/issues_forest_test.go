@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -16,14 +17,15 @@ import (
 	"github.com/datapointchris/slate/cli/internal/workforest"
 )
 
-// forestAnswers serves one two-member issue, its claim, and the one worklog
-// that holding it opens, which keeps every link it is sent.
+// forestAnswers serves one two-member issue, its claim, the one worklog that
+// holding it opens, which keeps every link it is sent, and its documents.
 type forestAnswers struct {
 	slateclient.StrictServerInterface
-	mu      sync.Mutex
-	issue   slateclient.IssueDetail
-	worklog slateclient.Worklog
-	holds   int
+	mu        sync.Mutex
+	issue     slateclient.IssueDetail
+	worklog   slateclient.Worklog
+	holds     int
+	documents []slateclient.ListedDocument
 }
 
 func newForestAnswers(number int, landing string, repos ...string) *forestAnswers {
@@ -73,6 +75,28 @@ func (f *forestAnswers) WorklogsLinkToWorklog(_ context.Context, r slateclient.W
 	return slateclient.WorklogsLinkToWorklog200JSONResponse{Worklog: f.worklog}, nil
 }
 
+func (f *forestAnswers) DocumentsReadMany(context.Context, slateclient.DocumentsReadManyRequestObject) (slateclient.DocumentsReadManyResponseObject, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slateclient.DocumentsReadMany200JSONResponse{Body: append([]slateclient.ListedDocument{}, f.documents...)}, nil
+}
+
+// writeRound keeps a review-round document whose fields name each pull request, finished where finished is set.
+func (f *forestAnswers) writeRound(round int, finished string, prs ...*ghPullRequest) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	named := []any{}
+	for _, pr := range prs {
+		named = append(named, map[string]any{"repo": pr.Repo, "number": pr.Number, "url": pr.URL, "head": pr.HeadRefOid})
+	}
+	fields := map[string]any{"round": round, "issue": f.issue.Number, "finished": finished, "pull_requests": named}
+	name := fmt.Sprintf("round-%d", round)
+	f.documents = append(f.documents, slateclient.ListedDocument{
+		Address: fmt.Sprintf("%d/%s", f.issue.Number, name), Name: name, Kind: "review-round", RecordNumber: f.issue.Number,
+		Latest: slateclient.DocumentVersionSummary{Version: 1, Fields: &fields},
+	})
+}
+
 func (f *forestAnswers) links(kind string) []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -89,7 +113,8 @@ func (f *forestAnswers) links(kind string) []string {
 // pull request per member, each naming its sibling and the session, and links
 // both. A session then writes its own section into a body, and a second push
 // keeps it. The issue lands through a review round, so land refuses until a
-// round's comment stands on each pull request. It then merges them in worktree
+// finished review-round document names each pull request. review refuses
+// before push, and after it asks fleet for one round over the issue. land then merges them in worktree
 // forest order's order, which here reverses the footprint's, and links both
 // landings. A second run of each changes nothing.
 func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
@@ -118,6 +143,10 @@ func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 	diff, _, err := runCapturing(t, "issues", "diff", "412")
 	if err != nil || !strings.Contains(diff, "+++ b/alpha/a.txt") || !strings.Contains(diff, "+++ b/beta/b.txt") {
 		t.Errorf("issues diff = %q, %v; want both files named from the root", diff, err)
+	}
+
+	if _, _, err = runCapturing(t, "issues", "review", "412"); err == nil || err.Error() != "412 has no open pull request; run slate issues push 412" || len(readFleetCalls(t)) != 0 {
+		t.Errorf("issues review before push = %v, fleet ran %v; want the refusal naming push, and no fleet call", err, readFleetCalls(t))
 	}
 
 	if out, _, err = runCapturing(t, "issues", "push", "412"); err != nil {
@@ -152,14 +181,17 @@ func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 		t.Errorf("a second issues push = %q, %v; want every pull request, its session's section, and each link as it stood", again, err)
 	}
 
+	reviewed, _, err := runCapturing(t, "issues", "review", "412")
+	want := [][]string{{"agents", "pr-review", "dispatch", "--issue", "412", "--worklog", "412.1"}}
+	if err != nil || !reflect.DeepEqual(readFleetCalls(t), want) || !strings.Contains(reviewed, opened[0].URL) || !strings.Contains(reviewed, opened[1].URL) {
+		t.Errorf("issues review = %q, %v, fleet ran %v; want both pull requests printed and one dispatch over the issue", reviewed, err, readFleetCalls(t))
+	}
+
+	answers.writeRound(1, "", opened...)
 	if _, _, err = runCapturing(t, "issues", "land", "412"); err == nil || !strings.Contains(err.Error(), "no review round has finished") || len(readGHState(t).Merged) != 0 {
-		t.Fatalf("issues land before any round = %v, merged %v; want a refusal naming the round, and nothing merged", err, readGHState(t).Merged)
+		t.Fatalf("issues land before any round finished = %v, merged %v; want a refusal naming the round, and nothing merged", err, readGHState(t).Merged)
 	}
-	state = readGHState(t)
-	for _, pr := range state.PullRequests {
-		pr.Comments = append(pr.Comments, ghComment{Body: reviewRoundMarker + "v6 round=1 -->\n## PR review round 1"})
-	}
-	writeGHState(t, state)
+	answers.writeRound(2, "2026-12-20T10:00:00Z", opened...)
 	if out, _, err = runCapturing(t, "issues", "land", "412"); err != nil {
 		t.Fatalf("issues land: %v\n%s", err, out)
 	}
