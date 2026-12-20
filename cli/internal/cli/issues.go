@@ -396,6 +396,25 @@ func footprintRepoLine(footprint []api.FootprintMember) string {
 	return strings.Join(repos, ", ")
 }
 
+// footprintMemberLines is one line for each member of a footprint: its repo, its paths, and
+// whether it was declared or joined by a commit. Each line after the first starts under
+// the header's value column.
+func footprintMemberLines(footprint []api.FootprintMember) string {
+	width := 0
+	for _, member := range footprint {
+		width = max(width, len(member.Repo))
+	}
+	lines := make([]string, len(footprint))
+	for i, member := range footprint {
+		joined := "declared"
+		if member.JoinedBy != api.Declared {
+			joined = "by commit " + member.JoinedBy[:min(len(member.JoinedBy), 7)]
+		}
+		lines[i] = fmt.Sprintf("%-*s  %s   %s", width, member.Repo, orDash(strings.Join(member.Paths, ", ")), joined)
+	}
+	return strings.Join(lines, "\n"+strings.Repeat(" ", len("  ")+12+1))
+}
+
 // footprintPaths is each path of a footprint, written <repo>:<path> where the
 // footprint reaches two or more repos.
 func footprintPaths(footprint []api.FootprintMember) []string {
@@ -604,7 +623,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 	field("band", withPin(scoreLine(api.Project[api.ScoreStanding](issue)), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
 	footprint := api.Footprint(issue.Footprint, issue.Repo, issue.Paths)
 	if len(footprint) > 1 {
-		field("repos", footprintRepoLine(footprint))
+		field("members", footprintMemberLines(footprint))
 	} else {
 		field("repo", orDash(footprintRepoLine(footprint)))
 	}
@@ -628,7 +647,9 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 	case len(issue.Pursuits) > 0:
 		field("pursuits", pursuitList(issue.Pursuits))
 	}
-	field("paths", strings.Join(footprintPaths(footprint), ", "))
+	if len(footprint) <= 1 {
+		field("paths", strings.Join(footprintPaths(footprint), ", "))
+	}
 	field("deferred", strValue(issue.DeferredUntilDate))
 	field("documents", documentsField(issue.Documents))
 	field("created", localDay(issue.CreatedTS))
