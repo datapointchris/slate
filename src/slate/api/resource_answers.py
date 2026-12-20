@@ -94,6 +94,22 @@ def media_weights(accept: str) -> dict[str, float]:
     return weights
 
 
+def media_parameter(accept: str | None, name: str) -> str | None:
+    """The value of the parameter `name` on the resource type or plain JSON in `Accept`, the resource type's first.
+
+    A client names which shape of each answer it reads this way, as slate's CLI names `spec`. A
+    request with no `Accept`, or naming the parameter on neither type, reads as naming none.
+    """
+    found: dict[str, str] = {}
+    for part in (accept or '').split(','):
+        media_range, *parameters = (piece.strip() for piece in part.split(';'))
+        for parameter in parameters:
+            key, _, value = parameter.partition('=')
+            if key.strip().lower() == name and value.strip():
+                found.setdefault(media_range.lower(), value.strip().strip('"'))
+    return found.get(RESOURCE_MEDIA_TYPE) or found.get('application/json')
+
+
 def asks_for_resource(accept: str | None) -> bool:
     """True where `Accept` names the resource type with a weight above 0 and at least plain JSON's."""
     if not accept:

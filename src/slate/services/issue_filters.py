@@ -8,17 +8,19 @@ from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
 from slate import models
+from slate.services.footprint import has_member
+from slate.services.footprint import has_no_member
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.record_lookup import resolve_label
 
 
 def apply_repo_filter(query: Select, repo: str | None) -> Select:
-    """Narrow to one repo; an explicit empty string asks for the issues on no repo."""
+    """Narrow to the issues whose footprint reaches one repo. An explicit empty string asks for the issues reaching none."""
     if repo is None:
         return query
     if repo == '':
-        return query.where(models.Issue.repo.is_(None))
-    return query.where(models.Issue.repo == repo)
+        return query.where(has_no_member())
+    return query.where(has_member(repo))
 
 
 def apply_label_filter(query: Select, label: str | None, session: Session) -> Select:

@@ -14,6 +14,7 @@ from slate.models.estimate import RecordEstimateKind
 from slate.models.feed_epoch import FeedEpoch
 from slate.models.focus import Focus
 from slate.models.focus import FocusShare
+from slate.models.footprint_member import FootprintMember
 from slate.models.idea import Idea
 from slate.models.initiative import Initiative
 from slate.models.initiative import InitiativeDependency
@@ -74,6 +75,7 @@ __all__ = [
     'FeedEpoch',
     'Focus',
     'FocusShare',
+    'FootprintMember',
     'Idea',
     'Initiative',
     'InitiativeDependency',

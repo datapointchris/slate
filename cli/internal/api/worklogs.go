@@ -49,13 +49,15 @@ type WorklogStartInput struct {
 	AgentPlace
 }
 
-// WorklogLinkInput records one thing a worklog produced.
+// WorklogLinkInput records one thing a worklog produced. Paths are a commit's
+// changed files in Repo, which grow its issue's footprint.
 type WorklogLinkInput struct {
-	Kind     string  `json:"kind"`
-	Ref      string  `json:"ref"`
-	Repo     *string `json:"repo,omitempty"`
-	Session  *string `json:"session,omitempty"`
-	LinkedBy string  `json:"linked_by"`
+	Kind     string   `json:"kind"`
+	Ref      string   `json:"ref"`
+	Repo     *string  `json:"repo,omitempty"`
+	Paths    []string `json:"paths,omitempty"`
+	Session  *string  `json:"session,omitempty"`
+	LinkedBy string   `json:"linked_by"`
 }
 
 // WorklogFilter narrows a list of worklogs. A zero field narrows nothing, and

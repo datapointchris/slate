@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
+from pydantic import model_validator
 
 from slate.models.worklog import LinkKindName
 from slate.models.worklog import StepName
@@ -144,11 +145,24 @@ class WorklogFinish(RecordModel):
 
 
 class WorklogLinkAdd(RecordModel):
+    """`paths` are the files a commit changed in `repo`, which grow its issue's footprint.
+
+    The link keeps none of them. A path the grammar refuses is left out with a warning, so the link
+    still lands.
+    """
+
     kind: LinkKindName
     ref: Annotated[NonBlank, Field(description="A commit's sha, or a pull request's URL")]
     repo: str | None = None
+    paths: list[str] = Field(default=[], description="A commit's changed files in `repo`, relative to its root")
     session: NonBlank | None = None
     linked_by: Actor
+
+    @model_validator(mode='after')
+    def paths_only_on_a_commit_in_a_repo(self):
+        if self.paths and (self.kind != 'commit' or self.repo is None):
+            raise ValueError("paths name a commit's changed files in its repo, so only a commit link with a repo takes them")
+        return self
 
 
 class WorklogUpdate(RecordModel):

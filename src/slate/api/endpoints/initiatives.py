@@ -172,7 +172,7 @@ def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: Cur
     db_obj = new_initiative(session, initiative)
     name_record(db_obj.number)
     link_refs(session, db_obj.number, initiative.refs, None, caller_actor(caller), effects)
-    warn_likely_duplicates(session, db_obj.number, db_obj.name, None, effects)
+    warn_likely_duplicates(session, db_obj.number, db_obj.name, (), effects)
     session.commit()
     session.refresh(db_obj)
     return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, db_obj)))

@@ -43,7 +43,7 @@ func pagingAPI(t *testing.T, numbers []int, moved string) (*Client, *[]string) {
 			rows = append(rows, fmt.Sprintf(`{"number": %d, "name": "%d"}`, number, number))
 		}
 		body := "[" + strings.Join(rows, ",") + "]"
-		if r.Header.Get("Accept") == transport.ResourceMediaType {
+		if strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
 			w.Header().Set("Content-Type", transport.ResourceMediaType)
 			body = `{"feed_cursor": "1.2.3", "items": ` + body + `}`
 		} else {

@@ -59,6 +59,7 @@ type (
 	FocusUsagePursuit             = slateclient.FocusUsagePursuit
 	FocusWindow                   = slateclient.FocusWindow
 	FocusWritten                  = slateclient.FocusWritten
+	FootprintMember               = slateclient.FootprintMember
 	Forecast                      = slateclient.Forecast
 	ForecastGroup                 = slateclient.ForecastGroup
 	HeldField                     = slateclient.HeldField

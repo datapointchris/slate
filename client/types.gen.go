@@ -4136,7 +4136,8 @@ type BoardGroupingRollup struct {
 
 // BoardInitiative One initiative on the board. `issues` holds every issue in it: the unclosed in queue order, then the closed, latest first.
 //
-// `by_repo` cuts those issues by the repo each names, most open first and no repo last. An
+// `by_repo` cuts those issues by each repo their footprints reach, most open first and no repo last,
+// so an issue reaching two repos counts in both cuts. An
 // initiative with no issues has one empty cut on no repo, so every initiative sits under some repo.
 // Its steps, `tags`, `pursuits` and score are the initiative read's.
 // `touched_ts` is the latest of when it was created, when it was promoted from an idea, when a
@@ -4214,6 +4215,8 @@ type BoardInitiativeText struct {
 }
 
 // BoardIssue One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim.
+//
+// `footprint` is every repo the change reaches, in footprint order, and `repo` its first declared member's.
 type BoardIssue struct {
 	BenefitPerWeek     *float64                `json:"benefit_per_week"`
 	BenefitUnit        *string                 `json:"benefit_unit"`
@@ -4223,6 +4226,7 @@ type BoardIssue struct {
 	CostUnit           *string                 `json:"cost_unit"`
 	EffectiveBand      BoardIssueEffectiveBand `json:"effective_band"`
 	EffectiveScore     *float64                `json:"effective_score"`
+	Footprint          []FootprintMember       `json:"footprint"`
 	Holder             *string                 `json:"holder"`
 	Number             int                     `json:"number"`
 	PlacedScore        *float64                `json:"placed_score"`
@@ -4775,6 +4779,12 @@ type Condition struct {
 // ConditionStatus defines model for Condition.Status.
 type ConditionStatus string
 
+// DeclaredFootprintMember A repo a write declares, with the paths the change makes there, each relative to that repo's root.
+type DeclaredFootprintMember struct {
+	Paths *[]string `json:"paths,omitempty"`
+	Repo  string    `json:"repo"`
+}
+
 // DepthHistory The completed issues nearest this one that were taken at one depth, and what they cost.
 type DepthHistory struct {
 	// CostP50 The median cost of those with a recorded cost
@@ -4887,13 +4897,14 @@ type DocumentWritten struct {
 	Warnings    []WriteEffect `json:"warnings"`
 }
 
-// DueCheck One record due a check, and why. `repo` is an issue's, and null on an initiative.
+// DueCheck One record due a check, and why. `footprint` is an issue's, and empty on an initiative. `repo` is its first declared member's.
 //
 // `likely_duplicates` is each open record whose title reads like this one's, most alike first, so
 // whoever checks it starts from the candidates.
 type DueCheck struct {
 	CheckRequest     *CheckRequest      `json:"check_request"`
 	DueBecause       DueCheckDueBecause `json:"due_because"`
+	Footprint        []FootprintMember  `json:"footprint"`
 	Kind             DueCheckKind       `json:"kind"`
 	LastCheck        *LastCheck         `json:"last_check"`
 	LikelyDuplicates []RecordSummary    `json:"likely_duplicates"`
@@ -5097,6 +5108,18 @@ type FocusWritten struct {
 	Focus       *Focus        `json:"focus"`
 	SideEffects []WriteEffect `json:"side_effects"`
 	Warnings    []WriteEffect `json:"warnings"`
+}
+
+// FootprintMember One repo an issue's change reaches, with the paths it changes there.
+//
+// `joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the
+// commit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint
+// order, by `joined_ts` and then `repo`.
+type FootprintMember struct {
+	JoinedBy string    `json:"joined_by"`
+	JoinedTS time.Time `json:"joined_ts"`
+	Paths    []string  `json:"paths"`
+	Repo     string    `json:"repo"`
 }
 
 // Forecast defines model for Forecast.
@@ -5350,6 +5373,7 @@ type IdeaPromote struct {
 	Acceptance      *string                       `json:"acceptance"`
 	Autofix         *bool                         `json:"autofix,omitempty"`
 	Description     *string                       `json:"description"`
+	Footprint       *[]DeclaredFootprintMember    `json:"footprint"`
 	Initiative      *IdeaPromote_Initiative       `json:"initiative"`
 	Kind            *IdeaPromoteKind              `json:"kind,omitempty"`
 	Name            *string                       `json:"name"`
@@ -6269,7 +6293,10 @@ type InitiativeWritten struct {
 // The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
 // now, whatever its type; the queue gives a decision its own step.
 // `autofix` is the issue's own setting, and `is_autofixable` is false when it,
-// its initiative's or an unclosed parent's is false. `claim` is the issue's
+// its initiative's or an unclosed parent's is false, or when its footprint holds two or more
+// members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
+// change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
+// and empty where it declares none. `claim` is the issue's
 // unended claim, live or expired, and null when nobody holds it. `rank` orders
 // it among its initiative's issues. `initiative_waits_on` is each record an
 // unclosed issue waits on through its initiative, open or closed, as
@@ -6315,6 +6342,7 @@ type Issue struct {
 	EffectiveTags     []string                 `json:"effective_tags"`
 	EstimateID        *int                     `json:"estimate_id"`
 	FlowID            *string                  `json:"flow_id"`
+	Footprint         []FootprintMember        `json:"footprint"`
 	ID                string                   `json:"id"`
 	Initiative        *InitiativeSummary       `json:"initiative"`
 	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
@@ -6363,8 +6391,10 @@ type IssueEffectiveBand string
 // IssueCreate `status` takes `incoming` for work filed by a machine, which waits there until accepted.
 //
 // `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
-// `refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service
-// carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
+// `footprint` declares every repo the change reaches, each with its paths, in place of `repo` and
+// `paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.
+// `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
+// and `pin_via` is the ref that carried it to them.
 // `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
 type IssueCreate struct {
 	Acceptance        *string                       `json:"acceptance"`
@@ -6373,6 +6403,7 @@ type IssueCreate struct {
 	DependsOn         *[]IssueCreate_DependsOn_Item `json:"depends_on,omitempty"`
 	Description       *string                       `json:"description"`
 	DiscoveredFrom    *IssueCreate_DiscoveredFrom   `json:"discovered_from"`
+	Footprint         *[]DeclaredFootprintMember    `json:"footprint"`
 	Initiative        *IssueCreate_Initiative       `json:"initiative"`
 	Labels            *[]string                     `json:"labels,omitempty"`
 	Parent            *IssueCreate_Parent           `json:"parent"`
@@ -6488,6 +6519,7 @@ type IssueDetail struct {
 	EffectiveTags     []string                 `json:"effective_tags"`
 	EstimateID        *int                     `json:"estimate_id"`
 	FlowID            *string                  `json:"flow_id"`
+	Footprint         []FootprintMember        `json:"footprint"`
 	ID                string                   `json:"id"`
 	Initiative        *InitiativeSummary       `json:"initiative"`
 	InitiativeWaitsOn []RecordSummary          `json:"initiative_waits_on"`
@@ -6581,6 +6613,8 @@ type IssueListedResource struct {
 	// Spec What an issue's author set.
 	//
 	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+	// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
+	// declared member's, or null and empty where it declares none.
 	Spec IssueSpec `json:"spec"`
 
 	// Status What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
@@ -6706,6 +6740,8 @@ type IssueResource struct {
 	// Spec What an issue's author set.
 	//
 	// `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+	// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
+	// declared member's, or null and empty where it declares none.
 	Spec IssueSpec `json:"spec"`
 
 	// Status An issue's status read whole. `child_issues` is its default answer's `children`.
@@ -6748,7 +6784,10 @@ type IssueRow struct {
 	// The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
 	// now, whatever its type; the queue gives a decision its own step.
 	// `autofix` is the issue's own setting, and `is_autofixable` is false when it,
-	// its initiative's or an unclosed parent's is false. `claim` is the issue's
+	// its initiative's or an unclosed parent's is false, or when its footprint holds two or more
+	// members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
+	// change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
+	// and empty where it declares none. `claim` is the issue's
 	// unended claim, live or expired, and null when nobody holds it. `rank` orders
 	// it among its initiative's issues. `initiative_waits_on` is each record an
 	// unclosed issue waits on through its initiative, open or closed, as
@@ -6791,6 +6830,8 @@ type IssueRowStep string
 // IssueSpec What an issue's author set.
 //
 // `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+// `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
+// declared member's, or null and empty where it declares none.
 type IssueSpec struct {
 	Acceptance        *string                  `json:"acceptance"`
 	Autofix           bool                     `json:"autofix"`
@@ -6799,6 +6840,7 @@ type IssueSpec struct {
 	Description       *string                  `json:"description"`
 	DiscoveredFrom    *IssueSummary            `json:"discovered_from"`
 	DuplicateOf       *IssueSummary            `json:"duplicate_of"`
+	Footprint         []FootprintMember        `json:"footprint"`
 	Initiative        *InitiativeSummary       `json:"initiative"`
 	Labels            []string                 `json:"labels"`
 	Parent            *IssueSummary            `json:"parent"`
@@ -6934,6 +6976,11 @@ type IssueSummary struct {
 // email when it is left out. `duplicate_of` is accepted only alongside
 // `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
 // set. `pursuits` is refused on an issue that stays in an initiative.
+//
+// `footprint` replaces every member, declaring each repo it names with its paths and removing each
+// other member, whoever added it. `repo` and `paths` replace the one declared member, and a member
+// that a commit link added stays. On an issue declaring two or more repos they are refused with a
+// 409, because they name no one member. An update sending both shapes is refused.
 type IssueUpdate struct {
 	Acceptance        *string                     `json:"acceptance"`
 	Autofix           *bool                       `json:"autofix"`
@@ -6942,6 +6989,7 @@ type IssueUpdate struct {
 	Description       *string                     `json:"description"`
 	DiscoveredFrom    *IssueUpdate_DiscoveredFrom `json:"discovered_from"`
 	DuplicateOf       *IssueUpdate_DuplicateOf    `json:"duplicate_of"`
+	Footprint         *[]DeclaredFootprintMember  `json:"footprint"`
 	Initiative        *IssueUpdate_Initiative     `json:"initiative"`
 	Labels            *[]string                   `json:"labels"`
 	Parent            *IssueUpdate_Parent         `json:"parent"`
@@ -7455,8 +7503,8 @@ type QueueBoard struct {
 // QueueBoardRow One row of the queue with only what a board draws of it, and no record body.
 //
 // `initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that
-// initiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an
-// initiative's issues name. `open_count` is an initiative's unclosed issues. `waits_on` is each
+// initiative's for an issue, else the record's own. `repos` is each repo an issue's footprint
+// reaches, or each repo an initiative's issues reach. `open_count` is an initiative's unclosed issues. `waits_on` is each
 // open record an initiative waits on, by number, whose wait blocks its issues. `expires_ts` and `waiting` are those of the claim holding a
 // claimed row, which is the initiative's where `held_through` is set. `slot` is the record whose
 // slot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,
@@ -8852,10 +8900,16 @@ type WorklogLink struct {
 	Session  *string   `json:"session"`
 }
 
-// WorklogLinkAdd defines model for WorklogLinkAdd.
+// WorklogLinkAdd `paths` are the files a commit changed in `repo`, which grow its issue's footprint.
+//
+// The link keeps none of them. A path the grammar refuses is left out with a warning, so the link
+// still lands.
 type WorklogLinkAdd struct {
 	Kind     WorklogLinkAddKind `json:"kind"`
 	LinkedBy string             `json:"linked_by"`
+
+	// Paths A commit's changed files in `repo`, relative to its root
+	Paths *[]string `json:"paths,omitempty"`
 
 	// Ref A commit's sha, or a pull request's URL
 	Ref     string  `json:"ref"`

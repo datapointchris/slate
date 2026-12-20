@@ -41,31 +41,62 @@ func HoldsOnlyMerge(s IssueDependencySummary) bool {
 	return s.Holds == HoldsMerge
 }
 
+// DeclaredMember is one repo a write declares in an issue's footprint, with the
+// paths its change makes there, each relative to that repo's root.
+type DeclaredMember struct {
+	Repo  string   `json:"repo"`
+	Paths []string `json:"paths,omitempty"`
+}
+
+// Declared is what joined_by reads on a member that a write declared, where a
+// member a commit link added reads that commit's sha.
+const Declared = "declared"
+
+// Footprint is an issue's footprint as an answer gives it. Where the answer
+// names none but names a repo, as an API release before footprints answers,
+// it is that repo and its paths as the one declared member.
+func Footprint(footprint []FootprintMember, repo *string, paths []string) []FootprintMember {
+	if len(footprint) > 0 || repo == nil {
+		return footprint
+	}
+	return []FootprintMember{{Repo: *repo, Paths: paths, JoinedBy: Declared}}
+}
+
+// FootprintRepos is each repo of a footprint, in its order.
+func FootprintRepos(footprint []FootprintMember) []string {
+	repos := make([]string, len(footprint))
+	for i, member := range footprint {
+		repos[i] = member.Repo
+	}
+	return repos
+}
+
 // IssueCreateInput is the body for POST /issues. Only Title is required. The
 // references take a number or a UUID for an issue, and a name or a UUID for an
 // initiative; the API resolves either. Refs are linked as the caller. PinFor
 // and PinVia go together, and only a service's filing sends them: the person
 // whose pin it carries, and the ref that carried it, such as a capture.
 type IssueCreateInput struct {
-	Title             string   `json:"title"`
-	Description       *string  `json:"description,omitempty"`
-	Acceptance        *string  `json:"acceptance,omitempty"`
-	Repo              *string  `json:"repo,omitempty"`
-	Type              *string  `json:"type,omitempty"`
-	Status            *string  `json:"status,omitempty"`
-	DeferredUntilDate *string  `json:"deferred_until_date,omitempty"`
-	Autofix           *bool    `json:"autofix,omitempty"`
-	Initiative        *string  `json:"initiative,omitempty"`
-	Parent            *string  `json:"parent,omitempty"`
-	DiscoveredFrom    *string  `json:"discovered_from,omitempty"`
-	Labels            []string `json:"labels,omitempty"`
-	Tags              []string `json:"tags,omitempty"`
-	Pursuits          []int    `json:"pursuits,omitempty"`
-	DependsOn         []string `json:"depends_on,omitempty"`
-	Paths             []string `json:"paths,omitempty"`
-	Refs              []string `json:"refs,omitempty"`
-	PinFor            *string  `json:"pin_for,omitempty"`
-	PinVia            *string  `json:"pin_via,omitempty"`
+	Title             string           `json:"title"`
+	Description       *string          `json:"description,omitempty"`
+	Acceptance        *string          `json:"acceptance,omitempty"`
+	Repo              *string          `json:"repo,omitempty"`
+	Type              *string          `json:"type,omitempty"`
+	Status            *string          `json:"status,omitempty"`
+	DeferredUntilDate *string          `json:"deferred_until_date,omitempty"`
+	Autofix           *bool            `json:"autofix,omitempty"`
+	Initiative        *string          `json:"initiative,omitempty"`
+	Parent            *string          `json:"parent,omitempty"`
+	DiscoveredFrom    *string          `json:"discovered_from,omitempty"`
+	Labels            []string         `json:"labels,omitempty"`
+	Tags              []string         `json:"tags,omitempty"`
+	Pursuits          []int            `json:"pursuits,omitempty"`
+	DependsOn         []string         `json:"depends_on,omitempty"`
+	Paths             []string         `json:"paths,omitempty"`
+	Footprint         []DeclaredMember `json:"footprint,omitempty"`
+	Refs              []string         `json:"refs,omitempty"`
+	PinFor            *string          `json:"pin_for,omitempty"`
+	PinVia            *string          `json:"pin_via,omitempty"`
 }
 
 // IssueUpdateInput is a partial update. A field left nil is not sent. A field
@@ -75,24 +106,25 @@ type IssueCreateInput struct {
 // is closing it, and only goes with a closed status; left nil, the server
 // records the signed-in user.
 type IssueUpdateInput struct {
-	Title             *string   `json:"title,omitempty"`
-	Description       *string   `json:"description,omitempty"`
-	Acceptance        *string   `json:"acceptance,omitempty"`
-	Repo              *string   `json:"repo,omitempty"`
-	Type              *string   `json:"type,omitempty"`
-	Status            *string   `json:"status,omitempty"`
-	StatusReason      *string   `json:"status_reason,omitempty"`
-	DeferredUntilDate *string   `json:"deferred_until_date,omitempty"`
-	Autofix           *bool     `json:"autofix,omitempty"`
-	Initiative        *string   `json:"initiative,omitempty"`
-	Parent            *string   `json:"parent,omitempty"`
-	DiscoveredFrom    *string   `json:"discovered_from,omitempty"`
-	DuplicateOf       *string   `json:"duplicate_of,omitempty"`
-	ClosedBy          *string   `json:"closed_by,omitempty"`
-	Labels            *[]string `json:"labels,omitempty"`
-	Paths             *[]string `json:"paths,omitempty"`
-	Tags              *[]string `json:"tags,omitempty"`
-	Pursuits          *[]int    `json:"pursuits,omitempty"`
+	Title             *string           `json:"title,omitempty"`
+	Description       *string           `json:"description,omitempty"`
+	Acceptance        *string           `json:"acceptance,omitempty"`
+	Repo              *string           `json:"repo,omitempty"`
+	Type              *string           `json:"type,omitempty"`
+	Status            *string           `json:"status,omitempty"`
+	StatusReason      *string           `json:"status_reason,omitempty"`
+	DeferredUntilDate *string           `json:"deferred_until_date,omitempty"`
+	Autofix           *bool             `json:"autofix,omitempty"`
+	Initiative        *string           `json:"initiative,omitempty"`
+	Parent            *string           `json:"parent,omitempty"`
+	DiscoveredFrom    *string           `json:"discovered_from,omitempty"`
+	DuplicateOf       *string           `json:"duplicate_of,omitempty"`
+	ClosedBy          *string           `json:"closed_by,omitempty"`
+	Labels            *[]string         `json:"labels,omitempty"`
+	Paths             *[]string         `json:"paths,omitempty"`
+	Footprint         *[]DeclaredMember `json:"footprint,omitempty"`
+	Tags              *[]string         `json:"tags,omitempty"`
+	Pursuits          *[]int            `json:"pursuits,omitempty"`
 }
 
 // IssueFilter narrows a list. A zero field narrows nothing. Repo is a pointer

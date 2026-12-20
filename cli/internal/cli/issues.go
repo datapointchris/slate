@@ -375,6 +375,34 @@ func newIssuesShowCommand() *cobra.Command {
 
 // --- Rendering ---
 
+// footprintRepoLine is each repo of a footprint, with the commit that a commit
+// link added it by.
+func footprintRepoLine(footprint []api.FootprintMember) string {
+	repos := make([]string, len(footprint))
+	for i, member := range footprint {
+		repos[i] = member.Repo
+		if member.JoinedBy != api.Declared {
+			repos[i] += " (by commit " + member.JoinedBy[:min(len(member.JoinedBy), 7)] + ")"
+		}
+	}
+	return strings.Join(repos, ", ")
+}
+
+// footprintPaths is each path of a footprint, written <repo>:<path> where the
+// footprint reaches two or more repos.
+func footprintPaths(footprint []api.FootprintMember) []string {
+	var paths []string
+	for _, member := range footprint {
+		for _, path := range member.Paths {
+			if len(footprint) > 1 {
+				path = member.Repo + ":" + path
+			}
+			paths = append(paths, path)
+		}
+	}
+	return paths
+}
+
 func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	if len(issues) == 0 {
 		_, _ = fmt.Fprintln(out, "No issues.")
@@ -384,7 +412,8 @@ func printIssuesTable(out io.Writer, issues []api.Issue, now time.Time) {
 	header := []string{"#", "BAND", "TYPE", "STATUS", "REPO"}
 	rows := make([][]string, len(issues))
 	for i, issue := range issues {
-		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(strValue(issue.Repo))}
+		repos := strings.Join(api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)), ",")
+		rows[i] = []string{strconv.Itoa(issue.Number), bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom), issue.Type, issue.Status, orDash(repos)}
 	}
 	widths := make([]int, len(header))
 	for c := range header {
@@ -565,7 +594,12 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
 	field("band", withPin(scoreLine(api.Project[api.ScoreStanding](issue)), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
-	field("repo", orDash(strValue(issue.Repo)))
+	footprint := api.Footprint(issue.Footprint, issue.Repo, issue.Paths)
+	if len(footprint) > 1 {
+		field("repos", footprintRepoLine(footprint))
+	} else {
+		field("repo", orDash(footprintRepoLine(footprint)))
+	}
 	if issue.Initiative != nil {
 		field("initiative", fmt.Sprintf("%d %s", issue.Initiative.Number, issue.Initiative.Name))
 	}
@@ -586,7 +620,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 	case len(issue.Pursuits) > 0:
 		field("pursuits", pursuitList(issue.Pursuits))
 	}
-	field("paths", strings.Join(issue.Paths, ", "))
+	field("paths", strings.Join(footprintPaths(footprint), ", "))
 	field("deferred", strValue(issue.DeferredUntilDate))
 	field("documents", documentsField(issue.Documents))
 	field("created", localDay(issue.CreatedTS))

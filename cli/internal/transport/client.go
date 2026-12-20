@@ -171,9 +171,9 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	}
 	answer, askedForResource := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
 	if askedForResource {
-		req.Header.Set("Accept", answer.mediaType)
+		req.Header.Set("Accept", namingSpec(answer.mediaType))
 	} else {
-		req.Header.Set("Accept", "application/json")
+		req.Header.Set("Accept", namingSpec("application/json"))
 	}
 	req.Header.Set(FollowRedirectsHeader, "true")
 	if body != nil {
@@ -213,6 +213,20 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 // ResourceMediaType is the media type under which slate's API answers a record
 // as a fleet resource. A route that serves no resource answers plain JSON to it.
 const ResourceMediaType = "application/vnd.fleet.resource+json"
+
+// AnswerSpec names the shape of each answer this CLI reads, as the `spec` parameter on the
+// resource type and on plain JSON. The API logs it as `client_spec`, so its readers can tell when
+// no client still reads a shape it means to drop.
+const AnswerSpec = "2"
+
+// namingSpec is mediaType with AnswerSpec named, where the API reads it. The answer's content type
+// stays bare, so ResourceAnswer compares it with mediaType alone.
+func namingSpec(mediaType string) string {
+	if mediaType != ResourceMediaType && mediaType != "application/json" {
+		return mediaType
+	}
+	return mediaType + "; spec=" + AnswerSpec
+}
 
 // FirstReleaseServingResources is the API release that first answers ResourceMediaType.
 const FirstReleaseServingResources = "v0.79.0"

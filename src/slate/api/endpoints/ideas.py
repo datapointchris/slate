@@ -131,7 +131,7 @@ def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, 
     set_record_tags(session, db_obj.number, tags)
     set_record_pursuits(session, db_obj.number, pursuits)
     link_refs(session, db_obj.number, idea.refs, None, caller_actor(caller), effects)
-    warn_likely_duplicates(session, db_obj.number, db_obj.title, None, effects)
+    warn_likely_duplicates(session, db_obj.number, db_obj.title, (), effects)
     session.commit()
     session.refresh(db_obj)
     return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, db_obj)))

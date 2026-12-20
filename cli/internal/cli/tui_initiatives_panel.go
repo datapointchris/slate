@@ -204,8 +204,8 @@ func tokenLines(totals api.WorkTotals) []gotermboard.Line {
 
 func (b *initiativesBoard) issuePanel(issue api.BoardIssue, excerpt string, read api.Issue, isRead bool, worklogs []api.Worklog, worked bool, now time.Time, width int) []gotermboard.Line {
 	facts := []string{issue.Type, bandCell(string(issue.EffectiveBand), issue.ScoreInheritedFrom)}
-	if issue.Repo != nil {
-		facts = append(facts, *issue.Repo)
+	if repos := api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, nil)); len(repos) > 0 {
+		facts = append(facts, strings.Join(repos, ", "))
 	}
 	lines := []gotermboard.Line{
 		{gotermboard.C(strconv.Itoa(issue.Number)+"  ", gotermboard.Bold), gotermboard.C(boardStateWord(string(issue.State)), issueStateCode(string(issue.State)))},

@@ -123,13 +123,15 @@ func newDependenciesTreeCommand() *cobra.Command {
 // treeRecord is an issue or an initiative as a tree draws it, keyed by its
 // number, which the two kinds share one sequence of.
 type treeRecord struct {
-	ID        string
-	UUID      string
-	Kind      string
-	Number    int
-	Title     string
-	Status    string
-	Repo      *string
+	ID     string
+	UUID   string
+	Kind   string
+	Number int
+	Title  string
+	Status string
+	Repo   *string
+	// Repos is each repo an issue's footprint reaches, which --repo matches.
+	Repos     []string
 	DependsOn []string
 	// MergeOnly holds each ID in DependsOn whose edge holds only this record's merge.
 	MergeOnly map[string]bool
@@ -160,6 +162,7 @@ func treeRecords(issues []api.Issue, initiatives []api.Initiative) map[string]tr
 		byID[id] = treeRecord{
 			ID: id, UUID: issue.ID, Kind: api.RecordKindIssue, Number: issue.Number,
 			Title: issue.Title, Status: issue.Status, Repo: issue.Repo, DependsOn: deps, MergeOnly: mergeOnly,
+			Repos: api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)),
 		}
 	}
 	for _, initiative := range initiatives {
@@ -213,7 +216,7 @@ func treeMatches(members []string, byID map[string]treeRecord, issueStatus strin
 				statusOK = record.Kind == api.RecordKindIssue && record.Status == issueStatus
 			}
 		}
-		if !repoOK && record.Kind == api.RecordKindIssue && strValue(record.Repo) == *repo {
+		if !repoOK && record.Kind == api.RecordKindIssue && (slices.Contains(record.Repos, *repo) || (*repo == "" && len(record.Repos) == 0)) {
 			repoOK = true
 		}
 	}

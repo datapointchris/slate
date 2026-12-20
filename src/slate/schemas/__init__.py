@@ -50,6 +50,7 @@ from slate.schemas.focus import PursuitFigures
 from slate.schemas.focus import PursuitStanding
 from slate.schemas.focus import PursuitUsageOnDay
 from slate.schemas.focus import UnattributedUsage
+from slate.schemas.footprint import FootprintMember
 from slate.schemas.forecasts import Forecast
 from slate.schemas.forecasts import ForecastGroup
 from slate.schemas.forecasts import LaneForecast
@@ -91,6 +92,7 @@ from slate.schemas.initiative_progress import BurnupStep
 from slate.schemas.initiative_progress import InitiativeProgress
 from slate.schemas.initiative_progress import IssueStateCounts
 from slate.schemas.issue import Blocker
+from slate.schemas.issue import DeclaredFootprintMember
 from slate.schemas.issue import Issue
 from slate.schemas.issue import IssueCreate
 from slate.schemas.issue import IssueDependencySummary
@@ -231,6 +233,8 @@ __all__ = [
     'AmountsByKind',
     'AgentSession',
     'Blocker',
+    'DeclaredFootprintMember',
+    'FootprintMember',
     'BoardCloses',
     'BoardPursuitRollup',
     'BoardGroupingRollup',

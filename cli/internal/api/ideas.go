@@ -58,7 +58,7 @@ var PromoteKinds = []string{PromotedToInitiative, PromotedToIssue}
 // to one kind alone. The API refuses one sent with the other kind.
 var PromoteFieldsOfKind = map[string][]string{
 	PromotedToInitiative: {"autofix", "name", "not_planned_steps", "status", "summary"},
-	PromotedToIssue:      {"acceptance", "initiative", "parent", "paths", "repo", "type"},
+	PromotedToIssue:      {"acceptance", "footprint", "initiative", "parent", "paths", "repo", "type"},
 }
 
 // PromoteSharedFields are the IdeaPromoteInput fields, by JSON name, that apply
@@ -83,12 +83,13 @@ type IdeaPromoteInput struct {
 	// NotPlannedSteps left empty plans every step, because an idea marks none.
 	NotPlannedSteps []string `json:"not_planned_steps,omitempty"`
 
-	Repo       *string  `json:"repo,omitempty"`
-	Paths      []string `json:"paths,omitempty"`
-	Type       *string  `json:"type,omitempty"`
-	Acceptance *string  `json:"acceptance,omitempty"`
-	Initiative *string  `json:"initiative,omitempty"`
-	Parent     *string  `json:"parent,omitempty"`
+	Repo       *string          `json:"repo,omitempty"`
+	Paths      []string         `json:"paths,omitempty"`
+	Footprint  []DeclaredMember `json:"footprint,omitempty"`
+	Type       *string          `json:"type,omitempty"`
+	Acceptance *string          `json:"acceptance,omitempty"`
+	Initiative *string          `json:"initiative,omitempty"`
+	Parent     *string          `json:"parent,omitempty"`
 }
 
 func ideaPath(ref string) string {

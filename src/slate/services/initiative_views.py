@@ -8,7 +8,6 @@ from typing import Any
 from typing import NamedTuple
 
 from sqlalchemy import Row
-from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,6 +16,7 @@ from slate import models
 from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.services.claim_views import unended_claim_views
+from slate.services.footprint import repos_of_grouped_issues
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
 from slate.services.record_checks import check_requests
@@ -39,14 +39,12 @@ def issue_count_columns():
         func.count(models.Issue.id).filter(unclosed).label('open_count'),
         func.count(models.Issue.id).filter(models.Issue.status == 'completed').label('completed_count'),
         func.count(models.Issue.id).filter(models.Issue.status == 'canceled').label('canceled_count'),
-        func.array_agg(distinct(models.Issue.repo))
-        .filter(models.Issue.status != 'canceled', models.Issue.repo.is_not(None))
-        .label('repos'),
+        repos_of_grouped_issues(models.Issue.status != 'canceled').label('repos'),
     )
 
 
 class IssueCounts(NamedTuple):
-    """An initiative's issues counted by `issue_count_columns()`, read by label. `repos` is None where it has no issue with a repo."""
+    """An initiative's issues counted by `issue_count_columns()`, read by label. `repos` is None where no issue reaches a repo."""
 
     issue_count: int
     open_count: int

@@ -1,0 +1,103 @@
+package cli
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// Each --repo and --path form, and the footprint each one sends: a bare path in
+// the one repo, a path naming its repo, a bare path among two repos, and an
+// issue whose answer carries repo and paths but no footprint, as an API
+// release before footprints answers.
+func TestPathFlagForms(t *testing.T) {
+	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
+	twoRepos := `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"],"footprint":[` +
+		`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"},` +
+		`{"repo":"web","paths":["ui/y.ts"],"joined_by":"a1b2c3d","joined_ts":"2026-12-02T00:00:00Z"}]}`
+	cases := []struct {
+		name  string
+		args  []string
+		issue string
+		sent  string
+		error string
+	}{
+		{
+			name: "a bare path in the one repo",
+			args: []string{"issues", "create", "--title", "t", "--session", "", "--repo", "api", "--path", "src/x.py"},
+			sent: `{"paths":["src/x.py"],"repo":"api"}`,
+		},
+		{
+			name: "a path naming its repo among two",
+			args: []string{"issues", "create", "--title", "t", "--session", "", "--repo", "api", "--repo", "web", "--path", "api:src/x.py", "--path", "web:ui/y.ts"},
+			sent: `{"footprint":[{"paths":["src/x.py"],"repo":"api"},{"paths":["ui/y.ts"],"repo":"web"}]}`,
+		},
+		{
+			name:  "a bare path among two repos",
+			args:  []string{"issues", "create", "--title", "t", "--session", "", "--repo", "api", "--repo", "web", "--path", "src/x.py"},
+			error: `write it as <repo>:<path>, such as api:src/x.py`,
+		},
+		{
+			name:  "an answer with no footprint read as its one member",
+			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
+			issue: `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"]}`,
+			sent:  `{"paths":["src/z.py"]}`,
+		},
+		{
+			name:  "a --repo replacing two members",
+			args:  []string{"issues", "edit", "412", "--repo", "api", "--repo", "docs"},
+			issue: twoRepos,
+			sent:  `{"footprint":[{"paths":["src/x.py"],"repo":"api"},{"repo":"docs"}]}`,
+		},
+		{
+			name:  "a bare path on an issue in two repos",
+			args:  []string{"issues", "edit", "412", "--path", "src/z.py"},
+			issue: twoRepos,
+			error: `the issue reaches api, web; write it as <repo>:<path>`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var sent map[string]any
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/412":
+					_, _ = w.Write([]byte(c.issue))
+				case r.Method != http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/issues"):
+					_ = json.NewDecoder(r.Body).Decode(&sent)
+					_, _ = w.Write([]byte(`{"issue":{"number":412,"title":"t","status":"open"},"side_effects":[],"warnings":[]}`))
+				case r.URL.Path == "/api/v1/initiatives":
+					_, _ = w.Write([]byte(`[]`))
+				default:
+					_, _ = w.Write([]byte(`{}`))
+				}
+			}))
+			t.Cleanup(server.Close)
+			handToken(t, server.URL, "handed-access-token")
+
+			_, err := runTreeOut(t, append(c.args, "--no-input")...)
+			if c.error != "" {
+				if exitCodeFor(err) != 2 || !strings.Contains(err.Error(), c.error) || sent != nil {
+					t.Fatalf("%v = %v with %v sent, want a usage error naming %q before any write", c.args, err, sent, c.error)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("%v: %v", c.args, err)
+			}
+			footprint := map[string]any{}
+			for _, key := range []string{"repo", "paths", "footprint"} {
+				if value, ok := sent[key]; ok {
+					footprint[key] = value
+				}
+			}
+			if got, _ := json.Marshal(footprint); string(got) != c.sent {
+				t.Errorf("%v sent %s, want %s", c.args, got, c.sent)
+			}
+		})
+	}
+}

@@ -23,6 +23,14 @@
         "title": "Claimed and waiting on a person 0",
         "description": null,
         "acceptance": null,
+        "footprint": [
+          {
+            "repo": "synthetic",
+            "paths": [],
+            "joined_by": "declared",
+            "joined_ts": "2026-01-01T00:00:00Z"
+          }
+        ],
         "repo": "synthetic",
         "paths": [],
         "type": "task",
@@ -68,7 +76,7 @@
         "changes": {
           "rows": [
             {
-              "id": 82,
+              "id": 99,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claim_waits",
               "record_id": "1",
@@ -107,7 +115,7 @@
               "referenced_names": {}
             },
             {
-              "id": 70,
+              "id": 87,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claims",
               "record_id": "3",
@@ -177,7 +185,7 @@
         },
         "estimate": {
           "first": {
-            "id": 15,
+            "id": 16,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -194,7 +202,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 15,
+            "id": 16,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -213,7 +221,7 @@
           "count": 1,
           "series": [
             {
-              "id": 15,
+              "id": 16,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
@@ -315,7 +323,7 @@
           "kind": "unknown",
           "line": null
         },
-        "estimate_id": 15,
+        "estimate_id": 16,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": []
@@ -366,7 +374,7 @@
         "changes": {
           "rows": [
             {
-              "id": 81,
+              "id": 98,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_checks",
               "record_id": "7",
@@ -411,7 +419,7 @@
               "referenced_names": {}
             },
             {
-              "id": 73,
+              "id": 90,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_pursuits",
               "record_id": "6,00000000-0000-0000-0000-000000000000",
@@ -586,6 +594,14 @@
               "title": "Chain start 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -690,7 +706,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 3,
+              "estimate_id": 5,
               "closed_ts": null,
               "closed_by": null
             }
@@ -716,6 +732,14 @@
               "title": "Ready 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -1108,6 +1132,14 @@
         "title": "Parent 0",
         "description": null,
         "acceptance": null,
+        "footprint": [
+          {
+            "repo": "synthetic",
+            "paths": [],
+            "joined_by": "declared",
+            "joined_ts": "2026-01-01T00:00:00Z"
+          }
+        ],
         "repo": "synthetic",
         "paths": [],
         "type": "task",
@@ -1142,7 +1174,7 @@
         },
         "estimate": {
           "first": {
-            "id": 12,
+            "id": 13,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1159,7 +1191,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 12,
+            "id": 13,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1178,7 +1210,7 @@
           "count": 1,
           "series": [
             {
-              "id": 12,
+              "id": 13,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
@@ -1267,7 +1299,7 @@
           "kind": "unknown",
           "line": null
         },
-        "estimate_id": 12,
+        "estimate_id": 13,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": [
@@ -1379,6 +1411,14 @@
             "title": "Chain start 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -1483,7 +1523,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 3,
+            "estimate_id": 5,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1512,6 +1552,14 @@
             "title": "Chain middle 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -1641,6 +1689,14 @@
             "title": "Chain end 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -1733,7 +1789,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 5,
+            "estimate_id": 3,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1759,6 +1815,14 @@
             "title": "Ready 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -1871,6 +1935,14 @@
             "title": "Shelved 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -1979,6 +2051,14 @@
             "title": "In a waiting initiative 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2100,6 +2180,14 @@
             "title": "Incoming 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2202,6 +2290,14 @@
             "title": "Child 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2292,7 +2388,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 19,
+            "estimate_id": 12,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2316,6 +2412,14 @@
             "title": "Parent 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2402,7 +2506,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 12,
+            "estimate_id": 13,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2426,6 +2530,14 @@
             "title": "Deferred under an expired claim 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2519,7 +2631,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 13,
+            "estimate_id": 14,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2543,6 +2655,14 @@
             "title": "Claimed 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2636,7 +2756,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 14,
+            "estimate_id": 15,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2660,6 +2780,14 @@
             "title": "Claimed and waiting on a person 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2759,7 +2887,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 15,
+            "estimate_id": 16,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2783,6 +2911,14 @@
             "title": "Merges first 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -2876,7 +3012,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 16,
+            "estimate_id": 18,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2905,6 +3041,14 @@
             "title": "Merges after 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -3019,6 +3163,14 @@
             "title": "Waited on by an initiative 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -3111,7 +3263,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 18,
+            "estimate_id": 19,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3137,6 +3289,14 @@
             "title": "Closed 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -3258,6 +3418,14 @@
             "title": "Canceled 0",
             "description": null,
             "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
             "repo": "synthetic",
             "paths": [],
             "type": "task",
@@ -4921,6 +5089,14 @@
                   "title": "Chain start 0",
                   "description": null,
                   "acceptance": null,
+                  "footprint": [
+                    {
+                      "repo": "synthetic",
+                      "paths": [],
+                      "joined_by": "declared",
+                      "joined_ts": "2026-01-01T00:00:00Z"
+                    }
+                  ],
                   "repo": "synthetic",
                   "paths": [],
                   "type": "task",
@@ -5025,7 +5201,7 @@
                     "kind": "unknown",
                     "line": null
                   },
-                  "estimate_id": 3,
+                  "estimate_id": 5,
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -5173,6 +5349,14 @@
                   "title": "Ready 0",
                   "description": null,
                   "acceptance": null,
+                  "footprint": [
+                    {
+                      "repo": "synthetic",
+                      "paths": [],
+                      "joined_by": "declared",
+                      "joined_ts": "2026-01-01T00:00:00Z"
+                    }
+                  ],
                   "repo": "synthetic",
                   "paths": [],
                   "type": "task",
@@ -5288,6 +5472,14 @@
                 "title": "Closed 0",
                 "description": null,
                 "acceptance": null,
+                "footprint": [
+                  {
+                    "repo": "synthetic",
+                    "paths": [],
+                    "joined_by": "declared",
+                    "joined_ts": "2026-01-01T00:00:00Z"
+                  }
+                ],
                 "repo": "synthetic",
                 "paths": [],
                 "type": "task",
@@ -5558,6 +5750,14 @@
                 "title": "In a waiting initiative 0",
                 "description": null,
                 "acceptance": null,
+                "footprint": [
+                  {
+                    "repo": "synthetic",
+                    "paths": [],
+                    "joined_by": "declared",
+                    "joined_ts": "2026-01-01T00:00:00Z"
+                  }
+                ],
                 "repo": "synthetic",
                 "paths": [],
                 "type": "task",
@@ -5852,6 +6052,14 @@
               "title": "Chain start 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -5956,7 +6164,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 3,
+              "estimate_id": 5,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6104,6 +6312,14 @@
               "title": "Ready 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -6411,6 +6627,14 @@
               "title": "Child 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -6501,7 +6725,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 19,
+              "estimate_id": 12,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6543,6 +6767,14 @@
               "title": "Merges first 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -6636,7 +6868,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 16,
+              "estimate_id": 18,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6683,6 +6915,14 @@
               "title": "Merges after 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -6815,6 +7055,14 @@
               "title": "Waited on by an initiative 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -6907,7 +7155,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 18,
+              "estimate_id": 19,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7039,6 +7287,14 @@
               "title": "Claimed 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -7132,7 +7388,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 14,
+              "estimate_id": 15,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7174,6 +7430,14 @@
               "title": "Claimed and waiting on a person 0",
               "description": null,
               "acceptance": null,
+              "footprint": [
+                {
+                  "repo": "synthetic",
+                  "paths": [],
+                  "joined_by": "declared",
+                  "joined_ts": "2026-01-01T00:00:00Z"
+                }
+              ],
               "repo": "synthetic",
               "paths": [],
               "type": "task",
@@ -7273,7 +7537,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 15,
+              "estimate_id": 16,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7311,6 +7575,14 @@
           "title": "Retitled under the resource media type",
           "description": null,
           "acceptance": null,
+          "footprint": [
+            {
+              "repo": "synthetic",
+              "paths": [],
+              "joined_by": "declared",
+              "joined_ts": "2026-01-01T00:00:00Z"
+            }
+          ],
           "repo": "synthetic",
           "paths": [],
           "type": "task",
@@ -7666,6 +7938,14 @@
           "title": "Retitled under the resource media type",
           "description": null,
           "acceptance": null,
+          "footprint": [
+            {
+              "repo": "synthetic",
+              "paths": [],
+              "joined_by": "declared",
+              "joined_ts": "2026-01-01T00:00:00Z"
+            }
+          ],
           "repo": "synthetic",
           "paths": [],
           "type": "task",
@@ -7819,6 +8099,14 @@
           "title": "Retitled under the resource media type",
           "description": null,
           "acceptance": null,
+          "footprint": [
+            {
+              "repo": "synthetic",
+              "paths": [],
+              "joined_by": "declared",
+              "joined_ts": "2026-01-01T00:00:00Z"
+            }
+          ],
           "repo": "synthetic",
           "paths": [],
           "type": "task",
@@ -7986,6 +8274,7 @@
           "title": "Claimed idea 0",
           "description": null,
           "acceptance": null,
+          "footprint": [],
           "repo": null,
           "paths": [],
           "type": "task",

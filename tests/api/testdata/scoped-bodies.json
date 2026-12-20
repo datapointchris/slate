@@ -20,6 +20,7 @@
       {
         "fields": [
           "acceptance",
+          "footprint",
           "initiative",
           "paths",
           "pursuits",
@@ -73,6 +74,7 @@
           "depends_on",
           "description",
           "discovered_from",
+          "footprint",
           "initiative",
           "labels",
           "paths",
@@ -98,6 +100,7 @@
           "depends_on",
           "description",
           "discovered_from",
+          "footprint",
           "initiative",
           "labels",
           "paths",

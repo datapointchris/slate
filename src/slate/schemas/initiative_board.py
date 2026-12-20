@@ -3,6 +3,7 @@
 import datetime as dt
 
 from slate.schemas.claim import Claim
+from slate.schemas.footprint import FootprintMember
 from slate.schemas.initiative import InitiativeSteps
 from slate.schemas.initiative_progress import IssueState
 from slate.schemas.initiative_progress import IssueStateCounts
@@ -95,12 +96,16 @@ class BoardTagRollup(BoardGroupingRollup):
 
 
 class BoardIssue(RecordModel, ScoreStanding):
-    """One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim."""
+    """One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim.
+
+    `footprint` is every repo the change reaches, in footprint order, and `repo` its first declared member's.
+    """
 
     number: int
     title: str
     state: IssueState
     type: str
+    footprint: list[FootprintMember]
     repo: str | None
     holder: str | None
     closed_ts: dt.datetime | None
@@ -109,7 +114,8 @@ class BoardIssue(RecordModel, ScoreStanding):
 class BoardInitiative(BoardCounts, InPursuits, InitiativeSteps, ScoreStanding):
     """One initiative on the board. `issues` holds every issue in it: the unclosed in queue order, then the closed, latest first.
 
-    `by_repo` cuts those issues by the repo each names, most open first and no repo last. An
+    `by_repo` cuts those issues by each repo their footprints reach, most open first and no repo last,
+    so an issue reaching two repos counts in both cuts. An
     initiative with no issues has one empty cut on no repo, so every initiative sits under some repo.
     Its steps, `tags`, `pursuits` and score are the initiative read's.
     `touched_ts` is the latest of when it was created, when it was promoted from an idea, when a

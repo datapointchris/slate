@@ -22,7 +22,7 @@ import (
 // that serves a resource.
 func answerAsAsked(w http.ResponseWriter, r *http.Request) {
 	contentType := "application/json"
-	if r.Header.Get("Accept") == transport.ResourceMediaType {
+	if strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
 		contentType = transport.ResourceMediaType
 	}
 	w.Header().Set("Content-Type", contentType)

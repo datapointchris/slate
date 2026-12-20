@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/datapointchris/slate/cli/internal/transport"
@@ -19,7 +20,7 @@ func TestEdit_JudgingAlonePrintsTheJudgmentsResourceAnswer(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				answerAsAsked(w, r)
-				asked := r.Header.Get("Accept") == transport.ResourceMediaType
+				asked := strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType)
 				switch {
 				case r.Method == http.MethodGet && !asked:
 					_, _ = w.Write([]byte(`{"number":412}`))

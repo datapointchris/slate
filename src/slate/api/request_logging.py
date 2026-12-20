@@ -4,6 +4,8 @@ It is plain ASGI middleware, so a handler raising past every exception handler s
 here before the server's error handler answers it. The line names the route's template, the query
 string, the bytes of body sent, and the record, worklog and agent session the route named. A list
 read's size depends on its query, so both are on the line to tell a large response from a slow one.
+`client_spec` is the answer shape that the client names as `spec` on its `Accept`, and absent where
+it names none, so the line counts the clients still reading an older shape.
 """
 
 import time
@@ -18,6 +20,7 @@ from starlette.types import Receive
 from starlette.types import Scope
 from starlette.types import Send
 
+from slate.api.resource_answers import media_parameter
 from slate.tracing.named_work import open_named_work
 
 logger = structlog.get_logger()
@@ -71,6 +74,8 @@ def log_request(scope: Scope, status: int, duration_ms: float, response_bytes: i
     }
     if query := scope.get('query_string', b'').decode('latin-1'):
         fields['query'] = query
+    if client_spec := media_parameter(Headers(scope=scope).get('accept'), 'spec'):
+        fields['client_spec'] = client_spec
     templates = getattr(scope['app'].state, 'route_templates', {})
     if (route := templates.get((scope['method'], scope.get('endpoint')))) is not None:
         fields['route'] = route

@@ -17,8 +17,8 @@ func (b *initiativesBoard) claude(m *gotermboard.Model) tea.Cmd {
 	return openSessionOnRecord(m, sessionRecord{kind: kind, number: number, repo: b.repoOf(kind, number)})
 }
 
-// repoOf is the one repo a record's work is in: an issue's, or an initiative's where its
-// issues name only one.
+// repoOf is the one repo a record's work is in: an issue's first declared repo, or an
+// initiative's where its issues name only one.
 func (b *initiativesBoard) repoOf(kind string, number int) string {
 	if kind == "issue" {
 		issue, _ := b.issueAt(issueKey(number))

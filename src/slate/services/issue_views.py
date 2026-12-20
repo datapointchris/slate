@@ -29,6 +29,8 @@ from slate.models.issue import DependencyHolds
 from slate.services.claim_views import unended_claim_views
 from slate.services.estimates import estimate_view
 from slate.services.estimates import latest_estimates
+from slate.services.footprint import first_repo_and_paths
+from slate.services.footprint import footprint_views
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
 from slate.services.issue_landing import landing
@@ -47,6 +49,7 @@ from slate.services.record_tags import IssueTags
 from slate.services.record_tags import issue_tags
 
 ISSUE_LOAD_OPTIONS = (
+    selectinload(models.Issue.footprint),
     selectinload(models.Issue.initiative),
     selectinload(models.Issue.parent),
     selectinload(models.Issue.discovered_from),
@@ -134,6 +137,7 @@ def issue_view(
     estimate: schemas.Estimate | None,
 ) -> schemas.Issue:
     initiative = issue.initiative
+    repo, paths = first_repo_and_paths(issue.footprint)
     view = schemas.Issue(
         **dict(standing),
         id=issue.id,
@@ -141,8 +145,9 @@ def issue_view(
         title=issue.title,
         description=issue.description,
         acceptance=issue.acceptance,
-        repo=issue.repo,
-        paths=issue.paths,
+        repo=repo,
+        paths=paths,
+        footprint=footprint_views(issue.footprint),
         type=issue.type,
         status=issue.status,
         status_reason=issue.status_reason,

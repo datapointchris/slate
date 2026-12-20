@@ -176,7 +176,17 @@ A link is a `commit`, a `pull_request` or a `landing`, with the ref as given
 and the repository it is in. slate stores the ref and never resolves it. A
 worklog that ended still takes a link, since a pull request lands after the
 claim that made it is done. Linking the same ref twice changes nothing and
-warns `already_linked`.
+warns `already_linked`. A service client links only to a worklog it opened.
+
+A commit link with a repo grows the footprint of its worklog's issue, in one
+upsert. A repo the issue does not reach joins it, with the commit's sha as its
+`joined_by`. Each path in `paths` that no path of that member covers joins the
+member, and `footprint_grew` names what changed. A path that the grammar
+refuses is left out, and `path_refused` names it, so the link still lands. A
+commit adding no path, as a merge does, changes nothing. The link stores none
+of the paths. An initiative's worklog grows nothing, because an initiative
+holds no footprint. `slate worklogs link --path` sends the paths, one per
+changed file.
 
 A worklog's `stage` is the furthest it reached, derived on every read:
 `started`, then `planned` once it wrote a plan document, then `committed`,

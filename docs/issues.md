@@ -310,7 +310,9 @@ that someone makes. An issue is autofixable when it says true and none of its
 initiative and its unclosed parent says false, and the parent is read the same
 way up the tree. That is derived on every read with readiness and returned as
 `is_autofixable`. So an issue filed later into an initiative that says false,
-or under such a parent, is kept out whatever it says itself.
+or under such a parent, is kept out whatever it says itself. An issue whose
+footprint reaches two or more repos is kept out too, because an unattended fix
+lands one commit in one repo. Its children do not inherit that.
 
 `autofix` says nothing about whether an issue is ready. A session reads the
 whole queue with `slate next`. `slate next --step build --autofixable` is the
@@ -489,17 +491,44 @@ holds apart, under its holder. A claim is a lease on a record of any kind, kept
 after it ends. [claims.md](claims.md) gives the model: the one refusal, the
 warnings, and how a claim expires and ends.
 
-## An issue names the paths it changes, so a hold sees work on the same code
+## An issue's footprint names each repo its change reaches and the paths in each, so a hold sees work on the same code
 
-`paths` lists files and directories in the issue's repo, from the repo root.
+An issue's `footprint` is a list of members, one for each repo its change
+reaches. A member holds the `paths` the change makes in that repo, from its
+root. `joined_by` is `declared` for a member that a write named, or the sha of
+the commit whose link added it, and `joined_ts` is when it joined. The list is
+in `joined_ts` order, then by repo. Each row is a row of `footprint_members`.
+
+Every answer carrying an issue carries `footprint` beside `repo` and `paths`,
+which name the first declared member, for a client that reads one repo. A
+create takes `repo` and `paths`, or `footprint` with every repo and its paths,
+and refuses both with a 422. An update's `footprint` replaces every member,
+whoever added it. Its `repo` and `paths` replace the one declared member, and a
+member that a commit added stays. On an issue declaring two or more repos they
+name no one member, so they are refused with a 409 naming the
+`slate issues edit` that sends the footprint. In the CLI, `--repo` repeats,
+and `--path` names its repo as `<repo>:<path>` wherever two or more repos are
+reached. A bare path among two repos is refused, because it names neither.
+
+A commit link with a repo grows its issue's footprint, as
+[worklogs.md](worklogs.md) says. A growth writes no later estimate, because a
+build's own commits would otherwise move its estimate mid-build. An edit
+through the issue routes that changes the footprint writes one.
+
+`issues.repo` and `issues.paths` still hold the first declared member, for the
+API release before this one. Triggers mirror them both ways: a write to either
+column becomes the declared member, and a write to a declared member sets both.
+`pg_trigger_depth()` stops each trigger running inside the other. The trail
+leaves both columns out, because each change reaches it as the member's row.
+
 A directory covers everything under it, the way a git pathspec without
 wildcards does. Two paths overlap when they are equal or one is a directory
-holding the other. Two issues overlap when they are on the same repo and any
-of their paths do.
+holding the other. Two issues overlap when they share a repo and any of their
+paths in it do.
 
-A plan's paths are those of every open issue in its initiative, ready or
-blocked. Two plans share each path that `meeting` returns in either direction,
-on a repo that both name. Both directions count, because a directory on one side
+A plan's paths are those of every member of every open issue in its
+initiative, ready or blocked. Two plans share each path that `meeting` returns
+in either direction, on a repo that both name. Both directions count, because a directory on one side
 meets several files on the other. Each shared path is written
 `<repo>:<path>`. `services/plan_overlaps.py` is the one place that computes
 shared paths, so every read naming an overlap names the same paths.
@@ -526,8 +555,8 @@ refuses: two holders on the same code is often fine, and a refusal would make
 both ask twice.
 
 A write normalizes each path, dropping `.` and empty segments, and refuses an
-empty path, one climbing out with `..`, and a glob. An issue naming paths
-needs a repo, because a path is read in it.
+empty path, one climbing out with `..`, and a glob. Paths need a repo, because
+a path is read in it.
 
 - *Rejected:* globs. Whether two globs can match the same file is a harder
   question than whether one prefix holds another, and the author of an issue
