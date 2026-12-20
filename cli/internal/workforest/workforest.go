@@ -2,7 +2,8 @@
 // change reaches, all on one branch, under one root that `worktree forest` lays
 // out. The root's .footprint.json names the members and carries the caller's
 // label, which slate sets to the issue's number, so a forest is found again by
-// its issue whatever its branch is called.
+// its issue whatever its branch is called. What a push or a landing did is read
+// from git afterwards, since worktree prints its results for a person.
 package workforest
 
 import (
@@ -14,11 +15,14 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/mod/modfile"
 )
 
 // FootprintFile is the file at a root naming its members, in schema FootprintSchema.
@@ -219,14 +223,11 @@ func (r *Root) Names() []string {
 
 // Git runs git in a member's tree and answers what it printed, trimmed.
 func (r *Root) Git(ctx context.Context, member string, args ...string) (string, error) {
-	var stdout, stderr bytes.Buffer
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", r.Dir(member)}, args...)...)
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); err != nil {
-		return "", fmt.Errorf("%s: git %s: %w: %s", member, strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	out, err := gitIn(ctx, r.Dir(member), args...)
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", member, err)
 	}
-	return strings.TrimSpace(stdout.String()), nil
+	return out, nil
 }
 
 // Base is the ref of origin's default branch in a member, as origin/HEAD names it.
@@ -311,15 +312,22 @@ type Order struct {
 	Requirements []Requirement
 }
 
-var requirementLine = regexp.MustCompile(`^(\S+) requires (\S+): (\S+) names (\S+)$`)
+var (
+	requirementLine = regexp.MustCompile(`^(\S+) requires (\S+): (\S+) names (\S+)$`)
+	noRequirement   = regexp.MustCompile(`^No .+ joins two members`)
+)
 
-// Order runs worktree forest order on the root.
+// Order runs worktree forest order on the root. worktree prints the members on
+// stdout and each requirement as a line on stderr, with no --json. A run that
+// prints neither a requirement nor that none joins two members is refused, so
+// a reworded line stops the verb rather than reading as no requirement.
 func (r *Root) Order(ctx context.Context) (Order, error) {
 	out, err := runWorktree(ctx, "", nil, "forest", "order", r.Path)
 	if err != nil {
 		return Order{}, err
 	}
 	order := Order{Members: lines(out.stdout)}
+	none := false
 	for _, line := range lines(out.stderr) {
 		_, said := marked(line)
 		if found := requirementLine.FindStringSubmatch(said); found != nil {
@@ -327,80 +335,154 @@ func (r *Root) Order(ctx context.Context) (Order, error) {
 				Member: found[1], Sibling: found[2], Manifest: strings.TrimPrefix(found[3], found[1]+"/"), Module: found[4],
 			})
 		}
+		none = none || noRequirement.MatchString(said)
+	}
+	if len(order.Requirements) == 0 && !none {
+		said := strings.TrimRight(out.stderr, "\n")
+		if said == "" {
+			said = "(its stderr was empty)"
+		}
+		return Order{}, fmt.Errorf("worktree forest order printed no requirement, and no line saying none joins two members, "+
+			"so slate cannot tell which members require which:\n%s", said)
 	}
 	return order, nil
 }
 
-// Pushed is what worktree forest push did before it ended: each member it
-// pushed in order, and the member whose push git refused with what git said.
+// Pushed is what origin holds after worktree forest push: each member, in the
+// order asked, whose branch it holds at the member's head, up to the first
+// one whose branch it does not.
 type Pushed struct {
 	Members []string
-	// Pinned is each member's pin line, such as "example.com/lib to 0123456789ab".
-	Pinned  map[string]string
 	Refused string
-	Said    string
 }
 
-var (
-	pushedLine  = regexp.MustCompile(`^(\S+): (?:pinned (.+), then )?pushed \S+$`)
-	refusedLine = regexp.MustCompile(`^(\S+): pushing \S+ failed$`)
-)
-
-// Push runs worktree forest push on the root: each Go member pinned to the
-// branch heads of the siblings it requires, then every branch pushed,
-// libraries first. A refused push answers what was pushed before it, and an error.
-func (r *Root) Push(ctx context.Context) (Pushed, error) {
-	out, err := runWorktree(ctx, "", nil, "forest", "push", r.Path)
-	pushed := Pushed{Pinned: map[string]string{}}
-	saying := false
-	var said []string
-	for _, line := range lines(out.stderr) {
-		glyph, text := marked(line)
-		switch {
-		case glyph == "✓" && pushedLine.MatchString(text):
-			found := pushedLine.FindStringSubmatch(text)
-			pushed.Members = append(pushed.Members, found[1])
-			if found[2] != "" {
-				pushed.Pinned[found[1]] = found[2]
-			}
-		case glyph == "✗" && refusedLine.MatchString(text):
-			pushed.Refused, saying = refusedLine.FindStringSubmatch(text)[1], true
-		case glyph == "" && saying:
-			said = append(said, text)
-		case glyph != "":
-			saying = false
+// Push runs worktree forest push on the root, then reads from git which of
+// members origin holds at their heads, in the order given, which is the order
+// worktree pushes them in.
+func (r *Root) Push(ctx context.Context, members []string) (Pushed, error) {
+	_, err := runWorktree(ctx, "", nil, "forest", "push", r.Path)
+	var pushed Pushed
+	for _, member := range members {
+		published, readErr := r.Published(ctx, member)
+		if readErr != nil {
+			return pushed, errors.Join(err, readErr)
 		}
+		if !published {
+			pushed.Refused = member
+			break
+		}
+		pushed.Members = append(pushed.Members, member)
 	}
-	pushed.Said = strings.Join(said, "\n")
 	return pushed, err
 }
 
-// Landed is what worktree forest land did: each member it landed, with the
-// commit it printed, and the members already on their default branch.
-type Landed struct {
-	Commits map[string]string
-	Already []string
+// Published reports whether origin holds a member's branch at the member's
+// head, as the last push or fetch left its remote-tracking branch.
+func (r *Root) Published(ctx context.Context, member string) (bool, error) {
+	branch, err := r.Branch(ctx, member)
+	if err != nil {
+		return false, err
+	}
+	head, err := r.Head(ctx, member)
+	if err != nil {
+		return false, err
+	}
+	remote, err := r.Git(ctx, member, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/"+branch)
+	return err == nil && remote == head, nil
 }
 
-var (
-	landedLine  = regexp.MustCompile(`^(\S+): landed \d+ commit\(s\) on \S+, (?:merged as|at) ([0-9a-f]+)$`)
-	alreadyLine = regexp.MustCompile(`^(\S+): already on \S+$`)
-)
+// Land runs worktree forest land in the root. It removes the forest once
+// every member has landed, so Landed reads each landing from the checkouts.
+func (r *Root) Land(ctx context.Context) error {
+	_, err := runWorktree(ctx, r.Path, nil, "forest", "land")
+	return err
+}
 
-// Land runs worktree forest land in the root: each member landed on its
-// default branch in require order, and the forest removed once the last has.
-func (r *Root) Land(ctx context.Context) (Landed, error) {
-	out, err := runWorktree(ctx, r.Path, nil, "forest", "land")
-	landed := Landed{Commits: map[string]string{}}
-	for _, line := range lines(out.stderr) {
-		_, text := marked(line)
-		if found := landedLine.FindStringSubmatch(text); found != nil {
-			landed.Commits[found[1]] = found[2]
-		} else if found := alreadyLine.FindStringSubmatch(text); found != nil {
-			landed.Already = append(landed.Already, found[1])
+// Checkout is the checkout a member's tree is cut from, which stands after the forest is gone.
+func (r *Root) Checkout(member string) string {
+	for _, m := range r.Footprint.Members {
+		if m.Name == member {
+			return m.Checkout
 		}
 	}
-	return landed, err
+	return ""
+}
+
+// Landed reports whether origin's default branch, base as Base names it,
+// holds commit. It fetches in the member's checkout, because a landing can
+// remove the member's tree.
+func (r *Root) Landed(ctx context.Context, member, base, commit string) (bool, error) {
+	dir := r.Checkout(member)
+	branch := strings.TrimPrefix(base, "origin/")
+	if _, err := gitIn(ctx, dir, "fetch", "--quiet", "origin", branch); err != nil {
+		return false, fmt.Errorf("%s: %w", member, err)
+	}
+	return gitAnswers(ctx, dir, "merge-base", "--is-ancestor", commit, "refs/remotes/origin/"+branch)
+}
+
+// ModuleDir is the directory, from a member's root, of the go.mod that
+// declares module at commit, and each directory below it with a go.mod of its own.
+func (r *Root) ModuleDir(ctx context.Context, member, commit, module string) (dir string, nested []string, err error) {
+	listed, err := r.Git(ctx, member, "ls-tree", "-r", "--name-only", commit)
+	if err != nil {
+		return "", nil, err
+	}
+	var modules []string
+	for _, name := range strings.Split(listed, "\n") {
+		if path.Base(name) != "go.mod" {
+			continue
+		}
+		modules = append(modules, path.Dir(name))
+		if dir != "" {
+			continue
+		}
+		text, err := r.Git(ctx, member, "show", commit+":"+name)
+		if err != nil {
+			return "", nil, err
+		}
+		if modfile.ModulePath([]byte(text)) == module {
+			dir = path.Dir(name)
+		}
+	}
+	if dir == "" {
+		return "", nil, fmt.Errorf("%s: no go.mod at %.12s declares %s", member, commit, module)
+	}
+	for _, other := range modules {
+		if other != dir && (dir == "." || strings.HasPrefix(other, dir+"/")) {
+			nested = append(nested, other)
+		}
+	}
+	return dir, nested, nil
+}
+
+// Same reports whether a member's paths hold the same content at two commits.
+func (r *Root) Same(ctx context.Context, member, from, to string, paths ...string) (bool, error) {
+	return gitAnswers(ctx, r.Dir(member), append([]string{"diff", "--quiet", from, to, "--"}, paths...)...)
+}
+
+// gitIn runs git in dir and answers what it printed, trimmed.
+func gitIn(ctx context.Context, dir string, args ...string) (string, error) {
+	var stdout, stderr bytes.Buffer
+	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	cmd.WaitDelay = time.Second
+	if err := cmd.Run(); err != nil {
+		return "", fmt.Errorf("git %s: %w: %s", strings.Join(args, " "), err, strings.TrimSpace(stderr.String()))
+	}
+	return strings.TrimSpace(stdout.String()), nil
+}
+
+// gitAnswers runs a git command that answers yes by exiting 0 and no by exiting 1.
+func gitAnswers(ctx context.Context, dir string, args ...string) (bool, error) {
+	_, err := gitIn(ctx, dir, args...)
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, nil
+	}
+	return false, err
 }
 
 // ranWorktree is what one run of worktree printed.

@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -86,13 +87,16 @@ func (f *forestAnswers) links(kind string) []string {
 
 // start lays out a forest of both repos and holds the claim once. push opens a
 // pull request per member, each naming its sibling and the session, and links
-// both. land merges them in worktree forest order's order, which here reverses
-// the footprint's, and links both landings. A second run of each changes nothing.
+// both. A session then writes its own section into a body, and a second push
+// keeps it. The issue lands through a review round, so land refuses until a
+// round's comment stands on each pull request. It then merges them in worktree
+// forest order's order, which here reverses the footprint's, and links both
+// landings. A second run of each changes nothing.
 func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 	newForestFixture(t, "alpha", "beta")
 	const session = "0f6e2a4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b"
 	t.Setenv(claudeCodeSessionEnv, session)
-	answers := newForestAnswers(412, landsAsPullRequest, "alpha", "beta")
+	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha", "beta")
 	handToken(t, slatefake.Serve(t, answers).URL, "handed-access-token")
 
 	out, errs, err := runCapturing(t, "issues", "start", "412")
@@ -130,18 +134,32 @@ func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 			t.Errorf("%s's body = %q; want the description, %s and the session marker", pr.URL, pr.Body, sibling.URL)
 		}
 	}
-	if opened[0].Title != "feat: carry the change across repos" || opened[1].Title != "fix: carry the change across repos" {
-		t.Errorf("the titles are %q and %q; want each member's strongest commit type before the issue's title", opened[0].Title, opened[1].Title)
+	titles := map[string]string{}
+	for _, pr := range opened {
+		titles[pr.Repo] = pr.Title
+	}
+	if titles["alpha"] != "feat: carry the change across repos" || titles["beta"] != "fix: carry the change across repos" {
+		t.Errorf("the titles are %v; want each member's strongest commit type before the issue's title", titles)
 	}
 	if linked := answers.links("pull_request"); len(linked) != 2 {
 		t.Errorf("issues push linked %v, want both pull requests", linked)
 	}
+	state := readGHState(t)
+	state.PullRequests[0].Body += "\n## How it was verified\n\nran go test ./...\n"
+	writeGHState(t, state)
 	again, _, err = runCapturing(t, "issues", "push", "412")
-	if err != nil || !slices.EqualFunc(readGHState(t).PullRequests, opened, func(a, b *ghPullRequest) bool { return *a == *b }) ||
-		len(answers.links("pull_request")) != 2 || strings.Contains(again, "linked") {
-		t.Errorf("a second issues push = %q, %v; want every pull request and link as it stood", again, err)
+	if err != nil || !reflect.DeepEqual(readGHState(t), state) || len(answers.links("pull_request")) != 2 || strings.Contains(again, "linked") {
+		t.Errorf("a second issues push = %q, %v; want every pull request, its session's section, and each link as it stood", again, err)
 	}
 
+	if _, _, err = runCapturing(t, "issues", "land", "412"); err == nil || !strings.Contains(err.Error(), "no review round has finished") || len(readGHState(t).Merged) != 0 {
+		t.Fatalf("issues land before any round = %v, merged %v; want a refusal naming the round, and nothing merged", err, readGHState(t).Merged)
+	}
+	state = readGHState(t)
+	for _, pr := range state.PullRequests {
+		pr.Comments = append(pr.Comments, ghComment{Body: reviewRoundMarker + "v6 round=1 -->\n## PR review round 1"})
+	}
+	writeGHState(t, state)
 	if out, _, err = runCapturing(t, "issues", "land", "412"); err != nil {
 		t.Fatalf("issues land: %v\n%s", err, out)
 	}

@@ -211,7 +211,9 @@ func stubWorktree(args []string) error {
 		}
 		names := footprint.Names()
 		if len(names) > 1 {
-			_, _ = fmt.Fprintf(os.Stderr, "  ● %s requires %s: %s/go.mod names example.com/%s\n", names[0], names[len(names)-1], names[0], names[len(names)-1])
+			_, _ = fmt.Fprintf(os.Stderr, "  ● %s requires %s: %s/pyproject.toml names %s\n", names[0], names[len(names)-1], names[0], names[len(names)-1])
+		} else {
+			_, _ = fmt.Fprintln(os.Stderr, "  ● No go.mod or pyproject.toml joins two members, so this is the footprint's order")
 		}
 		slices.Reverse(names)
 		for _, name := range names {
@@ -277,6 +279,11 @@ type ghPullRequest struct {
 	MergeCommit      *struct {
 		Oid string `json:"oid"`
 	} `json:"mergeCommit"`
+	Comments []ghComment `json:"comments"`
+}
+
+type ghComment struct {
+	Body string `json:"body"`
 }
 
 // ghState is what the gh stub keeps between runs: every pull request, and each repo in the order its pull request merged.
@@ -292,6 +299,17 @@ func readGHState(t *testing.T) ghState {
 		t.Fatal(err)
 	}
 	return state
+}
+
+func writeGHState(t *testing.T, state ghState) {
+	t.Helper()
+	raw, err := json.Marshal(state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(os.Getenv(ghStubStateEnv), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func loadGHState() (ghState, error) {

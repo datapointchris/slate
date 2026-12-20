@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"fmt"
-
 	"github.com/spf13/cobra"
 )
 
@@ -11,9 +9,9 @@ func newIssuesDiffCommand() *cobra.Command {
 		Use:   "diff <issue>",
 		Short: "Print one diff across every member of an issue's workforest",
 		Long: "Prints each member's commits past origin's default branch as one diff, in\n" +
-			"the forest's order, each path named from the root as <repo>/<path>. It is\n" +
-			"what `push` opens as pull requests, so uncommitted edits are left out. A\n" +
-			"forest whose members hold no commit prints nothing.",
+			"`worktree forest order`'s order, each path named from the root as\n" +
+			"<repo>/<path>. It is what `push` opens as pull requests, so uncommitted edits\n" +
+			"are left out. A forest whose members hold no commit prints nothing.",
 		Example:     "  slate issues diff 5288\n  slate issues diff 5288 | delta",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
@@ -33,11 +31,11 @@ func newIssuesDiffCommand() *cobra.Command {
 			if root == nil {
 				return noForest(issue)
 			}
-			for _, member := range changeMembers(issue, root) {
-				if !root.Has(member) {
-					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Warning: %s has no tree in %s; run slate issues start %d\n", member, root.Path, issue.Number)
-					continue
-				}
+			change, err := readForestChange(cmd.Context(), issue, root)
+			if err != nil {
+				return err
+			}
+			for _, member := range change.order.Members {
 				if err := root.Diff(cmd.Context(), member, cmd.OutOrStdout()); err != nil {
 					return err
 				}

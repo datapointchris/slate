@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"regexp"
@@ -21,14 +22,15 @@ func newIssuesPushCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "push <issue>",
 		Short: "Push each member of an issue's workforest and open or update its pull request",
-		Long: "Runs `worktree forest push`, which pins each Go member to the branch heads\n" +
-			"of the siblings it requires, then pushes every branch, libraries first. Then\n" +
-			"each member holding commits gets one pull request on the forest's branch,\n" +
-			"opened through gh where none is open. Its body is the issue's description,\n" +
-			"a line naming each member's pull request, and a line naming each Claude Code\n" +
-			"session that pushed it, which a fleet run's hand-off reads to know the pull\n" +
-			"request as its own. An open pull request whose body differs gets the body.\n" +
-			"Each pull request is linked to the issue's worklog.\n" +
+		Long: "Runs `worktree forest push`, which pins and pushes each member as\n" +
+			"`worktree forest push --help` says, libraries first. Then each member holding\n" +
+			"commits gets one pull request on the forest's branch, opened through gh where\n" +
+			"the issue links none. Its body is the issue's description, then a line for\n" +
+			"each member's pull request where more than one member holds commits, then a\n" +
+			"line naming each Claude Code session that pushed it. A later run rewrites only\n" +
+			"the member lines, and adds this session's line where the body lacks it, so\n" +
+			"what a session wrote in the body stays. A member whose linked pull request\n" +
+			"has merged opens no other. Each pull request is linked to the issue's worklog.\n" +
 			"\n" +
 			"A second run changes nothing. A run that stops partway leaves what it did\n" +
 			"linked, and the next run does the rest. A forest with no commits prints\n" +
@@ -52,37 +54,36 @@ func newIssuesPushCommand() *cobra.Command {
 			if root == nil {
 				return noForest(issue)
 			}
-			if err := requireTrees(issue, root); err != nil {
+			change, err := readForestChange(cmd.Context(), issue, root)
+			if err != nil {
 				return err
 			}
-			return push(cmd, client, issue, root)
+			return push(cmd, client, issue, change)
 		},
 	}
 }
 
-// memberChange is one member holding commits, and its open pull request on the forest's branch.
+// memberChange is one member of the change, and the pull request carrying its part.
 type memberChange struct {
 	member, branch string
 	repo           pullrequests.Repo
 	subjects       []string
+	ahead          int
 	number         int
 	url, body      string
-	opened         bool
+	merged, opened bool
 }
 
 func (m memberChange) name() string { return m.member + "#" + strconv.Itoa(m.number) }
 
-func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, root *workforest.Root) error {
+func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange) error {
 	ctx := cmd.Context()
-	members := standingMembers(root)
-	var changes []*memberChange
+	root, members := change.root, change.order.Members
+	var all []*memberChange
 	for _, member := range members {
 		ahead, err := root.Ahead(ctx, member)
 		if err != nil {
 			return err
-		}
-		if ahead == 0 {
-			continue
 		}
 		branch, err := root.Branch(ctx, member)
 		if err != nil {
@@ -92,15 +93,18 @@ func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, root *w
 		if err != nil {
 			return err
 		}
-		changes = append(changes, &memberChange{member: member, branch: branch, repo: pullrequests.Repo{Dir: root.Dir(member)}, subjects: subjects})
+		all = append(all, &memberChange{member: member, branch: branch, repo: pullrequests.Repo{Dir: root.Dir(member)}, subjects: subjects, ahead: ahead})
 	}
-	if len(changes) == 0 {
+	if !slices.ContainsFunc(all, func(c *memberChange) bool { return c.ahead > 0 }) {
 		_, _ = fmt.Fprintln(cmd.OutOrStdout(), "nothing to push")
 		return nil
 	}
-	pushed, err := root.Push(ctx)
+	pushed, err := root.Push(ctx, members)
 	if err != nil {
 		return pushRefusal(pushed, err)
+	}
+	if pushed.Refused != "" {
+		return fmt.Errorf("worktree forest push answered, and origin does not hold %s's branch at its head", pushed.Refused)
 	}
 	links, err := readIssueLinks(cmd, client, issue)
 	if err != nil {
@@ -110,70 +114,70 @@ func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, root *w
 	if err != nil {
 		return err
 	}
-	for _, change := range changes {
-		found, err := change.repo.OnBranch(ctx, change.branch)
+	var carried []*memberChange
+	for _, c := range all {
+		found, err := c.repo.OnBranch(ctx, c.branch)
 		if err != nil {
-			return fmt.Errorf("%s: %w", change.member, err)
+			return fmt.Errorf("%s: %w", c.member, err)
 		}
-		for _, pr := range found {
-			if pr.State == pullrequests.StateOpen && pr.HeadRefName == change.branch {
-				change.number, change.url, change.body = pr.Number, pr.URL, pr.Body
-				break
-			}
+		if pr := memberPullRequest(found, c.branch, links); pr != nil {
+			c.number, c.url, c.body, c.merged = pr.Number, pr.URL, pr.Body, pr.State == pullrequests.StateMerged
+		}
+		if c.ahead > 0 || c.url != "" {
+			carried = append(carried, c)
 		}
 	}
 	session := os.Getenv(claudeCodeSessionEnv)
 	linked := 0
-	for _, change := range changes {
-		if change.url != "" {
+	for _, c := range carried {
+		if c.url != "" {
 			continue
 		}
-		body := pullRequestBody(issue, change, changes, sessionMarkers("", session))
-		url, err := change.repo.Create(ctx, change.branch, pullRequestTitle(issue, change.subjects), body)
+		body := pullRequestBody(issue, memberBlock(c, carried), session)
+		url, err := c.repo.Create(ctx, c.branch, pullRequestTitle(issue, c.subjects), body)
 		if err != nil {
-			return fmt.Errorf("%s: %w", change.member, err)
+			return fmt.Errorf("%s: %w", c.member, err)
 		}
-		change.url, change.body, change.opened = url, body, true
-		if change.number, err = pullRequestNumber(url); err != nil {
+		c.url, c.body, c.opened = url, body, true
+		if c.number, err = pullRequestNumber(url); err != nil {
 			return err
 		}
-		if err := links.link(cmd, client, worklog, api.WorklogLinkPullRequest, url, change.member); err != nil {
+		if err := links.link(cmd, client, worklog, api.WorklogLinkPullRequest, url, c.member); err != nil {
 			return err
 		}
 		linked++
 	}
 	lines := newMemberLines(members)
-	for _, change := range changes {
-		want := pullRequestBody(issue, change, changes, sessionMarkers(change.body, session))
-		current := sameBody(change.body, want)
+	for _, c := range all {
+		switch {
+		case c.url == "":
+			lines.add(c.member, "no commits, so no pull request")
+			continue
+		case c.merged:
+			lines.add(c.member, "%s merged, so nothing to open", c.name())
+			continue
+		}
+		want := updatedPullRequestBody(c.body, memberBlock(c, carried), session)
+		current := sameBody(c.body, want)
 		if !current {
-			if err := change.repo.EditBody(ctx, change.number, want); err != nil {
-				return fmt.Errorf("%s: %w", change.name(), err)
+			if err := c.repo.EditBody(ctx, c.number, want); err != nil {
+				return fmt.Errorf("%s: %w", c.name(), err)
 			}
 		}
-		if !links.holds(api.WorklogLinkPullRequest, change.url) {
-			if err := links.link(cmd, client, worklog, api.WorklogLinkPullRequest, change.url, change.member); err != nil {
+		if !links.holds(api.WorklogLinkPullRequest, c.url) {
+			if err := links.link(cmd, client, worklog, api.WorklogLinkPullRequest, c.url, c.member); err != nil {
 				return err
 			}
 			linked++
 		}
-		did := change.name() + " unchanged"
+		did := c.name() + " unchanged"
 		switch {
-		case change.opened:
-			did = "opened " + change.name()
+		case c.opened:
+			did = "opened " + c.name()
 		case !current:
-			did = "updated " + change.name() + "'s body"
+			did = "updated " + c.name() + "'s body"
 		}
-		pins := ""
-		if pin := pushed.Pinned[change.member]; pin != "" {
-			pins = "pinned " + pin + ", "
-		}
-		lines.add(change.member, "%spushed %s, %s", pins, change.branch, did)
-	}
-	for _, member := range members {
-		if !slices.ContainsFunc(changes, func(c *memberChange) bool { return c.member == member }) {
-			lines.add(member, "no commits, so no pull request")
-		}
+		lines.add(c.member, "pushed %s, %s", c.branch, did)
 	}
 	lines.write(cmd.OutOrStdout())
 	if linked > 0 {
@@ -192,11 +196,15 @@ func pushRefusal(pushed workforest.Pushed, err error) error {
 	if len(pushed.Members) > 0 {
 		before = strings.Join(pushed.Members, ", ") + " pushed"
 	}
-	reason, _, _ := strings.Cut(strings.TrimSpace(pushed.Said), "\n")
-	if outOfReach(pushed.Said) {
-		reason = "not in this run's reach; the coordinator declares it and dispatches again"
+	said := err.Error()
+	var refused *workforest.WorktreeError
+	if errors.As(err, &refused) {
+		said = refused.Said
 	}
-	return fmt.Errorf("%s; %s refused: %s", before, pushed.Refused, reason)
+	if outOfReach(said) {
+		return fmt.Errorf("%s; %s refused: not in this run's reach; the coordinator declares it and dispatches again", before, pushed.Refused)
+	}
+	return fmt.Errorf("%s; %s refused:\n%s", before, pushed.Refused, said)
 }
 
 func outOfReach(said string) bool {
@@ -215,30 +223,42 @@ func pullRequestNumber(url string) (int, error) {
 }
 
 // sessionMarkerLine is the line naming a session that pushed a pull request.
-// fleet's daemon passes a run's hand-off on a pull request whose body holds its
-// session id, and GitHub shows every pull request as the person's.
+// fleet's ownPullRequest, in daemon/run_handoffs.go, looks for the run's
+// session id in the body.
 var sessionMarkerLine = regexp.MustCompile(`(?m)^Opened by Claude Code session (\S+)\.$`)
 
 func sessionMarker(session string) string { return "Opened by Claude Code session " + session + "." }
 
-// sessionMarkers is each session a body names, then session where it names it not.
-func sessionMarkers(body, session string) []string {
-	var sessions []string
-	for _, found := range sessionMarkerLine.FindAllStringSubmatch(body, -1) {
-		if !slices.Contains(sessions, found[1]) {
-			sessions = append(sessions, found[1])
+// memberBlockLead opens the lines naming each member's pull request, which
+// push writes and rewrites, and no other line of a body.
+const memberBlockLead = "This pull request carries the "
+
+// memberBlock is the lines naming each member's pull request, where more than
+// one member carries the change, else empty.
+func memberBlock(change *memberChange, carried []*memberChange) string {
+	if len(carried) < 2 {
+		return ""
+	}
+	names := make([]string, len(carried))
+	for i, c := range carried {
+		names[i] = c.member
+	}
+	var block strings.Builder
+	fmt.Fprintf(&block, "%s%s part of one change across %s:\n\n", memberBlockLead, change.member, joinedWithAnd(names))
+	for _, c := range carried {
+		switch {
+		case c == change:
+			fmt.Fprintf(&block, "- %s: this pull request\n", c.member)
+		case c.url != "":
+			fmt.Fprintf(&block, "- %s: %s\n", c.member, c.url)
 		}
 	}
-	if session != "" && !slices.Contains(sessions, session) {
-		sessions = append(sessions, session)
-	}
-	return sessions
+	return block.String()
 }
 
-// pullRequestBody is a member's pull request body: the issue's description, a
-// line for each member's pull request where the change spans several, and the
-// line naming each session that pushed it.
-func pullRequestBody(issue api.IssueDetail, change *memberChange, changes []*memberChange, sessions []string) string {
+// pullRequestBody is the body a member's pull request opens with: the issue's
+// description, the member block, and the line naming this session.
+func pullRequestBody(issue api.IssueDetail, block, session string) string {
 	var body strings.Builder
 	if issue.Description != nil && strings.TrimSpace(*issue.Description) != "" {
 		body.WriteString(strings.TrimSpace(*issue.Description))
@@ -246,28 +266,66 @@ func pullRequestBody(issue api.IssueDetail, change *memberChange, changes []*mem
 		body.WriteString(issue.Title)
 	}
 	body.WriteString("\n")
-	if len(changes) > 1 {
-		names := make([]string, len(changes))
-		for i, c := range changes {
-			names[i] = c.member
-		}
-		fmt.Fprintf(&body, "\nThis pull request carries the %s part of one change across %s:\n\n", change.member, joinedWithAnd(names))
-		for _, c := range changes {
-			switch {
-			case c == change:
-				fmt.Fprintf(&body, "- %s: this pull request\n", c.member)
-			case c.url != "":
-				fmt.Fprintf(&body, "- %s: %s\n", c.member, c.url)
-			}
-		}
+	if block != "" {
+		body.WriteString("\n" + block)
 	}
-	if len(sessions) > 0 {
-		body.WriteString("\n")
-		for _, session := range sessions {
-			body.WriteString(sessionMarker(session) + "\n")
-		}
+	if session != "" {
+		body.WriteString("\n" + sessionMarker(session) + "\n")
 	}
 	return body.String()
+}
+
+// updatedPullRequestBody is have with its member block replaced by block, and
+// this session's line added where have lacks it. Every other line stays as
+// have holds it, so what a session wrote in the body survives a push.
+func updatedPullRequestBody(have, block, session string) string {
+	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(have, "\r\n", "\n"), "\n"), "\n")
+	var blockLines []string
+	if block != "" {
+		blockLines = strings.Split(strings.TrimRight(block, "\n"), "\n")
+	}
+	start, end := memberBlockAt(lines)
+	switch {
+	case start >= 0 && block == "" && start > 0 && end < len(lines) && lines[start-1] == "" && lines[end] == "":
+		lines = slices.Concat(lines[:start], lines[end+1:])
+	case start >= 0:
+		lines = slices.Concat(lines[:start], blockLines, lines[end:])
+	case block != "":
+		at := slices.IndexFunc(lines, sessionMarkerLine.MatchString)
+		if at < 0 {
+			lines = slices.Concat(lines, []string{""}, blockLines)
+		} else {
+			lines = slices.Concat(lines[:at], blockLines, []string{""}, lines[at:])
+		}
+	}
+	if session != "" && !slices.Contains(lines, sessionMarker(session)) {
+		if last := len(lines) - 1; last < 0 || !sessionMarkerLine.MatchString(lines[last]) {
+			lines = append(lines, "")
+		}
+		lines = append(lines, sessionMarker(session))
+	}
+	return strings.Join(lines, "\n") + "\n"
+}
+
+// memberBlockAt is where a body's member block starts, and the line after its
+// last member line, or -1 where the body holds none.
+func memberBlockAt(lines []string) (start, end int) {
+	start = slices.IndexFunc(lines, func(line string) bool {
+		return strings.HasPrefix(line, memberBlockLead) && strings.HasSuffix(line, ":")
+	})
+	if start < 0 {
+		return -1, -1
+	}
+	end = start + 1
+	next := end
+	for next < len(lines) && lines[next] == "" {
+		next++
+	}
+	for next < len(lines) && strings.HasPrefix(lines[next], "- ") {
+		next++
+		end = next
+	}
+	return start, end
 }
 
 func joinedWithAnd(names []string) string {
@@ -287,7 +345,7 @@ var conventionalSubject = regexp.MustCompile(`^([a-z]+)(\([^)]*\))?!?: `)
 
 // pullRequestTitle is the issue's title under a conventional type: feat where
 // a member's commit is one, else fix where one is, else its first commit's,
-// else chore. The merge commit takes the title, so a release reads it.
+// else chore.
 func pullRequestTitle(issue api.IssueDetail, subjects []string) string {
 	kind := ""
 	for _, subject := range subjects {

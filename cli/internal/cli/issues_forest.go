@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"os"
@@ -11,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/datapointchris/slate/cli/internal/api"
+	"github.com/datapointchris/slate/cli/internal/pullrequests"
 	"github.com/datapointchris/slate/cli/internal/workforest"
 )
 
@@ -49,27 +51,71 @@ func requireTrees(issue api.IssueDetail, root *workforest.Root) error {
 	return nil
 }
 
-// changeMembers is each member the forest names, then each one the issue
-// names that joined since the forest was laid out.
-func changeMembers(issue api.IssueDetail, root *workforest.Root) []string {
-	names := root.Names()
-	for _, member := range issue.Footprint {
-		if !slices.Contains(names, member.Repo) {
-			names = append(names, member.Repo)
-		}
-	}
-	return names
+// forestChange is the change diff, push and land each carry: the forest, and
+// its members in worktree forest order's order with the requirements that set it.
+type forestChange struct {
+	root  *workforest.Root
+	order workforest.Order
 }
 
-// standingMembers is each member whose tree stands under the root, in the root's order.
-func standingMembers(root *workforest.Root) []string {
-	var standing []string
+// readForestChange reads the issue's change from its forest. It refuses an
+// issue member with no tree. It also refuses a member that the forest holds
+// with commits and the issue's footprint leaves out, because worktree forest
+// push and land carry every member the forest holds.
+func readForestChange(ctx context.Context, issue api.IssueDetail, root *workforest.Root) (forestChange, error) {
+	if err := requireTrees(issue, root); err != nil {
+		return forestChange{}, err
+	}
+	named := map[string]bool{}
+	for _, member := range issue.Footprint {
+		named[member.Repo] = true
+	}
 	for _, name := range root.Names() {
-		if root.Has(name) {
-			standing = append(standing, name)
+		if named[name] || !root.Has(name) {
+			continue
+		}
+		ahead, err := root.Ahead(ctx, name)
+		if err != nil {
+			return forestChange{}, err
+		}
+		if ahead > 0 {
+			return forestChange{}, fmt.Errorf("%s holds %d commit(s) in %s, and %d's footprint leaves it out; name it again with slate issues edit %d --repo, or drop its commits",
+				name, ahead, root.Path, issue.Number, issue.Number)
 		}
 	}
-	return standing
+	order, err := root.Order(ctx)
+	if err != nil {
+		return forestChange{}, err
+	}
+	return forestChange{root: root, order: order}, nil
+}
+
+// memberPullRequest is the pull request carrying a member's part of the
+// change, among those on the forest's branch: an open one the issue links,
+// else a merged one it links, else an open one it does not link yet. A merged
+// or closed one it does not link is another change's, from an earlier branch
+// of the same name.
+func memberPullRequest(found []pullrequests.PullRequest, branch string, links *issueLinks) *pullrequests.PullRequest {
+	var linkedMerged, unlinkedOpen *pullrequests.PullRequest
+	for i := range found {
+		pr := &found[i]
+		if pr.HeadRefName != branch {
+			continue
+		}
+		linked := links.holds(api.WorklogLinkPullRequest, pr.URL)
+		switch {
+		case linked && pr.State == pullrequests.StateOpen:
+			return pr
+		case linked && pr.State == pullrequests.StateMerged && linkedMerged == nil:
+			linkedMerged = pr
+		case !linked && pr.State == pullrequests.StateOpen && unlinkedOpen == nil:
+			unlinkedOpen = pr
+		}
+	}
+	if linkedMerged != nil {
+		return linkedMerged
+	}
+	return unlinkedOpen
 }
 
 // issueLinks is every link the issue's worklogs hold, newest worklog first.

@@ -79,6 +79,27 @@ func (r Repo) View(ctx context.Context, number int) (PullRequest, error) {
 	return found, nil
 }
 
+// Comments is the body of each comment on a pull request's conversation, oldest first.
+func (r Repo) Comments(ctx context.Context, number int) ([]string, error) {
+	out, err := r.gh(ctx, nil, "pr", "view", strconv.Itoa(number), "--json", "comments")
+	if err != nil {
+		return nil, err
+	}
+	var found struct {
+		Comments []struct {
+			Body string `json:"body"`
+		} `json:"comments"`
+	}
+	if err := json.Unmarshal(out, &found); err != nil {
+		return nil, fmt.Errorf("reading gh pr view: %w", err)
+	}
+	bodies := make([]string, len(found.Comments))
+	for i, comment := range found.Comments {
+		bodies[i] = comment.Body
+	}
+	return bodies, nil
+}
+
 // Create opens a pull request from branch onto the repo's default branch, and answers its URL.
 func (r Repo) Create(ctx context.Context, branch, title, body string) (string, error) {
 	out, err := r.gh(ctx, strings.NewReader(body), "pr", "create", "--head", branch, "--title", title, "--body-file", "-")

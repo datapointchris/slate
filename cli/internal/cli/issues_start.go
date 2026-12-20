@@ -44,9 +44,6 @@ func newIssuesStartCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if err := holdForBuild(cmd, client, issue); err != nil {
-				return err
-			}
 			slug, at := workforest.Slug(issue.Title), ""
 			standing, err := issueForest(issue)
 			if err != nil {
@@ -57,6 +54,9 @@ func newIssuesStartCommand() *cobra.Command {
 			} else if taken, err := workforest.Read(filepath.Join(workforest.ForestsDir(), slug)); err == nil {
 				return fmt.Errorf("%s holds the forest labeled %s, and %d's title slugs to the same name; retitle %d, or drop that forest",
 					taken.Path, taken.Footprint.Label, issue.Number, issue.Number)
+			}
+			if err := holdForBuild(cmd, client, issue); err != nil {
+				return err
 			}
 			laid, err := workforest.Lay(cmd.Context(), slug, at, footprint)
 			if err != nil {

@@ -5,12 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"path"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/mod/modfile"
+	"golang.org/x/mod/module"
 
 	"github.com/datapointchris/slate/cli/internal/api"
 	"github.com/datapointchris/slate/cli/internal/pullrequests"
@@ -25,25 +26,36 @@ const (
 	landsNoCommit              = "no-commit"
 )
 
+// reviewRoundMarker opens the comment a fleet review round posts on a pull
+// request once its reviewers and its synthesis have run. The claude repo's
+// session_runtime/pr_review_round.py writes it, and reads a finished round by
+// the same prefix.
+const reviewRoundMarker = "<!-- pr-review-round "
+
 func newIssuesLandCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:   "land <issue>",
 		Short: "Land each member of an issue's workforest in require order, and link each landing",
 		Long: "Lands the members in `worktree forest order`'s order: a library before the\n" +
 			"member whose manifest requires it, and otherwise the footprint's order. The\n" +
-			"issue's Lands: line picks the route. A pull request merges through gh as a\n" +
-			"merge commit, once its merge state reads CLEAN, and a member whose state\n" +
-			"reads otherwise stops the landing there. A Go member whose pin names another\n" +
-			"commit than its library's merged head stops it too, and `push` re-pins it.\n" +
-			"`main` lands every branch with `worktree forest land`. Each landing is linked\n" +
-			"to the issue's worklog.\n" +
+			"issue's Lands: line picks the route.\n" +
 			"\n" +
-			"Only an open or merged pull request whose head is the forest's branch lands,\n" +
-			"one per member, and each other pull request the issue links is named and\n" +
-			"skipped. The merges are not atomic, and no member waits on another's checks.\n" +
-			"A landing that stops leaves each merged member merged and linked, and the\n" +
-			"next run lands the rest. Once every member has landed it prints\n" +
-			"`already landed`.",
+			"A pull request merges through gh as a merge commit once its merge state reads\n" +
+			"CLEAN. A member whose state reads otherwise stops the landing there. Where the\n" +
+			"Lands: line asks for a review round, a pull request merges only once a round's\n" +
+			"comment stands on it. A Go member stops the landing where its go.mod pins a\n" +
+			"merged library at a commit whose module source differs from the merged head.\n" +
+			"`push` re-pins it by the same test. The pull request a member lands is the one\n" +
+			"the issue links on the forest's branch, else an open one there. A merged pull\n" +
+			"request the issue does not link is another change's, and stays as it is.\n" +
+			"\n" +
+			"`main` lands every branch with `worktree forest land`, then reads from git\n" +
+			"that origin's default branch holds each member's head.\n" +
+			"\n" +
+			"Each landing is linked to the issue's worklog. The merges are not atomic, and\n" +
+			"no member waits on another's checks. A landing that stops leaves each merged\n" +
+			"member merged and linked, and the next run lands the rest. Once every member\n" +
+			"has landed it prints `already landed`.",
 		Example:     "  slate issues land 5288",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead, scopeWorklogsWrite),
@@ -79,14 +91,11 @@ func newIssuesLandCommand() *cobra.Command {
 				}
 				return noForest(issue)
 			}
-			if err := requireTrees(issue, root); err != nil {
-				return err
-			}
-			order, err := root.Order(cmd.Context())
+			change, err := readForestChange(cmd.Context(), issue, root)
 			if err != nil {
 				return err
 			}
-			land := landing{cmd: cmd, client: client, issue: issue, root: root, order: order, links: links, lines: newMemberLines(order.Members)}
+			land := landing{cmd: cmd, client: client, issue: issue, root: root, order: change.order, links: links, lines: newMemberLines(change.order.Members)}
 			if route == landsOnMain {
 				err = land.onMain()
 			} else {
@@ -135,6 +144,14 @@ func (l *landing) report(err error) {
 	}
 }
 
+// mergedBefore names each member merged before the one a landing stopped on.
+func (l *landing) mergedBefore() string {
+	if len(l.merged) == 0 {
+		return "nothing merged before it"
+	}
+	return "merged before it: " + strings.Join(l.merged, ", ")
+}
+
 // linkLanding links a member's landing once, as ref.
 func (l *landing) linkLanding(member, ref string) error {
 	if l.links.landedIn(member) {
@@ -177,7 +194,7 @@ func (l *landing) pullRequests() error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", member, err)
 		}
-		pr := memberPullRequest(found, branch)
+		pr := memberPullRequest(found, branch, l.links)
 		if pr == nil {
 			ahead, err := l.root.Ahead(ctx, member)
 			if err != nil {
@@ -204,16 +221,15 @@ func (l *landing) pullRequests() error {
 		if err := l.pinsFollowMerges(member, pr.HeadRefOid, heads); err != nil {
 			return err
 		}
+		if err := l.requireRound(repo, member, name, pr.Number); err != nil {
+			return err
+		}
 		settled, err := settledMergeState(ctx, repo, pr.Number)
 		if err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		if settled.MergeStateStatus != pullrequests.Clean {
-			before := "nothing merged before it"
-			if len(l.merged) > 0 {
-				before = "merged before it: " + strings.Join(l.merged, ", ")
-			}
-			return fmt.Errorf("%s  %s  checks %s; %s", member, name, settled.MergeStateStatus, before)
+			return fmt.Errorf("%s  %s  checks %s; %s", member, name, settled.MergeStateStatus, l.mergedBefore())
 		}
 		if err := repo.Merge(ctx, pr.Number, settled.HeadRefOid); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
@@ -241,20 +257,20 @@ func (l *landing) pullRequests() error {
 	return nil
 }
 
-// memberPullRequest is a member's merged pull request on branch, else its open one.
-func memberPullRequest(found []pullrequests.PullRequest, branch string) *pullrequests.PullRequest {
-	var open *pullrequests.PullRequest
-	for i := range found {
-		pr := &found[i]
-		switch {
-		case pr.HeadRefName != branch:
-		case pr.State == pullrequests.StateMerged:
-			return pr
-		case pr.State == pullrequests.StateOpen && open == nil:
-			open = pr
-		}
+// requireRound refuses a pull request with no finished review round, where
+// the issue's Lands: line asks for one.
+func (l *landing) requireRound(repo pullrequests.Repo, member, name string, number int) error {
+	if l.issue.Landing.Kind != landsAsPullRequestAndRound {
+		return nil
 	}
-	return open
+	comments, err := repo.Comments(l.cmd.Context(), number)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	if slices.ContainsFunc(comments, func(body string) bool { return strings.HasPrefix(body, reviewRoundMarker) }) {
+		return nil
+	}
+	return fmt.Errorf("%s  %s  no review round has finished on it, and %d lands through one; %s", member, name, l.issue.Number, l.mergedBefore())
 }
 
 // landedRef is what a merged pull request's landing links: its merge commit, else its URL.
@@ -280,10 +296,10 @@ func settledMergeState(ctx context.Context, repo pullrequests.Repo, number int) 
 	return pr, err
 }
 
-var pseudoVersion = regexp.MustCompile(`[-.]\d{14}-([0-9a-f]{12})$`)
-
-// pinsFollowMerges refuses a Go member whose go.mod, at head, pins a merged
-// library's module at another commit than the head that merged.
+// pinsFollowMerges refuses a Go member whose go.mod, at head, requires a merged
+// library's module at a commit whose module source differs from the head that
+// merged. worktree forest push re-pins a requirement by the same test, so the
+// pin this refuses is one the next push moves.
 func (l *landing) pinsFollowMerges(member, head string, merged map[string]string) error {
 	ctx := l.cmd.Context()
 	for _, req := range l.order.Requirements {
@@ -293,41 +309,69 @@ func (l *landing) pinsFollowMerges(member, head string, merged map[string]string
 		}
 		text, err := l.root.Git(ctx, member, "show", head+":"+req.Manifest)
 		if err != nil {
-			if text, err = l.root.Git(ctx, member, "show", "HEAD:"+req.Manifest); err != nil {
-				continue
-			}
+			return err
 		}
-		found := pseudoVersion.FindStringSubmatch(strings.TrimSuffix(requiredVersion(text, req.Module), "+incompatible"))
-		if len(found) < 2 || strings.HasPrefix(library, found[1]) {
+		version := requiredVersion(text, req.Module)
+		if version == "" {
 			continue
 		}
-		return fmt.Errorf("%s pins %s at %s, behind %s's merge; run slate issues push %d", member, shownModule(req), found[1], req.Sibling, l.issue.Number)
+		trails, pin, err := l.pinTrails(req, version, library)
+		if err != nil {
+			return err
+		}
+		if trails {
+			return fmt.Errorf("%s pins %s at %s, behind %s's merge; run slate issues push %d", member, shownModule(req), pin, req.Sibling, l.issue.Number)
+		}
 	}
 	return nil
 }
 
-// requiredVersion is the version a go.mod requires module at, or empty.
-func requiredVersion(goMod, module string) string {
-	block := ""
-	for _, raw := range strings.Split(goMod, "\n") {
-		line, _, _ := strings.Cut(raw, "//")
-		fields := strings.Fields(line)
-		switch {
-		case len(fields) == 0:
-			continue
-		case block != "" && fields[0] == ")":
-			block = ""
-			continue
-		case block == "" && len(fields) == 2 && fields[1] == "(":
-			block = fields[0]
-			continue
-		case block == "" && fields[0] == "require":
-			fields = fields[1:]
-		case block != "require":
-			continue
+// pinTrails reports whether version, as a go.mod requires req's module at it,
+// names a commit whose source for the module differs from merged's: the
+// module's own directory, less each module nested in it. A version git cannot
+// name trails. pin is the version as a person reads it, its commit for a
+// pseudo-version.
+func (l *landing) pinTrails(req workforest.Requirement, version, merged string) (trails bool, pin string, err error) {
+	ctx := l.cmd.Context()
+	dir, nested, err := l.root.ModuleDir(ctx, req.Sibling, merged, req.Module)
+	if err != nil {
+		return false, "", err
+	}
+	pin = version
+	var ref string
+	if module.IsPseudoVersion(version) {
+		if pin, err = module.PseudoVersionRev(version); err != nil {
+			return false, "", fmt.Errorf("%s requires %s at %s: %w", req.Member, req.Module, version, err)
 		}
-		if len(fields) >= 2 && strings.Trim(fields[0], `"`) == module {
-			return fields[1]
+		ref = pin + "^{commit}"
+	} else {
+		tag := strings.TrimSuffix(version, "+incompatible")
+		if dir != "." {
+			tag = dir + "/" + tag
+		}
+		ref = "refs/tags/" + tag + "^{commit}"
+	}
+	pinned, err := l.root.Git(ctx, req.Sibling, "rev-parse", "--verify", "--quiet", ref)
+	if err != nil {
+		return true, pin, nil
+	}
+	paths := []string{dir}
+	for _, other := range nested {
+		paths = append(paths, ":(exclude)"+other)
+	}
+	same, err := l.root.Same(ctx, req.Sibling, pinned, merged, paths...)
+	return !same, pin, err
+}
+
+// requiredVersion is the version a go.mod requires module at, or empty.
+func requiredVersion(goMod, modulePath string) string {
+	file, err := modfile.ParseLax("go.mod", []byte(goMod), nil)
+	if err != nil {
+		return ""
+	}
+	for _, req := range file.Require {
+		if req.Mod.Path == modulePath {
+			return req.Mod.Version
 		}
 	}
 	return ""
@@ -343,12 +387,24 @@ func shownModule(req workforest.Requirement) string {
 	return req.Module
 }
 
-// onMain lands every member with worktree forest land, then links each landing.
+// memberHead is a member's head and origin's default branch, read before a
+// landing that may remove its tree.
+type memberHead struct {
+	head, base string
+	ahead      int
+}
+
+// onMain lands every member with worktree forest land, then reads from git
+// which heads origin's default branches hold, and links each one.
 func (l *landing) onMain() error {
 	ctx := l.cmd.Context()
-	heads, ahead := map[string]string{}, map[string]int{}
+	before := map[string]memberHead{}
 	for _, member := range l.order.Members {
-		count, err := l.root.Ahead(ctx, member)
+		base, err := l.root.Base(ctx, member)
+		if err != nil {
+			return err
+		}
+		ahead, err := l.root.Ahead(ctx, member)
 		if err != nil {
 			return err
 		}
@@ -356,30 +412,43 @@ func (l *landing) onMain() error {
 		if err != nil {
 			return err
 		}
-		heads[member], ahead[member] = head, count
-		if count > 0 {
+		before[member] = memberHead{head: head, base: base, ahead: ahead}
+		if ahead > 0 || l.links.landedIn(member) {
 			l.landable++
 		}
 	}
-	landed, landErr := l.root.Land(ctx)
+	landErr := l.root.Land(ctx)
 	for _, member := range l.order.Members {
-		sha, landedNow := landed.Commits[member]
+		standing := before[member]
 		switch {
-		case landedNow:
-			l.changed = true
-			if err := l.linkLanding(member, sha); err != nil {
-				return errors.Join(landErr, err)
-			}
-			l.lines.add(member, "landed at %s", sha)
-			l.merged = append(l.merged, member)
-		case slices.Contains(landed.Already, member) && ahead[member] > 0:
-			if err := l.linkLanding(member, heads[member]); err != nil {
-				return errors.Join(landErr, err)
-			}
+		case standing.ahead == 0 && l.links.landedIn(member):
 			l.lines.add(member, "already landed")
-		case slices.Contains(landed.Already, member):
+			l.merged = append(l.merged, member)
+			continue
+		case standing.ahead == 0:
 			l.lines.add(member, "no commits, so nothing to land")
+			continue
 		}
+		landed, err := l.root.Landed(ctx, member, standing.base, standing.head)
+		if err != nil {
+			return errors.Join(landErr, err)
+		}
+		if !landed && landErr != nil {
+			break
+		}
+		if !landed {
+			return fmt.Errorf("worktree forest land answered, and %s does not hold %s's head %.12s", standing.base, member, standing.head)
+		}
+		linkedBefore := l.links.landedIn(member)
+		if err := l.linkLanding(member, standing.head); err != nil {
+			return errors.Join(landErr, err)
+		}
+		if linkedBefore {
+			l.lines.add(member, "already landed")
+		} else {
+			l.lines.add(member, "landed at %.12s", standing.head)
+		}
+		l.merged = append(l.merged, member)
 	}
 	if landErr != nil {
 		var said *workforest.WorktreeError
