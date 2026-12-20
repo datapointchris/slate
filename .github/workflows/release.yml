@@ -53,6 +53,9 @@ jobs:
   # that passed.
   validate:
     uses: ./.github/workflows/validate.yml
+    permissions:
+      actions: write
+      contents: read
 
   # Every stream's version, read from one checkout of every tag. The API's and
   # the client's tags are pushed here, before anything is published under them,

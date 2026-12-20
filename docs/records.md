@@ -58,6 +58,8 @@ naming the kind that holds it: `issue 1501 not found: #1501 is an initiative`.
 adds a `conditions:` line read from the record's resource. Its `--json` prints
 the record's resource, as `§ Under the resource media type, every record
 answers as a resource` gives it, and each kind's own show prints the same.
+`slate show 1501 412` prints each record in turn, whatever their kinds, so one
+call reads an initiative and an issue.
 `slate show <number>.<seq>` prints a worklog with its `conditions:` line, and
 its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A worklog is not a record, so
 `slate search --kind` does not take `worklog`.
