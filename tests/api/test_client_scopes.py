@@ -27,6 +27,7 @@ from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.oidc_auth import get_oidc_identity
+from slate.models.footprint_member import declared_members
 from tests.util import show_status_and_response
 
 READ = 'slate.records.read'
@@ -303,7 +304,7 @@ def as_caller(txn_api):
     initiative is named, as the CLI names one.
     """
     client, session = txn_api
-    issue = models.Issue(title='scheduler issue', repo='scheduler-repo', rank=1.0)
+    issue = models.Issue(title='scheduler issue', footprint=declared_members('scheduler-repo'), rank=1.0)
     neighbor = models.Issue(title='scheduler neighbor', rank=2.0)
     blocker = models.Issue(title='what the neighbor waits on', rank=3.0)
     initiative = models.Initiative(name='scheduler-initiative', summary='The scheduler can reach it.')

@@ -1,6 +1,7 @@
 """Which plans change the same files, read from the paths every open issue of each one names, ready or blocked.
 
-`issue_paths.py` says when two paths overlap. A plan is an initiative's open issues, so the issues
+An issue names paths in each repo its footprint reaches, so its paths are the union across its
+members. `issue_paths.py` says when two paths overlap. A plan is an initiative's open issues, so the issues
 of a plan sitting behind its edges count as much as its ready ones. Two plans share each path that
 `meeting` returns in either direction, on a repo both name, written `<repo>:<path>`. Both
 directions count, because a directory on one side meets several files on the other.
@@ -22,6 +23,8 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.models.footprint_member import FOOTPRINT_ORDER
+from slate.models.footprint_member import FootprintMember as Member
 from slate.models.record import Kind
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
@@ -37,28 +40,39 @@ NEXT_IN_ORDER = 10
 
 @dataclass(frozen=True)
 class PathIssue:
-    """An open issue naming paths: its initiative's number where it has one."""
+    """An open issue naming paths: its initiative's number where it has one, and each footprint member naming any, as `(repo, paths)`."""
 
     number: int
     title: str
     initiative: int | None
-    repo: str
-    paths: tuple[str, ...]
+    members: tuple[tuple[str, tuple[str, ...]], ...]
+
+    @property
+    def repos(self) -> frozenset[str]:
+        return frozenset(repo for repo, _ in self.members)
 
 
 def open_issues_naming_paths(session: Session) -> list[PathIssue]:
     rows = session.execute(
-        select(models.Issue.number, models.Issue.title, models.Initiative.number, models.Issue.repo, models.Issue.paths)
+        select(models.Issue.number, models.Issue.title, models.Initiative.number, Member.repo, Member.paths)
+        .join(Member, Member.issue_id == models.Issue.id)
         .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
-        .where(is_open(Kind.ISSUE), models.Issue.repo.is_not(None), models.Issue.paths != [])
+        .where(is_open(Kind.ISSUE), Member.paths != [])
+        .order_by(models.Issue.number, *FOOTPRINT_ORDER)
     ).all()
-    return [PathIssue(number, title, initiative, repo or '', tuple(paths)) for number, title, initiative, repo, paths in rows]
+    found: dict[int, PathIssue] = {}
+    for number, title, initiative, repo, paths in rows:
+        held = found.get(number)
+        members = (*held.members, (repo, tuple(paths))) if held is not None else ((repo, tuple(paths)),)
+        found[number] = PathIssue(number, title, initiative, members)
+    return list(found.values())
 
 
 def paths_by_repo(issues: Iterable[PathIssue]) -> dict[str, set[str]]:
     by_repo: dict[str, set[str]] = defaultdict(set)
     for issue in issues:
-        by_repo[issue.repo].update(issue.paths)
+        for repo, paths in issue.members:
+            by_repo[repo].update(paths)
     return by_repo
 
 

@@ -306,6 +306,7 @@ func newWorklogsLinkCommand() *cobra.Command {
 		commit, pr, ref string
 		repo, session   string
 		linkedBy        string
+		paths           []string
 	)
 	cmd := &cobra.Command{
 		Use:   "link [<worklog>] (--commit <sha> | --pr <url> | --landed <ref>)",
@@ -315,6 +316,14 @@ func newWorklogsLinkCommand() *cobra.Command {
 			"nothing and warns. A worklog that ended still takes a link, since a pull request\n" +
 			"lands after the claim that made it is done.\n" +
 			"\n" +
+			"A commit with --repo grows its issue's footprint: a repo the issue does not\n" +
+			"reach joins it by the commit's sha, and each --path that no path of that repo\n" +
+			"covers joins that repo's paths. A path the API refuses is left out, named in\n" +
+			"a warning, and the link still lands. On a repo the issue reaches, a commit\n" +
+			"naming no path its member lacks, as a merge does, changes nothing. On a repo\n" +
+			"it does not reach, the repo still joins, with no paths. --path names a file\n" +
+			"the commit changed, from its repo's root.\n" +
+			"\n" +
 			"With no worklog named, it links to the one this session is in, as `current`\n" +
 			"prints it, and a session in none is refused. A post-commit hook reads `current`\n" +
 			"first and links only when it printed a name, so a commit outside any worklog\n" +
@@ -322,6 +331,7 @@ func newWorklogsLinkCommand() *cobra.Command {
 			"\n" +
 			"--linked-by " + narrowedActorHelp,
 		Example: "  slate worklogs link --commit \"$(git rev-parse HEAD)\" --repo slate\n" +
+			"  slate worklogs link --commit \"$(git rev-parse HEAD)\" --repo slate --path cli/internal/cli/worklogs.go\n" +
 			"  name=$(slate worklogs current) && [ -n \"$name\" ] &&\n" +
 			"    slate worklogs link \"$name\" --commit \"$(git rev-parse HEAD)\" >/dev/null\n" +
 			"  slate worklogs link 1991.2 --pr https://github.com/datapointchris/slate/pull/3\n" +
@@ -352,6 +362,10 @@ func newWorklogsLinkCommand() *cobra.Command {
 				return err
 			}
 			in.Repo = nonEmpty(repo)
+			if len(paths) > 0 && (in.Kind != api.WorklogLinkCommit || in.Repo == nil) {
+				return goclikit.UsageError(errors.New("--path names a commit's changed files in its repo, so it goes with --commit and --repo"))
+			}
+			in.Paths = paths
 			linkedBy, err := narrowedActor(cmd, "linked-by", linkedBy)
 			if err != nil {
 				return err
@@ -394,6 +408,7 @@ func newWorklogsLinkCommand() *cobra.Command {
 	f.StringVar(&pr, "pr", "", "A pull request's URL")
 	f.StringVar(&ref, "landed", "", "The commit or pull request that reached the main branch")
 	f.StringVar(&repo, "repo", "", "The repo it is in")
+	f.StringArrayVar(&paths, "path", nil, "A file the commit changed, from its repo's root (repeatable; with --commit and --repo)")
 	addActingSessionFlag(f, &session, agentSessionHelp+", which made it")
 	f.StringVar(&linkedBy, "linked-by", actorIdentity(), "Who linked it")
 	f.BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)

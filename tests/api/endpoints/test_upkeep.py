@@ -318,13 +318,13 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
     ok(as_agent(committed_api, 'POST', f'/issues/{moved}/dependencies', upkeep, depends_on=kept))
     summary = finished(committed_api, upkeep)
     assert [(write['table'], write['number']) for write in summary['writes']] == [
-        ('issues', kept),
-        ('issues', moved),
+        ('footprint_members', kept),
+        ('footprint_members', moved),
         ('issue_dependencies', moved),
     ]
     assert [(line['label'], line['text']) for line in summary['lines']] == [
-        ('edited', f'{kept} paths'),
-        ('edited', f'{moved} paths'),
+        ('edited', f'{kept} paths in api'),
+        ('edited', f'{moved} paths in api'),
         ('edge', f'{moved} waits on {kept}'),
     ]
     assert summary['undo'] == f'slate upkeep undo {upkeep}'
@@ -335,8 +335,8 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
     undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
     outcomes = {(field['number'], field['table'], field['field'], field['outcome']) for field in undone['fields']}
     assert outcomes == {
-        (kept, 'issues', 'paths', 'written_back'),
-        (moved, 'issues', 'paths', 'moved_since'),
+        (kept, 'footprint_members', 'paths', 'written_back'),
+        (moved, 'footprint_members', 'paths', 'moved_since'),
         (moved, 'issue_dependencies', '*', 'written_back'),
     }
     issue = ok(person.get(f'/issues/{kept}'))

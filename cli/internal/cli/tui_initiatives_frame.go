@@ -262,7 +262,8 @@ func (c *repoCut) name() string { return cmp.Or(strValue(c.repo), noRepo) }
 func (c *repoCut) issuesOf(initiative api.BoardInitiative) []api.BoardIssue {
 	var issues []api.BoardIssue
 	for _, issue := range initiative.Issues {
-		if strValue(issue.Repo) == strValue(c.repo) {
+		repos := api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, nil))
+		if (c.repo == nil && len(repos) == 0) || (c.repo != nil && slices.Contains(repos, *c.repo)) {
 			issues = append(issues, issue)
 		}
 	}

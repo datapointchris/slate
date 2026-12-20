@@ -111,7 +111,7 @@ func TestASingleValueFlagGivenTwiceIsAUsageError(t *testing.T) {
 		args  []string
 		first string
 	}{
-		{[]string{"issues", "edit", "1", "--repo", "api", "--repo", "web"}, `"api" came first`},
+		{[]string{"issues", "edit", "1", "--title", "Retry once", "--title", "Retry twice"}, `"Retry once" came first`},
 		{[]string{"issues", "list", "--limit", "5", "-n", "6"}, `"5" came first`},
 	} {
 		err := runLine(t, c.args...)

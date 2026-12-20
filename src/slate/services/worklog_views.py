@@ -27,7 +27,6 @@ from slate.models.worklog import WORKLOG_PLANNED
 from slate.models.worklog import WORKLOG_STAGES
 from slate.models.worklog import LinkKindName
 from slate.models.worklog import WorklogStage
-from slate.models.worklog import estimate_column
 from slate.schemas.worklog import WorklogState
 from slate.services.claim_views import claim_view
 from slate.services.cost_amounts import added
@@ -61,12 +60,9 @@ def worklog_stage(worklog: models.Worklog, versions: list[schemas.DocumentVersio
     return max(stages, key=WORKLOG_STAGES.index, default='started')
 
 
-def worklog_estimate(worklog: models.Worklog) -> schemas.TokenEstimate | None:
-    """The tokens by kind the worklog's estimate holds, or None where it estimates no kind."""
-    kinds = {kind: getattr(worklog, estimate_column(kind)) for kind in schemas.TokenEstimate.model_fields}
-    if all(tokens is None for tokens in kinds.values()):
-        return None
-    return schemas.TokenEstimate(**kinds)
+def worklog_estimate(_worklog: models.Worklog) -> schemas.TokenEstimate | None:
+    """None, because no write sets a worklog's estimate and the mapper leaves its columns out. A record serves its own estimate."""
+    return None
 
 
 def worklog_view(

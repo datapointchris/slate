@@ -176,7 +176,18 @@ A link is a `commit`, a `pull_request` or a `landing`, with the ref as given
 and the repository it is in. slate stores the ref and never resolves it. A
 worklog that ended still takes a link, since a pull request lands after the
 claim that made it is done. Linking the same ref twice changes nothing and
-warns `already_linked`.
+warns `already_linked`. A service client links only to a worklog it opened.
+
+A commit link with a repo grows the footprint of its worklog's issue, in one
+upsert. A repo the issue does not reach joins it, with the commit's sha as its
+`joined_by`. Each path in `paths` that no path of that member covers joins the
+member, and `footprint_grew` names what changed. A path that the grammar
+refuses is left out, and `path_refused` names it, so the link still lands. On
+a repo the issue already reaches, a commit naming no path that its member
+lacks, as a merge does, changes nothing. On a repo it does not reach, the repo
+still joins, with no paths. The link stores none of the paths. An initiative's worklog grows nothing, because an initiative
+holds no footprint. `slate worklogs link --path` sends the paths, one per
+changed file.
 
 A worklog's `stage` is the furthest it reached, derived on every read:
 `started`, then `planned` once it wrote a plan document, then `committed`,
@@ -235,27 +246,26 @@ A step the initiative marks as not planned is a fact apart from its checks.
 can. Marking one never unchecks it, and a worklog of a marked step still checks
 it. [issues.md](issues.md) covers the marks and how `next` skips them.
 
-## A worklog's read serves the token estimate a preflight set, and no write sets one
+## A worklog's read answers its estimate null, because slate estimates each record itself
 
-A preflight worklog may hold an estimate of the tokens its record's work would
-spend, by the kinds that [sessions.md](sessions.md) counts. Each kind is its own
-nullable column, `estimated_<kind>_tokens`, so null is no estimate of that kind,
-and differs from an estimate of zero. A worklog's read carries them as
-`estimate`, with each kind null where it was not estimated, and `estimate`
-itself null where no kind was.
+Some preflight worklogs hold an older estimate of the tokens their record's work
+would spend, one nullable `estimated_<kind>_tokens` column for each kind that
+[sessions.md](sessions.md) counts. slate estimates each record itself
+([weights.md](weights.md)), and a record's read serves that estimate at
+`status.estimate`. So no write sets a worklog's columns: `PATCH /worklogs/{name}`
+takes only `step`, and `slate worklogs edit` takes only `--step`.
 
-slate estimates each record itself ([weights.md](weights.md)), so
-`PATCH /worklogs/{name}` takes only `step`, and `slate worklogs edit` takes only
-`--step`. The read serves each estimate as written, so an import of the
-worklogs' history keeps reading it.
+The mapper leaves the columns out, so the migration that drops them can run
+while this code serves. A worklog's read therefore answers `estimate` null. The
+warehouse's `otel.worklogs` keeps each estimate that fleet's import read before
+then, and the import rewrites a worklog's row only when the worklog changes.
 
 ## A service writes worklogs under its own client id
 
 `slate.records.read` reaches every worklog read. `slate.worklogs.write`
 reaches starting, joining, linking, editing and finishing. A scoped client
-starts and links only as its own client id. It joins, edits and finishes only
-a worklog that id opened, because joining another's would stamp that session's
-commits onto it. A hold's worklog comes with the hold, under
+starts a worklog under its own client id, and writes only to a worklog that id
+opened. Joining another's would stamp that session's commits onto it. A hold's worklog comes with the hold, under
 `slate.claims.hold`.
 
 `slate.worklogs.observe` reaches joining alone, and joins any live worklog. It

@@ -43,6 +43,8 @@ from slate.services.cost_amounts import AMOUNT_SUM
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_of
+from slate.services.footprint import has_member
+from slate.services.footprint import has_no_member
 from slate.services.record_reach import within_reach
 from slate.services.record_summaries import record_summaries
 from slate.services.time_window import TimeWindow
@@ -50,8 +52,8 @@ from slate.services.time_window import apply_time_window
 
 
 def reached_by_repo(repo: str) -> ColumnElement[bool]:
-    """Whether a worklog sits on an issue in the repo. An empty name reaches the issues on no repo."""
-    on_repo = models.Issue.repo == repo if repo else models.Issue.repo.is_(None)
+    """Whether a worklog sits on an issue whose footprint reaches the repo. An empty name reaches the issues reaching none."""
+    on_repo = has_member(repo) if repo else has_no_member()
     return models.Worklog.record_number.in_(select(models.Issue.number).where(on_repo))
 
 

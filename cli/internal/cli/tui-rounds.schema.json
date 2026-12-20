@@ -40,11 +40,12 @@
             "items": {
               "type": "object",
               "additionalProperties": false,
-              "required": ["number", "title", "repo", "initiative", "holder", "after", "merges_after"],
+              "required": ["number", "title", "repo", "repos", "initiative", "holder", "after", "merges_after"],
               "properties": {
                 "number": {"type": "integer"},
                 "title": {"type": "string"},
-                "repo": {"type": ["string", "null"]},
+                "repo": {"description": "Its first declared repo; null for an issue in none.", "type": ["string", "null"]},
+                "repos": {"description": "Each repo its footprint reaches, in footprint order.", "type": "array", "items": {"type": "string"}},
                 "initiative": {"description": "Its initiative, which may be another plan's where the plan waits on it; null for an issue in none.", "type": ["integer", "null"]},
                 "holder": {"description": "Who holds its claim; null where none does.", "type": ["string", "null"]},
                 "after": {"description": "The plan's issues it waits on to start.", "type": "array", "items": {"type": "integer"}},

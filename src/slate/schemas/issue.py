@@ -10,6 +10,7 @@ from pydantic import model_validator
 
 from slate.models.issue import DependencyHolds
 from slate.schemas.claim import Claim
+from slate.schemas.footprint import FootprintMember
 from slate.schemas.initiative import InitiativeRef
 from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.not_null import NotNull
@@ -65,6 +66,33 @@ def distinct_paths(paths: list[str]) -> list[str]:
 
 IssuePaths = Annotated[list[IssuePath], AfterValidator(distinct_paths)]
 
+RepoName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+BOTH_FOOTPRINT_SHAPES = 'repo and paths name the one repo of an issue, and footprint names every repo with its paths. Send one or the other'
+
+
+class DeclaredFootprintMember(WireModel):
+    """A repo a write declares, with the paths the change makes there, each relative to that repo's root."""
+
+    model_config = ConfigDict(extra='forbid')
+
+    repo: RepoName
+    paths: IssuePaths = []
+
+
+def distinct_members(members: list[DeclaredFootprintMember] | None) -> list[DeclaredFootprintMember] | None:
+    if members is not None and len({member.repo for member in members}) < len(members):
+        raise ValueError('footprint names a repo twice. Give each repo once, with every path it changes there')
+    return members
+
+
+DeclaredFootprint = Annotated[list[DeclaredFootprintMember], AfterValidator(distinct_members)]
+
+
+def refuse_both_footprint_shapes(footprint: list[DeclaredFootprintMember] | None, repo: str | None, paths: list[str] | None) -> None:
+    if footprint is not None and (repo is not None or paths):
+        raise ValueError(BOTH_FOOTPRINT_SHAPES)
+
 
 class IssueSummary(RecordModel):
     """Enough of another issue to print it beside this one without fetching it."""
@@ -85,8 +113,10 @@ class IssueCreate(RecordModel):
     """`status` takes `incoming` for work filed by a machine, which waits there until accepted.
 
     `paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.
-    `refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service
-    carries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.
+    `footprint` declares every repo the change reaches, each with its paths, in place of `repo` and
+    `paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.
+    `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
+    and `pin_via` is the ref that carried it to them.
     `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
     """
 
@@ -97,6 +127,7 @@ class IssueCreate(RecordModel):
     acceptance: str | None = None
     repo: str | None = None
     paths: IssuePaths = []
+    footprint: DeclaredFootprint | None = None
     type: str = 'task'
     status: str = 'open'
     deferred_until_date: dt.date | None = None
@@ -124,6 +155,11 @@ class IssueCreate(RecordModel):
             raise ValueError(IN_AN_INITIATIVE_TAKES_ITS_PURSUITS)
         return self
 
+    @model_validator(mode='after')
+    def one_footprint_shape(self):
+        refuse_both_footprint_shapes(self.footprint, self.repo, self.paths)
+        return self
+
 
 class IssueUpdate(RecordModel):
     """Status moves through here, and the server stamps what a transition implies.
@@ -134,6 +170,11 @@ class IssueUpdate(RecordModel):
     email when it is left out. `duplicate_of` is accepted only alongside
     `status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole
     set. `pursuits` is refused on an issue that stays in an initiative.
+
+    `footprint` replaces every member, declaring each repo it names with its paths and removing each
+    other member, whoever added it. `repo` and `paths` replace the one declared member, and a member
+    that a commit link added stays. On an issue declaring two or more repos they are refused with a
+    409, because they name no one member. An update sending both shapes is refused.
     """
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
@@ -143,6 +184,7 @@ class IssueUpdate(RecordModel):
     acceptance: str | None = None
     repo: str | None = None
     paths: NotNull[IssuePaths] = None
+    footprint: NotNull[DeclaredFootprint] = None
     type: NotNull[str] = None
     status: NotNull[str] = None
     status_reason: str | None = None
@@ -156,6 +198,11 @@ class IssueUpdate(RecordModel):
     labels: NotNull[list[Slug]] = None
     tags: NotNull[list[str]] = None
     pursuits: NotNull[list[int]] = None
+
+    @model_validator(mode='after')
+    def one_footprint_shape(self):
+        refuse_both_footprint_shapes(self.footprint, self.repo, self.paths)
+        return self
 
 
 class Blocker(RecordSummary):
@@ -182,7 +229,10 @@ class Issue(InPursuits, ScoreStanding):
     The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
     now, whatever its type; the queue gives a decision its own step.
     `autofix` is the issue's own setting, and `is_autofixable` is false when it,
-    its initiative's or an unclosed parent's is false. `claim` is the issue's
+    its initiative's or an unclosed parent's is false, or when its footprint holds two or more
+    members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
+    change reaches, in footprint order. `repo` and `paths` are its first declared member's, or null
+    and empty where it declares none. `claim` is the issue's
     unended claim, live or expired, and null when nobody holds it. `rank` orders
     it among its initiative's issues. `initiative_waits_on` is each record an
     unclosed issue waits on through its initiative, open or closed, as
@@ -210,6 +260,7 @@ class Issue(InPursuits, ScoreStanding):
     acceptance: str | None = None
     repo: str | None = None
     paths: list[str] = []
+    footprint: list[FootprintMember] = []
     type: str
     status: str
     status_reason: str | None = None

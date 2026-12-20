@@ -3,6 +3,7 @@ import datetime as dt
 from slate.models import Initiative
 from slate.models import Issue
 from slate.models import IssueLabel
+from slate.models.footprint_member import declared_members
 
 # Three ready issues, one decision, one incoming and one completed. The default
 # list reads the five unclosed ones, and the ready queue the first three.
@@ -11,19 +12,21 @@ BASE_DATA: list[Issue] = [
         title='Ready bug with high priority',
         description='Repro is in the attached log',
         acceptance='The regression test passes',
-        repo='webapp',
+        footprint=declared_members('webapp'),
         type='bug',
         status='open',
         priority=2,
         rank=1.0,
     ),
-    Issue(title='Ready task without priority', repo='dotfiles', type='task', status='open', priority=0, rank=2.0),
-    Issue(title='Ready chore with low priority', repo=None, type='chore', status='open', priority=4, rank=3.0, autofix=True),
-    Issue(title='Decision waiting on a person', repo='webapp', type='decision', status='open', priority=3, rank=4.0),
-    Issue(title='Filed by a hook as incoming', repo='dotfiles', type='chore', status='incoming', priority=0, rank=5.0),
+    Issue(title='Ready task without priority', footprint=declared_members('dotfiles'), type='task', status='open', priority=0, rank=2.0),
+    Issue(title='Ready chore with low priority', type='chore', status='open', priority=4, rank=3.0, autofix=True),
+    Issue(title='Decision waiting on a person', footprint=declared_members('webapp'), type='decision', status='open', priority=3, rank=4.0),
+    Issue(
+        title='Filed by a hook as incoming', footprint=declared_members('dotfiles'), type='chore', status='incoming', priority=0, rank=5.0
+    ),
     Issue(
         title='Completed feature',
-        repo='webapp',
+        footprint=declared_members('webapp'),
         type='feature',
         status='completed',
         priority=2,

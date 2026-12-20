@@ -8,6 +8,7 @@ measurement behind the bar. A filing goes through whatever it finds, and each ma
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 
 from sqlalchemy import ColumnElement
@@ -25,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate.models.record import Kind
+from slate.services.footprint import member_repos
 from slate.services.open_records import is_open
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
@@ -33,6 +35,8 @@ DUPLICATE_LIKENESS = 0.45
 MOST_NAMED = 3
 
 ENGLISH = literal_column("'english'", REGCONFIG)
+# What an idea or an initiative reaches, beside an issue's member repos.
+NO_REPOS = null().cast(ARRAY(Text))
 
 
 def stems(column: ColumnExpressionArgument[str]) -> ColumnElement[list[str]]:
@@ -44,7 +48,7 @@ class OpenRecord:
     number: int
     kind: str
     title: str
-    repo: str | None
+    repos: frozenset[str]
     stems: frozenset[str]
 
 
@@ -57,29 +61,34 @@ def dice(a: frozenset[str], b: frozenset[str]) -> float:
 def open_record_titles():
     """Every open record of every kind, with its title's stems."""
     return union_all(
-        select(models.Issue.number, literal(Kind.ISSUE.value), models.Issue.title, models.Issue.repo, stems(models.Issue.title)).where(
+        select(models.Issue.number, literal(Kind.ISSUE.value), models.Issue.title, member_repos(), stems(models.Issue.title)).where(
             is_open(Kind.ISSUE)
         ),
         select(
-            models.Initiative.number, literal(Kind.INITIATIVE.value), models.Initiative.name, null(), stems(models.Initiative.name)
+            models.Initiative.number, literal(Kind.INITIATIVE.value), models.Initiative.name, NO_REPOS, stems(models.Initiative.name)
         ).where(is_open(Kind.INITIATIVE)),
-        select(models.Idea.number, literal(Kind.IDEA.value), models.Idea.title, null(), stems(models.Idea.title)).where(is_open(Kind.IDEA)),
+        select(models.Idea.number, literal(Kind.IDEA.value), models.Idea.title, NO_REPOS, stems(models.Idea.title)).where(
+            is_open(Kind.IDEA)
+        ),
     )
 
 
 def open_records(session: Session) -> list[OpenRecord]:
-    return [OpenRecord(row[0], row[1], row[2], row[3], frozenset(row[4] or ())) for row in session.execute(open_record_titles()).all()]
+    return [
+        OpenRecord(row[0], row[1], row[2], frozenset(row[3] or ()), frozenset(row[4] or ()))
+        for row in session.execute(open_record_titles()).all()
+    ]
 
 
-def most_alike(number: int, title_stems: frozenset[str], repo: str | None, candidates: list[OpenRecord]) -> list[OpenRecord]:
+def most_alike(number: int, title_stems: frozenset[str], repos: Collection[str], candidates: list[OpenRecord]) -> list[OpenRecord]:
     """The candidates whose titles read most like the one `title_stems` holds, most alike first.
 
-    Two records on different repos are different work, however alike their titles read. A record
-    on no repo, which every idea and initiative is, is read against every other.
+    Two records whose footprints reach repos and share none are different work, however alike their
+    titles read. A record on no repo, which every idea and initiative is, is read against every other.
     """
     scored = []
     for record in candidates:
-        if record.number == number or (repo is not None and record.repo is not None and record.repo != repo):
+        if record.number == number or (repos and record.repos and record.repos.isdisjoint(repos)):
             continue
         if (likeness := dice(title_stems, record.stems)) >= DUPLICATE_LIKENESS:
             scored.append((likeness, record))
@@ -87,10 +96,10 @@ def most_alike(number: int, title_stems: frozenset[str], repo: str | None, candi
     return [record for _, record in scored[:MOST_NAMED]]
 
 
-def likely_duplicates(session: Session, number: int, title: str, repo: str | None) -> list[OpenRecord]:
+def likely_duplicates(session: Session, number: int, title: str, repos: Collection[str]) -> list[OpenRecord]:
     """The open records whose titles read most like `title`, most alike first."""
     filed = frozenset(session.scalar(select(stems(literal(title)))) or ())
-    return most_alike(number, filed, repo, open_records(session))
+    return most_alike(number, filed, repos, open_records(session))
 
 
 def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int, list[OpenRecord]]:
@@ -116,14 +125,14 @@ def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int,
         return list(sharing.values())
 
     return {
-        number: most_alike(number, record.stems, record.repo, sharing_a_stem(record))
+        number: most_alike(number, record.stems, record.repos, sharing_a_stem(record))
         for number in numbers
         if (record := by_number.get(number)) is not None
     }
 
 
-def warn_likely_duplicates(session: Session, number: int, title: str, repo: str | None, effects: WriteEffects) -> None:
-    for record in likely_duplicates(session, number, title, repo):
+def warn_likely_duplicates(session: Session, number: int, title: str, repos: Collection[str], effects: WriteEffects) -> None:
+    for record in likely_duplicates(session, number, title, repos):
         effects.warn(
             WriteEffectCode.POSSIBLE_DUPLICATE,
             f'#{record.number} {record.title!r}, an open {record.kind}, reads like #{number}. Check it is not the same work.',

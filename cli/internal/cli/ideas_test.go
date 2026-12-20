@@ -178,12 +178,12 @@ func TestIdeasFold_NamesWhatMovedOrWhatRefusedIt(t *testing.T) {
 func TestIdeasPromote_EachFieldOfAPromotionHasAFlag(t *testing.T) {
 	fields := slices.Concat(api.PromoteSharedFields, api.PromoteFieldsOfKind[api.PromotedToInitiative], api.PromoteFieldsOfKind[api.PromotedToIssue])
 	slices.Sort(fields)
-	flagged := slices.Sorted(maps.Values(promoteFieldOfFlag))
+	flagged := slices.Sorted(slices.Values(slices.Concat(slices.Collect(maps.Values(promoteFieldsOfFlag))...)))
 	if !slices.Equal(fields, flagged) {
 		t.Errorf("the flags set %v, a promotion takes %v", flagged, fields)
 	}
 	flags := newIdeasPromoteCommand().Flags()
-	for flag := range promoteFieldOfFlag {
+	for flag := range promoteFieldsOfFlag {
 		if flags.Lookup(flag) == nil {
 			t.Errorf("--%s sets a field, and the command has no such flag", flag)
 		}

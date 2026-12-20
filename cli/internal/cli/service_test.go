@@ -615,7 +615,11 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--description", "It gives up after one retry"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--initiative", "Practical help guides"}, openIssue, nil},
-		{[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"}, openIssue, nil},
+		{
+			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"},
+			openIssue,
+			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","repo":"slate"}`},
+		},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
 		{
 			[]string{"issues", "edit", "412", benefit, reason},

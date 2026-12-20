@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import ConfigDict
 from pydantic import Field
 from pydantic import StringConstraints
+from pydantic import model_validator
 
 from slate.models.worklog import LinkKindName
 from slate.models.worklog import StepName
@@ -85,9 +86,8 @@ class Worklog(RecordModel):
     `claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each
     session last reported them, and is null while none of its spans holds a reported moment.
     `document_versions` is every version a session wrote while in it, oldest first. `step` is the
-    step of its record's life it performed, null where it names none. `estimate` is the tokens by
-    kind a preflight set for its record's work, null where no kind was estimated. No write sets it,
-    because slate estimates each record itself. `flow_id` is its
+    step of its record's life it performed, null where it names none. `estimate` is null, because
+    slate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its
     record's flow, whatever flow the session that opened it worked under. `former_names` is each
     name it held before a fold moved it to another record, oldest first, and each still reads it.
     """
@@ -144,11 +144,24 @@ class WorklogFinish(RecordModel):
 
 
 class WorklogLinkAdd(RecordModel):
+    """`paths` are the files a commit changed in `repo`, which grow its issue's footprint.
+
+    The link keeps none of them. A path the grammar refuses is left out with a warning, so the link
+    still lands.
+    """
+
     kind: LinkKindName
     ref: Annotated[NonBlank, Field(description="A commit's sha, or a pull request's URL")]
     repo: str | None = None
+    paths: list[str] = Field(default=[], description="A commit's changed files in `repo`, relative to its root")
     session: NonBlank | None = None
     linked_by: Actor
+
+    @model_validator(mode='after')
+    def paths_only_on_a_commit_in_a_repo(self):
+        if self.paths and (self.kind != 'commit' or self.repo is None):
+            raise ValueError("paths name a commit's changed files in its repo, so only a commit link with a repo takes them")
+        return self
 
 
 class WorklogUpdate(RecordModel):

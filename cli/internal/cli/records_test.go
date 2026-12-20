@@ -38,7 +38,7 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 		if !ok {
 			body = `[]`
 		}
-		if r.Header.Get("Accept") == transport.ResourceMediaType {
+		if strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
 			body = conditions
 		}
 		_, _ = w.Write([]byte(body))

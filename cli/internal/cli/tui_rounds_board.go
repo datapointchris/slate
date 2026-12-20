@@ -266,12 +266,12 @@ func (b *roundsBoard) roundRow(plan int, item planRoundItem) gotermboard.Row {
 		Entities: refs,
 		Cells: []gotermboard.Cell{
 			gotermboard.C(strconv.Itoa(item.Number), gotermboard.Cyan),
-			gotermboard.C(orDash(strValue(item.Repo)), dimCode),
+			gotermboard.C(orDash(strings.Join(item.Repos, ",")), dimCode),
 			after,
 			gotermboard.C(item.Title, ""),
 			roundNote(plan, item),
 		},
-		Text:        strings.Join([]string{filterNumber(item.Number), item.Title, strValue(item.Repo)}, " "),
+		Text:        strings.Join(append([]string{filterNumber(item.Number), item.Title}, item.Repos...), " "),
 		ReaderTitle: "issue " + strconv.Itoa(item.Number),
 		Document:    func(width int) []gotermboard.Line { return b.roundIssueRead(item, width) },
 	}
@@ -281,17 +281,19 @@ func (b *roundsBoard) roundRow(plan int, item planRoundItem) gotermboard.Row {
 func (b *roundsBoard) roundIssueRead(item planRoundItem, width int) []gotermboard.Line {
 	width = min(width, readingWidth)
 	lines := slices.Concat(b.markdown.Lines("# "+item.Title, width), []gotermboard.Line{
-		{gotermboard.C("repo         ", dimCode), gotermboard.C(orDash(strValue(item.Repo)), "")},
+		{gotermboard.C("repo         ", dimCode), gotermboard.C(orDash(strings.Join(item.Repos, ", ")), "")},
 		{gotermboard.C("after        ", dimCode), gotermboard.C(orDash(numbered(item.After)), "")},
 		{gotermboard.C("merges after ", dimCode), gotermboard.C(orDash(numbered(item.MergesAfter)), "")},
 	})
 	if item.Holder != nil {
 		lines = append(lines, gotermboard.Line{gotermboard.C("held by      ", dimCode), gotermboard.C(*item.Holder, gotermboard.Yellow)})
 	}
-	if issue := item.row.Issue; issue != nil && len(issue.Paths) > 0 {
-		lines = append(lines, gotermboard.Line{}, heading("Paths · "+strconv.Itoa(len(issue.Paths))))
-		for _, path := range issue.Paths {
-			lines = append(lines, plainLine("  "+path))
+	if issue := item.row.Issue; issue != nil {
+		if paths := footprintPaths(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)); len(paths) > 0 {
+			lines = append(lines, gotermboard.Line{}, heading("Paths · "+strconv.Itoa(len(paths))))
+			for _, path := range paths {
+				lines = append(lines, plainLine("  "+path))
+			}
 		}
 	}
 	lines = append(lines, gotermboard.Line{})

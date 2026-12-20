@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Collection
+from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
 from itertools import chain
@@ -158,6 +159,11 @@ def key_parts(table: str, key: str) -> dict[str, str]:
     """A row's key as the audit trigger joins it, split back into its columns. A comma in the last column's value stays."""
     columns = [column.name for column in Base.metadata.tables[table].primary_key.columns]
     return dict(zip(columns, key.split(',', len(columns) - 1), strict=False))
+
+
+def trail_key(table: str, row: Mapping[Any, Any]) -> str:
+    """A row's key as the audit trigger joins it, from the row's primary key columns."""
+    return ','.join(str(row[column.name]) for column in Base.metadata.tables[table].primary_key.columns)
 
 
 def parents_of(

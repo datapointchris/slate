@@ -40,6 +40,9 @@ from slate.models.record import Kind
 from slate.schemas.queue import Step
 from slate.schemas.record_check import DueBecause
 from slate.services.claim_views import live_claims_on_every_record
+from slate.services.footprint import first_repo_and_paths
+from slate.services.footprint import footprint_views
+from slate.services.footprint import members_by_number
 from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
 from slate.services.held_plans import issue_step
@@ -65,7 +68,6 @@ class Candidate:
     kind: Literal['issue', 'initiative']
     title: str
     status: str
-    repo: str | None
     created_ts: dt.datetime
     queue_key: QueueKey
     check_request: schemas.CheckRequest | None
@@ -82,7 +84,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
             models.Issue.title,
             models.Issue.type,
             models.Issue.status,
-            models.Issue.repo,
             models.Issue.created_ts,
             *marks,
         )
@@ -107,7 +108,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 kind='issue',
                 title=row.title,
                 status=row.status,
-                repo=row.repo,
                 created_ts=row.created_ts,
                 queue_key=readiness.issue_sort_key(row.id, row.placed_score, row.number),
                 check_request=check_request_of(row),
@@ -121,7 +121,6 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
                 kind='initiative',
                 title=row.name,
                 status=row.status,
-                repo=None,
                 created_ts=row.created_ts,
                 queue_key=readiness.record_sort_key(row.number, row.placed_score),
                 check_request=check_request_of(row),
@@ -180,13 +179,15 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
     if limit is not None:
         due = due[:limit]
     duplicates = likely_duplicates_of_open(session, [candidate.number for _, candidate in due])
+    members = members_by_number(session, [candidate.number for _, candidate in due if candidate.kind == 'issue'])
     return [
         schemas.DueCheck(
             number=candidate.number,
             kind=candidate.kind,
             title=candidate.title,
             status=candidate.status,
-            repo=candidate.repo,
+            footprint=footprint_views(members.get(candidate.number, ())),
+            repo=first_repo_and_paths(members.get(candidate.number, ()))[0],
             due_because=rung,
             last_check=checks.get(candidate.number),
             check_request=candidate.check_request,

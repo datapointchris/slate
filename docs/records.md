@@ -695,9 +695,10 @@ Likeness is the Dice coefficient over the stemmed words of two titles: twice
 the stems they share, over the stems the two hold. Postgres' `english` text
 search configuration stems and drops stop words, so `transcripts` meets
 `transcript` and `the` counts for nothing. A pair at `DUPLICATE_LIKENESS` or
-above warns. `services/likely_duplicates.py` holds both values. Two records on
-different repos are different work, so they are never compared. An idea or an
-initiative names no repo, so it is compared with everything.
+above warns. `services/likely_duplicates.py` holds both values. Two issues whose
+footprints share no repo are different work, so they are never compared. An
+issue reaching no repo, an idea and an initiative are compared with
+everything.
 
 The bar was set by replaying each filing in a tracker of about 1,900 issues
 against the issues open when it was filed. The figures hold for the stemming

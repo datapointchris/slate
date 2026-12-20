@@ -16,6 +16,7 @@ from itertools import chain
 from sqlalchemy.orm import Session
 
 from slate import models
+from slate.models.footprint_member import declared_members
 from slate.models.issue import HOLDS_MERGE
 from slate.models.record_check import CHECK_VERDICTS
 from slate.schemas.resource_condition_types import ReadyReason
@@ -70,7 +71,7 @@ class Unit:
 
 
 def issue(title: str, status: str = 'open', **columns: object) -> models.Issue:
-    return models.Issue(title=title, repo='synthetic', type='task', status=status, **columns)
+    return models.Issue(title=title, footprint=declared_members('synthetic'), type='task', status=status, **columns)
 
 
 def unit_rows(index: int, today: dt.date) -> Unit:

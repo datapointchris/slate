@@ -237,6 +237,10 @@ func newIssuesCreateCommand() *cobra.Command {
 			"root, and a directory covers everything under it. Holding a claim on it warns\n" +
 			"about each held issue on the same repo whose paths meet its own.\n" +
 			"\n" +
+			"--repo repeats, one for each repo the change reaches. With two or more, each\n" +
+			"--path names its repo as <repo>:<path>, and a bare path is refused because it\n" +
+			"names none of them.\n" +
+			"\n" +
 			"A bug's title states the fault as it shows, because its fix is not known yet.\n" +
 			"Any other type's title names the change to make. A decision's names what it\n" +
 			"settles. A title reading like an open record's files anyway, with a warning\n" +
@@ -266,7 +270,8 @@ func newIssuesCreateCommand() *cobra.Command {
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
 			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
-			"  slate issues create --title \"Retry the upload once\" --repo webapp --hold --step build",
+			"  slate issues create --title \"Retry the upload once\" --repo webapp --hold --step build\n" +
+			"  slate issues create --title \"Serve the schema to the web client\" --repo api --repo webapp --path api:src/schema.py --path webapp:src/schema.ts",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry, scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -340,12 +345,16 @@ func newIssuesCreateCommand() *cobra.Command {
 				}
 				answers.Merge(asked)
 			}
+			footprint, err := declaredFootprint(answers.All("repo"), paths)
+			if err != nil {
+				return err
+			}
 			in := api.IssueCreateInput{
-				Title: answers.Get("title"), Labels: answers.All("label"), Tags: answers.All("tag"), DependsOn: dependsOn, Paths: paths,
-				Refs: refs,
+				Title: answers.Get("title"), Labels: answers.All("label"), Tags: answers.All("tag"), DependsOn: dependsOn,
+				Repo: footprint.repo, Paths: footprint.paths, Footprint: footprint.footprint, Refs: refs,
 			}
 			optional := map[string]**string{
-				"type": &in.Type, "repo": &in.Repo, "initiative": &in.Initiative,
+				"type": &in.Type, "initiative": &in.Initiative,
 				"description": &in.Description, "acceptance": &in.Acceptance,
 			}
 			for key, target := range optional {
@@ -423,7 +432,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.String("title", "", "Issue title (asked for when omitted)")
 	f.String("type", "", "One of: "+strings.Join(api.IssueTypes, ", ")+" (default task)")
 	withFlagValues(cmd, "type", api.IssueTypes...)
-	f.String("repo", "", "Repo this is work on, by registry name (omit for work on no repo)")
+	f.StringArray("repo", nil, footprintRepoHelp+"; omit for work on no repo")
 	f.String("initiative", "", "Initiative this ships toward, by number, name or id")
 	f.StringArray("label", nil, "Label to carry (repeatable; see: slate labels list)")
 	f.StringArray("tag", nil, tagSetHelp)
@@ -436,7 +445,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringVar(&discoveredFrom, "discovered-from", "", "Issue whose work turned this up (default: the issue --session's worklog is on; empty sets none)")
 	addActingSessionFlag(f, &session, agentSessionHelp+", whose worklog's issue --discovered-from defaults to")
 	f.StringArrayVar(&dependsOn, "depends-on", nil, "Issue this waits on (repeatable)")
-	f.StringArrayVar(&paths, "path", nil, issuePathHelp)
+	f.StringArrayVar(&paths, "path", nil, footprintPathHelp)
 	f.StringArrayVar(&refs, "ref", nil, refSetHelp)
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
@@ -509,20 +518,20 @@ var issueRequiredFlags = []string{"title", "type"}
 // every noun's edit is suggested when one of them is typed in its place.
 var editMistakenFor = []string{"update", "change", "modify", "set"}
 
-const issuePathHelp = "File or directory it changes, from the repo root (repeatable; needs a repo)"
-
 // autofixSetHelp is the help an issue write's --autofix carries.
 const autofixSetHelp = "True opens it to an unattended fix, unless its initiative or a parent is off; false keeps it and its children from one"
 
 type issueEditFlags struct {
-	title, description, acceptance, repo              string
+	title, description, acceptance                    string
 	issueType                                         string
 	initiative, parent, discoveredFrom, deferredUntil string
-	labels, tags, paths, pursuits                     []string
+	repos, labels, tags, paths, pursuits              []string
 	autofix                                           bool
 	benefit                                           benefitFlags
 	// judging is set once the benefit flags read as a judgment, so a run judging alone has something to change.
 	judging bool
+	// footprint is what --repo and --path ask of the footprint, which runIssueUpdate settles against the issue.
+	footprint *footprintEdit
 }
 
 func newIssuesEditCommand() *cobra.Command {
@@ -542,6 +551,11 @@ func newIssuesEditCommand() *cobra.Command {
 			"for its tags, the paths it changes and its pursuits. Its initiative's tags stay\n" +
 			"on it either way. --pursuit is refused on an issue in an initiative, which\n" +
 			"reads its initiative's pursuits, and joining one drops the issue's own.\n" +
+			"\n" +
+			"--repo repeats, one for each repo the change reaches, and replaces the set:\n" +
+			"a repo it keeps keeps its paths, and a repo it leaves out leaves the footprint,\n" +
+			"a commit's included. On an issue reaching two or more repos, --path names its\n" +
+			"repo as <repo>:<path>, and a bare path is refused because it names none.\n" +
 			"--title and --type cannot be emptied.\n" +
 			"--autofix=false keeps it and its children from an unattended fix.\n" +
 			"\n" +
@@ -555,6 +569,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
 			"  slate issues edit 412 --label needs-design --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
+			"  slate issues edit 412 --repo slate --repo fleet --path slate:cli/internal/cli --path fleet:cmd/fleet\n" +
 			"  slate issues edit 412 --pursuit \"Fleet Security\"\n" +
 			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01\n" +
 			"  slate issues edit 412 --benefit-per-week 2000000 --benefit-reason \"Every sync after it starts clean\"",
@@ -571,7 +586,7 @@ func newIssuesEditCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0; {
+			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0 || v.footprint != nil; {
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
@@ -579,11 +594,11 @@ func newIssuesEditCommand() *cobra.Command {
 					return issue.Number, err
 				})
 			case judgment != nil:
-				narrowGrant(cmd, append(editGrant(in, clear), scopeRecordsJudge)...)
+				narrowGrant(cmd, append(v.grant(in, clear), scopeRecordsJudge)...)
 			default:
-				narrowGrant(cmd, editGrant(in, clear)...)
+				narrowGrant(cmd, v.grant(in, clear)...)
 			}
-			return runIssueUpdate(cmd, args[0], in, clear, v.pursuitsToNumber(cmd), asJSON, "Updated", judgment)
+			return runIssueUpdate(cmd, args[0], in, clear, v.pursuitsToNumber(cmd), asJSON, "Updated", judgment, v.footprint)
 		},
 	}
 	v.register(cmd)
@@ -596,7 +611,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.title, "title", "", "New title")
 	f.StringVar(&v.description, "description", "", "New description (empty clears)")
 	f.StringVar(&v.acceptance, "acceptance", "", "New acceptance (empty clears)")
-	f.StringVar(&v.repo, "repo", "", "Repo by registry name (empty takes it off every repo)")
+	f.StringArrayVar(&v.repos, "repo", nil, footprintRepoHelp+"; replaces the set, empty takes it off every repo")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
 	withFlagValues(cmd, "type", api.IssueTypes...)
 	f.StringVar(&v.initiative, "initiative", "", "Initiative by number, name or id (empty removes it)")
@@ -605,7 +620,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD (empty clears)")
 	f.StringArrayVar(&v.labels, "label", nil, "Label (repeatable; replaces the set, empty removes every label)")
 	f.StringArrayVar(&v.tags, "tag", nil, tagReplaceHelp)
-	f.StringArrayVar(&v.paths, "path", nil, issuePathHelp+"; replaces the set, empty removes every path")
+	f.StringArrayVar(&v.paths, "path", nil, footprintPathHelp+"; replaces the set, empty removes every path")
 	f.StringArrayVar(&v.pursuits, "pursuit", nil, pursuitReplaceHelp+"; only for an issue in no initiative")
 	f.BoolVar(&v.autofix, "autofix", false, autofixSetHelp)
 	v.benefit.register(cmd)
@@ -620,7 +635,7 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 			return api.IssueUpdateInput{}, nil, goclikit.UsageError(fmt.Errorf("--%s cannot be emptied — every issue carries one", name))
 		}
 	}
-	for _, name := range []string{"label", "path", "pursuit"} {
+	for _, name := range []string{"repo", "label", "path", "pursuit"} {
 		if readFlagIntent(f, name) == flagMixesEmptyWithValues {
 			return api.IssueUpdateInput{}, nil, goclikit.UsageError(fmt.Errorf("--%s given both a value and an empty one — an empty value removes every %s, so pass one or the other", name, name))
 		}
@@ -628,8 +643,8 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 	if err := validateIssueType(f, "type", v.issueType); err != nil {
 		return api.IssueUpdateInput{}, nil, err
 	}
-	if readFlagIntent(f, "repo") == flagCarriesValues {
-		if err := validateRepoFlag(cmd, v.repo); err != nil {
+	for _, repo := range v.repos {
+		if err := validateRepoFlag(cmd, repo); err != nil {
 			return api.IssueUpdateInput{}, nil, err
 		}
 	}
@@ -642,7 +657,6 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		Title:             valuedStrFlag(f, "title", &v.title),
 		Description:       valuedStrFlag(f, "description", &v.description),
 		Acceptance:        valuedStrFlag(f, "acceptance", &v.acceptance),
-		Repo:              valuedStrFlag(f, "repo", &v.repo),
 		Type:              valuedStrFlag(f, "type", &v.issueType),
 		Initiative:        valuedStrFlag(f, "initiative", &v.initiative),
 		Parent:            valuedStrFlag(f, "parent", &v.parent),
@@ -659,12 +673,11 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		in.Labels = &v.labels
 	case flagUntouched, flagMixesEmptyWithValues:
 	}
-	switch readFlagIntent(f, "path") {
-	case flagClears:
-		in.Paths = &[]string{}
-	case flagCarriesValues:
-		in.Paths = &v.paths
-	case flagUntouched, flagMixesEmptyWithValues:
+	if f.Changed("repo") || f.Changed("path") {
+		v.footprint = &footprintEdit{
+			repos: distinctRepos(v.repos), setRepos: f.Changed("repo"),
+			paths: slices.DeleteFunc(slices.Clone(v.paths), func(path string) bool { return strings.TrimSpace(path) == "" }), setPaths: f.Changed("path"),
+		}
 	}
 	tags, err := tagsEdited(f, v.tags)
 	if err != nil {
@@ -683,7 +696,7 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		}
 	}
 	sort.Strings(clear)
-	if in == (api.IssueUpdateInput{}) && len(clear) == 0 && !v.judging {
+	if in == (api.IssueUpdateInput{}) && len(clear) == 0 && !v.judging && v.footprint == nil {
 		return api.IssueUpdateInput{}, nil, goclikit.UsageError(errors.New("nothing to change — pass at least one field flag"))
 	}
 	return in, clear, nil
@@ -696,6 +709,15 @@ func (v *issueEditFlags) pursuitsToNumber(cmd *cobra.Command) []string {
 		return nil
 	}
 	return v.pursuits
+}
+
+// grant is editGrant, and the read of the issue's footprint that a --repo or
+// --path settles against.
+func (v *issueEditFlags) grant(in api.IssueUpdateInput, clear []string) []string {
+	if v.footprint == nil {
+		return editGrant(in, clear)
+	}
+	return append(editGrant(in, clear), scopeRecordsRead)
 }
 
 // editGrant is the scopes an edit's body passes under for a service:
@@ -715,11 +737,25 @@ func editGrant(in api.IssueUpdateInput, clear []string) []string {
 }
 
 // runIssueUpdate applies a PATCH, then the benefit judgment where the edit
-// carried one, and reports the issue it left.
-func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear, pursuits []string, asJSON bool, verb string, judgment *api.BenefitJudgment) error {
+// carried one, and reports the issue it left. A footprint edit is settled
+// against the issue's footprint as it stands first.
+func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, clear, pursuits []string, asJSON bool, verb string, judgment *api.BenefitJudgment, footprint *footprintEdit) error {
 	client, err := newAPIClient(cmd)
 	if err != nil {
 		return handleAPIError(err)
+	}
+	if footprint != nil {
+		issue, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
+		if err != nil {
+			return handleArgumentAPIError(err)
+		}
+		registry, err := repos.Load(repos.DefaultPath())
+		if err != nil {
+			return err
+		}
+		if err := footprint.apply(api.Footprint(issue.Footprint, issue.Repo, issue.Paths), registry, &in, &clear); err != nil {
+			return err
+		}
 	}
 	if pursuits != nil {
 		numbers, err := pursuitNumbers(cmd, client, pursuits)

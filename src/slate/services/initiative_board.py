@@ -29,12 +29,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 from sqlalchemy.orm import load_only
+from sqlalchemy.orm import selectinload
 
 from slate import models
 from slate import schemas
 from slate.schemas.record_scores import BANDS
 from slate.services.claim_views import claim_view
 from slate.services.claim_views import live_claims_on_every_record
+from slate.services.footprint import first_repo_and_paths
+from slate.services.footprint import footprint_views
+from slate.services.footprint import member_repos_or_none
 from slate.services.initiative_progress import issue_state
 from slate.services.initiative_touches import last_touched
 from slate.services.initiatives import listed_initiatives
@@ -143,10 +147,11 @@ def rollup_of(initiatives: Sequence[schemas.BoardInitiative], calendar: CloseCal
 
 
 def issues_by_repo(issues: Sequence[schemas.BoardIssue]) -> dict[str | None, list[schemas.BoardIssue]]:
-    """`issues` by the repo each names. No issues at all is one empty set on no repo."""
+    """`issues` by each repo its footprint reaches, so an issue reaching two sits in both. No issues at all is one empty set on no repo."""
     by_repo: dict[str | None, list[schemas.BoardIssue]] = defaultdict(list)
     for issue in issues:
-        by_repo[issue.repo].append(issue)
+        for repo in member_repos_or_none(issue.footprint):
+            by_repo[repo].append(issue)
     return by_repo or {None: []}
 
 
@@ -176,7 +181,8 @@ def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: Issu
         title=issue.title,
         state=issue_state(issue, claim, readiness),
         type=issue.type,
-        repo=issue.repo,
+        footprint=footprint_views(issue.footprint),
+        repo=first_repo_and_paths(issue.footprint)[0],
         holder=claim.holder if claim is not None else None,
         closed_ts=issue.closed_ts,
     )
@@ -200,12 +206,12 @@ def initiative_board(session: Session, initiative_status: str, zone: str) -> sch
                 models.Issue.title,
                 models.Issue.status,
                 models.Issue.type,
-                models.Issue.repo,
                 models.Issue.closed_ts,
                 models.Issue.initiative_id,
                 models.Issue.rank,
                 models.Issue.placed_score,
-            )
+            ),
+            selectinload(models.Issue.footprint),
         )
         .where(models.Issue.initiative_id.in_([initiative.id for initiative in initiatives]))
     ).all()
@@ -385,7 +391,7 @@ def board_initiative(
         status=initiative.status,
         tags=tags,
         pursuits=pursuits,
-        repos=sorted({issue.repo for issue in issues if issue.repo is not None and issue.state != 'canceled'}),
+        repos=sorted({member.repo for issue in issues if issue.state != 'canceled' for member in issue.footprint}),
         pinned_ts=initiative.pinned_ts,
         pinned_by=initiative.pinned_by,
         claim=claim_view(claim, calendar.now) if claim is not None else None,

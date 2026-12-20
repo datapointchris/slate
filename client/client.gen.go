@@ -1752,7 +1752,9 @@ type ClientInterface interface {
 	// Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 	//
 	// A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-	// link, since a pull request lands after the claim that made it is done.
+	// link, since a pull request lands after the claim that made it is done. A commit with a repo
+	// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+	// join that member's. A scoped client links only a worklog it opened.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1764,7 +1766,9 @@ type ClientInterface interface {
 	// Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 	//
 	// A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-	// link, since a pull request lands after the claim that made it is done.
+	// link, since a pull request lands after the claim that made it is done. A commit with a repo
+	// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+	// join that member's. A scoped client links only a worklog it opened.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5046,7 +5050,9 @@ func (c *Client) WorklogsJoinWorklog(ctx context.Context, name string, params *W
 // Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 //
 // A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-// link, since a pull request lands after the claim that made it is done.
+// link, since a pull request lands after the claim that made it is done. A commit with a repo
+// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+// join that member's. A scoped client links only a worklog it opened.
 //
 // Takes any type of body and a specified content type.
 //
@@ -5068,7 +5074,9 @@ func (c *Client) WorklogsLinkToWorklogWithBody(ctx context.Context, name string,
 // Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 //
 // A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-// link, since a pull request lands after the claim that made it is done.
+// link, since a pull request lands after the claim that made it is done. A commit with a repo
+// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+// join that member's. A scoped client links only a worklog it opened.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14799,7 +14807,9 @@ type ClientWithResponsesInterface interface {
 	// Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 	//
 	// A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-	// link, since a pull request lands after the claim that made it is done.
+	// link, since a pull request lands after the claim that made it is done. A commit with a repo
+	// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+	// join that member's. A scoped client links only a worklog it opened.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14811,7 +14821,9 @@ type ClientWithResponsesInterface interface {
 	// Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 	//
 	// A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-	// link, since a pull request lands after the claim that made it is done.
+	// link, since a pull request lands after the claim that made it is done. A commit with a repo
+	// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+	// join that member's. A scoped client links only a worklog it opened.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23975,7 +23987,9 @@ func (c *ClientWithResponses) WorklogsJoinWorklogWithResponse(ctx context.Contex
 // Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 //
 // A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-// link, since a pull request lands after the claim that made it is done.
+// link, since a pull request lands after the claim that made it is done. A commit with a repo
+// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+// join that member's. A scoped client links only a worklog it opened.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23993,7 +24007,9 @@ func (c *ClientWithResponses) WorklogsLinkToWorklogWithBodyWithResponse(ctx cont
 // Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 //
 // A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-// link, since a pull request lands after the claim that made it is done.
+// link, since a pull request lands after the claim that made it is done. A commit with a repo
+// grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+// join that member's. A scoped client links only a worklog it opened.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

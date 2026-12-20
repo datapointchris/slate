@@ -15,17 +15,18 @@ from collections import Counter
 from collections import defaultdict
 from collections.abc import Iterable
 from collections.abc import Sequence
-from itertools import chain
 from typing import Any
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import load_only
+from sqlalchemy.orm import selectinload
 
 from slate import models
 from slate import schemas
 from slate.services.claim_views import live_claims_on_every_record
+from slate.services.footprint import member_repos_or_none
 from slate.services.initiative_board import CloseCalendar
 from slate.services.initiative_board import board_issue
 from slate.services.initiative_board import close_moments
@@ -70,19 +71,21 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
         models.Issue.status,
         models.Issue.type,
         models.Issue.placed_score,
-        models.Issue.repo,
         models.Issue.created_ts,
         models.Issue.closed_ts,
     )
+    every: Issues = []
     in_repo: dict[str | None, Issues] = defaultdict(list)
-    for issue in session.scalars(select(models.Issue).options(load_only(*columns))):
-        in_repo[issue.repo].append((issue, board_issue(issue, claims.get(issue.number), readiness, scores)))
+    for issue in session.scalars(select(models.Issue).options(load_only(*columns), selectinload(models.Issue.footprint))):
+        row = (issue, board_issue(issue, claims.get(issue.number), readiness, scores))
+        every.append(row)
+        for repo in member_repos_or_none(issue.footprint):
+            in_repo[repo].append(row)
 
     def rollup(issues: Issues) -> dict[str, Any]:
         rows = [row for _, row in issues]
         return {**counts_of(rows, calendar), 'closes_by_week': closes_by_week(close_moments(rows), weeks, calendar.zone)}
 
-    every = list(chain.from_iterable(in_repo.values()))
     return schemas.RepoBoard(
         read_ts=calendar.now,
         zone=zone,

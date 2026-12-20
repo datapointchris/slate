@@ -5,9 +5,9 @@ one, and record what one produced. A session holding the record's claim takes th
 `GET /worklogs/current` is the call a commit hook makes to stamp a commit with the worklog its
 session is in.
 
-A scoped client acts only under its own client id, and joins, edits and finishes only a worklog it
-opened. `slate.worklogs.observe` is the one exception: it joins a session that commits nothing to
-any live worklog.
+A scoped client acts only under its own client id, and writes only to a worklog it opened.
+`slate.worklogs.observe` is the one exception: it joins a session that commits nothing to any live
+worklog.
 """
 
 import datetime as dt
@@ -95,7 +95,7 @@ def written(session: Session, worklog: models.Worklog, now: dt.datetime, effects
 
 
 def refuse_anothers_worklog(caller: OIDCIdentity | ScopedClient, worklog: models.Worklog) -> None:
-    """A scoped client joins, edits and finishes only a worklog it opened, since its token names no worker to answer for another's."""
+    """A scoped client writes only to a worklog it opened, since its token names no worker to answer for another's."""
     if isinstance(caller, ScopedClient) and worklog.opened_by != caller.client_id:
         raise ForbiddenException(
             f'{Refusal.SCOPED_CLIENT_WRITES_ITS_OWN_WORKLOGS}; {worklog.name} was opened by {worklog.opened_by}', logger
@@ -276,9 +276,12 @@ def link_to_worklog(
     """Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.
 
     A ref the worklog already links changes nothing and warns. A worklog that ended still takes a
-    link, since a pull request lands after the claim that made it is done.
+    link, since a pull request lands after the claim that made it is done. A commit with a repo
+    grows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`
+    join that member's. A scoped client links only a worklog it opened.
     """
     refuse_acting_for_another(caller, request.linked_by, Refusal.SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF)
+    refuse_anothers_worklog(caller, worklog)
     now = dt.datetime.now(dt.UTC)
     link(session, worklog, request, now, effects)
     return shape.answer(written(session, worklog, now, effects))

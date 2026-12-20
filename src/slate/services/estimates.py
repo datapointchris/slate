@@ -18,9 +18,11 @@ new kind writes a later one beside it. An open record that holds none, because i
 before the listener or its estimate failed, gains its first at an upkeep pass's finish.
 
 When an edit to an open issue changes a column that its likeness reads, the same listener writes a
-later estimate. `LIKENESS_COLUMNS` derives those columns from the select that `likenesses` runs. A
+later estimate. `LIKENESS_COLUMNS` derives those columns from the select that `likenesses` runs. An
+edit of its footprint through the issue routes writes one too, as `note_footprint_edit` notes it. A
 reopen writes one too, because the issue may have changed while it was closed. A title edit, any
-other status change, or a commit linked to the issue's worklog writes none.
+other status change, or a commit linked to the issue's worklog writes none, even where the link
+grows the footprint.
 
 Each worklog opened with a step on an initiative writes a later estimate marked with that step, by
 the same listener. One that opens the step the latest estimate already carries writes none. From
@@ -39,11 +41,14 @@ from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Any
 from typing import cast
 
 import structlog
 from sqlalchemy import Column
+from sqlalchemy import ColumnElement
 from sqlalchemy import Row
+from sqlalchemy import ScalarSelect
 from sqlalchemy import Subquery
 from sqlalchemy import Text
 from sqlalchemy import any_
@@ -113,7 +118,7 @@ class Likeness:
     number: int
     kind: Kind
     type: str | None
-    repo: str | None
+    repos: frozenset[str]
     in_initiative: bool
     description_length: int
     paths: int
@@ -121,6 +126,11 @@ class Likeness:
     completed: bool
     # How an issue lands, as `issue_landing` reads its description.
     lands: str = UNKNOWN
+
+
+def shares_a_repo(mine: frozenset[str], theirs: frozenset[str]) -> bool:
+    """Two issues sharing a footprint member are on the same repo, and so are two reaching none."""
+    return bool(mine & theirs) or (not mine and not theirs)
 
 
 def distance(target: Likeness, other: Likeness) -> float:
@@ -132,7 +142,7 @@ def distance(target: Likeness, other: Likeness) -> float:
     far = 0.0
     if target.kind == Kind.ISSUE and other.kind == Kind.ISSUE:
         far += OTHER_TYPE * (target.type != other.type)
-        far += OTHER_REPO * (target.repo != other.repo)
+        far += OTHER_REPO * (not shares_a_repo(target.repos, other.repos))
         far += OTHER_LANDING * (target.lands != other.lands)
         far += OTHER_MEMBERSHIP * (target.in_initiative != other.in_initiative)
         far += PATHS_RATIO * abs(math.log2((target.paths + 1) / (other.paths + 1)))
@@ -196,25 +206,31 @@ def own_step_amounts(session: Session, kinds: Collection[str], numbers: Collecti
     return by_number(rows, kinds)
 
 
-# What `likenesses` reads of each issue.
+def of_each_issue(aggregate: ColumnElement[Any]) -> ScalarSelect[Any]:
+    """An aggregate over each issue's footprint members, read beside the issue."""
+    return select(aggregate).where(models.FootprintMember.issue_id == models.Issue.id).correlate(models.Issue).scalar_subquery()
+
+
+# What `likenesses` reads of each issue: its repos and paths are every footprint member's.
 ISSUE_LIKENESS = select(
     models.Issue.number,
     models.Issue.type,
-    models.Issue.repo,
+    of_each_issue(func.array_agg(models.FootprintMember.repo)).label('repos'),
     models.Issue.initiative_id,
     models.Issue.status,
     func.coalesce(func.length(models.Issue.description), 0).label('length'),
-    func.cardinality(models.Issue.paths).label('paths'),
+    func.coalesce(of_each_issue(func.sum(func.cardinality(models.FootprintMember.paths))), 0).label('paths'),
     case((models.Issue.description.regexp_match(HAS_LANDS_LINE), models.Issue.description)).label('with_lands_line'),
 )
 # Each issue column that `ISSUE_LIKENESS` reads, so an edit that changes one writes a later estimate. The
-# number never changes, and the status only decides whether a record stands in the reference class.
+# number and id never change, and the status only decides whether a record stands in the reference class.
+# A footprint edit through the issue routes notes its issue by `note_footprint_edit`.
 LIKENESS_COLUMNS: frozenset[str] = frozenset(
     element.key
     for selected in ISSUE_LIKENESS.selected_columns
     for element in visitors.iterate(selected)
     if isinstance(element, Column) and element.table is models.Issue.__table__
-) - {'number', 'status'}
+) - {'number', 'id', 'status'}
 
 
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
@@ -226,7 +242,7 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
             row.number,
             Kind.ISSUE,
             row.type,
-            row.repo,
+            frozenset(row.repos or ()),
             row.initiative_id is not None,
             row.length,
             row.paths,
@@ -241,11 +257,11 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
     )
     for row in session.execute(initiatives.where(models.Initiative.number.in_(numbers) if numbers is not None else true())):
         found[row.number] = Likeness(
-            row.number, Kind.INITIATIVE, None, None, False, row.length, 0, row.number in promoted, row.status == 'completed'
+            row.number, Kind.INITIATIVE, None, frozenset(), False, row.length, 0, row.number in promoted, row.status == 'completed'
         )
     ideas = select(models.Idea.number, func.coalesce(func.length(models.Idea.description), 0).label('length'))
     for row in session.execute(ideas.where(models.Idea.number.in_(numbers) if numbers is not None else true())):
-        found[row.number] = Likeness(row.number, Kind.IDEA, None, None, False, row.length, 0, False, False)
+        found[row.number] = Likeness(row.number, Kind.IDEA, None, frozenset(), False, row.length, 0, False, False)
     return found
 
 
@@ -500,6 +516,12 @@ def record_estimates(session: Session, number: int) -> schemas.RecordEstimates |
 
 def likeness_changed(issue: models.Issue) -> bool:
     return any(get_history(issue, column).has_changes() for column in LIKENESS_COLUMNS)
+
+
+def note_footprint_edit(session: Session, issue: models.Issue) -> None:
+    """Note an open issue whose declared members an issue route changed, so the commit writes a later estimate."""
+    if not issue.is_closed:
+        session.info.setdefault(EDITED_ISSUES, set()).add(issue.number)
 
 
 def reopened(issue: models.Issue) -> bool:

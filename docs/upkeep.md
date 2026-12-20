@@ -49,11 +49,12 @@ Constants in `services/upkeep_passes.py` set each limit of a pass:
 brief acts on:
 
 - a write to a field that the brief reads: an issue's title, description,
-  acceptance, paths, repo, status, initiative, parent or type; an initiative's
+  acceptance, status, initiative, parent or type; an initiative's
   name, summary, description or status; an idea's title or description
 - any insert or delete of an issue, initiative or idea. Each insert also
   counts as a filing, in `filings`.
-- any write to a dependency edge, an initiative's edge, or a ref
+- any write to a dependency edge, an initiative's edge, a ref, or a footprint
+  member, which holds an issue's repos and paths
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
 one. A worklog or a comment is never counted either. Records due for a check

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
+from slate.services.footprint import created_members
 from slate.services.idea_promotion import PromotedIdea
 from slate.services.idea_promotion import in_place_of
 from slate.services.likely_duplicates import warn_likely_duplicates
@@ -50,12 +51,6 @@ def ensure_parent_open(parent: models.Issue) -> None:
         )
 
 
-def ensure_paths_have_a_repo(repo: str | None, paths: list[str]) -> None:
-    """A path is read in the issue's repo, so on no repo it names nothing to compare."""
-    if paths and repo is None:
-        raise unprocessable(f"Paths are relative to the issue's repo, and this issue is on none: {', '.join(paths)}. Give it a repo.")
-
-
 def set_labels(session: Session, issue: models.Issue, slugs: list[str]) -> None:
     """Make the issue's labels exactly `slugs`, keeping the assignment rows that stay."""
     wanted = {label.id for label in resolve_labels(session, slugs)}
@@ -77,15 +72,14 @@ def new_issue(
     if issue.status not in CREATE_STATUSES:
         raise unprocessable(f'A new issue starts as {" or ".join(CREATE_STATUSES)}, not {issue.status!r}')
     validate_lookup(session, models.IssueType, issue.type, 'issue type')
-    ensure_paths_have_a_repo(issue.repo, issue.paths)
+    footprint = created_members(issue)
     tags = resolve_tags(session, issue.tags)
 
     db_issue = models.Issue(
         title=issue.title,
         description=issue.description,
         acceptance=issue.acceptance,
-        repo=issue.repo,
-        paths=issue.paths,
+        footprint=footprint,
         type=issue.type,
         status=issue.status,
         deferred_until_date=issue.deferred_until_date,
@@ -123,5 +117,5 @@ def new_issue(
     for blocker in depends_on:
         session.add(models.IssueDependency(issue_id=db_issue.id, depends_on_id=blocker.id))
     session.flush()
-    warn_likely_duplicates(session, db_issue.number, db_issue.title, db_issue.repo, effects)
+    warn_likely_duplicates(session, db_issue.number, db_issue.title, {member.repo for member in footprint}, effects)
     return db_issue

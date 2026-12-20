@@ -383,23 +383,24 @@ func newIdeasEditCommand() *cobra.Command {
 	return cmd
 }
 
-// promoteFieldOfFlag is the field each flag of `ideas promote` sets, by the
+// promoteFieldsOfFlag is each field a flag of `ideas promote` sets, by the
 // JSON name that api.PromoteFieldsOfKind and api.PromoteSharedFields use.
-var promoteFieldOfFlag = map[string]string{
-	"description": "description",
-	"tag":         "tags",
-	"summary":     "summary",
-	"name":        "name",
-	"status":      "status",
-	"autofix":     "autofix",
-	"pursuit":     "pursuits",
-	"not-planned": "not_planned_steps",
-	"repo":        "repo",
-	"path":        "paths",
-	"type":        "type",
-	"acceptance":  "acceptance",
-	"initiative":  "initiative",
-	"parent":      "parent",
+// --repo sets repo, or footprint where it names two or more repos.
+var promoteFieldsOfFlag = map[string][]string{
+	"description": {"description"},
+	"tag":         {"tags"},
+	"summary":     {"summary"},
+	"name":        {"name"},
+	"status":      {"status"},
+	"autofix":     {"autofix"},
+	"pursuit":     {"pursuits"},
+	"not-planned": {"not_planned_steps"},
+	"repo":        {"repo", "footprint"},
+	"path":        {"paths"},
+	"type":        {"type"},
+	"acceptance":  {"acceptance"},
+	"initiative":  {"initiative"},
+	"parent":      {"parent"},
 }
 
 // promoteKindNames is how a refusal names each kind.
@@ -411,7 +412,8 @@ func refuseFlagsOfOtherKind(f *pflag.FlagSet, kind string) error {
 	var refused error
 	f.Visit(func(flag *pflag.Flag) {
 		for _, other := range api.PromoteKinds {
-			if refused == nil && other != kind && slices.Contains(api.PromoteFieldsOfKind[other], promoteFieldOfFlag[flag.Name]) {
+			ofOther := func(field string) bool { return slices.Contains(api.PromoteFieldsOfKind[other], field) }
+			if refused == nil && other != kind && slices.ContainsFunc(promoteFieldsOfFlag[flag.Name], ofOther) {
 				refused = goclikit.UsageError(fmt.Errorf("--%s applies to %s, not %s", flag.Name, promoteKindNames[other], promoteKindNames[kind]))
 			}
 		}
@@ -438,7 +440,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 		autofix     bool
 		pursuits    []string
 		notPlanned  []string
-		repo        string
+		repos       []string
 		paths       []string
 		issueType   string
 		acceptance  string
@@ -465,7 +467,8 @@ func newIdeasPromoteCommand() *cobra.Command {
 			"so left out the initiative plans every step.\n" +
 			"\n" +
 			"An issue takes --repo, --path, --type, --acceptance, --initiative and --parent,\n" +
-			"and starts open. An issue in an initiative reads its initiative's pursuits, so\n" +
+			"and starts open. --repo repeats, one for each repo the change reaches, and\n" +
+			"with two or more each --path names its repo as <repo>:<path>. An issue in an initiative reads its initiative's pursuits, so\n" +
 			"with --initiative the idea's are dropped with a warning naming each, and\n" +
 			"--pursuit is refused.\n" +
 			"\n" +
@@ -495,8 +498,11 @@ func newIdeasPromoteCommand() *cobra.Command {
 				if f.Changed("type") && !slices.Contains(api.IssueTypes, issueType) {
 					return goclikit.UsageError(fmt.Errorf("unknown --type %q — one of: %s", issueType, strings.Join(api.IssueTypes, ", ")))
 				}
-				in.Repo = valuedStrFlag(f, "repo", &repo)
-				in.Paths = paths
+				footprint, err := declaredFootprint(repos, paths)
+				if err != nil {
+					return err
+				}
+				in.Repo, in.Paths, in.Footprint = footprint.repo, footprint.paths, footprint.footprint
 				in.Type = valuedStrFlag(f, "type", &issueType)
 				in.Acceptance = valuedStrFlag(f, "acceptance", &acceptance)
 				in.Initiative = valuedStrFlag(f, "initiative", &initiative)
@@ -571,8 +577,8 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringArrayVar(&pursuits, "pursuit", nil, "Pursuit it is in, by number or exact name (repeatable; default the idea's, empty for none)")
 	f.StringArrayVar(&notPlanned, "not-planned", nil, notPlannedSetHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)
-	f.StringVar(&repo, "repo", "", "Repo the issue is work on, by registry name (omit for work on no repo)")
-	f.StringArrayVar(&paths, "path", nil, issuePathHelp)
+	f.StringArrayVar(&repos, "repo", nil, footprintRepoHelp+"; omit for work on no repo")
+	f.StringArrayVar(&paths, "path", nil, footprintPathHelp)
 	f.StringVar(&issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", ")+" (default task)")
 	withFlagValues(cmd, "type", api.IssueTypes...)
 	f.StringVar(&acceptance, "acceptance", "", "How to verify the issue is done")
@@ -602,7 +608,7 @@ func promoteToIssue(cmd *cobra.Command, ref string, in api.IdeaPromoteInput, f *
 		return handleArgumentAPIError(err)
 	}
 	issue := written.Issue
-	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strValue(issue.Repo))); err != nil {
+	if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), promotedLine(issue.Number, "an issue", strings.Join(api.FootprintRepos(api.Footprint(issue.Footprint, issue.Repo, issue.Paths)), ", "))); err != nil {
 		return err
 	}
 	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {

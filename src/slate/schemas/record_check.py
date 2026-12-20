@@ -7,6 +7,7 @@ from typing import get_args
 
 from pydantic import StringConstraints
 
+from slate.schemas.footprint import FootprintMember
 from slate.schemas.record import RecordModel
 from slate.schemas.record import RecordSummary
 from slate.schemas.wire_model import WireModel
@@ -87,7 +88,7 @@ DUE_BECAUSE: list[DueBecause] = list(get_args(DueBecause))
 
 
 class DueCheck(WireModel):
-    """One record due a check, and why. `repo` is an issue's, and null on an initiative.
+    """One record due a check, and why. `footprint` is an issue's, and empty on an initiative. `repo` is its first declared member's.
 
     `likely_duplicates` is each open record whose title reads like this one's, most alike first, so
     whoever checks it starts from the candidates.
@@ -97,6 +98,7 @@ class DueCheck(WireModel):
     kind: Literal['issue', 'initiative']
     title: str
     status: str
+    footprint: list[FootprintMember] = []
     repo: str | None = None
     due_because: DueBecause
     last_check: LastCheck | None = None

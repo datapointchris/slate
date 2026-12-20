@@ -8268,7 +8268,7 @@
     "/api/v1/worklogs/{name}/links": {
       "post": {
         "summary": "Link To Worklog",
-        "description": "Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.\n\nA ref the worklog already links changes nothing and warns. A worklog that ended still takes a\nlink, since a pull request lands after the claim that made it is done.",
+        "description": "Record a commit, pull request or landing the worklog produced. slate stores the ref as given and never follows it.\n\nA ref the worklog already links changes nothing and warns. A worklog that ended still takes a\nlink, since a pull request lands after the claim that made it is done. A commit with a repo\ngrows the footprint of the worklog's issue: its repo joins by the commit's sha, or its `paths`\njoin that member's. A scoped client links only a worklog it opened.",
         "operationId": "worklogs_link_to_worklog",
         "parameters": [
           {
@@ -8990,7 +8990,7 @@
           "by_repo"
         ],
         "title": "BoardInitiative",
-        "description": "One initiative on the board. `issues` holds every issue in it: the unclosed in queue order, then the closed, latest first.\n\n`by_repo` cuts those issues by the repo each names, most open first and no repo last. An\ninitiative with no issues has one empty cut on no repo, so every initiative sits under some repo.\nIts steps, `tags`, `pursuits` and score are the initiative read's.\n`touched_ts` is the latest of when it was created, when it was promoted from an idea, when a\nclaim on it or one of its issues started, and when one of its issues closed."
+        "description": "One initiative on the board. `issues` holds every issue in it: the unclosed in queue order, then the closed, latest first.\n\n`by_repo` cuts those issues by each repo their footprints reach, most open first and no repo last,\nso an issue reaching two repos counts in both cuts. An\ninitiative with no issues has one empty cut on no repo, so every initiative sits under some repo.\nIts steps, `tags`, `pursuits` and score are the initiative read's.\n`touched_ts` is the latest of when it was created, when it was promoted from an idea, when a\nclaim on it or one of its issues started, and when one of its issues closed."
       },
       "BoardInitiativeText": {
         "properties": {
@@ -9181,6 +9181,13 @@
             "type": "string",
             "title": "Type"
           },
+          "footprint": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintMember"
+            },
+            "type": "array",
+            "title": "Footprint"
+          },
           "repo": {
             "anyOf": [
               {
@@ -9231,12 +9238,13 @@
           "title",
           "state",
           "type",
+          "footprint",
           "repo",
           "holder",
           "closed_ts"
         ],
         "title": "BoardIssue",
-        "description": "One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim."
+        "description": "One issue on the board, with its score as an issue's read carries it. `holder` holds its live claim.\n\n`footprint` is every repo the change reaches, in footprint order, and `repo` its first declared member's."
       },
       "BoardIssueText": {
         "properties": {
@@ -11127,6 +11135,30 @@
         ],
         "title": "CommentWritten"
       },
+      "DeclaredFootprintMember": {
+        "properties": {
+          "repo": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Repo"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "repo"
+        ],
+        "title": "DeclaredFootprintMember",
+        "description": "A repo a write declares, with the paths the change makes there, each relative to that repo's root."
+      },
       "DepthHistory": {
         "properties": {
           "depth": {
@@ -11605,6 +11637,14 @@
             "type": "string",
             "title": "Status"
           },
+          "footprint": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintMember"
+            },
+            "type": "array",
+            "title": "Footprint",
+            "default": []
+          },
           "repo": {
             "anyOf": [
               {
@@ -11662,6 +11702,7 @@
           "kind",
           "title",
           "status",
+          "footprint",
           "repo",
           "due_because",
           "last_check",
@@ -11669,7 +11710,7 @@
           "likely_duplicates"
         ],
         "title": "DueCheck",
-        "description": "One record due a check, and why. `repo` is an issue's, and null on an initiative.\n\n`likely_duplicates` is each open record whose title reads like this one's, most alike first, so\nwhoever checks it starts from the candidates."
+        "description": "One record due a check, and why. `footprint` is an issue's, and empty on an initiative. `repo` is its first declared member's.\n\n`likely_duplicates` is each open record whose title reads like this one's, most alike first, so\nwhoever checks it starts from the candidates."
       },
       "Estimate": {
         "properties": {
@@ -12238,6 +12279,39 @@
         ],
         "title": "FocusWritten",
         "description": "The focus the write set or ended. Null where an end found none to end."
+      },
+      "FootprintMember": {
+        "properties": {
+          "repo": {
+            "type": "string",
+            "title": "Repo"
+          },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths"
+          },
+          "joined_by": {
+            "type": "string",
+            "title": "Joined By"
+          },
+          "joined_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Joined Ts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "repo",
+          "paths",
+          "joined_by",
+          "joined_ts"
+        ],
+        "title": "FootprintMember",
+        "description": "One repo an issue's change reaches, with the paths it changes there.\n\n`joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the\ncommit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint\norder: declared members in the order a write named them, and a commit's member after the last held."
       },
       "Forecast": {
         "properties": {
@@ -13345,6 +13419,20 @@
             "type": "array",
             "title": "Paths",
             "default": []
+          },
+          "footprint": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeclaredFootprintMember"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint"
           },
           "type": {
             "type": "string",
@@ -15560,6 +15648,14 @@
             "title": "Paths",
             "default": []
           },
+          "footprint": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintMember"
+            },
+            "type": "array",
+            "title": "Footprint",
+            "default": []
+          },
           "type": {
             "type": "string",
             "title": "Type"
@@ -15899,6 +15995,7 @@
           "acceptance",
           "repo",
           "paths",
+          "footprint",
           "type",
           "status",
           "status_reason",
@@ -15941,7 +16038,7 @@
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false, or when its footprint holds two or more\nmembers, because an unattended fix lands one commit in one repo. `footprint` is every repo the\nchange reaches, in footprint order. `repo` and `paths` are its first declared member's, or null\nand empty where it declares none. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
       },
       "IssueCreate": {
         "properties": {
@@ -15989,6 +16086,20 @@
             "type": "array",
             "title": "Paths",
             "default": []
+          },
+          "footprint": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeclaredFootprintMember"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint"
           },
           "type": {
             "type": "string",
@@ -16157,7 +16268,7 @@
           "title"
         ],
         "title": "IssueCreate",
-        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.\n`refs` are linked as the caller, each once. `pin_for` and `pin_via` travel together: a service\ncarries the pin of the person `pin_for` names, and `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
+        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`paths` are files and directories in `repo` the work changes, so an issue naming any needs a repo.\n`footprint` declares every repo the change reaches, each with its paths, in place of `repo` and\n`paths`, and a create sending both shapes is refused. `refs` are linked as the caller, each once.\n`pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,\nand `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
       },
       "IssueDependencySummary": {
         "properties": {
@@ -16400,6 +16511,14 @@
             },
             "type": "array",
             "title": "Paths",
+            "default": []
+          },
+          "footprint": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintMember"
+            },
+            "type": "array",
+            "title": "Footprint",
             "default": []
           },
           "type": {
@@ -16753,6 +16872,7 @@
           "acceptance",
           "repo",
           "paths",
+          "footprint",
           "type",
           "status",
           "status_reason",
@@ -17436,6 +17556,20 @@
             ],
             "title": "Paths"
           },
+          "footprint": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DeclaredFootprintMember"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Footprint"
+          },
           "type": {
             "anyOf": [
               {
@@ -17623,7 +17757,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "IssueUpdate",
-        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole\nset. `pursuits` is refused on an issue that stays in an initiative."
+        "description": "Status moves through here, and the server stamps what a transition implies.\n\n`closed_ts` is never sent: closing stamps it, and ends the issue's claim as\na side effect the answer names. `closed_by` names who is closing it and is accepted only with the\nstatus that closes an open issue; the server stamps the signed-in user's\nemail when it is left out. `duplicate_of` is accepted only alongside\n`status: canceled`, and `labels`, `paths`, `tags` and `pursuits` each replace the issue's whole\nset. `pursuits` is refused on an issue that stays in an initiative.\n\n`footprint` replaces every member, declaring each repo it names with its paths and removing each\nother member, whoever added it. `repo` and `paths` replace the one declared member, and a member\nthat a commit link added stays. On an issue declaring two or more repos they are refused with a\n409, because they name no one member. An update sending both shapes is refused."
       },
       "IssueWritten": {
         "properties": {
@@ -19205,7 +19339,7 @@
           "waiting"
         ],
         "title": "QueueBoardRow",
-        "description": "One row of the queue with only what a board draws of it, and no record body.\n\n`initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that\ninitiative's for an issue, else the record's own. `repos` is an issue's repo, or each repo an\ninitiative's issues name. `open_count` is an initiative's unclosed issues. `waits_on` is each\nopen record an initiative waits on, by number, whose wait blocks its issues. `expires_ts` and `waiting` are those of the claim holding a\nclaimed row, which is the initiative's where `held_through` is set. `slot` is the record whose\nslot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,\nhowever many hops back. `moves` says where a move ahead or behind takes a queued row, and is\nnull on a claimed row, which holds no place in the order drawn."
+        "description": "One row of the queue with only what a board draws of it, and no record body.\n\n`initiative` is an issue's initiative, as an issue's read names it, and `pursuits` that\ninitiative's for an issue, else the record's own. `repos` is each repo an issue's footprint\nreaches, or each repo an initiative's issues reach. `open_count` is an initiative's unclosed issues. `waits_on` is each\nopen record an initiative waits on, by number, whose wait blocks its issues. `expires_ts` and `waiting` are those of the claim holding a\nclaimed row, which is the initiative's where `held_through` is set. `slot` is the record whose\nslot holds the row's place: its own, its initiative's, or the slot of the issue that raised it,\nhowever many hops back. `moves` says where a move ahead or behind takes a queued row, and is\nnull on a claimed row, which holds no place in the order drawn."
       },
       "QueueMove": {
         "properties": {
@@ -23123,7 +23257,7 @@
           "document_versions"
         ],
         "title": "Worklog",
-        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `estimate` is the tokens by\nkind a preflight set for its record's work, null where no kind was estimated. No write sets it,\nbecause slate estimates each record itself. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
+        "description": "One go at one record, named `<record>.<sequence>`.\n\n`state`, `stage`, `held_until` and `amounts` are derived on every read. `held_until` is when it\nstopped being under way: its end, else where its claim ran out or ended, and null while live.\n`claim` is the claim it is worked under, and `waits` every stretch that claim's holder began\nwaiting while the claim was on it. `follows` names the worklog that `claims advance` or\n`claims adopt` ended to open it, null where none did. `amounts` sums its spans', as each\nsession last reported them, and is null while none of its spans holds a reported moment.\n`document_versions` is every version a session wrote while in it, oldest first. `step` is the\nstep of its record's life it performed, null where it names none. `estimate` is null, because\nslate estimates each record itself and serves it at the record's `status.estimate`. `flow_id` is its\nrecord's flow, whatever flow the session that opened it worked under. `former_names` is each\nname it held before a fold moved it to another record, oldest first, and each still reads it."
       },
       "WorklogFinish": {
         "properties": {
@@ -23256,6 +23390,15 @@
             ],
             "title": "Repo"
           },
+          "paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Paths",
+            "description": "A commit's changed files in `repo`, relative to its root",
+            "default": []
+          },
           "session": {
             "anyOf": [
               {
@@ -23280,7 +23423,8 @@
           "ref",
           "linked_by"
         ],
-        "title": "WorklogLinkAdd"
+        "title": "WorklogLinkAdd",
+        "description": "`paths` are the files a commit changed in `repo`, which grow its issue's footprint.\n\nThe link keeps none of them. A path the grammar refuses is left out with a warning, so the link\nstill lands."
       },
       "WorklogSpan": {
         "properties": {
@@ -26733,6 +26877,13 @@
             ],
             "title": "Acceptance"
           },
+          "footprint": {
+            "items": {
+              "$ref": "#/components/schemas/FootprintMember"
+            },
+            "type": "array",
+            "title": "Footprint"
+          },
           "repo": {
             "anyOf": [
               {
@@ -26845,6 +26996,7 @@
           "title",
           "description",
           "acceptance",
+          "footprint",
           "repo",
           "paths",
           "type",
@@ -26860,7 +27012,7 @@
           "depends_on"
         ],
         "title": "IssueSpec",
-        "description": "What an issue's author set.\n\n`initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer."
+        "description": "What an issue's author set.\n\n`initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.\n`footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first\ndeclared member's, or null and empty where it declares none."
       },
       "IssueStatus": {
         "properties": {

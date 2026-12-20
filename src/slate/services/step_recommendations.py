@@ -36,7 +36,6 @@ from typing import cast
 from sqlalchemy import Text
 from sqlalchemy import any_
 from sqlalchemy import bindparam
-from sqlalchemy import distinct
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import ARRAY
@@ -55,6 +54,7 @@ from slate.services.cost_amounts import weighted_cost
 from slate.services.estimates import likenesses
 from slate.services.estimates import read_history
 from slate.services.estimates import reference_class
+from slate.services.footprint import repos_of_grouped_issues
 from slate.services.steps_not_planned import steps_not_planned
 from slate.services.weights import weights_in_force
 
@@ -76,13 +76,13 @@ def size_distance(target: Size, other: Size) -> float:
 
 
 def initiative_sizes(session: Session, numbers: Collection[int]) -> dict[int, Size]:
-    """Each initiative's issues, less those canceled, and the repos those name, by its number."""
+    """Each initiative's issues, less those canceled, and the repos their footprints reach, by its number."""
     kept = models.Issue.status != 'canceled'
     rows = session.execute(
         select(
             models.Initiative.number,
             func.count(models.Issue.id).filter(kept).label('issues'),
-            func.count(distinct(models.Issue.repo)).filter(kept).label('repos'),
+            func.coalesce(func.cardinality(repos_of_grouped_issues(kept)), 0).label('repos'),
         )
         .outerjoin(models.Issue, models.Issue.initiative_id == models.Initiative.id)
         .where(models.Initiative.number.in_(list(numbers)))

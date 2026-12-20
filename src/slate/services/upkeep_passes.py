@@ -37,6 +37,7 @@ from sqlalchemy import ColumnElement
 from sqlalchemy import Text
 from sqlalchemy import and_
 from sqlalchemy import cast
+from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import literal
 from sqlalchemy import not_
@@ -70,6 +71,7 @@ from slate.services.change_feed import watermark_age
 from slate.services.check_due import due_checks
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.estimates import estimate_records_without_one
+from slate.services.footprint import FIRST_DECLARED_REPO
 from slate.services.held_plans import holding_claims
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
@@ -84,7 +86,9 @@ from slate.services.plan_overlaps import plan_pairs
 from slate.services.plan_overlaps import plans_of
 from slate.services.plan_overlaps import shared_paths
 from slate.services.record_changes import KIND_TABLES
+from slate.services.record_changes import key_parts
 from slate.services.record_changes import records_of_rows
+from slate.services.record_changes import trail_key
 from slate.services.record_scores import OpenRecord
 from slate.services.record_scores import place
 from slate.services.record_scores import scorable_records
@@ -118,11 +122,17 @@ CLUSTER_SHARED_STEMS = 2
 # The fields a brief reads on each kind of record. A write by anyone but a pass to one of them, a
 # record's filing or delete, or a change to an edge or a ref is what `pending` counts.
 BRIEF_FIELDS = {
-    models.Issue.__tablename__: ('title', 'description', 'acceptance', 'paths', 'repo', 'status', 'initiative_id', 'parent_id', 'type'),
+    models.Issue.__tablename__: ('title', 'description', 'acceptance', 'status', 'initiative_id', 'parent_id', 'type'),
     models.Initiative.__tablename__: ('name', 'summary', 'description', 'status'),
     models.Idea.__tablename__: ('title', 'description'),
 }
-BRIEF_EDGES = (models.IssueDependency.__tablename__, models.InitiativeDependency.__tablename__, models.RecordRef.__tablename__)
+# A footprint member's every write changes the repos and paths a brief reads.
+BRIEF_EDGES = (
+    models.IssueDependency.__tablename__,
+    models.InitiativeDependency.__tablename__,
+    models.RecordRef.__tablename__,
+    models.FootprintMember.__tablename__,
+)
 # Writes that move scores without changing what a brief reads: a benefit judged by anyone but a
 # pass, and a weights file applied. `pending` counts them as `rescorings`, apart from `changes`, so a
 # runner places the slots again with a pass that starts no agent.
@@ -174,8 +184,8 @@ def settles_findings(row: Any) -> bool:
 
 
 def names_paths(row: Any) -> bool:
-    """A stamped update that leaves an issue naming paths."""
-    return row.table_name == models.Issue.__tablename__ and row.operation == 'update' and bool((row.changes.get('paths') or {}).get('new'))
+    """A stamped write that leaves an issue's footprint naming paths."""
+    return row.table_name == models.FootprintMember.__tablename__ and bool((row.changes.get('paths') or {}).get('new'))
 
 
 def places_in_pursuit(row: Any) -> bool:
@@ -616,7 +626,7 @@ def missing_edge_findings(session: Session, touched: set[int]) -> list[Computed]
 
 
 def cluster_findings(session: Session, issues: list[PathIssue]) -> list[Computed]:
-    """Free issues that share paths on one repo and read alike, in groups of at least `CLUSTER_SIZE`, toward an initiative."""
+    """Free issues that share paths on a repo and read alike, in groups of at least `CLUSTER_SIZE`, toward an initiative."""
     free = [issue for issue in issues if issue.initiative is None]
     if len(free) < CLUSTER_SIZE:
         return []
@@ -632,7 +642,7 @@ def cluster_findings(session: Session, issues: list[PathIssue]) -> list[Computed
     for index, issue in enumerate(free):
         for other in free[index + 1 :]:
             if (
-                issue.repo != other.repo
+                issue.repos.isdisjoint(other.repos)
                 or len(stems.get(issue.number, frozenset()) & stems.get(other.number, frozenset())) < CLUSTER_SHARED_STEMS
             ):
                 continue
@@ -646,14 +656,16 @@ def cluster_findings(session: Session, issues: list[PathIssue]) -> list[Computed
         if len(members) < CLUSTER_SIZE:
             continue
         numbers = sorted(issue.number for issue in members)
-        repo = members[0].repo
+        shared = shared_paths(members, members)
+        repos = sorted({path.split(':', 1)[0] for path in shared})
+        listed_numbers = ', '.join(f'#{number}' for number in numbers)
         found.append(
             Computed(
                 key=f'cluster:{",".join(str(number) for number in numbers)}',
                 kind='cluster',
                 numbers=numbers,
-                summary=f'{", ".join(f"#{number}" for number in numbers)} share paths in {repo} and read alike, in no initiative',
-                detail={'repo': repo, 'paths': shared_paths(members, members)},
+                summary=f'{listed_numbers} share paths in {", ".join(repos)} and read alike, in no initiative',
+                detail={'repo': repos[0], 'repos': repos, 'paths': shared},
             )
         )
     return found
@@ -700,7 +712,7 @@ class TodayOrder:
 
 @dataclass(frozen=True)
 class IssueNaming:
-    """An open issue as a finding about its own fields names it."""
+    """An open issue as a finding about its own fields names it. `repo` is its first declared member's."""
 
     number: int
     title: str
@@ -710,7 +722,7 @@ class IssueNaming:
 
 def issues_naming(session: Session, *where: ColumnElement[bool]) -> dict[int, IssueNaming]:
     rows = session.execute(
-        select(models.Issue.number, models.Issue.title, models.Issue.repo, models.Initiative.number)
+        select(models.Issue.number, models.Issue.title, FIRST_DECLARED_REPO, models.Initiative.number)
         .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
         .where(is_open(Kind.ISSUE), *where)
     )
@@ -718,7 +730,9 @@ def issues_naming(session: Session, *where: ColumnElement[bool]) -> dict[int, Is
 
 
 def pathless_issues(session: Session) -> dict[int, IssueNaming]:
-    return issues_naming(session, models.Issue.paths == [])
+    """Each open issue whose footprint names no path in any repo, or reaches no repo."""
+    naming = exists().where(models.FootprintMember.issue_id == models.Issue.id, models.FootprintMember.paths != [])
+    return issues_naming(session, ~naming)
 
 
 def pursuitless_issues(session: Session) -> dict[int, IssueNaming]:
@@ -834,11 +848,19 @@ def persist_findings(session: Session, upkeep: Pass, computed: list[Computed], n
 
 
 def own_rows(session: Session, numbers: set[int]) -> dict[tuple[str, str], int]:
-    """Each record's own row in its kind's table, as the trail keys it, with its number."""
+    """Each record's own row in its kind's table, and each issue's footprint member rows, as the trail keys them, with its number."""
     rows: dict[tuple[str, str], int] = {}
     for table, model in KIND_TABLES.items():
         for id_, number in session.execute(select(model.id, model.number).where(model.number.in_(sorted(numbers)))):
             rows[(table, str(id_))] = number
+    table = models.FootprintMember.__tablename__
+    members = (
+        select(models.FootprintMember.issue_id, models.FootprintMember.repo, models.Issue.number)
+        .join(models.Issue, models.Issue.id == models.FootprintMember.issue_id)
+        .where(models.Issue.number.in_(sorted(numbers)))
+    )
+    for member in session.execute(members).mappings():
+        rows[(table, trail_key(table, member))] = member['number']
     return rows
 
 
@@ -1115,7 +1137,11 @@ def write_line(row: Any, numbers: list[int], titles: dict[int, str]) -> schemas.
         if 'initiative_id' in changes:
             return schemas.UpkeepLine(label='placed', text=f'{number} moved to another initiative')
         fields = ', '.join(sorted(set(changes) - TOUCHED_FIELDS))
-        return schemas.UpkeepLine(label='edited', text=f'{number} {fields}')
+        return schemas.UpkeepLine(label='edited', text=f'{number} {fields}') if fields else None
+    if row.table_name == models.FootprintMember.__tablename__:
+        repo = key_parts(row.table_name, row.record_id).get('repo')
+        edit = {'insert': f'{repo} joined its footprint', 'delete': f'{repo} left its footprint'}.get(row.operation, f'paths in {repo}')
+        return schemas.UpkeepLine(label='edited', text=f'{number} {edit}')
     if row.table_name == models.IssueDependency.__tablename__ and len(numbers) == 2:
         dependent, depended = numbers
         holds = (changes.get('holds') or {}).get('new') or (changes.get('holds') or {}).get('old')

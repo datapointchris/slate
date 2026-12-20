@@ -30,6 +30,7 @@ from slate import schemas
 from slate.api.exceptions import NotFoundException
 from slate.models.worklog import WORKLOG_FINISHED
 from slate.services.claim_views import locked_unended_claim
+from slate.services.footprint import grow_footprint
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -275,7 +276,10 @@ def edit(worklog: models.Worklog, request: schemas.WorklogUpdate, effects: Write
 
 
 def link(session: Session, worklog: models.Worklog, request: schemas.WorklogLinkAdd, now: dt.datetime, effects: WriteEffects) -> None:
-    """Record a commit, pull request or landing on the worklog, once each."""
+    """Record a commit, pull request or landing on the worklog, once each.
+
+    A commit with a repo grows the footprint of the issue the worklog is on, as `grow_footprint` says.
+    """
     linked = next((each for each in worklog.links if (each.kind, each.ref) == (request.kind, request.ref)), None)
     if linked is not None:
         effects.warn(
@@ -291,4 +295,11 @@ def link(session: Session, worklog: models.Worklog, request: schemas.WorklogLink
             kind=request.kind, ref=request.ref, repo=request.repo, session_id=request.session, linked_ts=now, linked_by=request.linked_by
         )
     )
-    logger.info('worklog_linked', worklog=worklog.name, kind=request.kind, ref=request.ref)
+    logger.info('worklog_linked', worklog=worklog.name, kind=request.kind, ref=request.ref, paths=len(request.paths))
+    if request.kind == 'commit' and request.repo is not None and (issue := issue_of(session, worklog)) is not None:
+        grow_footprint(session, issue, request.repo, request.paths, request.ref, now, effects)
+
+
+def issue_of(session: Session, worklog: models.Worklog) -> models.Issue | None:
+    """The issue the worklog is on, or None for an initiative's or an idea's, which holds no footprint."""
+    return session.scalar(select(models.Issue).where(models.Issue.number == worklog.record_number))

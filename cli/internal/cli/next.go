@@ -241,7 +241,7 @@ func queueRowCells(row api.QueueRow) []string {
 		if row.Issue.Initiative != nil {
 			initiative = strconv.Itoa(row.Issue.Initiative.Number)
 		}
-		repo = orDash(strValue(row.Issue.Repo))
+		repo = orDash(strings.Join(api.FootprintRepos(api.Footprint(row.Issue.Footprint, row.Issue.Repo, row.Issue.Paths)), ", "))
 	case row.Initiative != nil:
 		repo = orDash(strings.Join(row.Initiative.Repos, ", "))
 	}
@@ -406,13 +406,14 @@ type planRound struct {
 // and to merge, MergesAfter. A merge edge holds no start, so it moves no round.
 type planRoundItem struct {
 	row         api.QueueRow
-	Number      int     `json:"number"`
-	Title       string  `json:"title"`
-	Repo        *string `json:"repo"`
-	Initiative  *int    `json:"initiative"`
-	Holder      *string `json:"holder"`
-	After       []int   `json:"after"`
-	MergesAfter []int   `json:"merges_after"`
+	Number      int      `json:"number"`
+	Title       string   `json:"title"`
+	Repo        *string  `json:"repo"`
+	Repos       []string `json:"repos"`
+	Initiative  *int     `json:"initiative"`
+	Holder      *string  `json:"holder"`
+	After       []int    `json:"after"`
+	MergesAfter []int    `json:"merges_after"`
 }
 
 // planRounds groups a `GET /queue?for_record=` read by round, in round order and each round in
@@ -444,6 +445,7 @@ func planRounds(read api.Queue) []planRound {
 		}
 		item := planRoundItem{
 			row: row, Number: row.Number, Title: row.Title, Repo: row.Issue.Repo, Holder: row.Holder,
+			Repos: api.FootprintRepos(api.Footprint(row.Issue.Footprint, row.Issue.Repo, row.Issue.Paths)),
 			After: listed(after[row.Number]), MergesAfter: listed(mergesAfter[row.Number]),
 		}
 		if row.Issue.Initiative != nil {
@@ -488,7 +490,7 @@ func printPlanRounds(out io.Writer, read api.Queue) {
 			if item.Holder != nil {
 				waits += "  held by " + *item.Holder
 			}
-			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", item.Number, orDash(strValue(item.Repo)), item.Title, waits)
+			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", item.Number, orDash(strings.Join(item.Repos, ",")), item.Title, waits)
 		}
 	}
 }

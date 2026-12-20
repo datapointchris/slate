@@ -142,6 +142,7 @@
   ],
   "promote_issue_fields": [
     "acceptance",
+    "footprint",
     "initiative",
     "parent",
     "paths",

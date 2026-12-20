@@ -9,6 +9,7 @@ from uuid import uuid7
 
 from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
+from sqlalchemy import Column
 from sqlalchemy import Date
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
@@ -23,12 +24,16 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped
 from sqlalchemy.orm import mapped_column
 from sqlalchemy.orm import relationship
+from sqlalchemy.sql.schema import SchemaItem
 
 from slate.database.base import Base
+from slate.models.footprint_member import FOOTPRINT_ORDER
+from slate.models.footprint_member import FootprintMember
 from slate.models.record import Kind
 from slate.models.record import NumberedRecord
 from slate.models.record import record_link
 from slate.models.record_change import KNOWN_BY
+from slate.models.record_change import RECORDED
 
 if TYPE_CHECKING:
     from slate.models.initiative import Initiative
@@ -82,11 +87,6 @@ class Issue(NumberedRecord, Base):
     # How to tell the work is done. Nothing enforces it; whoever completes the
     # issue checks it.
     acceptance: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # Repo registry name. Null is work no single repo owns.
-    repo: Mapped[str | None] = mapped_column(Text, nullable=True, index=True)
-    # Files and directories in `repo` the work changes, normalized by `services/issue_paths.py`.
-    # A hold warns about another holder's issue naming an overlapping one.
-    paths: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=text("'{}'"))
     type: Mapped[str] = mapped_column(Text, ForeignKey('issue_types.name'), nullable=False, server_default='task')
     status: Mapped[str] = mapped_column(Text, ForeignKey('issue_statuses.name'), nullable=False, server_default='open')
     # Why the issue was canceled. Completed work says what it shipped in a comment.
@@ -132,9 +132,24 @@ class Issue(NumberedRecord, Base):
     labels: Mapped[list[IssueLabel]] = relationship(
         'IssueLabel', secondary='issue_label_assignments', viewonly=True, order_by='IssueLabel.slug'
     )
+    # Every repo the change reaches, in footprint order. A new issue's members are added through it, and
+    # `services/footprint.py` writes every later change with statements of its own.
+    footprint: Mapped[list[FootprintMember]] = relationship(
+        FootprintMember,
+        order_by=FOOTPRINT_ORDER,
+        cascade='all, delete-orphan',
+        passive_deletes=True,
+    )
 
-    __table_args__ = (
+    # `repo` and `paths` are declared for `alembic check` and left out of the mapper, so the ORM neither
+    # selects nor writes them. Triggers keep them equal to the first declared footprint member for a
+    # reader of the columns. Leaving them out of the mapper lets the migration that drops them run
+    # while this code serves. The trail leaves them out, because each change reaches it as the member row's.
+    __mapper_args__ = {'exclude_properties': ['repo', 'paths']}
+    __table_args__: tuple[SchemaItem, ...] = (
         *record_link(RECORD_KIND),
+        Column('repo', Text, nullable=True, index=True, info={RECORDED: False}),
+        Column('paths', ARRAY(Text), nullable=False, server_default=text("'{}'"), info={RECORDED: False}),
         CheckConstraint('priority BETWEEN 0 AND 4', name='issue_priority_range'),
         CheckConstraint(
             "status <> 'canceled' OR status_reason IS NOT NULL OR duplicate_of_id IS NOT NULL",

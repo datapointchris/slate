@@ -47,6 +47,8 @@ from slate.schemas.resource import IssueResource
 from slate.schemas.resource import IssueResourceList
 from slate.schemas.resource import IssueResourceWritten
 from slate.services.claims import end_with_record
+from slate.services.footprint import apply_footprint_edit
+from slate.services.footprint import footprint_edit
 from slate.services.issue_filters import apply_label_filter
 from slate.services.issue_filters import apply_repo_filter
 from slate.services.issue_filters import autofixable_filtered
@@ -58,7 +60,6 @@ from slate.services.issue_views import issue_views
 from slate.services.issue_views import list_order
 from slate.services.issues import ensure_initiative_open
 from slate.services.issues import ensure_parent_open
-from slate.services.issues import ensure_paths_have_a_repo
 from slate.services.issues import new_issue
 from slate.services.issues import set_labels
 from slate.services.issues import unprocessable
@@ -366,7 +367,7 @@ def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, ca
     db_issue = new_issue(session, issue, caller_actor(caller), effects)
     name_record(db_issue.number)
     session.commit()
-    logger.info('issue_created', number=db_issue.number, repo=db_issue.repo)
+    logger.info('issue_created', number=db_issue.number, repos=[member.repo for member in db_issue.footprint])
     return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, db_issue, zone)))
 
 
@@ -459,7 +460,7 @@ UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 # initiatives, tags it, places it in a pursuit or specifies it, and slate.records.recheck accepts, closes or
 # describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'repo', 'paths', 'tags', 'pursuits')
+SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'repo', 'paths', 'footprint', 'tags', 'pursuits')
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,
@@ -583,7 +584,7 @@ def update(
         set_labels(session, issue, update_data.pop('labels'))
     if 'tags' in update_data:
         set_record_tags(session, issue.number, resolve_tags(session, update_data.pop('tags')))
-    ensure_paths_have_a_repo(update_data.get('repo', issue.repo), update_data.get('paths', issue.paths))
+    footprint = footprint_edit(issue, update, update_data)
 
     change = apply_status_transition(session, issue, update_data, now, effects, signed_in=signed_in)
     refuse_loop_on_change(session, issue, joined, adopted_by, change.reopened)
@@ -591,6 +592,8 @@ def update(
     for attr, value in update_data.items():
         setattr(issue, attr, value)
     issue.updated_ts = now
+    if footprint is not None:
+        apply_footprint_edit(session, issue, footprint, now, effects)
     # After the row is whole, because reading the claim flushes it, and a later change would reach
     # the audit trail as a second write.
     if change.closing:

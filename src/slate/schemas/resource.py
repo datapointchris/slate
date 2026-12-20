@@ -32,6 +32,7 @@ from slate.schemas.claim import ClaimWait
 from slate.schemas.comment import Comment
 from slate.schemas.document import DocumentSummary
 from slate.schemas.document import DocumentVersionRef
+from slate.schemas.footprint import FootprintMember
 from slate.schemas.idea import Became
 from slate.schemas.idea import Idea
 from slate.schemas.initiative import InitiativeSummary
@@ -204,11 +205,14 @@ class IssueSpec(WireModel):
     """What an issue's author set.
 
     `initiative`, `parent`, `discovered_from`, `duplicate_of` and `depends_on` read as in the default answer.
+    `footprint` is every repo the change reaches, in footprint order. `repo` and `paths` are its first
+    declared member's, or null and empty where it declares none.
     """
 
     title: str
     description: str | None
     acceptance: str | None
+    footprint: list[FootprintMember]
     repo: str | None
     paths: list[str]
     type: str
