@@ -288,6 +288,8 @@ jobs:
       # SHA-pinned because they are third-party, the major tag moves, and the
       # login action is handed a token with packages: write.
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false # a job that publishes restores no cache
 
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
@@ -349,8 +351,6 @@ jobs:
           build-args: SLATE_VERSION=${{ env.VERSION }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
 
       # A re-run that built nothing reads the published version's digest.
       - name: Name the image by its digest
