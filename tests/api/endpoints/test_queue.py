@@ -98,12 +98,14 @@ def test_an_initiative_lists_at_the_step_after_its_furthest_checked_one_beside_i
     designed = initiative(client, 'Ship the exporter')
     preflighted = initiative(client, 'Ship the syncer')
     unstepped = initiative(client, 'Ship the parser')
+    retroed = initiative(client, 'Ship the linter')
     issue(client, 'Write the exporter', initiative=designed)
     issue(client, 'Write the parser', initiative=unstepped)
     check_step(client, shaped, 'shape')
     for step in ('shape', 'design'):
         check_step(client, designed, step)
     check_step(client, preflighted, 'preflight')
+    check_step(client, retroed, 'retro')
 
     assert rows(client) == [
         ('Ship the importer', 'design'),

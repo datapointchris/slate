@@ -105,9 +105,10 @@ type Row = IssueRow | InitiativeRow | IdeaRow
 
 
 def initiative_step(stage: str, not_planned_steps: Collection[str], open_count: int) -> Step | None:
-    """The first planned step before building past `stage`, else `build` while its issues are the work, else the first planned after.
+    """The first planned step past `stage` before building, else `build` while its issues are the work, else the first planned one after.
 
-    None is no step to offer, which is one planning no step after building once its issues close.
+    Each step offered lies past `stage`. None is no step to offer: once its issues close, no planned
+    step is left past `stage`.
     """
     passed = 0 if stage == 'idea' else WORKLOG_STEPS.index(stage) + 1
     for step in STEPS_BEFORE_BUILD[passed:]:
@@ -115,7 +116,8 @@ def initiative_step(stage: str, not_planned_steps: Collection[str], open_count: 
             return step
     if open_count:
         return BUILD
-    return next((step for step in STEPS_AFTER_BUILD if step not in not_planned_steps), None)
+    after_stage = (step for step in STEPS_AFTER_BUILD if WORKLOG_STEPS.index(step) >= passed)
+    return next((step for step in after_stage if step not in not_planned_steps), None)
 
 
 def initiative_row_step(
