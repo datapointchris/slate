@@ -587,7 +587,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{"kind":"idea","number":412,"record":{}}`,
 			map[string]string{"/api/v1/records/412/changes": `[]`},
 		},
-		{[]string{"issues", "show", "412", "--json"}, `{}`, nil},
+		{[]string{"issues", "show", "412", "413", "--json"}, `{}`, nil},
 		{[]string{"issues", "show", "019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b", "--json"}, `{}`, nil},
 		{[]string{"dependencies", "tree", "--json"}, `[]`, nil},
 		{[]string{"initiatives", "list", "--json"}, `[]`, nil},

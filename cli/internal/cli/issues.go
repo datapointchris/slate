@@ -344,42 +344,59 @@ func newIssuesShowCommand() *cobra.Command {
 		changeCount int
 	)
 	cmd := &cobra.Command{
-		Use:         "show <issue>",
-		Short:       "Show an issue with its edges, children, documents, comments and changes",
-		Example:     "  slate issues show 412\n  slate issues show 412 --json --changes 100",
-		Args:        cobra.ExactArgs(1),
+		Use:   "show <issue>...",
+		Short: "Show an issue with its edges, children, documents, comments and changes",
+		Long: "Several issues print each in turn, with a blank line between them, and the\n" +
+			"first that fails to read ends the command. With --json each prints as its own\n" +
+			"resource.",
+		Example:     "  slate issues show 412\n  slate issues show 412 413\n  slate issues show 412 --json --changes 100",
+		Args:        cobra.MinimumNArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
-				return printResource(cmd, func(ctx context.Context) error {
-					_, err := client.GetIssue(ctx, args[0], issueZone(), changesAsked(cmd, changeCount))
+			for i, arg := range args {
+				if i > 0 && !asJSON {
+					_, _ = fmt.Fprintln(cmd.OutOrStdout())
+				}
+				if err := showIssue(cmd, client, arg, asJSON, changeCount); err != nil {
 					return err
-				})
+				}
 			}
-			issue, err := client.GetIssue(cmd.Context(), args[0], issueZone(), nil)
-			if err != nil {
-				return handleArgumentAPIError(err)
-			}
-			changes, err := readChanges(cmd, client, issue.Number, changeCount)
-			if err != nil {
-				return err
-			}
-			defer noteChanges(cmd, changes)
-			scoring := readScoring(cmd, client, issue.Number)
-			out, now := cmd.OutOrStdout(), time.Now()
-			printIssueDetail(out, issue, nil, now)
-			printScoring(out, scoring)
-			printChanges(out, changes, now)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceJSONHelp)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
+}
+
+// showIssue prints one issue as `slate issues show` prints it: its resource under --json, else
+// its detail, its score and its latest changes.
+func showIssue(cmd *cobra.Command, client *api.Client, ref string, asJSON bool, changeCount int) error {
+	if asJSON {
+		return printResource(cmd, func(ctx context.Context) error {
+			_, err := client.GetIssue(ctx, ref, issueZone(), changesAsked(cmd, changeCount))
+			return err
+		})
+	}
+	issue, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
+	if err != nil {
+		return handleArgumentAPIError(err)
+	}
+	changes, err := readChanges(cmd, client, issue.Number, changeCount)
+	if err != nil {
+		return err
+	}
+	defer noteChanges(cmd, changes)
+	scoring := readScoring(cmd, client, issue.Number)
+	out, now := cmd.OutOrStdout(), time.Now()
+	printIssueDetail(out, issue, nil, now)
+	printScoring(out, scoring)
+	printChanges(out, changes, now)
+	return nil
 }
 
 // --- Rendering ---
