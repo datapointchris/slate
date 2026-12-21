@@ -11,6 +11,7 @@ from slate.api.endpoints.claims import ClaimStateFilter
 from slate.api.endpoints.initiatives import InitiativeSort
 from slate.api.endpoints.worklogs import WorklogStateFilter
 from slate.models.document import DOCUMENT_KINDS
+from slate.models.initiative import ALWAYS_PLANNED_STEPS
 from slate.models.initiative import INITIATIVE_STATUSES
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.issue import CLOSED_ISSUE_STATUSES
@@ -62,6 +63,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'initiative_sorts': list(get_args(InitiativeSort)),
         'initiative_statuses_closed': TERMINAL_INITIATIVE_STATUSES,
         'initiative_optional_steps': OPTIONAL_STEPS,
+        'initiative_always_planned_steps': ALWAYS_PLANNED_STEPS,
         'initiative_reviewed_steps': list(REVIEWED_STEPS),
         'forecast_lanes': list(get_args(Lane)),
         'forecast_groupings': list(get_args(ForecastGrouping)),

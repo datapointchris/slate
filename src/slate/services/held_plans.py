@@ -16,13 +16,11 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate.models.issue import DECISION
 from slate.models.worklog import BUILD
+from slate.schemas.queue import DECIDE
 from slate.schemas.queue import Step
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.record_work import initiative_work
 from slate.services.record_work import read_work_graph
-
-# The step a decision issue sits at, while a person decides it.
-DECIDE: Step = 'decide'
 
 
 def issue_step(issue_type: str) -> Step:

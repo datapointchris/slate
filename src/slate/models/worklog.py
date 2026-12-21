@@ -43,6 +43,7 @@ from sqlalchemy.orm import relationship
 from slate.database.base import Base
 from slate.models.claim import CLAIM_ENDINGS
 from slate.models.claim import Claim
+from slate.models.initiative import ALWAYS_PLANNED_STEPS
 from slate.models.record import Record
 
 # `finished` is `worklogs finish`, or `claims advance` to a later step, ending it with its step
@@ -67,12 +68,7 @@ STEPS_BEFORE_BUILD: tuple[StepName, ...] = get_args(StepName)[: WORKLOG_STEPS.in
 STEPS_AFTER_BUILD: tuple[StepName, ...] = get_args(StepName)[WORKLOG_STEPS.index(BUILD) + 1 :]
 # The step that checks a designed record can run and plans its build.
 PREFLIGHT: StepName = 'preflight'
-# The steps every initiative runs, each with why it cannot be marked as one it will not run.
-ALWAYS_PLANNED_STEPS: dict[StepName, str] = {
-    PREFLIGHT: 'work large enough to be an initiative needs one',
-    BUILD: "an initiative's issues are its build",
-}
-# The steps an initiative may mark as ones it will not run.
+# The steps an initiative may mark as ones it will not run: every step but those it always runs.
 OPTIONAL_STEPS: list[str] = [step for step in WORKLOG_STEPS if step not in ALWAYS_PLANNED_STEPS]
 # The steps whose review records an outcome: every step but build, whose issues pull requests judge.
 ReviewedStep = Literal['shape', 'design', 'preflight', 'retro']

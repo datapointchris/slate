@@ -24,8 +24,15 @@ var InitiativeStatusesClosed = []string{"completed", InitiativeStatusDropped}
 const InitiativeStatusDropped = "dropped"
 
 // InitiativeOptionalSteps is what --not-planned accepts: every worklog step but
-// preflight and build, which every initiative runs.
+// those in InitiativeAlwaysPlannedSteps.
 var InitiativeOptionalSteps = []string{"shape", "design", "retro"}
+
+// InitiativeAlwaysPlannedSteps is each step every initiative runs, with why
+// --not-planned refuses it.
+var InitiativeAlwaysPlannedSteps = map[string]string{
+	"preflight": "work large enough to be an initiative needs one",
+	"build":     "an initiative's issues are its build",
+}
 
 // InitiativeReviewedSteps is what step-outcome's --step accepts: every worklog
 // step but build, whose issues pull requests judge.

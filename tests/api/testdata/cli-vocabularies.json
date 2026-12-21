@@ -83,6 +83,10 @@
     "design",
     "retro"
   ],
+  "initiative_always_planned_steps": {
+    "preflight": "work large enough to be an initiative needs one",
+    "build": "an initiative's issues are its build"
+  },
   "initiative_reviewed_steps": [
     "shape",
     "design",

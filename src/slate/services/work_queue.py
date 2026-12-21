@@ -55,6 +55,8 @@ from slate.models.worklog import BUILD
 from slate.models.worklog import STEPS_AFTER_BUILD
 from slate.models.worklog import STEPS_BEFORE_BUILD
 from slate.models.worklog import WORKLOG_STEPS
+from slate.schemas.queue import DECIDE
+from slate.schemas.queue import DISCUSS
 from slate.schemas.queue import IdeaRow
 from slate.schemas.queue import InitiativeRow
 from slate.schemas.queue import IssueRow
@@ -195,7 +197,7 @@ def record_spot(readiness: IssueReadiness, number: int, placed_score: float | No
 
 
 def idea_spot(readiness: IssueReadiness, idea: models.Idea, scores: Scores) -> QueueSpot:
-    return record_spot(readiness, idea.number, idea.placed_score, 'discuss', scores)
+    return record_spot(readiness, idea.number, idea.placed_score, DISCUSS, scores)
 
 
 @dataclass
@@ -381,7 +383,7 @@ def queue_page_as_measured(
             initiative = resolve_initiative(session, work.number)
 
     unviewed: dict[int, models.Issue] = {}
-    if filters.step in (None, 'decide', 'build'):
+    if filters.step in (None, DECIDE, BUILD):
         issues = queued_issues(session, readiness, filters, filters.step, held, None if work is None else work.unblocks)
         merge_held_by = {
             number: readiness.merge_held_by.get(issue_id, ()) for number, issue_id in readiness.unclosed_issue_by_number.items()
@@ -399,7 +401,7 @@ def queue_page_as_measured(
             unviewed[issue.number] = issue
             placement.place(spot, issue_row)
 
-    if reads_other_kinds and filters.step not in ('discuss', 'decide') and (work is None or work.kind == Kind.INITIATIVE):
+    if reads_other_kinds and filters.step not in (DISCUSS, DECIDE) and (work is None or work.kind == Kind.INITIATIVE):
         for initiative_view in open_initiatives(session, initiative, filters, scores):
             step = initiative_row_step(initiative_view.number, initiative_view, initiative_view.open_count, readiness, held)
             if step is None or not wanted(filters, step):
@@ -410,7 +412,7 @@ def queue_page_as_measured(
             )
             placement.place(spot, initiative_row)
 
-    if reads_other_kinds and initiative is None and wanted(filters, 'discuss'):
+    if reads_other_kinds and initiative is None and wanted(filters, DISCUSS):
         ideas = open_ideas(session, filters, None if work is None else work.number)
         for idea, idea_view in zip(ideas, idea_views(session, ideas, scores), strict=True):
             spot = idea_spot(readiness, idea, scores)

@@ -22,6 +22,9 @@ from slate.schemas.wire_model import WireModel
 # `StepName` is one of these.
 Step = Literal['discuss', 'shape', 'design', 'preflight', 'decide', 'build', 'retro']
 QUEUE_STEPS: list[str] = list(get_args(Step))
+# The steps only the queue names.
+DISCUSS: Step = 'discuss'
+DECIDE: Step = 'decide'
 
 # What set a row's place, one hop back. `own` is its own placed score, `pin` its own pin, and
 # `initiative` the slot of the initiative holding it. `parent` and `waiter` raised it just ahead of

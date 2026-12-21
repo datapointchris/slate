@@ -7,7 +7,7 @@ from pydantic import AfterValidator
 from pydantic import ConfigDict
 from pydantic import model_validator
 
-from slate.models.worklog import ALWAYS_PLANNED_STEPS
+from slate.models.initiative import ALWAYS_PLANNED_STEPS
 from slate.models.worklog import StepName
 from slate.schemas.claim import Claim
 from slate.schemas.not_null import NotNull

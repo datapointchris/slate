@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"slices"
 	"testing"
@@ -54,6 +55,15 @@ func TestVocabularies_EachCopyHoldsWhatTheAPITakes(t *testing.T) {
 			t.Errorf("decode the API's %s: %v", name, err)
 		}
 		if !slices.Equal(copied, theirs) {
+			t.Errorf("%s = %v, the API's are %v", name, copied, theirs)
+		}
+	}
+	for name, copied := range map[string]map[string]string{"initiative_always_planned_steps": InitiativeAlwaysPlannedSteps} {
+		var theirs map[string]string
+		if err := json.Unmarshal(api[name], &theirs); err != nil {
+			t.Errorf("decode the API's %s: %v", name, err)
+		}
+		if !maps.Equal(copied, theirs) {
 			t.Errorf("%s = %v, the API's are %v", name, copied, theirs)
 		}
 	}

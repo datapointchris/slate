@@ -26,11 +26,20 @@ from slate.models.record import record_link
 
 if TYPE_CHECKING:
     from slate.models.issue import Issue
+    from slate.models.worklog import StepName
 
 # `someday` holds ideas not yet taken on: its issues wait until the initiative is
 # active, except one that work outside someday depends on, and it holds no slot in the queue.
 INITIATIVE_STATUSES = ['active', 'someday', 'completed', 'dropped']
 TERMINAL_INITIATIVE_STATUSES = ['completed', 'dropped']
+
+# The steps every initiative runs, each with why it cannot be marked as one it will not run. It is
+# declared here rather than beside `StepName`, because the worklog's models import this module.
+ALWAYS_PLANNED_STEPS: dict[StepName, str] = {
+    'preflight': 'work large enough to be an initiative needs one',
+    'build': "an initiative's issues are its build",
+}
+ALWAYS_PLANNED_SQL = ', '.join(f"'{step}'" for step in sorted(ALWAYS_PLANNED_STEPS))
 
 
 class InitiativeStatus(Base):
@@ -83,7 +92,7 @@ class Initiative(NumberedRecord, Base):
 class InitiativeStepNotPlanned(Base):
     """A step of its life the initiative will not run, so the queue never offers it. A step with no row is planned.
 
-    `build` and `preflight` are never one, for the reasons `ALWAYS_PLANNED_STEPS` gives.
+    A step in `ALWAYS_PLANNED_STEPS` is never one, for the reason it gives.
     """
 
     __tablename__ = 'initiative_steps_not_planned'
@@ -91,7 +100,7 @@ class InitiativeStepNotPlanned(Base):
     step: Mapped[str] = mapped_column(Text, ForeignKey('worklog_steps.name'), primary_key=True)
     created_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
 
-    __table_args__ = (CheckConstraint("step NOT IN ('build', 'preflight')", name='never_build_or_preflight'),)
+    __table_args__ = (CheckConstraint(f'step NOT IN ({ALWAYS_PLANNED_SQL})', name='never_build_or_preflight'),)
 
     def __repr__(self) -> str:
         return f'InitiativeStepNotPlanned(initiative_id={self.initiative_id!r}, step={self.step!r})'
