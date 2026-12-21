@@ -138,8 +138,8 @@ A new command takes a noun unless no one noun owns what it reads.
 - **Every committed title and summary is scored for hard-to-read sentences
   after the write**, by a session listener in
   `hard_to_read_sentence_checks/written_text.py`, so no write path calls it.
-  `CHECKED_TEXT` there names each kind's checked columns, so a new kind with a
-  title joins it. `docs/hard-to-read-sentence-checks.md` says why the write
+  Each kind's model names its checked columns in `CHECKED_TEXT`, and a kind
+  that declares none fails at import. `docs/hard-to-read-sentence-checks.md` says why the write
   never waits on the answer.
 - **A record's changes reach a new table through its single-column `ON DELETE
   CASCADE` key** onto the record or a row hanging off it. `slate show` reads

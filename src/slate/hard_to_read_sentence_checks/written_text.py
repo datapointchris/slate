@@ -1,7 +1,7 @@
 """Each title and summary a write adds or changes, sent to be checked once its transaction commits.
 
-A request that writes attaches a `WrittenTextWatch` to its session. Each flush notes every issue,
-idea and initiative whose checked text it added or changed, so every write path is covered with no
+A request that writes attaches a `WrittenTextWatch` to its session. Each flush notes every record
+of any kind whose checked text it added or changed, so every write path is covered with no
 call of its own: a create, an edit, a promotion. Each record's latest text goes once the
 transaction commits, as one check naming the record's number, and nothing goes when it ends
 without committing.
@@ -23,12 +23,8 @@ from slate.hard_to_read_sentence_checks.sender import CheckSender
 
 WATCH = 'hard_to_read_sentence_checks_watch'
 
-# Each kind's checked columns, and the request field each fills. An initiative's name is its title.
-CHECKED_TEXT: dict[type, dict[str, str]] = {
-    models.Issue: {'title': 'slate.title'},
-    models.Idea: {'title': 'slate.title'},
-    models.Initiative: {'name': 'slate.title', 'summary': 'slate.summary'},
-}
+# Each kind's checked columns, and the request field each fills, as the kind's model declares them.
+CHECKED_TEXT: dict[type, dict[str, str]] = {model: model.CHECKED_TEXT for model in models.KIND_MODELS.values()}
 
 
 @dc.dataclass

@@ -44,6 +44,7 @@ class Pursuit(NumberedRecord, Base):
     """One condition the work should bring about and hold, and the command that reads where it stands."""
 
     RECORD_KIND = Kind.PURSUIT
+    CHECKED_TEXT = {'name': 'slate.title', 'summary': 'slate.summary'}
 
     __tablename__ = 'pursuits'
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)

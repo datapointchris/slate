@@ -75,6 +75,7 @@ class Issue(NumberedRecord, Base):
     """
 
     RECORD_KIND = Kind.ISSUE
+    CHECKED_TEXT = {'title': 'slate.title'}
 
     __tablename__ = 'issues'
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)

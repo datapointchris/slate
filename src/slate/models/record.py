@@ -121,6 +121,10 @@ class NumberedRecord:
     """
 
     RECORD_KIND: ClassVar[Kind]
+    # Each column whose committed text is scored for hard-to-read sentences, with the request field
+    # it fills. Every kind declares it, empty where it has nothing to check, and the session listener
+    # in `hard_to_read_sentence_checks/written_text.py` reads it from each kind in `KIND_MODELS`.
+    CHECKED_TEXT: ClassVar[dict[str, str]]
 
     number: Mapped[int] = mapped_column(BigInteger, nullable=False, unique=True)
 

@@ -27,6 +27,7 @@ class Idea(NumberedRecord, Base):
     """
 
     RECORD_KIND = Kind.IDEA
+    CHECKED_TEXT = {'title': 'slate.title'}
 
     __tablename__ = 'ideas'
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)

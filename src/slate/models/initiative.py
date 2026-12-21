@@ -57,6 +57,8 @@ class Initiative(NumberedRecord, Base):
     """
 
     RECORD_KIND = Kind.INITIATIVE
+    # Its name is its title.
+    CHECKED_TEXT = {'name': 'slate.title', 'summary': 'slate.summary'}
 
     __tablename__ = 'initiatives'
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid7)

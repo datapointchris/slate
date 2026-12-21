@@ -12,8 +12,9 @@ whatever drains that inbox rewrites the title later.
 `hard_to_read_sentence_checks/written_text.py` listens on every SQLAlchemy
 session, after each flush:
 
-- An issue's or an idea's `title`, and an initiative's `name` and `summary`, are
-  checked as `slate.title` and `slate.summary`.
+- An issue's or an idea's `title`, and an initiative's or a pursuit's `name`
+  and `summary`, are checked as `slate.title` and `slate.summary`. Each kind's
+  model names its checked columns in `CHECKED_TEXT`.
 - A field is checked when a flush adds it or changes it. A field set to the text
   it already held is not.
 - Once the transaction commits, each record's latest fields go as one check
