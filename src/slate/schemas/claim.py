@@ -7,6 +7,7 @@ from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import model_validator
 
+from slate.models.issue import DECISION
 from slate.models.worklog import StepName
 from slate.schemas.ready_filter import ReadyFilter
 from slate.schemas.record import Actor
@@ -44,7 +45,7 @@ class ClaimHoldNext(ClaimLease, ReadyFilter):
 
     @model_validator(mode='after')
     def refuse_decisions(self):
-        if self.type == 'decision':
+        if self.type == DECISION:
             raise ValueError(
                 'a decision waits on a person, so the next hold is taken only from build work. '
                 'GET /queue?step=decide lists the decisions, and a hold naming one takes it'

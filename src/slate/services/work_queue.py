@@ -68,6 +68,7 @@ from slate.services.claim_views import live_claims_on_every_record
 from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
 from slate.services.held_plans import issue_step
+from slate.services.held_plans import issues_at_step
 from slate.services.idea_views import idea_views
 from slate.services.initiative_views import IssueCounts
 from slate.services.initiative_views import initiative_views
@@ -303,10 +304,8 @@ def queued_issues(
         query = query.where(models.Issue.type == filters.type)
     if filters.free is not None:
         query = query.where(models.Issue.initiative_id.is_(None) if filters.free else models.Issue.initiative_id.is_not(None))
-    if step == 'decide':
-        query = query.where(models.Issue.type == 'decision')
-    elif step == 'build':
-        query = query.where(models.Issue.type != 'decision')
+    if (at_step := issues_at_step(step)) is not None:
+        query = query.where(at_step)
     if filters.initiative is not None:
         query = query.where(models.Issue.initiative_id == resolve_initiative(session, filters.initiative).id)
     query = apply_label_filter(apply_repo_filter(query, filters.repo), filters.label, session)

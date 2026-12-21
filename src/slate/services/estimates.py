@@ -69,6 +69,7 @@ from slate import models
 from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.issue import CLOSED_ISSUE_STATUSES
+from slate.models.issue import DECISION
 from slate.models.record import Kind
 from slate.models.worklog import PREFLIGHT
 from slate.models.worklog import WORKLOG_STEPS
@@ -348,7 +349,7 @@ def issues_to_sum(session: Session, initiative: int) -> list[int]:
     initiative_id = select(models.Initiative.id).where(models.Initiative.number == initiative).scalar_subquery()
     rows = session.execute(
         select(models.Issue.id, models.Issue.number, models.Issue.parent_id).where(
-            models.Issue.initiative_id == initiative_id, models.Issue.type != 'decision', models.Issue.status != 'canceled'
+            models.Issue.initiative_id == initiative_id, models.Issue.type != DECISION, models.Issue.status != 'canceled'
         )
     ).all()
     summed = {row.id for row in rows}

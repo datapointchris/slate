@@ -9,19 +9,34 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Mapping
 
+from sqlalchemy import ColumnElement
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
+from slate.models.issue import DECISION
 from slate.models.worklog import BUILD
 from slate.schemas.queue import Step
 from slate.services.claim_views import live_claims_on_every_record
 from slate.services.record_work import initiative_work
 from slate.services.record_work import read_work_graph
 
+# The step a decision issue sits at, while a person decides it.
+DECIDE: Step = 'decide'
+
 
 def issue_step(issue_type: str) -> Step:
-    return 'decide' if issue_type == 'decision' else 'build'
+    """A decision issue waits on a person at `decide`, and every other type is built."""
+    return DECIDE if issue_type == DECISION else BUILD
+
+
+def issues_at_step(step: Step | None) -> ColumnElement[bool] | None:
+    """The issues `issue_step` puts at `step`, as a where-clause. Any other step, or none, narrows no issue by its type."""
+    if step == DECIDE:
+        return models.Issue.type == DECISION
+    if step == BUILD:
+        return models.Issue.type != DECISION
+    return None
 
 
 def held_plans(session: Session, held: Mapping[int, models.Claim]) -> dict[int, models.Claim]:

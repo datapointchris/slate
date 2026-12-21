@@ -42,7 +42,8 @@ CLOSED_ISSUE_STATUSES = ['completed', 'canceled']
 
 # `decision` is the one type that changes what happens to an issue: it waits on
 # a person, so the queue lists it at step `decide` and an agent builds the rest.
-ISSUE_TYPES = ['bug', 'feature', 'task', 'chore', 'decision']
+DECISION = 'decision'
+ISSUE_TYPES = ['bug', 'feature', 'task', 'chore', DECISION]
 
 # What an issue dependency holds until the issue it names closes, as `IssueDependency` says.
 DependencyHolds = Literal['start', 'merge']
