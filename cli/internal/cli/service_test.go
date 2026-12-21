@@ -217,7 +217,7 @@ func TestService_ARefusalNamesWhatFixesIt(t *testing.T) {
 			[]string{"issues", "complete", "412"},
 			[]string{serviceClientID, scopeIssuesClose, "slate issues complete"},
 		},
-		{"a command no scope reaches", false, serviceScopes, serviceSecret, []string{"labels", "list"}, []string{"only a person", "slate labels list"}},
+		{"a command no scope reaches", false, serviceScopes, serviceSecret, []string{"labels", "create", "area-db"}, []string{"only a person", "slate labels create"}},
 	} {
 		t.Run(refusal.name, func(t *testing.T) {
 			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -464,7 +464,7 @@ func (g scopeGate) admits(scope, request string, body map[string]any, heldStatus
 // segment, /worklogs/{name} would also take /worklogs/current, which FastAPI
 // routes to another handler. A {name:path} is FastAPI's path converter, which
 // takes any segments, and an initiative is named by its name. A document is
-// named by a word under its record.
+// named by a word under its record, and a label by its {slug} of words.
 func routePatterns(reaches map[string][]string) map[string][]route {
 	reference := `(?:[0-9]+(?:\.[0-9]+)?|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 	wildcard := regexp.MustCompile(`\{[^}]*\}`)
@@ -478,7 +478,8 @@ func routePatterns(reaches map[string][]string) map[string][]route {
 				switch {
 				case strings.HasSuffix(template[at[0]:at[1]], ":path}"):
 					pattern.WriteString(".+")
-				case strings.HasSuffix(template, "/documents/{record}/{name}") && template[at[0]:at[1]] == "{name}":
+				case strings.HasSuffix(template, "/documents/{record}/{name}") && template[at[0]:at[1]] == "{name}",
+					template[at[0]:at[1]] == "{slug}":
 					pattern.WriteString(`[a-z][a-z0-9-]*`)
 				default:
 					pattern.WriteString(reference)
@@ -679,6 +680,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"weights", "list", "--json"}, `[]`, nil},
 		{[]string{"weights", "set", "--file", weightsFile}, `{"weights":{"id":1,"unit":"input-token-equivalents"}}`, nil},
 		{[]string{"tags", "list", "--json"}, `[]`, nil},
+		{[]string{"labels", "list", "--json"}, `[]`, nil},
+		{[]string{"labels", "show", "area-api", "--json"}, `{"slug":"area-api"}`, nil},
 		{[]string{"pursuits", "list", "--json"}, `[]`, nil},
 		{
 			[]string{"pursuits", "show", "Data Warehouse", "--json"},
@@ -863,8 +866,6 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		args []string
 		body string
 	}{
-		{[]string{"labels", "list", "--json"}, `[]`},
-		{[]string{"labels", "show", "area-api"}, `{}`},
 		{[]string{"labels", "create", "area-db", "--group", "area"}, `{}`},
 		{[]string{"labels", "edit", "area-db", "--group", "area"}, `{}`},
 		{[]string{"labels", "delete", "area-db", "--yes"}, `{}`},

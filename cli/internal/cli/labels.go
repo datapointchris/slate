@@ -50,7 +50,7 @@ func newLabelsListCommand() *cobra.Command {
 		Short:       "List every label, grouped, with its count of unclosed issues",
 		Example:     "  slate labels list\n  slate labels list --json",
 		Args:        cobra.NoArgs,
-		Annotations: personOnly(),
+		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -78,7 +78,7 @@ func newLabelsShowCommand() *cobra.Command {
 		Short:       "Show one label",
 		Example:     "  slate labels show needs-design",
 		Args:        cobra.ExactArgs(1),
-		Annotations: personOnly(),
+		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client, err := newAPIClient(cmd)
 			if err != nil {

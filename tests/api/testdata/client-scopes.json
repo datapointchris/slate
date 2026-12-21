@@ -76,6 +76,8 @@
     "GET /api/v1/issues",
     "GET /api/v1/issues/{id}",
     "GET /api/v1/issues/{id}/steps",
+    "GET /api/v1/labels",
+    "GET /api/v1/labels/{slug}",
     "GET /api/v1/pursuits",
     "GET /api/v1/pursuits/{ref:path}",
     "GET /api/v1/queue",

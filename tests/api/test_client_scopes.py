@@ -86,6 +86,8 @@ SCOPED_URLS = {
     f'{API_PREFIX}/vocabulary': '/vocabulary',
     f'{API_PREFIX}/issues/{{id}}': '/issues/{issue}',
     f'{API_PREFIX}/issues/{{id}}/steps': '/issues/{issue}/steps',
+    f'{API_PREFIX}/labels': '/labels',
+    f'{API_PREFIX}/labels/{{slug}}': '/labels/needs-design',
     f'{API_PREFIX}/initiatives': '/initiatives',
     f'{API_PREFIX}/initiatives/{{id:path}}': '/initiatives/{initiative}',
     f'{API_PREFIX}/initiatives/{{id:path}}/steps': '/initiatives/{initiative}/steps',
@@ -297,7 +299,7 @@ def scoped(scope: str) -> ScopedClient:
 def as_caller(txn_api):
     """Seed the rows each scoped route reads.
 
-    They are two free issues, an initiative, an idea, a tag, a pursuit, the service's claim on the
+    They are two free issues, an initiative, an idea, a tag, a label, a pursuit, the service's claim on the
     neighbor, its worklog, a session, a plan, a focus in force, and two steps inside an initiative
     of their own, which an issue move reorders. `caller(identity)` sets who the token says is
     calling and returns the client, and `url(template)` fills a template with the seeded rows. The
@@ -310,8 +312,9 @@ def as_caller(txn_api):
     initiative = models.Initiative(name='scheduler-initiative', summary='The scheduler can reach it.')
     idea = models.Idea(title='scheduler idea')
     tag = models.Tag(name='security', description='What an attacker reaches')
+    label = models.IssueLabel(slug='needs-design', description='Waiting on a design call')
     pursuit = models.Pursuit(name='Scheduler on k3s', summary='The scheduler runs from a released image.')
-    session.add_all([issue, neighbor, blocker, initiative, idea, tag, pursuit])
+    session.add_all([issue, neighbor, blocker, initiative, idea, tag, label, pursuit])
     session.flush()
     session.add(models.IssueDependency(issue_id=neighbor.id, depends_on_id=blocker.id))
     session.add(models.InitiativeDependency(initiative_id=initiative.id, depends_on_number=blocker.number))
@@ -400,7 +403,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         (READ, 'PUT', '/documents/{issue}/plan'),
         (READ, 'PUT', '/focus'),
         (READ, 'POST', '/focus/end'),
-        (READ, 'GET', '/labels'),
+        (READ, 'POST', '/labels'),
         (READ, 'POST', '/initiatives'),
         (READ, 'PATCH', '/initiatives/{initiative}'),
         (READ, 'DELETE', '/initiatives/{initiative}'),
@@ -444,7 +447,7 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'read-document-write',
         'read-focus-set',
         'read-focus-end',
-        'read-labels-router',
+        'read-labels-create',
         'read-initiatives-create',
         'read-initiatives-update',
         'read-initiatives-delete',
