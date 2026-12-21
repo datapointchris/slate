@@ -19,14 +19,12 @@ from slate.api.resource_answers import serves_resource
 from slate.schemas.resource import PursuitResource
 from slate.schemas.resource import PursuitResourceList
 from slate.schemas.resource import PursuitResourceWritten
-from slate.services.initiatives import ALL_STATUSES
 from slate.services.pursuits import edit_pursuit
-from slate.services.pursuits import listing_order
 from slate.services.pursuits import new_pursuit
 from slate.services.pursuits import pursuit_detail
 from slate.services.pursuits import pursuit_view
 from slate.services.pursuits import pursuit_views
-from slate.services.pursuits import validate_status
+from slate.services.record_lifecycle import PURSUIT_LIFECYCLE
 from slate.services.record_lookup import resolve_pursuit
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
@@ -62,10 +60,8 @@ def read_many(
     limit: RowLimit = None,
 ):
     """The pursuits at `status`, in `listing_order`, each with the ideas and initiatives in it."""
-    query = select(models.Pursuit).order_by(*listing_order())
-    if pursuit_status != ALL_STATUSES:
-        validate_status(pursuit_status, session)
-        query = query.where(models.Pursuit.status == pursuit_status)
+    query = select(models.Pursuit).order_by(*PURSUIT_LIFECYCLE.listing_order(models.Pursuit.number.asc()))
+    query = PURSUIT_LIFECYCLE.narrowed_to_status(query, pursuit_status, session)
     return shape.answer(pursuit_views(session, session.scalars(apply_row_limit(query, limit)).all()))
 
 

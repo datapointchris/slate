@@ -2,50 +2,29 @@
 
 import datetime as dt
 from typing import Any
-from uuid import UUID
 
 from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy import ColumnElement
 from sqlalchemy import Select
 from sqlalchemy import case
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
+from slate.models.record_lifecycle import ACTIVE
 from slate.services.idea_promotion import PromotedIdea
 from slate.services.idea_promotion import in_place_of
 from slate.services.issue_readiness import PINNED
 from slate.services.issue_readiness import UNPINNED
+from slate.services.record_lifecycle import INITIATIVE_LIFECYCLE
 from slate.services.record_lookup import record_number
 from slate.services.record_pursuits import resolve_pursuits
 from slate.services.record_pursuits import set_record_pursuits
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.steps_not_planned import set_steps_not_planned
-
-# The status a list read takes to answer every status.
-ALL_STATUSES = 'all'
-
-
-def validate_status(initiative_status: str, session: Session) -> None:
-    if session.get(models.InitiativeStatus, initiative_status) is None:
-        known = session.scalars(select(models.InitiativeStatus.name).order_by(models.InitiativeStatus.name)).all()
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f'Unknown initiative status {initiative_status!r}. Known statuses: {", ".join(known)}, all',
-        )
-
-
-def require_reason_when_dropped(initiative_status: str, reason: str | None) -> None:
-    """A dropped initiative says why, so nobody re-proposes it without reading the reason."""
-    if initiative_status == 'dropped' and not reason:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail='Dropping an initiative requires a reason. Say why it is dropped.',
-        )
 
 
 def refuse_number_shaped_name(name: str) -> None:
@@ -63,28 +42,10 @@ def work_order() -> tuple[ColumnElement[Any], ...]:
     return pin.asc(), models.Initiative.placed_score.desc().nulls_last(), models.Initiative.number.asc()
 
 
-def listing_order(*within_status: ColumnElement[Any]) -> tuple[ColumnElement[Any], ...]:
-    """Active initiatives, then someday, completed and dropped ones, finished ones latest first and the rest as `within_status` says."""
-    status_class = case(
-        (models.Initiative.status == 'active', 0),
-        (models.Initiative.status == 'someday', 1),
-        (models.Initiative.status == 'completed', 2),
-        else_=3,
-    )
-    return status_class.asc(), models.Initiative.closed_ts.desc().nullsfirst(), *within_status
-
-
-def narrowed_to_status(query: Select, initiative_status: str, session: Session) -> Select:
-    """Narrow to one status, refusing one that does not exist. `ALL_STATUSES` leaves every one."""
-    if initiative_status == ALL_STATUSES:
-        return query
-    validate_status(initiative_status, session)
-    return query.where(models.Initiative.status == initiative_status)
-
-
 def listed_initiatives(query: Select, initiative_status: str, session: Session) -> Select:
     """`query` over initiatives, narrowed to a status and in the order to list them."""
-    return narrowed_to_status(query, initiative_status, session).order_by(*listing_order(*work_order()))
+    narrowed = INITIATIVE_LIFECYCLE.narrowed_to_status(query, initiative_status, session)
+    return narrowed.order_by(*INITIATIVE_LIFECYCLE.listing_order(*work_order()))
 
 
 # Each is a literal path under /initiatives, which routing reaches before an initiative named for it.
@@ -108,18 +69,6 @@ def refuse_routed_name(name: str) -> None:
         )
 
 
-def ensure_active_name_available(session: Session, name: str, exclude_id: UUID | None = None) -> None:
-    """Only active initiatives hold a name, so a finished one never blocks starting a new one."""
-    query = select(models.Initiative).where(models.Initiative.name == name, models.Initiative.status == 'active')
-    if exclude_id is not None:
-        query = query.where(models.Initiative.id != exclude_id)
-    if (existing := session.scalars(query).first()) is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail=f'An active initiative named {name!r} already exists ({existing.id}).',
-        )
-
-
 def new_initiative(session: Session, initiative: schemas.InitiativeCreate, from_idea: PromotedIdea | None = None) -> models.Initiative:
     """Add an initiative after every check a create makes.
 
@@ -129,10 +78,10 @@ def new_initiative(session: Session, initiative: schemas.InitiativeCreate, from_
     """
     refuse_number_shaped_name(initiative.name)
     refuse_routed_name(initiative.name)
-    validate_status(initiative.status, session)
-    require_reason_when_dropped(initiative.status, initiative.status_reason)
-    if initiative.status == 'active':
-        ensure_active_name_available(session, initiative.name)
+    INITIATIVE_LIFECYCLE.validate_status(initiative.status, session)
+    INITIATIVE_LIFECYCLE.require_reason_when_dropped(initiative.status, initiative.status_reason)
+    if initiative.status == ACTIVE:
+        INITIATIVE_LIFECYCLE.ensure_active_name_available(session, initiative.name)
     tags = resolve_tags(session, initiative.tags)
     pursuits = resolve_pursuits(session, initiative.pursuits)
 

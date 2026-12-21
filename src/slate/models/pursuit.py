@@ -30,9 +30,13 @@ from slate.models.record import Kind
 from slate.models.record import NumberedRecord
 from slate.models.record import record_link
 from slate.models.record_change import KNOWN_BY
+from slate.models.record_lifecycle import ACTIVE
+from slate.models.record_lifecycle import DROPPED
+from slate.models.record_lifecycle import LIFECYCLE_STATUSES
+from slate.models.record_lifecycle import TERMINAL_LIFECYCLE_STATUSES
 
-PURSUIT_STATUSES = ['active', 'someday', 'completed', 'dropped']
-TERMINAL_PURSUIT_STATUSES = ['completed', 'dropped']
+PURSUIT_STATUSES = LIFECYCLE_STATUSES
+TERMINAL_PURSUIT_STATUSES = TERMINAL_LIFECYCLE_STATUSES
 
 
 class PursuitStatus(Base):
@@ -62,8 +66,8 @@ class Pursuit(NumberedRecord, Base):
 
     __table_args__ = (
         *record_link(RECORD_KIND),
-        CheckConstraint("status <> 'dropped' OR status_reason IS NOT NULL", name='pursuit_dropped_requires_reason'),
-        Index('uq_pursuits_name_active', 'name', unique=True, postgresql_where=text("status = 'active'")),
+        CheckConstraint(f"status <> '{DROPPED}' OR status_reason IS NOT NULL", name='pursuit_dropped_requires_reason'),
+        Index('uq_pursuits_name_active', 'name', unique=True, postgresql_where=text(f"status = '{ACTIVE}'")),
         {'info': {KNOWN_BY: 'name'}},
     )
 

@@ -23,6 +23,10 @@ from slate.database.base import Base
 from slate.models.record import Kind
 from slate.models.record import NumberedRecord
 from slate.models.record import record_link
+from slate.models.record_lifecycle import ACTIVE
+from slate.models.record_lifecycle import DROPPED
+from slate.models.record_lifecycle import LIFECYCLE_STATUSES
+from slate.models.record_lifecycle import TERMINAL_LIFECYCLE_STATUSES
 
 if TYPE_CHECKING:
     from slate.models.issue import Issue
@@ -30,8 +34,8 @@ if TYPE_CHECKING:
 
 # `someday` holds ideas not yet taken on: its issues wait until the initiative is
 # active, except one that work outside someday depends on, and it holds no slot in the queue.
-INITIATIVE_STATUSES = ['active', 'someday', 'completed', 'dropped']
-TERMINAL_INITIATIVE_STATUSES = ['completed', 'dropped']
+INITIATIVE_STATUSES = LIFECYCLE_STATUSES
+TERMINAL_INITIATIVE_STATUSES = TERMINAL_LIFECYCLE_STATUSES
 
 # The steps every initiative runs, each with why it cannot be marked as one it will not run. It is
 # declared here rather than beside `StepName`, because the worklog's models import this module.
@@ -82,9 +86,9 @@ class Initiative(NumberedRecord, Base):
 
     __table_args__ = (
         *record_link(RECORD_KIND),
-        CheckConstraint("status <> 'dropped' OR status_reason IS NOT NULL", name='initiative_dropped_requires_reason'),
+        CheckConstraint(f"status <> '{DROPPED}' OR status_reason IS NOT NULL", name='initiative_dropped_requires_reason'),
         CheckConstraint('priority BETWEEN 0 AND 4', name='initiative_priority_range'),
-        Index('uq_initiatives_name_active', 'name', unique=True, postgresql_where=text("status = 'active'")),
+        Index('uq_initiatives_name_active', 'name', unique=True, postgresql_where=text(f"status = '{ACTIVE}'")),
     )
 
     def __repr__(self):

@@ -34,6 +34,7 @@ from slate.config import get_settings
 from slate.database.writer_settings import STAMP
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.record import Kind
+from slate.models.record_lifecycle import ACTIVE
 from slate.models.upkeep_pass import PASS_STAMP
 from slate.models.worklog import ReviewedStep
 from slate.schemas.resource import InitiativeProgressResourceList
@@ -51,20 +52,16 @@ from slate.services.initiative_views import counted
 from slate.services.initiative_views import initiative_detail
 from slate.services.initiative_views import initiative_views
 from slate.services.initiative_views import issue_count_columns
-from slate.services.initiatives import ensure_active_name_available
-from slate.services.initiatives import listing_order
-from slate.services.initiatives import narrowed_to_status
 from slate.services.initiatives import new_initiative
 from slate.services.initiatives import refuse_number_shaped_name
 from slate.services.initiatives import refuse_routed_name
-from slate.services.initiatives import require_reason_when_dropped
-from slate.services.initiatives import validate_status
 from slate.services.initiatives import work_order
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.plan_overlaps import shared_paths_in_cut
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
+from slate.services.record_lifecycle import INITIATIVE_LIFECYCLE
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
@@ -156,10 +153,10 @@ def read_many(
         select(models.Initiative, *counts)
         .outerjoin(models.Issue, models.Issue.initiative_id == models.Initiative.id)
         .group_by(models.Initiative.id)
-        .order_by(*listing_order(*orders[sort]))
+        .order_by(*INITIATIVE_LIFECYCLE.listing_order(*orders[sort]))
     )
     query = narrowed_to_groupings(query, Kind.INITIATIVE, groupings, session)
-    rows = session.execute(narrowed_to_status(query, initiative_status, session)).all()
+    rows = session.execute(INITIATIVE_LIFECYCLE.narrowed_to_status(query, initiative_status, session)).all()
     page = page_of([row[0].id for row in rows], limit, page_token)
     shown = [(row[0], IssueCounts.of(row)) for row in rows[page.start : page.end]]
     return with_page(shape.answer(initiative_views(session, shown)), request, response, page)
@@ -350,11 +347,11 @@ def apply_status_transition(
     new_status = update_data.get('status')
     reason = update_data.get('status_reason', initiative.status_reason)
     if new_status is None:
-        require_reason_when_dropped(initiative.status, reason)
+        INITIATIVE_LIFECYCLE.require_reason_when_dropped(initiative.status, reason)
         return
-    validate_status(new_status, session)
-    require_reason_when_dropped(new_status, reason)
-    if new_status != 'active':
+    INITIATIVE_LIFECYCLE.validate_status(new_status, session)
+    INITIATIVE_LIFECYCLE.require_reason_when_dropped(new_status, reason)
+    if new_status != ACTIVE:
         clear_pin_on_close(initiative, new_status, effects)
     if new_status not in TERMINAL_INITIATIVE_STATUSES:
         update_data['status_reason'] = None
@@ -381,8 +378,7 @@ def update(
         refuse_routed_name(update_data['name'])
     resulting_status = update_data.get('status', initiative.status)
     resulting_name = update_data.get('name', initiative.name)
-    if resulting_status == 'active' and (resulting_name != initiative.name or initiative.status != 'active'):
-        ensure_active_name_available(session, resulting_name, exclude_id=initiative.id)
+    INITIATIVE_LIFECYCLE.ensure_edit_name_available(session, initiative, resulting_status, resulting_name)
     if 'tags' in update_data:
         set_record_tags(session, initiative.number, resolve_tags(session, update_data.pop('tags')))
     if 'pursuits' in update_data:

@@ -34,7 +34,7 @@ from slate.schemas.idea import PromotedKind
 from slate.schemas.queue import PlacedBy
 from slate.schemas.queue import Step
 from slate.schemas.record_scores import BANDS
-from slate.services import initiatives
+from slate.services import record_lifecycle
 from slate.services.issues import CREATE_STATUSES
 from slate.services.row_limit import PAGE_ROWS_MAX
 from slate.services.row_limit import RECORD_LIMIT_MAX
@@ -59,7 +59,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'issue_types': ISSUE_TYPES,
         'dependency_holds': DEPENDENCY_HOLDS,
         'bands': list(BANDS),
-        'initiative_statuses': [*INITIATIVE_STATUSES, initiatives.ALL_STATUSES],
+        'initiative_statuses': [*INITIATIVE_STATUSES, record_lifecycle.ALL_STATUSES],
         'initiative_sorts': list(get_args(InitiativeSort)),
         'initiative_statuses_closed': TERMINAL_INITIATIVE_STATUSES,
         'initiative_optional_steps': OPTIONAL_STEPS,
@@ -67,7 +67,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'initiative_reviewed_steps': list(REVIEWED_STEPS),
         'forecast_lanes': list(get_args(Lane)),
         'forecast_groupings': list(get_args(ForecastGrouping)),
-        'pursuit_statuses': [*PURSUIT_STATUSES, initiatives.ALL_STATUSES],
+        'pursuit_statuses': [*PURSUIT_STATUSES, record_lifecycle.ALL_STATUSES],
         'record_kinds': [kind.value for kind in Kind],
         'document_kinds': DOCUMENT_KINDS,
         'queue_steps': list(get_args(Step)),
