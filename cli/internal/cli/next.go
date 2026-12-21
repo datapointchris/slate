@@ -301,7 +301,7 @@ func openWaits(dependsOn []api.RecordSummary) []int {
 		status := strValue(record.Status)
 		switch record.Kind {
 		case api.RecordKindIssue:
-			if status != api.IssueStatusCompleted && status != api.IssueStatusCanceled {
+			if !api.IssueClosed(status) {
 				open = append(open, record.Number)
 			}
 		case api.RecordKindInitiative:

@@ -185,7 +185,7 @@ func (r treeRecord) isClosed() bool {
 	if r.Kind == api.RecordKindInitiative {
 		return slices.Contains(api.InitiativeStatusesClosed, r.Status)
 	}
-	return r.Status == api.IssueStatusCompleted || r.Status == api.IssueStatusCanceled
+	return api.IssueClosed(r.Status)
 }
 
 // resolveTreeRecord finds the record an argument names among those already

@@ -39,6 +39,10 @@
     "incoming",
     "open"
   ],
+  "issue_statuses_closed": [
+    "completed",
+    "canceled"
+  ],
   "issue_types": [
     "bug",
     "feature",

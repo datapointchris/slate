@@ -27,6 +27,7 @@ func TestVocabularies_EachCopyHoldsWhatTheAPITakes(t *testing.T) {
 		"worklog_link_kinds":         WorklogLinkKinds,
 		"issue_statuses":             IssueStatuses,
 		"issue_create_statuses":      IssueCreateStatuses,
+		"issue_statuses_closed":      IssueStatusesClosed,
 		"issue_types":                IssueTypes,
 		"dependency_holds":           DependencyHolds,
 		"bands":                      Bands,

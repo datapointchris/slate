@@ -574,7 +574,7 @@ func (b *initiativesBoard) issueGroups(initiative int, placement string, issues,
 			places[at] = queuePlace{kind: "issue", number: issue.Number}
 		}
 		queue := slices.DeleteFunc(slices.Clone(every), func(issue api.BoardIssue) bool {
-			return issue.State == api.IssueStatusCompleted || issue.State == api.IssueStatusCanceled
+			return api.IssueClosed(string(issue.State))
 		})
 		b.placeInOrder(keys, places, issueNeighbors(open), issueNeighbors(queue))
 		groups = append(groups, gotermboard.Group{

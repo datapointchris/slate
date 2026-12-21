@@ -487,7 +487,7 @@ func orDash(s string) string {
 }
 
 func isClosedIssue(issue api.Issue) bool {
-	return issue.Status == api.IssueStatusCompleted || issue.Status == api.IssueStatusCanceled
+	return api.IssueClosed(issue.Status)
 }
 
 // issueStateNotes says why an unclosed issue is or is not ready, in the words a

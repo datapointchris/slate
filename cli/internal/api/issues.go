@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/datapointchris/slate/cli/internal/transport"
@@ -26,6 +27,15 @@ var IssueStatuses = []string{
 
 // IssueCreateStatuses are where a new issue may start.
 var IssueCreateStatuses = []string{IssueStatusIncoming, IssueStatusOpen}
+
+// IssueStatusesClosed are the statuses that end an issue, as the API's
+// CLOSED_ISSUE_STATUSES names them.
+var IssueStatusesClosed = []string{IssueStatusCompleted, IssueStatusCanceled}
+
+// IssueClosed reports whether an issue at status is closed.
+func IssueClosed(status string) bool {
+	return slices.Contains(IssueStatusesClosed, status)
+}
 
 // IssueTypeDecision is the one type that changes what happens to an issue: it
 // waits on a person, so the queue lists it at step decide, and holding the

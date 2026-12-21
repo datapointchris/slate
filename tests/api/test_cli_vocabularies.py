@@ -13,6 +13,7 @@ from slate.api.endpoints.worklogs import WorklogStateFilter
 from slate.models.document import DOCUMENT_KINDS
 from slate.models.initiative import INITIATIVE_STATUSES
 from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
+from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import DEPENDENCY_HOLDS
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.issue import ISSUE_TYPES
@@ -53,6 +54,7 @@ def test_the_document_the_cli_reads_holds_the_vocabularies_it_copies():
         'worklog_link_kinds': WORKLOG_LINK_KINDS,
         'issue_statuses': [*ISSUE_STATUSES, issues.ALL_STATUSES],
         'issue_create_statuses': list(CREATE_STATUSES),
+        'issue_statuses_closed': CLOSED_ISSUE_STATUSES,
         'issue_types': ISSUE_TYPES,
         'dependency_holds': DEPENDENCY_HOLDS,
         'bands': list(BANDS),

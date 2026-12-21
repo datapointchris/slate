@@ -23,8 +23,11 @@ import (
 // accepts it, or accepted.
 var createStatuses = api.IssueCreateStatuses
 
-// unclosedStatuses are the states complete and cancel act on.
-var unclosedStatuses = []string{api.IssueStatusIncoming, api.IssueStatusOpen}
+// unclosedStatuses are the states complete and cancel act on: every status that
+// --status lists but the closed ones and all.
+var unclosedStatuses = slices.DeleteFunc(slices.Clone(api.IssueStatuses), func(status string) bool {
+	return status == api.IssueStatusAll || api.IssueClosed(status)
+})
 
 // --- Create ---
 
@@ -982,8 +985,7 @@ func newIssuesReopenCommand() *cobra.Command {
 		Annotations: personOnly(),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			open := api.IssueStatusOpen
-			closed := []string{api.IssueStatusCompleted, api.IssueStatusCanceled}
-			return runIssueTransition(cmd, args[0], closed, api.IssueUpdateInput{Status: &open}, asJSON, "Reopened")
+			return runIssueTransition(cmd, args[0], api.IssueStatusesClosed, api.IssueUpdateInput{Status: &open}, asJSON, "Reopened")
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
