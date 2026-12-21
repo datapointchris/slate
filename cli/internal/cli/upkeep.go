@@ -309,7 +309,10 @@ func printFindings(out io.Writer, heading string, findings []api.UpkeepFinding) 
 }
 
 func newUpkeepLeaveCommand() *cobra.Command {
-	var note string
+	var (
+		note   string
+		asJSON bool
+	)
 	cmd := &cobra.Command{
 		Use:   "leave <pass> <finding>...",
 		Short: "Settle findings the agent judged need no write, so no later brief carries them",
@@ -344,15 +347,17 @@ func newUpkeepLeaveCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			return reportWrite(cmd, false, left, api.Effects(left.SideEffects, left.Warnings), fmt.Sprintf("Left %d findings under pass %d.", len(left.Left), pass))
+			return reportWrite(cmd, asJSON, left, api.Effects(left.SideEffects, left.Warnings), fmt.Sprintf("Left %d findings under pass %d.", len(left.Left), pass))
 		},
 	}
 	cmd.Flags().StringVar(&note, "note", "", "Why the findings need no write")
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }
 
 func newUpkeepRenewCommand() *cobra.Command {
-	return &cobra.Command{
+	var asJSON bool
+	cmd := &cobra.Command{
 		Use:         "renew <pass>",
 		Short:       "Move an open pass's lease on, as each stamped write does",
 		Example:     "  slate upkeep renew 12",
@@ -372,9 +377,11 @@ func newUpkeepRenewCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			summary := fmt.Sprintf("Pass %d holds its lease until %s.", pass, renewed.UpkeepPass.LeaseUntilTS.Local().Format("15:04 MST"))
-			return reportWrite(cmd, false, renewed, api.Effects(renewed.SideEffects, renewed.Warnings), summary)
+			return reportWrite(cmd, asJSON, renewed, api.Effects(renewed.SideEffects, renewed.Warnings), summary)
 		},
 	}
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
+	return cmd
 }
 
 func newUpkeepFinishCommand() *cobra.Command {
