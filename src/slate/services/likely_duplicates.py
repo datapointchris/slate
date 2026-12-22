@@ -8,8 +8,10 @@ measurement behind the bar. A filing goes through whatever it finds, and each ma
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Collection
 from dataclasses import dataclass
+from functools import cache
 
 from sqlalchemy import ColumnElement
 from sqlalchemy import ColumnExpressionArgument
@@ -56,6 +58,15 @@ def dice(a: frozenset[str], b: frozenset[str]) -> float:
     if not a or not b:
         return 0.0
     return 2 * len(a & b) / (len(a) + len(b))
+
+
+@cache
+def fewest_shared(held: int) -> int:
+    """The fewest stems that a title holding `held` shares with any title reading like it.
+
+    Two titles sharing a count of stems read most alike where the other holds no stem beside them.
+    """
+    return next((shared for shared in range(1, held + 1) if 2 * shared / (held + shared) >= DUPLICATE_LIKENESS), 1)
 
 
 def open_record_titles():
@@ -105,27 +116,35 @@ def likely_duplicates(session: Session, number: int, title: str, repos: Collecti
 def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int, list[OpenRecord]]:
     """Each open record's likely duplicates among the others, by number, from one read of every open title.
 
-    Each record is scored only against the open records that share one of its stems. When two
-    titles share no stem, their likeness is 0, below `DUPLICATE_LIKENESS`. Scoring every open
-    record would find nothing more, and would cost the number asked times every open record.
+    Two titles that match share at least `fewest_shared` stems. So each title sets aside one stem
+    fewer than that, its most common ones, and any match still shares a stem among the rest. This is
+    the prefix filter of a set-similarity join. Scoring every open record would find nothing more.
+    The work still grows with the square of the open records, because more titles repeat each stem.
     """
     if not numbers:
         return {}
     candidates = open_records(session)
     by_number = {record.number: record for record in candidates}
+    titles_holding = Counter(stem for record in candidates for stem in record.stems)
+
+    def rarest(record: OpenRecord) -> list[str]:
+        """The stems that `record` is indexed and looked up by, rarest first, in one order for every title."""
+        ordered = sorted(record.stems, key=lambda stem: (titles_holding[stem], stem))
+        return ordered[: len(ordered) - fewest_shared(len(ordered)) + 1]
+
     holding: dict[str, list[OpenRecord]] = {}
     for candidate in candidates:
-        for stem in candidate.stems:
+        for stem in rarest(candidate):
             holding.setdefault(stem, []).append(candidate)
 
-    def sharing_a_stem(record: OpenRecord) -> list[OpenRecord]:
+    def sharing_a_rare_stem(record: OpenRecord) -> list[OpenRecord]:
         sharing: dict[int, OpenRecord] = {}
-        for stem in record.stems:
+        for stem in rarest(record):
             sharing.update((other.number, other) for other in holding[stem])
         return list(sharing.values())
 
     return {
-        number: most_alike(number, record.stems, record.repos, sharing_a_stem(record))
+        number: most_alike(number, record.stems, record.repos, sharing_a_rare_stem(record))
         for number in numbers
         if (record := by_number.get(number)) is not None
     }
