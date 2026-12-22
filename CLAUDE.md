@@ -273,6 +273,6 @@ reaches the cluster with the next commit that does release.
 - **A new setting is an environment variable**, listed in README's table and
   supplied through ConfigMap `slate-settings`. A value written into `deploy/`
   would be the same in every cluster that applies it.
-- **`deploy-manifests` in `validate.yml`** renders each path under `deploy/`
-  through `release/pin-manifests`, as the release does, and runs kubeconform
-  and kube-linter on it, as the release's gate.
+- **The `kubernetes-manifests` pre-commit hook checks what `deploy/` renders.**
+  `validate.yml` runs it, and a release waits on that workflow. Only the
+  release runs `release/pin-manifests`.
