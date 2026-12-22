@@ -16,7 +16,7 @@ func newChangesCommand() *cobra.Command {
 		Use:   "changes",
 		Short: "Send change events to the log collector again",
 		Long: "slate exports each committed write as slate.resource_changed log records, one\n" +
-			"for each record or worklog it changed, where EXPORT_RESOURCE_CHANGED_LOGS is\n" +
+			"for each record or worklog it changed, where SLATE_EXPORT_RESOURCE_CHANGED_LOGS is\n" +
 			"true. An export that fails is lost, while the audit trail keeps the change.\n" +
 			"`export` sends named events again, built by the same code as the commit's.\n" +
 			"`slate show <collection> --since <cursor> --json` prints each event's id.",

@@ -559,7 +559,7 @@ as when a dependency closes or a deferral day arrives.
 | `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
-| `FitsOneSession` | issue | `NoEstimate`, `EstimateOverGate`, `EstimateUnderGate`, by the latest estimate's p50 cache read against `ISSUE_SIZE_GATE_CACHE_READ` |
+| `FitsOneSession` | issue | `NoEstimate`, `EstimateOverGate`, `EstimateUnderGate`, by the latest estimate's p50 cache read against `SLATE_ISSUE_SIZE_GATE_CACHE_READ` |
 
 `first_ready_reason` in `services/issue_readiness.py` is the one readiness
 predicate. `measure_readiness` puts an issue in `ready` when that function

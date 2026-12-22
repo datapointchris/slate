@@ -173,7 +173,7 @@ interrupt prints that cursor too, then exits 130. So a script that bounds
 
 ## Each committed write exports `slate.resource_changed` to the OTLP collector
 
-Where `EXPORT_RESOURCE_CHANGED_LOGS` is `true`, slate emits one OpenTelemetry
+Where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is `true`, slate emits one OpenTelemetry
 log record after each commit for each event that the feed would serve for its
 rows. The event name and `fleet.kind` are `slate.resource_changed`, and the
 body is the `RecordChange` JSON. The attributes are the CloudEvents semantic
@@ -226,7 +226,7 @@ a gap fill
   it keeps the record's instrumentation scope.
 - **An id that names no event of the current epoch is answered under
   `unknown`.** A restore opens a new epoch, so an older id names nothing.
-- **It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or no
+- **It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or no
   OTLP endpoint is set**, because nothing would leave.
 - **One request names at most one feed page of ids**, `FEED_PAGE` in
   `schemas/change_feed.py`. A longer list answers 422. `slate changes export`

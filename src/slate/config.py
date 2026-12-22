@@ -29,8 +29,8 @@ class OIDCSettings:
     def __init__(self) -> None:
         self.issuer: str = os.environ['OIDC_ISSUER']
         # `or` rather than a get() default: a key present but empty is how a deployment says "use the default".
-        self.cli_client_id_prefix: str = os.environ.get('OIDC_CLI_CLIENT_ID_PREFIX') or 'slate-cli-'
-        self.service_client_id_prefix: str = os.environ.get('OIDC_SERVICE_CLIENT_ID_PREFIX') or 'slate-svc-'
+        self.cli_client_id_prefix: str = os.environ.get('SLATE_OIDC_CLI_CLIENT_ID_PREFIX') or 'slate-cli-'
+        self.service_client_id_prefix: str = os.environ.get('SLATE_OIDC_SERVICE_CLIENT_ID_PREFIX') or 'slate-svc-'
 
 
 class FastAPISettings:
@@ -102,7 +102,7 @@ class IssueSizeGateSettings:
     """
 
     def __init__(self) -> None:
-        self.cache_read_tokens: int = int(os.environ.get('ISSUE_SIZE_GATE_CACHE_READ') or 25_000_000)
+        self.cache_read_tokens: int = int(os.environ.get('SLATE_ISSUE_SIZE_GATE_CACHE_READ') or 25_000_000)
 
 
 class HardToReadSentencesSettings:
@@ -131,13 +131,13 @@ class ReportInboxSettings:
 class ResourceChangedLogSettings:
     """Whether the API exports each committed write as `slate.resource_changed` log records.
 
-    `export` is on only where `EXPORT_RESOURCE_CHANGED_LOGS` is `true`. A log collector stores a
+    `export` is on only where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is `true`. A log collector stores a
     kind that it routes nowhere in its general log table, so a deployment turns the export on once
     its collector routes the kind.
     """
 
     def __init__(self) -> None:
-        self.export: bool = os.environ.get('EXPORT_RESOURCE_CHANGED_LOGS', '').strip().lower() == 'true'
+        self.export: bool = os.environ.get('SLATE_EXPORT_RESOURCE_CHANGED_LOGS', '').strip().lower() == 'true'
 
 
 class Settings:

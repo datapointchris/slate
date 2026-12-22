@@ -114,7 +114,7 @@ type ClientInterface interface {
 	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
-	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 	// set, because nothing would leave. It answers 502 where the collector refused the records or
 	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
@@ -131,7 +131,7 @@ type ClientInterface interface {
 	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
-	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 	// set, because nothing would leave. It answers 502 where the collector refused the records or
 	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
@@ -1812,7 +1812,7 @@ func (c *Client) ChangesRead(ctx context.Context, params *ChangesReadParams, req
 // back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 // that names no event of the feed's current epoch. It writes nothing.
 //
-// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 // set, because nothing would leave. It answers 502 where the collector refused the records or
 // took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
@@ -1839,7 +1839,7 @@ func (c *Client) ChangesExportWithBody(ctx context.Context, contentType string, 
 // back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 // that names no event of the feed's current epoch. It writes nothing.
 //
-// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 // set, because nothing would leave. It answers 502 where the collector refused the records or
 // took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
@@ -13045,7 +13045,7 @@ type ClientWithResponsesInterface interface {
 	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
-	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 	// set, because nothing would leave. It answers 502 where the collector refused the records or
 	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
@@ -13062,7 +13062,7 @@ type ClientWithResponsesInterface interface {
 	// back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 	// that names no event of the feed's current epoch. It writes nothing.
 	//
-	// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+	// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 	// set, because nothing would leave. It answers 502 where the collector refused the records or
 	// took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 	//
@@ -21265,7 +21265,7 @@ func (c *ClientWithResponses) ChangesReadWithResponse(ctx context.Context, param
 // back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 // that names no event of the feed's current epoch. It writes nothing.
 //
-// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 // set, because nothing would leave. It answers 502 where the collector refused the records or
 // took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //
@@ -21288,7 +21288,7 @@ func (c *ClientWithResponses) ChangesExportWithBodyWithResponse(ctx context.Cont
 // back here. It answers once the collector took every record, under `sent`. `unknown` is each id
 // that names no event of the feed's current epoch. It writes nothing.
 //
-// It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+// It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
 // set, because nothing would leave. It answers 502 where the collector refused the records or
 // took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
 //

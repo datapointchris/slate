@@ -79,14 +79,15 @@ def export(body: schemas.ChangesExport, session: DbSession, request: Request) ->
     back here. It answers once the collector took every record, under `sent`. `unknown` is each id
     that names no event of the feed's current epoch. It writes nothing.
 
-    It answers 409 where `EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
+    It answers 409 where `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` is not `true`, or where no OTLP endpoint is
     set, because nothing would leave. It answers 502 where the collector refused the records or
     took none within `RESEND_EXPORT_SECONDS`, so the reader keeps its place and asks again.
     """
     logs: ResourceChangedLogs | None = request.app.state.resource_changed_logs
     if logs is None:
         raise HTTPException(
-            status.HTTP_409_CONFLICT, 'EXPORT_RESOURCE_CHANGED_LOGS is not true here, so slate exports no slate.resource_changed record'
+            status.HTTP_409_CONFLICT,
+            'SLATE_EXPORT_RESOURCE_CHANGED_LOGS is not true here, so slate exports no slate.resource_changed record',
         )
     if not logs.resend_exporters:
         raise HTTPException(

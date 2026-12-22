@@ -63,8 +63,8 @@ directory is read first where one exists, and the environment outranks it.
 | Variable | Default | What it sets |
 | --- | --- | --- |
 | `OIDC_ISSUER` | required | The provider whose RFC 9068 access tokens the API accepts |
-| `OIDC_CLI_CLIENT_ID_PREFIX` | `slate-cli-` | The client ids a person's CLI logs in as |
-| `OIDC_SERVICE_CLIENT_ID_PREFIX` | `slate-svc-` | The client ids a service authenticates as |
+| `SLATE_OIDC_CLI_CLIENT_ID_PREFIX` | `slate-cli-` | The client ids a person's CLI logs in as |
+| `SLATE_OIDC_SERVICE_CLIENT_ID_PREFIX` | `slate-svc-` | The client ids a service authenticates as |
 | `PUBLIC_URL` | unset | The address clients reach the API at. Set, it serves RFC 9728 metadata naming the issuer |
 | `POSTGRES_HOST` | required | |
 | `POSTGRES_PORT` | `5432` | |
@@ -75,13 +75,13 @@ directory is read first where one exists, and the environment outranks it.
 | `SLATE_CHECK_HEAD_DAYS` | `7` | How old a head row's last check is when it comes due again |
 | `SLATE_CHECK_DAYS` | `30` | How old any other open record's last check is when it comes due again |
 | `SLATE_STEP_RULE` | unset | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside each recommendation. Unset, they say that no rule is named |
-| `ISSUE_SIZE_GATE_CACHE_READ` | `25000000` | The p50 cache read of an issue's latest estimate over which its `FitsOneSession` condition reads `False`, flagging it as too large for one worker session |
+| `SLATE_ISSUE_SIZE_GATE_CACHE_READ` | `25000000` | The p50 cache read of an issue's latest estimate over which its `FitsOneSession` condition reads `False`, flagging it as too large for one worker session |
 | `LOG_FORMAT` | `json` | `json` for one object per line, `console` for a terminal |
 | `LOG_LEVEL` | `INFO` | A Python logging level name |
 | `OTEL_TRACES_EXPORTER` | unset | The exporters to run, from those `docs/tracing.md` lists. Unset, `otlp` where an OTLP endpoint is set, else nothing exports |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | unset | The OTLP/HTTP receiver that takes the spans and log records. Every other `OTEL_*` variable that the SDK reads applies too |
 | `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | unset | The receiver that takes the log records alone, such as a sentence check that got no answer |
-| `EXPORT_RESOURCE_CHANGED_LOGS` | unset | `true` exports each committed write as `slate.resource_changed` log records. Turn it on once the log collector routes that kind to a table of its own |
+| `SLATE_EXPORT_RESOURCE_CHANGED_LOGS` | unset | `true` exports each committed write as `slate.resource_changed` log records. Turn it on once the log collector routes that kind to a table of its own |
 | `HARD_TO_READ_SENTENCES_URL` | unset | The service that scores each title and summary after the API writes it. Unset, nothing is scored |
 | `FLEET_API_URL` | unset | The inbox that takes the `flagged-text` report in a check's answer, at `POST /inbox/reports` |
 | `FLEET_CLIENT_ID` | unset | The client that files that report, signing in at `OIDC_ISSUER` with the client-credentials grant |

@@ -53,7 +53,7 @@ def scope_names(received: list[Received]) -> set[str]:
 
 
 def test_a_committed_write_reaches_the_collector_with_its_cloudevents_attributes_and_flow(monkeypatch):
-    monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
+    monkeypatch.setenv('SLATE_EXPORT_RESOURCE_CHANGED_LOGS', 'true')
     settings = copy.copy(test_settings)
     settings.resource_changed_logs = ResourceChangedLogSettings()
     with serving({('POST', '/v1/logs'): lambda _r: (200, b'')}) as (collector_url, collector):
@@ -91,7 +91,7 @@ def test_a_committed_write_reaches_the_collector_with_its_cloudevents_attributes
 
 def test_an_export_sends_each_named_event_again_as_its_commit_did_and_answers_an_unknown_id_unsent(monkeypatch):
     """The re-sent record matches the live one in its attributes and in the write's trace."""
-    monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
+    monkeypatch.setenv('SLATE_EXPORT_RESOURCE_CHANGED_LOGS', 'true')
     settings = copy.copy(test_settings)
     settings.resource_changed_logs = ResourceChangedLogSettings()
     with serving({('POST', '/v1/logs'): lambda _r: (200, b'')}) as (collector_url, collector):
@@ -119,7 +119,7 @@ def test_an_export_sends_each_named_event_again_as_its_commit_did_and_answers_an
 
 
 def test_an_export_answers_502_where_the_collector_refuses_the_records(monkeypatch):
-    monkeypatch.setenv('EXPORT_RESOURCE_CHANGED_LOGS', 'true')
+    monkeypatch.setenv('SLATE_EXPORT_RESOURCE_CHANGED_LOGS', 'true')
     settings = copy.copy(test_settings)
     settings.resource_changed_logs = ResourceChangedLogSettings()
     with serving({('POST', '/v1/logs'): lambda _r: (400, b'')}) as (collector_url, _collector):

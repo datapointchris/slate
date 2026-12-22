@@ -17,7 +17,7 @@ import (
 // The config file is neutralized by pointing XDG_CONFIG_HOME at an empty
 // directory, since there is no variable that turns it off. That directory also
 // holds no tui-theme file, so a drawn board takes gotermboard's built-in colors
-// once $TUI_THEME_FILE is unset too.
+// once $THEME_TUI_FILE is unset too.
 //
 // Done here rather than per-test so a new test cannot reintroduce the leak by
 // forgetting. A test that wants a declared path sets it itself with t.Setenv.
@@ -27,7 +27,7 @@ func TestMain(m *testing.M) {
 	if stub := os.Getenv(testStubEnv); stub != "" {
 		os.Exit(runTestStub(stub, os.Args[1:]))
 	}
-	for _, name := range []string{"SLATE_REPOS_REGISTRY", "TUI_THEME_FILE"} {
+	for _, name := range []string{"SLATE_REPOS_REGISTRY", "THEME_TUI_FILE"} {
 		if err := os.Unsetenv(name); err != nil {
 			panic(err)
 		}
