@@ -37,7 +37,7 @@ class Refusal(enum.StrEnum):
     SCOPED_CLIENT_ONLY_SETS_PLAN_FIELDS = "A service client's edit may only set an issue's"
     SCOPED_CLIENT_ONLY_RECHECKS = (
         "A service client's recheck may only accept an incoming issue, complete or cancel one not yet closed, "
-        'or rewrite its description, each in an update of its own'
+        'or rewrite its title and description, each in an update of its own'
     )
     SCOPED_UPDATE_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole update, so send what each admits on its own'
     SCOPED_FILING_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole filing'

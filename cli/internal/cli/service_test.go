@@ -658,7 +658,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"issues", "complete", "412"}, openIssue, nil},
 		{[]string{"issues", "accept", "412"}, incomingIssue, nil},
 		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openIssue, nil},
-		{[]string{"issues", "edit", "412", "--description", "It gives up after one retry"}, openIssue, nil},
+		{[]string{"issues", "edit", "412", "--title", "the exporter gives up", "--description", "It gives up after one retry"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--initiative", "Practical help guides"}, openIssue, nil},
 		{
 			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"},

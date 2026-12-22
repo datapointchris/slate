@@ -141,7 +141,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # body to the close of an issue not yet closed.
     ISSUES_CLOSE: frozenset({ISSUE_UPDATE}),
     # Accepting an incoming issue, completing or canceling one not yet closed with its reason or the
-    # issue it duplicates, rewriting an issue's description, and adding a check, for a job reading
+    # issue it duplicates, rewriting an issue's title and description, and adding a check, for a job reading
     # each record against the world. The update handler narrows the body to one of those three issue
     # changes, each alone. A check is signed by the client id.
     RECORDS_RECHECK: frozenset({ISSUE_UPDATE, ('POST', f'{API_PREFIX}/records/{{number}}/checks')}),
@@ -150,7 +150,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # initiative, and moving an issue among its initiative's issues, for a job ordering and
     # specifying the work. A filing reads the vocabulary first, and an initiative placed in a pursuit
     # by name reads the pursuit for its number. The handlers narrow any other issue update to those
-    # fields, and a filing to incoming under no parent, carrying no pin. An issue's description stays
+    # fields, and a filing to incoming under no parent, carrying no pin. An issue's title and description stay
     # out, because a person and a worker read it as the issue's meaning. An initiative's update is
     # not narrowed, so this completes, drops and describes one. Nothing here deletes a record.
     RECORDS_PLAN: frozenset(

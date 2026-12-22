@@ -204,7 +204,7 @@ reaches only the routes its scopes list:
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
 | `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
-| `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
+| `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's title and description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
 | `slate.pins.carry` | filing an incoming issue pinned for the person who chose it first, naming that person and the ref that carried their choice, such as a capture marked now. It pins nothing else |
 | `slate.ideas.write` | filing an idea with its refs |
 | `slate.refs.write` | linking refs to an existing issue, initiative or idea, under the service's own client id |
@@ -233,8 +233,8 @@ Each command asks the grant for the scopes that its own routes need, and no
 others. Its `--help` ends with them under `Service scopes:`, so register a
 service client for the scopes of the commands it runs. Where a command's flags
 decide which of those its request needs, a run asks only for that one:
-`slate issues edit` asks for `slate.records.recheck` when the description is
-its only change, and `slate.records.plan` otherwise. `slate ideas create` adds
+`slate issues edit` asks for `slate.records.recheck` when it changes only the title
+or the description, and `slate.records.plan` otherwise. `slate ideas create` adds
 `slate.records.read` only when a `--pursuit` names a pursuit by name, which it
 reads for the number. An edit of an issue, initiative or idea
 adds `slate.records.judge` when it carries `--benefit-per-week`. `slate issues create` asks for

@@ -575,8 +575,8 @@ def test_the_close_scope_signs_with_its_client_id_and_closes_an_issue_once(as_ca
     assert 'completed' in moved.json()['message']
 
 
-def test_the_recheck_scope_accepts_closes_and_describes_what_the_plan_scope_is_refused(as_caller):
-    """A recheck places an incoming filing, closes what is done or duplicated, corrects a description, and checks each."""
+def test_the_recheck_scope_accepts_closes_and_rewords_what_the_plan_scope_is_refused(as_caller):
+    """A recheck places an incoming filing, closes what is done or duplicated, corrects a title and description, and checks each."""
 
     def filed(title, **fields):
         response = as_caller.caller(PERSON).post('/issues', json={'title': title, **fields})
@@ -584,20 +584,30 @@ def test_the_recheck_scope_accepts_closes_and_describes_what_the_plan_scope_is_r
         return response.json()['issue']['number']
 
     def shown(issue):
-        return issue['status'], issue['description'], issue['closed_by'], (issue['duplicate_of'] or {}).get('number')
+        return issue['title'], issue['status'], issue['description'], issue['closed_by'], (issue['duplicate_of'] or {}).get('number')
 
     duplicated = as_caller.issue.number
-    rewritten = 'It gives up after one retry'
+    renamed, rewritten = 'the exporter gives up after one retry', 'It gives up after one retry'
     changes = [
-        (filed('filed by a hook', status='incoming'), {'status': 'open'}, 'holds', ('open', None, None, None)),
-        (filed('shipped last week'), {'status': 'completed', 'closed_by': CLOSER}, 'done', ('completed', None, CLOSER, None)),
+        (filed('filed by a hook', status='incoming'), {'status': 'open'}, 'holds', ('filed by a hook', 'open', None, None, None)),
+        (
+            filed('shipped last week'),
+            {'status': 'completed', 'closed_by': CLOSER},
+            'done',
+            ('shipped last week', 'completed', None, CLOSER, None),
+        ),
         (
             filed('the scheduler issue again'),
             {'status': 'canceled', 'duplicate_of': duplicated},
             'duplicate',
-            ('canceled', None, SERVICE, duplicated),
+            ('the scheduler issue again', 'canceled', None, SERVICE, duplicated),
         ),
-        (filed('the exporter', description='It times out'), {'description': rewritten}, 'corrected', ('open', rewritten, None, None)),
+        (
+            filed('the exporter times out', description='It times out'),
+            {'title': renamed, 'description': rewritten},
+            'corrected',
+            (renamed, 'open', rewritten, None, None),
+        ),
     ]
     planner = as_caller.caller(scoped(PLAN))
     for number, body, _, _ in changes:

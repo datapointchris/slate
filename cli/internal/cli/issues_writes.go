@@ -578,8 +578,8 @@ func newIssuesEditCommand() *cobra.Command {
 			"\n" +
 			benefitHelpLong + "\n" +
 			"\n" +
-			"A service's grant asks for slate.records.recheck where the description is\n" +
-			"the only change, for slate.records.plan for any other field, and for\n" +
+			"A service's grant asks for slate.records.recheck where the edit changes only\n" +
+			"the title or description, for slate.records.plan for any other field, and for\n" +
 			"slate.records.judge for a benefit.",
 		Example: "  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
@@ -738,14 +738,14 @@ func (v *issueEditFlags) grant(in api.IssueUpdateInput, clear []string) []string
 }
 
 // editGrant is the scopes an edit's body passes under for a service:
-// recheck for a description alone, plan for anything else, and both where a
-// description rides beside another field, which no one scope admits.
+// recheck for a title or description alone, plan for anything else, and both
+// where either rides beside another field, which no one scope admits.
 func editGrant(in api.IssueUpdateInput, clear []string) []string {
-	describes := in.Description != nil || slices.Contains(clear, "description")
-	in.Description = nil
+	rewords := in.Title != nil || in.Description != nil || slices.Contains(clear, "description")
+	in.Title, in.Description = nil, nil
 	rest := in != (api.IssueUpdateInput{}) || slices.ContainsFunc(clear, func(field string) bool { return field != "description" })
 	switch {
-	case !describes:
+	case !rewords:
 		return []string{scopeRecordsPlan}
 	case rest:
 		return []string{scopeRecordsPlan, scopeRecordsRecheck}
