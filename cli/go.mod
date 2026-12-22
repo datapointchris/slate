@@ -9,8 +9,8 @@ require (
 	github.com/datapointchris/goclikit v0.9.0
 	github.com/datapointchris/gofleetresources v0.6.1
 	github.com/datapointchris/goselfupdate v0.11.0
-	github.com/datapointchris/gotermboard v0.73.0
-	github.com/datapointchris/gotermstyle v0.6.0
+	github.com/datapointchris/gotermboard v0.81.2-0.20261222013919-ce476fd12439
+	github.com/datapointchris/gotermstyle v0.7.1-0.20261222010403-c8720d4f6649
 	github.com/datapointchris/slate/client v0.0.0-00010101000000-000000000000
 	github.com/datapointchris/tuidrive v0.2.2
 	github.com/pkg/browser v0.0.0-20240102092130-5ac0b6a4141c
