@@ -33,18 +33,27 @@ var unclosedStatuses = slices.DeleteFunc(slices.Clone(api.IssueStatuses), func(s
 
 // issueCreateFields is the record `issues create` builds, in the order it asks.
 // The initiatives, labels and tags are read from the API because each changes
-// without this file changing. root is the command tree, which the refusal of a
-// label or tag while none exist names its fix from.
-func issueCreateFields(ctx context.Context, client *api.Client, root *cobra.Command) ([]prompt.Field, error) {
-	vocabulary, err := client.GetVocabulary(ctx)
-	if err != nil {
-		return nil, err
+// without this file changing. used says which fields a flag or the form fills,
+// and a list that fills none of them is not read, because a service that files
+// an issue may hold no read scope. root is the command tree, which the refusal
+// of a label or tag while none exist names its fix from.
+func issueCreateFields(ctx context.Context, client *api.Client, root *cobra.Command, used func(key string) bool) ([]prompt.Field, error) {
+	var (
+		vocabulary api.Vocabulary
+		listed     []api.Initiative
+		err        error
+	)
+	if used("label") || used("tag") {
+		if vocabulary, err = client.GetVocabulary(ctx); err != nil {
+			return nil, err
+		}
 	}
-	// A someday initiative takes issues as an active one does, and the API's
-	// default list holds only the active ones.
-	listed, err := client.ListInitiatives(ctx, api.InitiativeFilter{Status: "all"}, nil)
-	if err != nil {
-		return nil, err
+	if used("initiative") {
+		// A someday initiative takes issues as an active one does, and the API's
+		// default list holds only the active ones.
+		if listed, err = client.ListInitiatives(ctx, api.InitiativeFilter{Status: "all"}, nil); err != nil {
+			return nil, err
+		}
 	}
 	registry, err := repos.Load(repos.DefaultPath())
 	if err != nil {
@@ -279,9 +288,16 @@ func newIssuesCreateCommand() *cobra.Command {
 		Annotations: scopesForService(scopeRecordsRead, scopeRecordsPlan, scopePinsCarry, scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			f := cmd.Flags()
-			grant := []string{scopeRecordsRead, scopeRecordsPlan}
+			answers := flagAnswers(cmd, "title", "type", "repo", "initiative", "label", "tag", "description", "acceptance")
+			missing := missingFlags(answers, "title")
+			used := func(key string) bool { return len(missing) > 0 || answers.Has(key) }
+			readsWorklog := strings.TrimSpace(session) != "" && !f.Changed("discovered-from")
+			grant := []string{scopeRecordsPlan}
 			if strings.TrimSpace(pinFor) != "" {
-				grant = []string{scopeRecordsRead, scopePinsCarry}
+				grant = []string{scopePinsCarry}
+			}
+			if readsWorklog || used("initiative") || used("label") || used("tag") || slices.ContainsFunc(pursuits, namesPursuitByName) {
+				grant = append(grant, scopeRecordsRead)
 			}
 			if hold {
 				grant = append(grant, scopeClaimsHold)
@@ -318,8 +334,6 @@ func newIssuesCreateCommand() *cobra.Command {
 			if joins, _ := f.GetString("initiative"); len(pursuits) > 0 && strings.TrimSpace(joins) != "" {
 				return goclikit.UsageError(errors.New("--pursuit places an issue in no initiative; an issue in --initiative reads its initiative's pursuits, so pass one or the other"))
 			}
-			answers := flagAnswers(cmd, "title", "type", "repo", "initiative", "label", "tag", "description", "acceptance")
-			missing := missingFlags(answers, "title")
 			if len(missing) > 0 && !interactive(cmd) {
 				return goclikit.UsageError(fmt.Errorf("%s required — pass it, or run from a terminal to be asked", strings.Join(missing, " and ")))
 			}
@@ -327,7 +341,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			fields, err := issueCreateFields(cmd.Context(), client, cmd.Root())
+			fields, err := issueCreateFields(cmd.Context(), client, cmd.Root(), used)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -368,7 +382,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			in.Status = valuedStrFlag(f, "status", &issueStatus)
 			in.Parent = valuedStrFlag(f, "parent", &parent)
 			in.DiscoveredFrom = valuedStrFlag(f, "discovered-from", &discoveredFrom)
-			if !f.Changed("discovered-from") {
+			if readsWorklog {
 				if in.DiscoveredFrom, err = sessionIssue(cmd.Context(), client, session); err != nil {
 					return handleArgumentAPIError(err)
 				}

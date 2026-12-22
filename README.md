@@ -238,7 +238,9 @@ its only change, and `slate.records.plan` otherwise. `slate ideas create` adds
 `slate.records.read` only when a `--pursuit` names a pursuit by name, which it
 reads for the number. An edit of an issue, initiative or idea
 adds `slate.records.judge` when it carries `--benefit-per-week`. `slate issues create` asks for
-`slate.pins.carry` in place of `slate.records.plan` when it carries `--pin-for`. A command no scope reaches, such
+`slate.pins.carry` in place of `slate.records.plan` when it carries `--pin-for`. It adds
+`slate.records.read` only when it names an initiative, a label, a tag, a pursuit by name, or a session
+whose worklog it reads. A command no scope reaches, such
 as `slate labels create`, says so there, and refuses a service before asking.
 `slate auth status` asks a grant for each scope in the table alone. Its text
 lists the scopes that the client holds. `--json` gives each scope's `grant`:

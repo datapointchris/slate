@@ -300,7 +300,7 @@ func TestIssueCreateFields_OffersEveryInitiativeThatTakesIssues(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	fields, err := issueCreateFields(context.Background(), api.New(srv.URL, srv.Client()), NewRootCommand())
+	fields, err := issueCreateFields(context.Background(), api.New(srv.URL, srv.Client()), NewRootCommand(), func(string) bool { return true })
 	if err != nil {
 		t.Fatalf("issueCreateFields: %v", err)
 	}
