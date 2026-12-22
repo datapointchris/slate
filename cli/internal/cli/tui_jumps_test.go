@@ -181,7 +181,7 @@ func TestEachKindLandsWhereItsTabDrawsItWhole(t *testing.T) {
 		},
 		{
 			name: "t on a pull request asks between prs and its worklog's row", opensOn: tabInitiatives,
-			goTo: &onIssue50, keys: []string{"enter", "j", "t"}, pullRequest: webLink, shows: []string{"worklogs  worklog 50.1"},
+			goTo: &onIssue50, keys: []string{"enter", "j", "t"}, pullRequest: webLink, shows: []string{entityKindWorklog + " 50.1"},
 		},
 		{
 			name: "t on an issue's session lands on its worklog's row", opensOn: tabInitiatives,

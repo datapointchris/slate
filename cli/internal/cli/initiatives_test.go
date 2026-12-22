@@ -10,6 +10,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/datapointchris/gotermboard"
+
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
@@ -125,7 +127,7 @@ func TestInitiativesProgressPrintsEveryPartInOneRead(t *testing.T) {
 	}
 	for _, want := range []string{
 		"#2072  week  Move the work to slate",
-		strings.Repeat("▰", 4) + strings.Repeat("▱", 26) + "  1/8 done",
+		gotermboard.TallyBar(4, 7, 4, 15).Text() + "  1/8 done",
 		"1 done · 1 running · 1 waiting · 1 blocked · 1 ready · 1 incoming · 1 deferred · 1 with open children · 1 canceled · 9 issues",
 		"Running · 1", "#2096  Drop the old order columns", "claimed by claude-code/s1 until", "; blocked by #2099\n",
 		"Waiting · 1", "waiting on a review since",

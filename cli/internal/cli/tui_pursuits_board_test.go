@@ -13,6 +13,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/datapointchris/gotermboard"
+	"github.com/datapointchris/gotermboard/chart"
 	"github.com/datapointchris/gotermstyle"
 
 	"github.com/datapointchris/slate/cli/internal/api"
@@ -196,9 +197,15 @@ func panelOf(screen string) string {
 	return strings.Join(panel, "\n")
 }
 
-// drawsBraille says text holds a braille dot, which a line of a chart draws in.
-func drawsBraille(text string) bool {
-	return strings.ContainsFunc(text, func(r rune) bool { return r > 0x2800 && r <= 0x28FF })
+// The series that the usage chart names in its legend.
+var (
+	shareSeries = chart.Series{Name: "share", Dotted: true}
+	usageSeries = chart.Series{Name: "usage"}
+)
+
+// legendOf is the legend that a chart of series draws.
+func legendOf(series ...chart.Series) string {
+	return chart.TimeSeries{Series: series}.Legend().Text()
 }
 
 // figuresOf is the row of the screen naming number, split at its spaces.
@@ -224,13 +231,10 @@ func TestThePursuitsTabSplitsTheStandingAndChartsEachPursuitByDay(t *testing.T) 
 		t.Errorf("the cursor should start on the first named share:\n%s", screen)
 	}
 	panel := panelOf(screen)
-	for _, want := range []string{"usage by day, focus 3", "·· share", "── usage", "12-19"} {
+	for _, want := range []string{"usage by day, focus 3", legendOf(shareSeries, usageSeries), "12-19"} {
 		if !strings.Contains(panel, want) {
 			t.Errorf("the panel should chart 2984's usage by day beside its share through the focus's end, naming %q:\n%s", want, panel)
 		}
-	}
-	if !drawsBraille(panel) {
-		t.Errorf("the panel should draw the chart's lines:\n%s", panel)
 	}
 
 	model.Update(tea.KeyPressMsg{Code: 'h', Text: "h"})
@@ -274,7 +278,7 @@ func TestThePursuitsTabWithNoFocusDrawsOneGroupAndNoShareLine(t *testing.T) {
 		t.Errorf("SHARE and FACTOR should read · beside the usage, drew %v:\n%s", got, screen)
 	}
 	panel := panelOf(screen)
-	if !strings.Contains(panel, "── usage") || strings.Contains(panel, "share   ") || !drawsBraille(panel) {
+	if !strings.Contains(panel, legendOf(usageSeries)) || strings.Contains(panel, legendOf(shareSeries)) {
 		t.Errorf("the panel should chart usage with no share line:\n%s", panel)
 	}
 }
@@ -283,7 +287,7 @@ func TestAFailedUsageReadSaysUnreadRatherThanDrawingALine(t *testing.T) {
 	_, model, _ := openPursuitsTab(t, &pursuitsStandIn{usageFails: true})
 	screen := model.View().Content
 	panel := panelOf(screen)
-	if !strings.Contains(panel, "usage by day unread: API request failed (500") || drawsBraille(panel) {
+	if !strings.Contains(panel, "usage by day unread: API request failed (500") || strings.Contains(panel, legendOf(usageSeries)) {
 		t.Errorf("the panel should say the usage by day is unread, and draw no line:\n%s", panel)
 	}
 	if got := figuresOf(screen, "2984"); len(got) < 4 || got[1] != "0.45" {

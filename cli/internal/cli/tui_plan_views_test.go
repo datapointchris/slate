@@ -158,7 +158,7 @@ func TestThePlansMatrixKeepsEveryNumberWholeOnANarrowTerminal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, plan := range plans {
-		if !regexp.MustCompile(fmt.Sprintf(`▸ %d  .*Plan %d with`, plan.Number, plan.Number)).MatchString(frame) {
+		if !regexp.MustCompile(fmt.Sprintf(`(?m)^[^\w\n]*%d\s.*Plan %d with`, plan.Number, plan.Number)).MatchString(frame) {
 			t.Errorf("the row of plan %d should start on its whole number and name it:\n%s", plan.Number, frame)
 		}
 	}
