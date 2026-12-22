@@ -219,7 +219,8 @@ reaches only the routes its scopes list:
 
 No scope deletes anything. None promotes or folds an idea, and none edits an
 idea's fields other than its benefit. A service
-files one with `slate.ideas.write`, and a planning job moves one in the queue.
+files one with `slate.ideas.write`. The idea's placed score sets its place in
+the queue.
 A `--ref` given while filing rides the scope that files the record.
 `src/slate/api/client_scopes.py` holds the exact routes.
 
