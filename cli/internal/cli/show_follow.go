@@ -256,7 +256,7 @@ func isFeedRestored(err error) bool {
 // eventLine is one change as a follow prints it: when, what, the row and how it changed, who
 // wrote it, and its flow.
 //
-//	14:02:11 EST  slate/records/4048  issues update  status: open → in-progress  chris by hand  flow 3f2a9c1e
+//	14:02:11 EST  slate/records/4048  issues update  status: incoming → open  chris by hand  flow 3f2a9c1e
 func eventLine(event api.ResourceChangedEvent) string {
 	change := event.Data
 	row := change.TableName

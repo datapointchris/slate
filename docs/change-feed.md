@@ -155,7 +155,7 @@ name that its read answered. Once caught up, it waits `feedPollInterval`
 between polls. A human line reads:
 
 ```text
-14:02:11 EST  slate/records/4048  issues update  status: open → in-progress  chris by hand  flow 3f2a9c1e
+14:02:11 EST  slate/records/4048  issues update  status: incoming → open  chris by hand  flow 3f2a9c1e
 ```
 
 A 410 `feed_restored` reads the subject again and prints one line, then goes
