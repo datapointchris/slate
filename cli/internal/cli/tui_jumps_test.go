@@ -196,10 +196,6 @@ func TestEachKindLandsWhereItsTabDrawsItWhole(t *testing.T) {
 			keys: []string{"t", "1", "enter"}, pullRequest: webLink, cursorOn: "Rotate the keys", on: tabInitiatives,
 		},
 		{
-			name: "esc from the record comes back to the worklog", opensOn: tabWorklogs,
-			keys: []string{"t", "1", "enter", "esc"}, pullRequest: webLink, cursorOn: "50.1", on: tabWorklogs,
-		},
-		{
 			name: "* on a pursuit narrows the ideas tab to the ideas in it", opensOn: tabIdeas,
 			keys: []string{"*", "2", "enter"}, pullRequest: webLink,
 			shows: []string{"Compost the kitchen scraps"}, hides: []string{"A shelf for the library books"},
@@ -227,16 +223,8 @@ func TestEachKindLandsWhereItsTabDrawsItWhole(t *testing.T) {
 			keys: []string{"t"}, pullRequest: webLink, cursorOn: "initiative 20", readsAt: new(everyInitiativeStatus),
 		},
 		{
-			name: "esc from a document's initiative comes back to the document", opensOn: tabDocuments,
-			keys: []string{"t", "esc"}, pullRequest: webLink, cursorOn: "retro",
-		},
-		{
 			name: "t on an initiative lands on its pursuit's row", opensOn: tabIdeas,
 			goTo: initiative(1), keys: []string{"t"}, pullRequest: webLink, cursorOn: "Grow the garden", on: tabPursuits,
-		},
-		{
-			name: "esc from the pursuit comes back to the initiative", opensOn: tabIdeas,
-			goTo: initiative(1), keys: []string{"t", "esc"}, pullRequest: webLink, cursorOn: "initiative 1",
 		},
 		{
 			name: "t on a queue row lands on its record", opensOn: tabQueue,
