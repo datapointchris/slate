@@ -87,7 +87,7 @@ reason in the date's cell.
 | --- | --- | --- |
 | `too_little_history` | The lane has under `TOO_FEW_WEEKS` weeks of closes. Its rates are null, because a mean of a few weeks is mostly noise. | `too little history` |
 | `no_finish` | The lane's arrivals are at or above its closes. The burn drifts flat or down, and the runs that still finish do so by luck. | `no finish` |
-| `unpriced_ahead` | The slot, or one ahead of it, has no cost to price. That happens only before any record has completed. | `unpriced ahead` |
+| `unpriced_ahead` | The slot, or one ahead of it, has no cost to price. That happens only while no open record has an estimate with a cost. With under `TOO_LITTLE_HISTORY` completed records like it, a record's estimate keeps no cost. | `unpriced ahead` |
 | `beyond_horizon` | Under 85 in 100 runs finish the slot inside the horizon. Its p50 may still have a date. | `beyond` |
 
 - **The first two hold a whole lane.** The lane's `note` names the reason with its counts, such as
