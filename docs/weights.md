@@ -376,7 +376,7 @@ slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule alread
 - **`ideas edit` stays a person's verb for every other field.** No scope
   reaches an idea's title or description.
 - **A fold carries the benefit and its unit only where the target has none**,
-  and warns `benefit_carried`.
+  and names `benefit_carried` among its side effects.
 
 The scope's grant is its own, per the rule that a service scope covers one
 noun's writes. `slate.weights.write` reaches `PUT /weights` alone.
