@@ -39,8 +39,8 @@ is ordered and why some things are not built. `docs/claims.md` explains
 claims, `docs/worklogs.md` worklogs, `docs/sessions.md` the tokens each
 agent session spent and the Claude Code hook that reports them,
 `docs/totals.md` the totals of the work over any record, repo or window,
-`docs/forecasts.md` when each lane's open work finishes and whether history
-would run each planning step, `docs/ideas.md` ideas, `docs/tracing.md` the trace that each request joins, and
+`docs/forecasts.md` when each lane's open work finishes and what each planning
+step's review caught, `docs/ideas.md` ideas, `docs/tracing.md` the trace that each request joins, and
 `docs/index.md` lists every page.
 
 ## Running the API
@@ -74,7 +74,7 @@ directory is read first where one exists, and the environment outranks it.
 | `SLATE_CHECK_HEAD_ROWS` | `30` | How many rows at the head of the queue come due for a check at `SLATE_CHECK_HEAD_DAYS` |
 | `SLATE_CHECK_HEAD_DAYS` | `7` | How old a head row's last check is when it comes due again |
 | `SLATE_CHECK_DAYS` | `30` | How old any other open record's last check is when it comes due again |
-| `SLATE_STEP_RULE` | unset | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside each recommendation. Unset, they say that no rule is named |
+| `SLATE_STEP_RULE` | unset | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside the history. Unset, they say that no rule is named |
 | `SLATE_ISSUE_SIZE_GATE_CACHE_READ` | `25000000` | The p50 cache read of an issue's latest estimate over which its `FitsOneSession` condition reads `False`, flagging it as too large for one worker session |
 | `LOG_FORMAT` | `json` | `json` for one object per line, `console` for a terminal |
 | `LOG_LEVEL` | `INFO` | A Python logging level name |
@@ -196,7 +196,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's recommendation and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |

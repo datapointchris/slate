@@ -888,7 +888,7 @@ type ClientInterface interface {
 
 	// InitiativesReadSteps Read Steps
 	//
-	// Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides.
+	// What each planning step's review caught on initiatives like this one, beside the rule that decides.
 	//
 	// Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
 	InitiativesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3286,7 +3286,7 @@ func (c *Client) InitiativesLink(ctx context.Context, id string, params *Initiat
 
 // InitiativesReadSteps Read Steps
 //
-// Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides.
+// What each planning step's review caught on initiatives like this one, beside the rule that decides.
 //
 // Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
 func (c *Client) InitiativesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13863,7 +13863,7 @@ type ClientWithResponsesInterface interface {
 
 	// InitiativesReadStepsWithResponse Read Steps
 	//
-	// Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides.
+	// What each planning step's review caught on initiatives like this one, beside the rule that decides.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -22503,7 +22503,7 @@ func (c *ClientWithResponses) InitiativesLinkWithResponse(ctx context.Context, i
 
 // InitiativesReadStepsWithResponse Read Steps
 //
-// Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides.
+// What each planning step's review caught on initiatives like this one, beside the rule that decides.
 //
 // Returns a wrapper object for the known response body format(s).
 //

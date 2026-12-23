@@ -6219,7 +6219,8 @@ type InitiativeStatus_Stage struct {
 
 // InitiativeStepRecommendations defines model for InitiativeStepRecommendations.
 type InitiativeStepRecommendations struct {
-	// Bandit The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw
+	// Bandit Always this value, though no bandit is read
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 	Bandit InitiativeStepRecommendationsBandit `json:"bandit"`
 
 	// Issues Its issues, less those canceled, which size it
@@ -6229,17 +6230,19 @@ type InitiativeStepRecommendations struct {
 	// Repos The repos its issues name
 	Repos int `json:"repos"`
 
-	// Rule The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.
+	// Rule The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.
 	Rule RuleInForce `json:"rule"`
 
-	// RuleDecides Always true: the rule decides, and the recommendation is printed beside it
+	// RuleDecides Always true: the rule decides, and history is printed beside it
 	RuleDecides bool                 `json:"rule_decides"`
 	Steps       []StepRecommendation `json:"steps"`
 	Title       string               `json:"title"`
 	Unit        string               `json:"unit"`
 }
 
-// InitiativeStepRecommendationsBandit The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw
+// InitiativeStepRecommendationsBandit Always this value, though no bandit is read
+//
+// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 type InitiativeStepRecommendationsBandit string
 
 // InitiativeSummary defines model for InitiativeSummary.
@@ -6933,7 +6936,7 @@ type IssueSteps struct {
 	// Recommendation Null while no catch is recorded for an issue
 	Recommendation *IssueStepsRecommendation `json:"recommendation"`
 
-	// Rule The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.
+	// Rule The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.
 	Rule        RuleInForce `json:"rule"`
 	RuleDecides bool        `json:"rule_decides"`
 	Status      string      `json:"status"`
@@ -8055,7 +8058,7 @@ type ResourceMetadata struct {
 	Updated     *time.Time          `json:"updated,omitempty"`
 }
 
-// RuleInForce The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.
+// RuleInForce The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.
 type RuleInForce struct {
 	// Statement Null where the deployment names no rule
 	Statement *string `json:"statement"`
@@ -8217,16 +8220,22 @@ type SlotForecastKind string
 // SlotForecastUndated defines model for SlotForecast.Undated.
 type SlotForecastUndated string
 
-// StepHistory The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on.
+// StepHistory The outcomes of the same step on the initiatives nearest this one, which the note counts.
 type StepHistory struct {
-	Caught int     `json:"caught"`
-	Cost   float64 `json:"cost"`
+	// Caught The points kept, accepted or changed, over those outcomes
+	Caught int `json:"caught"`
+
+	// Cost What those initiatives' worklogs at the whole step spent, of those that reported a cost
+	Cost float64 `json:"cost"`
 
 	// LikeNumbers The initiatives behind it, nearest first
 	LikeNumbers []int `json:"like_numbers"`
 
-	// Outcomes Outcomes of the step with a recorded cost, on initiatives other than this one
+	// Outcomes Outcomes of the step on initiatives other than this one
 	Outcomes int `json:"outcomes"`
+
+	// Rejected The points rejected over those outcomes
+	Rejected int `json:"rejected"`
 }
 
 // StepOutcome defines model for StepOutcome.
@@ -8262,20 +8271,30 @@ type StepOutcomeWritten struct {
 
 // StepRecommendation defines model for StepRecommendation.
 type StepRecommendation struct {
-	// BaselineCatchPerCost Every step's points caught over their cost, pooled
+	// BaselineCatchPerCost Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 	BaselineCatchPerCost *float64 `json:"baseline_catch_per_cost"`
 
-	// CatchPerCost The posterior mean of the points it catches per unit of cost
+	// CatchPerCost Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 	CatchPerCost *float64 `json:"catch_per_cost"`
 
-	// Cost What this initiative's worklogs at the step spent; null where none reported
-	Cost          *float64 `json:"cost"`
-	ExpectedCatch *float64 `json:"expected_catch"`
-	ExpectedCost  *float64 `json:"expected_cost"`
+	// Cost What this initiative's worklogs at the whole step spent; null where none reported
+	Cost *float64 `json:"cost"`
 
-	// History The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on.
+	// ExpectedCatch Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
+	ExpectedCatch *float64 `json:"expected_catch"`
+
+	// ExpectedCost Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
+	ExpectedCost *float64 `json:"expected_cost"`
+
+	// History The outcomes of the same step on the initiatives nearest this one, which the note counts.
 	History StepHistory `json:"history"`
-	Note    string      `json:"note"`
+
+	// Note What the history says of the step's review, in words, or why it says nothing
+	Note string `json:"note"`
 
 	// Outcome This initiative's own outcome at the step, where recorded
 	Outcome *StepOutcome `json:"outcome"`
@@ -8283,10 +8302,12 @@ type StepRecommendation struct {
 	// Planned Whether this initiative plans the step, which the rule reads
 	Planned bool `json:"planned"`
 
-	// ProbabilityRunBeatsBaseline The posterior probability that running it catches more per unit of cost than the baseline
+	// ProbabilityRunBeatsBaseline Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 	ProbabilityRunBeatsBaseline *float64 `json:"probability_run_beats_baseline"`
 
-	// Recommendation What history would do; null where it is too thin to say
+	// Recommendation Always null
+	// Deprecated: slate gives no run-or-skip verdict. Read the step's history and note.
 	Recommendation *StepRecommendationRecommendation `json:"recommendation"`
 	Step           StepRecommendationStep            `json:"step"`
 }
