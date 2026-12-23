@@ -17,10 +17,21 @@ import (
 	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
-// errNeedsLogin is returned by newAPIClient when there is no stored token. The
-// resource commands print the login hint and exit 1; it is a normal state, not a
-// crash, so it is kept distinct from a runtime error.
+// errNeedsLogin is returned by tokenSource when there is no stored token. It is a
+// normal state, not a crash, so handleAPIError words it as a login hint and marks
+// it a credentialRefused.
 var errNeedsLogin = errors.New("not logged in")
+
+// loadDeployment reads where slate is pointed. A config that cannot say is a
+// credentialRefused, because a person has to fix it. A server that gave no answer
+// while --api was checked is returned as it came.
+func loadDeployment(cmd *cobra.Command) (goclilogin.Deployment, error) {
+	deployment, err := config.Load(cmd.Context(), apiOverride)
+	if err != nil && !noAnswer(err) {
+		return deployment, credentialRefused{err}
+	}
+	return deployment, err
+}
 
 // newAPIClient builds an authenticated API client for the running command. The
 // oauth2 client injects (and refreshes) the bearer token on every request via
@@ -31,12 +42,9 @@ var errNeedsLogin = errors.New("not logged in")
 // Every error after the deployment loads carries it, so handleAPIError words
 // a credential failure from what the client was built from.
 func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
-	deployment, err := config.Load(cmd.Context(), apiOverride)
-	if noAnswer(err) {
-		return nil, err
-	}
+	deployment, err := loadDeployment(cmd)
 	if err != nil {
-		return nil, credentialRefused{err}
+		return nil, err
 	}
 	service := config.IsService()
 	carry := func(err error) error { return &builtFrom{deployment: deployment, service: service, err: err} }
@@ -99,12 +107,12 @@ func tokenSource(cmd *cobra.Command, d goclilogin.Deployment) (oauth2.TokenSourc
 	return source, err
 }
 
-// handleAPIError maps an error from a resource command to its message and its
-// exit status. A missing login, a token refused and a scope refused are a
-// credentialRefused, which `exitCodeFor` gives its own status, because a person
-// fixes those and nothing about the request was judged. A service client is never
-// pointed at a login, because none exists for it. Returns the error to return
-// from RunE.
+// handleAPIError maps an error from a resource command, or from `slate auth token`,
+// to its message and its exit status. A missing login, a token refused and a scope
+// refused are a credentialRefused, which `exitCodeFor` gives its own status,
+// because a person fixes those and nothing about the request was judged. A service
+// client is never pointed at a login, because none exists for it. Returns the error
+// to return from RunE.
 func handleAPIError(err error) error {
 	if errors.Is(err, errNeedsLogin) {
 		return credentialRefused{errors.New("not logged in — run `slate auth login`")}
@@ -164,12 +172,21 @@ type credentialRefused struct{ error }
 
 func (c credentialRefused) Unwrap() error { return c.error }
 
-// noAnswer is a request the API never judged: it could not be reached, or it
-// answered 429 or 5xx. The same command run later can succeed.
+// noAnswer is a request the API or the login server never judged: it could not be
+// reached, or it answered 429 or 5xx. The same command run later can succeed.
 func noAnswer(err error) bool {
+	unjudged := func(status int) bool {
+		return status == http.StatusTooManyRequests || status >= http.StatusInternalServerError
+	}
 	var apiErr *transport.APIError
 	if errors.As(err, &apiErr) {
-		return apiErr.StatusCode == http.StatusTooManyRequests || apiErr.StatusCode >= http.StatusInternalServerError
+		return unjudged(apiErr.StatusCode)
+	}
+	// A resource command meets the login server's answer inside its own request's
+	// url.Error. `slate auth token` asks for the token directly, so it meets it bare.
+	var retrieve *oauth2.RetrieveError
+	if errors.As(err, &retrieve) && retrieve.Response != nil && unjudged(retrieve.Response.StatusCode) {
+		return true
 	}
 	var transport *url.Error
 	return errors.As(err, &transport)

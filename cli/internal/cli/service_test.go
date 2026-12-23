@@ -317,8 +317,8 @@ func TestService_StatusListsTheScopesTheClientHolds(t *testing.T) {
 				t.Errorf("status --json: %s, want every scope answered %s", out, refused.grant)
 			}
 			_, err = runService(t, "auth", "token")
-			if err == nil || !strings.Contains(err.Error(), serviceClientID) || !strings.Contains(err.Error(), refused.want) {
-				t.Errorf("auth token: %v, want it to name %s and %q", err, serviceClientID, refused.want)
+			if exitCodeFor(err) != statusCredentialRefused || !strings.Contains(err.Error(), serviceClientID) || !strings.Contains(err.Error(), refused.want) {
+				t.Errorf("auth token: exit %d, %v, want %d and it to name %s and %q", exitCodeFor(err), err, statusCredentialRefused, serviceClientID, refused.want)
 			}
 		})
 	}

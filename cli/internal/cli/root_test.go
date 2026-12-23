@@ -14,6 +14,7 @@ import (
 	"github.com/datapointchris/goselfupdate/autoupdate"
 	"github.com/datapointchris/slate/cli/internal/transport"
 	"github.com/spf13/cobra"
+	"golang.org/x/oauth2"
 )
 
 func TestExitCodeFor(t *testing.T) {
@@ -27,6 +28,7 @@ func TestExitCodeFor(t *testing.T) {
 		{"a refused connection is no answer", fmt.Errorf("reach the slate API at x: %w", &url.Error{Op: "Get", URL: "x", Err: errors.New("refused")}), statusNoAnswer},
 		{"a 503 is no answer", &transport.APIError{StatusCode: http.StatusServiceUnavailable}, statusNoAnswer},
 		{"a 429 is no answer", &transport.APIError{StatusCode: http.StatusTooManyRequests}, statusNoAnswer},
+		{"a login server's 503 is no answer", fmt.Errorf("obtain a token: %w", &oauth2.RetrieveError{Response: &http.Response{StatusCode: http.StatusServiceUnavailable}}), statusNoAnswer},
 		{"a 401 needs a person", handleAPIError(&transport.APIError{StatusCode: http.StatusUnauthorized}), statusCredentialRefused},
 		{"no login needs a person", handleAPIError(errNeedsLogin), statusCredentialRefused},
 		{"a 409 the API explained is a refusal", handleAPIError(&transport.APIError{StatusCode: http.StatusConflict, Message: "no"}), 1},

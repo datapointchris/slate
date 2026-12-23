@@ -296,7 +296,10 @@ message:
 | 1 | slate answered and refused, or the record is not there |
 | 2 | the command line was wrong |
 | 4 | no whole answer came: unreachable, timed out, cut short, or a 429 or 5xx, so the same command run later can succeed |
-| 5 | a login, token or scope stopped the request, so a person has to fix the credential |
+| 5 | a login, token, scope or config stopped the request, so a person has to fix it |
+
+`slate auth status` and `slate config show` exit 1 for a login or config that is
+missing, because that is what they report.
 
 ## Releases
 

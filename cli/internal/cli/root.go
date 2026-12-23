@@ -142,6 +142,15 @@ func NewRootCommand() *cobra.Command {
 			"Every --description, --acceptance, --body and --evidence has a twin that reads\n" +
 			"the text from a file, such as --body-file handoff.md, or from stdin as -.\n" +
 			"\n" +
+			"The exit status says who has to act:\n" +
+			"  0  it worked\n" +
+			"  1  slate answered and refused, or the command failed\n" +
+			"  2  the command line was wrong\n" +
+			"  4  no whole answer came, so the same command run later can succeed\n" +
+			"  5  a person has to fix the login, token, scope or config\n" +
+			"`slate auth status` and `slate config show` exit 1 for a login or config\n" +
+			"that is missing, because that is what they report.\n" +
+			"\n" +
 			"Authenticate once with `slate auth login <url>`. `slate auth status` shows\n" +
 			"where slate is pointed. Run any partial command with --help to see what\n" +
 			"comes next.",

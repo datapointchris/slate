@@ -167,41 +167,32 @@ func newAuthTokenCommand() *cobra.Command {
 		Short: "Print the current access token to stdout",
 		Long: "Print a valid access token to stdout, refreshing it first if it has\n" +
 			"expired. Intended for scripting. Pass it to curl on stdin, as the example\n" +
-			"does, so the token never appears in another process's arguments. Exits\n" +
-			"non-zero if not logged in. With SLATE_CLIENT_SECRET set, it requests a new\n" +
-			"service token instead, for every scope the client holds, and leaves out a\n" +
-			"scope the provider gave no answer for with a warning on stderr. With\n" +
-			"token_command in the config file it prints the token that command hands.",
+			"does, so the token never appears in another process's arguments. With\n" +
+			"SLATE_CLIENT_SECRET set, it requests a new service token instead, for every\n" +
+			"scope the client holds, and leaves out a scope the provider gave no answer\n" +
+			"for with a warning on stderr. With token_command in the config file it\n" +
+			"prints the token that command hands.\n\n" +
+			"Exits 5 when a person has to log in or fix the config, client or scopes,\n" +
+			"and 4 when the login server gave no answer.",
 		Example: "  slate auth token\n" +
 			"  printf 'Authorization: Bearer %s\\n' \"$(slate auth token)\" | curl --header @- https://slate.example.com/api/v1/issues",
 		Args:        cobra.NoArgs,
 		Annotations: everyScopeTheClientHolds(),
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			deployment, err := config.Load(cmd.Context(), apiOverride)
+			deployment, err := loadDeployment(cmd)
 			if err != nil {
 				return err
+			}
+			refused := func(err error) error {
+				return handleAPIError(&builtFrom{deployment: deployment, service: config.IsService(), err: err})
 			}
 			source, err := tokenSource(cmd, deployment)
-			if errors.Is(err, errNeedsLogin) {
-				_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Not logged in as %s. Run `slate auth login`.\n", deployment.ClientID.Value)
-				return exitCode(1)
-			}
 			if err != nil {
-				return err
+				return refused(err)
 			}
 			token, err := source.Token()
-			if err != nil && deployment.HandsTokens() {
-				return fmt.Errorf("token_command in %s handed no token: %w", deployment.Path, err)
-			}
-			var refused *scopesRefused
-			if errors.As(err, &refused) {
-				return err
-			}
-			if err != nil && config.IsService() {
-				return fmt.Errorf("obtain a token for service client %s: %w", deployment.ClientID.Value, err)
-			}
 			if err != nil {
-				return fmt.Errorf("obtain a valid token (refresh may have failed — try `slate auth login`): %w", err)
+				return refused(fmt.Errorf("obtain a token for %s: %w", deployment.ClientID.Value, err))
 			}
 			_, _ = fmt.Fprintln(cmd.OutOrStdout(), token.AccessToken)
 			return nil
