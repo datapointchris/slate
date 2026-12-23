@@ -23,6 +23,7 @@ from slate.services.held_plans import held_plans
 from slate.services.initiative_waits import holding_waits
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
+from slate.services.issue_views import initiative_summary
 from slate.services.plan_overlaps import held_work
 from slate.services.plan_overlaps import initiative_titles
 from slate.services.plan_overlaps import open_issues_naming_paths
@@ -108,7 +109,7 @@ def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
                 kind='issue',
                 number=issue.number,
                 title=issue.title,
-                initiative=None if issue.initiative is None else schemas.InitiativeSummary.model_validate(issue.initiative),
+                initiative=initiative_summary(issue.initiative),
                 repos=[member.repo for member in issue.footprint],
                 pursuits=pursuits_of_issue[issue.number],
                 overlaps=overlaps_of(issue.number),

@@ -205,7 +205,8 @@ has to follow the other issue. `slate dependencies add <issue> --depends-on
   edges, so `is_blocked` and `blocked_by` leave it out, and `next` lists it.
 - **The issue's read names each open merge hold.** `merge_held_by` lists each
   unclosed issue that a merge edge waits on. Each entry of `depends_on` and
-  `blocks` carries its edge's `holds`. `show` prints the hold on the status
+  `blocks` carries its edge's `holds`, and the `initiative` of the issue it names
+  with that initiative's status. `show` prints the hold on the status
   line, and `next` and `issues list` beside the title.
 - **What merges reads it, and slate refuses nothing.** slate never refuses a
   merge. Whatever merges the dependent's pull request is expected to wait while

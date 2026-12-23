@@ -54,8 +54,8 @@ ISSUE_LOAD_OPTIONS = (
     selectinload(models.Issue.discovered_from),
     selectinload(models.Issue.duplicate_of),
     selectinload(models.Issue.labels),
-    selectinload(models.Issue.dependencies).selectinload(models.IssueDependency.depends_on),
-    selectinload(models.Issue.dependents).selectinload(models.IssueDependency.issue),
+    selectinload(models.Issue.dependencies).selectinload(models.IssueDependency.depends_on).selectinload(models.Issue.initiative),
+    selectinload(models.Issue.dependents).selectinload(models.IssueDependency.issue).selectinload(models.Issue.initiative),
 )
 
 
@@ -75,10 +75,16 @@ def by_number(issues: Iterable[models.Issue]) -> list[schemas.IssueSummary]:
     return [schemas.IssueSummary(id=i.id, number=i.number, title=i.title, status=i.status) for i in sorted(issues, key=lambda i: i.number)]
 
 
+def initiative_summary(initiative: models.Initiative | None) -> schemas.InitiativeSummary | None:
+    return None if initiative is None else schemas.InitiativeSummary.model_validate(initiative)
+
+
 def edge_ends(ends: Iterable[tuple[models.Issue, DependencyHolds]]) -> list[schemas.IssueDependencySummary]:
-    """The issue at the far end of each edge, with what the edge holds, by number."""
+    """The issue at the far end of each edge, with its initiative and what the edge holds, by number."""
     return [
-        schemas.IssueDependencySummary(id=i.id, number=i.number, title=i.title, status=i.status, holds=holds)
+        schemas.IssueDependencySummary(
+            id=i.id, number=i.number, title=i.title, status=i.status, holds=holds, initiative=initiative_summary(i.initiative)
+        )
         for i, holds in sorted(ends, key=lambda end: end[0].number)
     ]
 
@@ -135,7 +141,6 @@ def issue_view(
     standing: schemas.ScoreStanding,
     estimate: schemas.Estimate | None,
 ) -> schemas.Issue:
-    initiative = issue.initiative
     view = schemas.Issue(
         **dict(standing),
         id=issue.id,
@@ -158,15 +163,7 @@ def issue_view(
         last_check=last_check,
         check_request=check_request,
         autofix=issue.autofix,
-        initiative=None
-        if initiative is None
-        else schemas.InitiativeSummary(
-            id=initiative.id,
-            number=initiative.number,
-            name=initiative.name,
-            status=initiative.status,
-            autofix=initiative.autofix,
-        ),
+        initiative=initiative_summary(issue.initiative),
         parent=summary(issue.parent),
         discovered_from=summary(issue.discovered_from),
         duplicate_of=summary(issue.duplicate_of),

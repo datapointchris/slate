@@ -687,7 +687,8 @@
                   "number": 2,
                   "title": "Chain middle 0",
                   "status": "open",
-                  "holds": "start"
+                  "holds": "start",
+                  "initiative": null
                 }
               ],
               "merge_held_by": [],
@@ -1500,7 +1501,8 @@
                 "number": 2,
                 "title": "Chain middle 0",
                 "status": "open",
-                "holds": "start"
+                "holds": "start",
+                "initiative": null
               }
             ],
             "merge_held_by": [],
@@ -1571,7 +1573,14 @@
                 "number": 3,
                 "title": "Chain start 0",
                 "status": "open",
-                "holds": "start"
+                "holds": "start",
+                "initiative": {
+                  "id": "00000000-0000-0000-0000-000000000000",
+                  "number": 6,
+                  "name": "Home initiative 0",
+                  "status": "active",
+                  "autofix": false
+                }
               }
             ]
           },
@@ -1628,7 +1637,8 @@
                 "number": 1,
                 "title": "Chain end 0",
                 "status": "open",
-                "holds": "start"
+                "holds": "start",
+                "initiative": null
               }
             ],
             "merge_held_by": [],
@@ -1707,7 +1717,8 @@
                 "number": 2,
                 "title": "Chain middle 0",
                 "status": "open",
-                "holds": "start"
+                "holds": "start",
+                "initiative": null
               }
             ]
           },
@@ -2977,7 +2988,8 @@
                 "number": 21,
                 "title": "Merges after 0",
                 "status": "open",
-                "holds": "merge"
+                "holds": "merge",
+                "initiative": null
               }
             ],
             "merge_held_by": [],
@@ -3048,7 +3060,8 @@
                 "number": 22,
                 "title": "Merges first 0",
                 "status": "open",
-                "holds": "merge"
+                "holds": "merge",
+                "initiative": null
               }
             ]
           },
@@ -5161,7 +5174,8 @@
                       "number": 2,
                       "title": "Chain middle 0",
                       "status": "open",
-                      "holds": "start"
+                      "holds": "start",
+                      "initiative": null
                     }
                   ],
                   "merge_held_by": [],
@@ -6120,7 +6134,8 @@
                   "number": 2,
                   "title": "Chain middle 0",
                   "status": "open",
-                  "holds": "start"
+                  "holds": "start",
+                  "initiative": null
                 }
               ],
               "merge_held_by": [],
@@ -6821,7 +6836,8 @@
                   "number": 21,
                   "title": "Merges after 0",
                   "status": "open",
-                  "holds": "merge"
+                  "holds": "merge",
+                  "initiative": null
                 }
               ],
               "merge_held_by": [],
@@ -6910,7 +6926,8 @@
                   "number": 22,
                   "title": "Merges first 0",
                   "status": "open",
-                  "holds": "merge"
+                  "holds": "merge",
+                  "initiative": null
                 }
               ]
             },
@@ -7934,7 +7951,8 @@
               "number": 22,
               "title": "Merges first 0",
               "status": "open",
-              "holds": "start"
+              "holds": "start",
+              "initiative": null
             }
           ]
         },
@@ -8094,7 +8112,8 @@
               "number": 22,
               "title": "Merges first 0",
               "status": "open",
-              "holds": "start"
+              "holds": "start",
+              "initiative": null
             }
           ]
         },

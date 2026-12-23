@@ -231,6 +231,8 @@ class TestReadyQueue:
 
         queue = ready(client)
         assert queue[0]['title'] == task['title']
+        [waited_on], [waiting] = issue(client, bug['title'])['depends_on'], issue(client, task['title'])['blocks']
+        assert (waited_on['initiative']['status'], waiting['initiative']) == ('someday', None)
 
         wrote(patch(client, bug['number'], status='completed'))
         assert task['title'] not in titles(ready(client))

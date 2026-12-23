@@ -16032,7 +16032,7 @@
           "closed_by"
         ],
         "title": "Issue",
-        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false, or when its footprint holds two or more\nmembers, because an unattended fix lands one commit in one repo. `footprint` is every repo the\nchange reaches, in footprint order. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's\n`start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits\non, which holds the merge of this issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
+        "description": "An issue travels with everything a list row needs, so no client fans out.\n\nThe queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it\nnow, whatever its type; the queue gives a decision its own step.\n`autofix` is the issue's own setting, and `is_autofixable` is false when it,\nits initiative's or an unclosed parent's is false, or when its footprint holds two or more\nmembers, because an unattended fix lands one commit in one repo. `footprint` is every repo the\nchange reaches, in footprint order. `claim` is the issue's\nunended claim, live or expired, and null when nobody holds it. `rank` orders\nit among its initiative's issues. `initiative_waits_on` is each record an\nunclosed issue waits on through its initiative, open or closed, as\n`depends_on` holds every dependency. `blocked_by` is each open record holding\nit back now, whatever the cause, and is empty exactly when `is_blocked` is\nfalse. Each entry of `depends_on` and `blocks` carries that issue's own `initiative`, and\nsays what its edge `holds`: the dependent's `start`, or only its `merge`.\n`merge_held_by` is each unclosed issue that a merge edge waits on, which holds the merge of\nthis issue's pull request and leaves `is_ready` alone.\n`waiting_initiatives` is each initiative waiting on this issue. `tags` is the\nissue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a\n`tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.\n`flow_id` is the flow of the work that filed it. `last_check` is its latest check, and\n`check_request` someone asking that it be checked next, each null where there is none.\n`refs` is each key or URL that the issue names as what it came from, oldest first.\n`pinned_via` is the ref that carried a person's pin into a service's filing, such as a capture\nmarked now, and null where the person pinned it themselves. `landing` is how the issue lands, as\nits description's last `Lands:` line names it. `estimate_id` is the id of its latest estimate,\nnull where it has none, so a reader sees that a new estimate was written without reading it."
       },
       "IssueCreate": {
         "properties": {
@@ -16271,6 +16271,16 @@
               "merge"
             ],
             "title": "Holds"
+          },
+          "initiative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InitiativeSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -16279,10 +16289,11 @@
           "number",
           "title",
           "status",
-          "holds"
+          "holds",
+          "initiative"
         ],
         "title": "IssueDependencySummary",
-        "description": "An issue at the other end of a dependency, with what the edge holds: the dependent's `start`, or only its `merge`."
+        "description": "An issue at the other end of a dependency, with what the edge holds: the dependent's `start`, or only its `merge`.\n\n`initiative` is that issue's own, null where it is in none, and its status says whether the\nissue's plan is shelved."
       },
       "IssueDetail": {
         "properties": {

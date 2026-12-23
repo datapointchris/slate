@@ -110,9 +110,14 @@ class IssueSummary(RecordModel):
 
 
 class IssueDependencySummary(IssueSummary):
-    """An issue at the other end of a dependency, with what the edge holds: the dependent's `start`, or only its `merge`."""
+    """An issue at the other end of a dependency, with what the edge holds: the dependent's `start`, or only its `merge`.
+
+    `initiative` is that issue's own, null where it is in none, and its status says whether the
+    issue's plan is shelved.
+    """
 
     holds: DependencyHolds
+    initiative: InitiativeSummary | None = None
 
 
 class IssueCreate(RecordModel):
@@ -236,9 +241,10 @@ class Issue(InPursuits, ScoreStanding):
     unclosed issue waits on through its initiative, open or closed, as
     `depends_on` holds every dependency. `blocked_by` is each open record holding
     it back now, whatever the cause, and is empty exactly when `is_blocked` is
-    false. Each entry of `depends_on` and `blocks` says what its edge `holds`: the dependent's
-    `start`, or only its `merge`. `merge_held_by` is each unclosed issue that a merge edge waits
-    on, which holds the merge of this issue's pull request and leaves `is_ready` alone.
+    false. Each entry of `depends_on` and `blocks` carries that issue's own `initiative`, and
+    says what its edge `holds`: the dependent's `start`, or only its `merge`.
+    `merge_held_by` is each unclosed issue that a merge edge waits on, which holds the merge of
+    this issue's pull request and leaves `is_ready` alone.
     `waiting_initiatives` is each initiative waiting on this issue. `tags` is the
     issue's own, which a write sets, and `effective_tags` its own plus its initiative's, which a
     `tag` filter matches. `pursuits` is its initiative's where it is in one, else its own.
