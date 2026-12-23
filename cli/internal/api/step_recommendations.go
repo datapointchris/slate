@@ -13,8 +13,8 @@ type StepOutcomeInput struct {
 	Rejected int `json:"rejected"`
 }
 
-// GetInitiativeSteps reads each planning step's recommendation for an
-// initiative named by number or name.
+// GetInitiativeSteps reads each planning step's history for an initiative named
+// by number or name.
 func (c *Client) GetInitiativeSteps(ctx context.Context, ref string) (InitiativeStepRecommendations, error) {
 	var steps InitiativeStepRecommendations
 	err := c.Get(ctx, initiativePath(ref)+"/steps", &steps)

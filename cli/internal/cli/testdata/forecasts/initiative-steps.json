@@ -17,12 +17,13 @@
       "expected_catch": null,
       "expected_cost": null,
       "catch_per_cost": null,
-      "baseline_catch_per_cost": 0.02,
+      "baseline_catch_per_cost": null,
       "probability_run_beats_baseline": null,
       "history": {
         "outcomes": 0,
         "like_numbers": [],
         "caught": 0,
+        "rejected": 0,
         "cost": 0.0
       },
       "planned": true,
@@ -36,7 +37,7 @@
       "expected_catch": null,
       "expected_cost": null,
       "catch_per_cost": null,
-      "baseline_catch_per_cost": 0.02,
+      "baseline_catch_per_cost": null,
       "probability_run_beats_baseline": null,
       "history": {
         "outcomes": 1,
@@ -44,6 +45,7 @@
           25
         ],
         "caught": 2,
+        "rejected": 9,
         "cost": 100.0
       },
       "planned": true,
@@ -66,12 +68,13 @@
       "expected_catch": null,
       "expected_cost": null,
       "catch_per_cost": null,
-      "baseline_catch_per_cost": 0.02,
+      "baseline_catch_per_cost": null,
       "probability_run_beats_baseline": null,
       "history": {
         "outcomes": 0,
         "like_numbers": [],
         "caught": 0,
+        "rejected": 0,
         "cost": 0.0
       },
       "planned": true,
@@ -85,12 +88,13 @@
       "expected_catch": null,
       "expected_cost": null,
       "catch_per_cost": null,
-      "baseline_catch_per_cost": 0.02,
+      "baseline_catch_per_cost": null,
       "probability_run_beats_baseline": null,
       "history": {
         "outcomes": 0,
         "like_numbers": [],
         "caught": 0,
+        "rejected": 0,
         "cost": 0.0
       },
       "planned": true,

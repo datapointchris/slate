@@ -17,16 +17,17 @@ func newInitiativesStepsCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "steps <initiative>",
-		Short: "Show whether history would run each planning step, beside the rule that decides",
-		Long: "Prints each step's recommendation, run or skip, from what its review caught\n" +
-			"against its cost on the initiatives nearest this one in issues and repos.\n" +
-			"A step's catch is its review's points accepted plus changed. Skipping it\n" +
-			"would keep its cost for steps that catch more, so a step runs where it\n" +
-			"likely catches more per cost than every step's pooled rate.\n" +
+		Short: "Show what each planning step's review caught on initiatives like this one",
+		Long: "Prints a row for each planning step:\n" +
 			"\n" +
-			"With too few outcomes like it, the step prints too little history. The rule\n" +
-			"that the deployment names decides either way, so the recommendation\n" +
-			"changes nothing on its own.",
+			"  PLANNED    whether this initiative plans the step\n" +
+			"  STEP COST  what its worklogs at the whole step spent, the review among it\n" +
+			"  CAUGHT     its own review's points kept, accepted or changed, of all it gave\n" +
+			"  HISTORY    the points that the step's review gave on the initiatives nearest\n" +
+			"             this one in issues and repos, kept and rejected\n" +
+			"\n" +
+			"With too few outcomes like it, HISTORY says so. The rule that the deployment\n" +
+			"names decides which steps run, and history changes nothing.",
 		Example:     "  slate initiatives steps 24\n  slate initiatives steps \"Ship the tracker\" --json",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
@@ -46,7 +47,7 @@ func newInitiativesStepsCommand() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the recommendations as JSON to stdout")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the steps as JSON to stdout")
 	return cmd
 }
 
@@ -55,33 +56,30 @@ func printInitiativeSteps(out io.Writer, steps api.InitiativeStepRecommendations
 		steps.Issues, plural(steps.Issues, "issue", "issues"), steps.Repos, plural(steps.Repos, "repo", "repos"))
 	printRule(out, steps.Rule)
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "  STEP\tPLANNED\tCOST\tCAUGHT\tEXPECTED\tRECOMMENDATION")
+	_, _ = fmt.Fprintln(tw, "  STEP\tPLANNED\tSTEP COST\tCAUGHT\tHISTORY")
 	for _, step := range steps.Steps {
 		planned := "no"
 		if step.Planned {
 			planned = "yes"
 		}
-		cost, caught, expected := "", "", ""
+		cost, caught := "", ""
 		if step.Cost != nil {
 			cost = amount(*step.Cost)
 		}
 		if step.Outcome != nil {
 			caught = fmt.Sprintf("%d of %d", step.Outcome.Caught, step.Outcome.Caught+step.Outcome.Rejected)
 		}
-		if step.ExpectedCatch != nil && step.ExpectedCost != nil {
-			expected = fmt.Sprintf("%.1f for %s", *step.ExpectedCatch, amount(*step.ExpectedCost))
-		}
-		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\t%s\n", step.Step, planned, cost, caught, expected, step.Note)
+		_, _ = fmt.Fprintf(tw, "  %s\t%s\t%s\t%s\t%s\n", step.Step, planned, cost, caught, step.Note)
 	}
 	_ = tw.Flush()
 }
 
 func printRule(out io.Writer, rule api.RuleInForce) {
 	if rule.Statement == nil {
-		_, _ = fmt.Fprintln(out, "Rule: none named, because SLATE_STEP_RULE is unset. History's recommendation changes nothing.")
+		_, _ = fmt.Fprintln(out, "Rule: none named, because SLATE_STEP_RULE is unset. The history below changes nothing.")
 		return
 	}
-	_, _ = fmt.Fprintf(out, "Rule: %s. It decides, and history's recommendation changes nothing.\n", strings.TrimSuffix(*rule.Statement, "."))
+	_, _ = fmt.Fprintf(out, "Rule: %s. It decides, and the history below changes nothing.\n", strings.TrimSuffix(*rule.Statement, "."))
 }
 
 func newInitiativesStepOutcomeCommand() *cobra.Command {

@@ -303,7 +303,7 @@ def read_shared_paths(
 
 @router.get('/{id:path}/steps', response_model=schemas.InitiativeStepRecommendations, status_code=status.HTTP_200_OK)
 def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings):
-    """Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides."""
+    """What each planning step's review caught on initiatives like this one, beside the rule that decides."""
     return initiative_step_recommendations(session, initiative, settings.steps.rule)
 
 

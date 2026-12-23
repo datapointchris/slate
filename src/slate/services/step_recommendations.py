@@ -1,23 +1,14 @@
-"""Whether each planning step would run, from what it caught against its cost on initiatives like this one.
+"""What each planning step's review gave on initiatives like this one, printed beside the rule that decides.
 
-A step's catch is its review's points accepted plus changed, from `step_outcomes`. Its cost is what
-the initiative's worklogs at that step spent, weighed into the unit in force. An initiative's size
-is its issues, less those canceled, and the repos they name. Those two are the context.
+A review's points are accepted, changed or rejected, as `step_outcomes` records them. Accepted plus
+changed is what the user kept. An initiative's size is its issues, less those canceled, and the
+repos they name. A step's history is its `NEAREST` outcomes on the other initiatives nearest in size.
 
-The model is a nearest-neighbor contextual bandit with two arms, run and skip. Skipping catches
-nothing and costs nothing, so its value is the catch that the same cost buys elsewhere: every step's
-points caught over every step's cost, pooled. That rate is the baseline. A step's catch per unit of
-cost is Poisson, with a Gamma prior whose mean is the baseline and whose weight is one point. The
-`NEAREST` outcomes of the same step, on the initiatives nearest in size, update it. Thompson
-sampling would play run with the posterior probability that the step's rate beats the baseline,
-which a Poisson tail gives exactly for a whole-number catch. The read draws nothing. It names the
-arm Thompson sampling plays more often: run above one half. The rule runs the steps either way, so
-the history gathers outcomes without the read exploring.
+The read gives counts and no verdict. A step's cost is its whole session, and the review is one part
+of that. So a rate of catch over that cost says nothing about whether the review is worth running.
 
-Under `TOO_LITTLE_HISTORY` outcomes like it, the read says so and recommends nothing. When no
-review recorded a step while others have outcomes, the step reads that no catch is recorded. Either
-way the rule decides. It decides even where history speaks, because the recommendation changes
-nothing on its own.
+Under `TOO_LITTLE_HISTORY` outcomes like it, the read says so. When no review recorded a step while
+others have outcomes, the step reads that no catch is recorded. The rule decides in every case.
 """
 
 from __future__ import annotations
@@ -29,8 +20,6 @@ from collections.abc import Collection
 from collections.abc import Mapping
 from collections.abc import Sequence
 from dataclasses import dataclass
-from itertools import chain
-from typing import Literal
 from typing import cast
 
 from sqlalchemy import Text
@@ -58,9 +47,8 @@ from slate.services.footprint import repos_of_grouped_issues
 from slate.services.steps_not_planned import steps_not_planned
 from slate.services.weights import weights_in_force
 
-# The outcomes of one step, nearest in size, that stand behind its recommendation.
+# The outcomes of one step, nearest in size, that its history counts.
 NEAREST = 20
-BANDIT: Literal['majority_thompson_arm_over_nearest_outcomes'] = 'majority_thompson_arm_over_nearest_outcomes'
 # Each document kind that marks an issue's depth, deepest first.
 DEPTH_BY_DOCUMENT: tuple[tuple[str, PlanningDepth], ...] = (('design', 'design'), ('plan', 'plan'))
 
@@ -114,14 +102,6 @@ def step_costs(session: Session, numbers: Collection[int], kinds: Mapping[str, f
     return {key: weighted_cost(spent, kinds) for key, spent in amounts.items()}
 
 
-def poisson_cdf(count: int, mean: float) -> float:
-    """The probability that a Poisson variable with `mean` is `count` or less."""
-    if mean <= 0:
-        return 1.0
-    log_mean = math.log(mean)
-    return min(1.0, sum(math.exp(i * log_mean - mean - math.lgamma(i + 1)) for i in range(count + 1)))
-
-
 def outcome_view(outcome: models.StepOutcome) -> schemas.StepOutcome:
     return schemas.StepOutcome(
         initiative_number=outcome.initiative_number,
@@ -139,50 +119,36 @@ def outcome_view(outcome: models.StepOutcome) -> schemas.StepOutcome:
 class Observed:
     initiative: int
     caught: int
+    rejected: int
     cost: float
     size: Size
 
 
-def recommend_step(step: ReviewedStep, like: list[Observed], recorded: Collection[str], baseline: float | None) -> dict:
-    """The recommendation's fields for one step, from the outcomes like it, nearest first.
+def step_history(like: list[Observed]) -> schemas.StepHistory:
+    return schemas.StepHistory(
+        outcomes=len(like),
+        like_numbers=[seen.initiative for seen in like],
+        caught=sum(seen.caught for seen in like),
+        rejected=sum(seen.rejected for seen in like),
+        cost=sum(seen.cost for seen in like),
+    )
+
+
+def history_note(step: ReviewedStep, history: schemas.StepHistory, recorded: Collection[str]) -> str:
+    """What the outcomes like it say of one step's review.
 
     A step that no outcome names, while others have some, records no catch, as a step with no
     review does. Before any outcome exists, every step reads as too little history.
     """
-    history = schemas.StepHistory(
-        outcomes=len(like),
-        like_numbers=[seen.initiative for seen in like],
-        caught=sum(seen.caught for seen in like),
-        cost=sum(seen.cost for seen in like),
+    if recorded and step not in recorded:
+        return 'no catch recorded: the rule decides'
+    if history.outcomes < TOO_LITTLE_HISTORY:
+        outcomes = 'outcome' if history.outcomes == 1 else 'outcomes'
+        return f'too little history: {history.outcomes} {step} {outcomes} like it, so the rule decides'
+    return (
+        f'on {history.outcomes} initiatives like it, its review gave {history.caught / history.outcomes:.0f} points each '
+        f'that were kept, and {history.rejected} of {history.caught + history.rejected} were rejected; the rule decides'
     )
-    empty = {
-        'recommendation': None,
-        'expected_catch': None,
-        'expected_cost': None,
-        'catch_per_cost': None,
-        'baseline_catch_per_cost': baseline,
-        'probability_run_beats_baseline': None,
-        'history': history,
-    }
-    if (recorded and step not in recorded) or baseline == 0:
-        return empty | {'note': 'no catch recorded: the rule decides'}
-    if len(like) < TOO_LITTLE_HISTORY or baseline is None:
-        outcomes = 'outcome' if len(like) == 1 else 'outcomes'
-        return empty | {'note': f'too little history: {len(like)} {step} {outcomes} like it, so the rule decides'}
-    rate = (1 + history.caught) / (1 / baseline + history.cost)
-    beats = poisson_cdf(history.caught, 1 + baseline * history.cost)
-    expected_cost = statistics.fmean(seen.cost for seen in like)
-    arm = 'run' if beats > 0.5 else 'skip'
-    return {
-        'recommendation': arm,
-        'note': f'history would {arm} it, at {beats:.0%} that it catches more per cost than the baseline; the rule decides',
-        'expected_catch': rate * expected_cost,
-        'expected_cost': expected_cost,
-        'catch_per_cost': rate,
-        'baseline_catch_per_cost': baseline,
-        'probability_run_beats_baseline': beats,
-        'history': history,
-    }
 
 
 def recorded_outcomes(session: Session) -> Sequence[models.StepOutcome]:
@@ -203,12 +169,9 @@ def initiative_step_recommendations(
         if outcome.initiative_number == initiative.number:
             own[outcome.step] = outcome
             continue
-        cost = costs.get((outcome.initiative_number, outcome.step), 0.0)
-        if cost > 0:
-            observed[outcome.step].append(Observed(outcome.initiative_number, outcome.caught, cost, sizes[outcome.initiative_number]))
-    every = list(chain.from_iterable(observed.values()))
-    pooled_cost = sum(seen.cost for seen in every)
-    baseline = sum(seen.caught for seen in every) / pooled_cost if pooled_cost else None
+        number = outcome.initiative_number
+        cost = costs.get((number, outcome.step), 0.0)
+        observed[outcome.step].append(Observed(number, outcome.caught, outcome.rejected, cost, sizes[number]))
     size = sizes[initiative.number]
     recorded = {outcome.step for outcome in outcomes}
     not_planned = set(steps_not_planned(session, [initiative.id]).get(initiative.id, []))
@@ -216,13 +179,15 @@ def initiative_step_recommendations(
     for step in REVIEWED_STEPS:
         like = sorted(observed.get(step, []), key=lambda seen: (size_distance(size, seen.size), -seen.initiative))[:NEAREST]
         mine = own.get(step)
+        history = step_history(like)
         steps.append(
             schemas.StepRecommendation(
                 step=step,
+                note=history_note(step, history, recorded),
+                history=history,
                 planned=step not in not_planned,
                 outcome=None if mine is None else outcome_view(mine),
                 cost=costs.get((initiative.number, step)),
-                **recommend_step(step, like, recorded, baseline),
             )
         )
     return schemas.InitiativeStepRecommendations(
@@ -231,7 +196,6 @@ def initiative_step_recommendations(
         unit=weights.unit,
         issues=size.issues,
         repos=size.repos,
-        bandit=BANDIT,
         rule=schemas.RuleInForce(statement=rule),
         rule_decides=True,
         steps=steps,

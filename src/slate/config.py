@@ -82,10 +82,10 @@ class CheckSettings:
 
 # What decides which steps run where a deployment names no rule of its own.
 class StepSettings:
-    """The rule a deployment runs its initiatives' steps by, which every step recommendation prints beside itself.
+    """The rule a deployment runs its initiatives' steps by, which every steps read prints beside the history.
 
-    A recommendation drawn from history changes nothing, so the reader sees which of the two decides. Unset,
-    the reads name no rule rather than a default that no deployment chose.
+    History changes nothing, so the reader sees which of the two decides. Unset, the reads name no
+    rule rather than a default that no deployment chose.
     """
 
     def __init__(self) -> None:

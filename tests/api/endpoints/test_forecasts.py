@@ -1,4 +1,4 @@
-"""Each lane's forecast, each step's recommendation, and an issue's depth, over records seeded into whole past weeks."""
+"""Each lane's forecast, each step's history, and an issue's depth, over records seeded into whole past weeks."""
 
 import datetime as dt
 
@@ -8,9 +8,6 @@ from sqlalchemy import update
 
 from slate import models
 from slate.models.worklog import WORKLOG_FINISHED
-from slate.services.step_recommendations import Observed
-from slate.services.step_recommendations import Size
-from slate.services.step_recommendations import recommend_step
 from tests.util import show_status_and_response
 
 
@@ -141,25 +138,31 @@ def test_a_step_with_too_little_history_prints_that_the_rule_decides(client_and_
     assert list(steps) == ['shape', 'design', 'preflight', 'retro']
     assert steps['shape']['note'] == 'no catch recorded: the rule decides'
     assert steps['design']['note'] == 'too little history: 2 design outcomes like it, so the rule decides'
-    assert steps['design']['recommendation'] is None
-    assert (steps['design']['history']['outcomes'], steps['design']['history']['caught']) == (2, 4)
+    history = steps['design']['history']
+    assert (history['outcomes'], history['caught'], history['rejected']) == (2, 4, 18)
     assert steps['design']['outcome']['caught'] == 6
-    assert steps['design']['baseline_catch_per_cost'] == pytest.approx(4 / 200)
 
     ok(client.post(f'/initiatives/{earlier[1]}/fold', json={'into': asked}))
     merged = ok(client.get(f'/initiatives/{asked}/steps'))['steps'][1]
     assert (merged['outcome']['caught'], merged['outcome']['rejected'], merged['history']['outcomes']) == (8, 9, 1)
 
 
-def test_history_runs_a_step_that_catches_more_than_the_baseline_and_skips_one_that_catches_less():
-    def seen(caught: int) -> list[Observed]:
-        return [Observed(number, caught, 100.0, Size(10, 2)) for number in range(6)]
-
-    run = recommend_step('design', seen(8), recorded={'design'}, baseline=0.04)
-    skip = recommend_step('design', seen(0), recorded={'design'}, baseline=0.04)
-    assert (run['recommendation'], skip['recommendation']) == ('run', 'skip')
-    assert run['probability_run_beats_baseline'] > 0.99 > 0.01 > skip['probability_run_beats_baseline']
-    assert run['expected_catch'] == pytest.approx((1 + 48) / (25 + 600) * 100)
+def test_a_step_with_history_counts_its_points_kept_and_rejected(client_and_session):
+    """Five other initiatives recorded preflight's outcome, and no worklog of theirs reported a cost."""
+    client, _ = client_and_session
+    numbers = [
+        ok(client.post('/initiatives', json={'summary': 'It is done.', 'name': f'Reviewed {i}'}), status.HTTP_201_CREATED)['initiative'][
+            'number'
+        ]
+        for i in range(6)
+    ]
+    asked, *earlier = numbers
+    for number, rejected in zip(earlier, (0, 0, 1, 2, 0), strict=True):
+        ok(client.put(f'/initiatives/{number}/steps/preflight/outcome', json={'accepted': 14, 'changed': 7, 'rejected': rejected}))
+    steps = {step['step']: step for step in ok(client.get(f'/initiatives/{asked}/steps'))['steps']}
+    assert steps['preflight']['note'] == (
+        'on 5 initiatives like it, its review gave 21 points each that were kept, and 3 of 108 were rejected; the rule decides'
+    )
 
 
 def test_an_issue_takes_its_depth_from_the_documents_it_holds(client_and_session):

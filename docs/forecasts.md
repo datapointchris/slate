@@ -1,8 +1,9 @@
-# Forecasts and step recommendations
+# Forecasts and planning step history
 
-`slate forecast` dates when each lane's open work finishes. `slate initiatives steps` and
-`slate issues steps` say whether history would run each planning step. All three are reads. None
-stores anything, and none changes the order or a plan.
+`slate forecast` dates when each lane's open work finishes. `slate initiatives steps` counts what
+each planning step's review caught on initiatives like this one. `slate issues steps` says what
+like issues cost at each planning depth. All three are reads. None stores anything, and none
+changes the order or a plan.
 
 ## A lane is the work one kind of taker draws from the order
 
@@ -106,7 +107,7 @@ reason in the date's cell.
   sits in both.
 - Slots in no initiative, or reaching no pursuit, group under a `null` number.
 
-## A planning step runs where its review catches more than its cost buys elsewhere
+## A planning step's history counts what its review caught, and gives no verdict
 
 An initiative's planning steps are shape, design, preflight and retro. Each ends in a review whose
 points are accepted, changed or rejected. `build` always runs, because the initiative's issues are
@@ -117,7 +118,8 @@ slate initiatives step-outcome 24 --step design --accepted 31 --changed 11 --rej
 ```
 
 - **A step's catch is its points accepted plus changed.** A rejected point caught nothing.
-- **A step's cost is what the initiative's worklogs at that step spent**, in the weights' unit.
+- **A step's cost is what the initiative's worklogs at that step spent**, in the weights' unit. That
+  is the whole step's session, and the review is one part of it.
 - **A later write for the same step replaces the counts.** Two first writes at once leave the later
   one's counts, because the write is one upsert.
 - **A write for `build` is refused with 422.** The route takes only the reviewed steps,
@@ -127,43 +129,28 @@ slate initiatives step-outcome 24 --step design --accepted 31 --changed 11 --rej
   add, as the step's worklogs move with it. An undo leaves them on the target, as it leaves
   the worklogs.
 
-Each step poses the contextual bandit's question: for this context, which arm pays more? The arms
-are run and skip. The context is the initiative's size: its issues, less those canceled, and
-the repos they name. Two initiatives are as far apart as the sum of `|log2((a+1)/(b+1))|` over
-those two counts.
+A step's history is its outcomes on the `NEAREST` other initiatives closest to this one in size:
 
-**Skip catches nothing and costs nothing, so its value is the cost it keeps.** That cost buys catch
-elsewhere at the baseline rate: every step's points caught over every step's cost, pooled across
-every recorded outcome. A step should run where its own catch per cost beats that rate.
+- **The size is the initiative's issues, less those canceled, and the repos they name.** Two
+  initiatives are as far apart as the sum of `|log2((a+1)/(b+1))|` over those two counts.
+- **An outcome counts whether or not its step reported a cost**, because no count divides by one.
 
-The recommendation names the arm that Thompson sampling over the nearest outcomes plays more often:
+`slate initiatives steps` prints the counts as each step's `HISTORY`:
 
-```python
-# src/slate/services/step_recommendations.py
-like = nearest NEAREST outcomes of this step on other initiatives, by size_distance
-k, c = sum(caught), sum(cost)
-# Poisson catch per unit of cost; Gamma prior with mean `baseline` and the weight of one point
-posterior = Gamma(shape=1 + k, rate=1 / baseline + c)
-expected_rate = (1 + k) / (1 / baseline + c)
-p_beats = P(posterior > baseline) = poisson_cdf(k, mean=1 + baseline * c)   # exact for a whole k
-recommendation = 'run' if p_beats > 0.5 else 'skip'
+```text
+on 19 initiatives like it, its review gave 21 points each that were kept, and 3 of 411 were rejected; the rule decides
 ```
 
-- **Thompson sampling would play run with `p_beats`.** The read draws nothing. It names the arm
-  that sampling plays more often, as `bandit: majority_thompson_arm_over_nearest_outcomes`. It
-  prints `p_beats` as `probability_run_beats_baseline`. A reader then sees how sure history is.
-- **The read needs no exploration of its own.** The rule runs the steps whatever history says, so
-  outcomes keep arriving for every step it runs.
-- **The prior alone reads e^-1, about 0.37.** A step that catches at exactly the baseline reads just
-  under one half, so history skips a tie.
-- **An initiative's neighbors are the outcomes nearest it by `size_distance`.** An issue's are its
-  estimate's reference class, as `weights.md` describes.
+**The read gives no run-or-skip verdict, because a step's cost is not its review's.** A step's cost
+covers its whole session, such as the plan that preflight writes before its review. Points caught
+for that cost therefore say nothing about whether the review is worth running. A pooled rate over
+every step is no baseline either. With two reviewed steps, one always lands above the pooled rate
+and the other below it, however good both reviews are.
 
-*Rejected:* LinUCB. It fits a linear model of catch on the context and adds an exploration bonus
-scaled by a constant. Over a handful of outcomes per step, a linear fit on two features is mostly
-noise, and no data sets the constant.
-
-*Rejected:* epsilon-greedy. It explores at a fixed rate whatever the evidence says.
+The answer still carries `recommendation`, `expected_catch`, `expected_cost`, `catch_per_cost`,
+`baseline_catch_per_cost`, `probability_run_beats_baseline` and `bandit` for older clients. Each of
+the first six is always null, and `bandit` always holds its one allowed value. `openapi.json` marks
+each deprecated, with the `x-sunset` date from which oasdiff lets it go.
 
 ## A step with too little history leaves the rule to decide
 
@@ -175,8 +162,7 @@ noise, and no data sets the constant.
 The deployment names its rule in `SLATE_STEP_RULE`. Every steps read carries it as
 `rule.statement`, beside `rule_decides: true`. Where the setting is unset, `rule.statement` is null
 and the CLI says that no rule is named. The rule decides even where history speaks.
-Nothing reads a recommendation to plan or skip a step. It is evidence for whoever revisits the
-rule.
+Nothing reads the history to plan or skip a step. It is evidence for whoever revisits the rule.
 
 ## An issue's depth is read from the documents it holds
 

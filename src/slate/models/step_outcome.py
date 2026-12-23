@@ -1,9 +1,9 @@
 """What one planning step's review caught on an initiative: its points accepted, changed and rejected.
 
 A step's catch is its points accepted plus changed. Its cost is not stored here, because the
-step's worklogs on the initiative already hold it. `services/step_recommendations.py` reads both,
-and weighs each step's catch against its cost across initiatives. One row per initiative and step,
-and a later write replaces the counts. The trail records each write, as a person's record.
+step's worklogs on the initiative already hold it. `services/step_recommendations.py` counts these
+points across initiatives. One row per initiative and step, and a later write replaces the counts.
+The trail records each write, as a person's record.
 """
 
 from __future__ import annotations

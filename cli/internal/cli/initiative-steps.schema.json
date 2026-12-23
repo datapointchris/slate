@@ -3,7 +3,7 @@
   "$id": "urn:slate:initiative-steps:v1",
   "$defs": {
     "RuleInForce": {
-      "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing.",
+      "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.",
       "properties": {
         "statement": {
           "anyOf": [
@@ -25,10 +25,10 @@
       "type": "object"
     },
     "StepHistory": {
-      "description": "The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on.",
+      "description": "The outcomes of the same step on the initiatives nearest this one, which the note counts.",
       "properties": {
         "outcomes": {
-          "description": "Outcomes of the step with a recorded cost, on initiatives other than this one",
+          "description": "Outcomes of the step on initiatives other than this one",
           "title": "Outcomes",
           "type": "integer"
         },
@@ -41,10 +41,17 @@
           "type": "array"
         },
         "caught": {
+          "description": "The points kept, accepted or changed, over those outcomes",
           "title": "Caught",
           "type": "integer"
         },
+        "rejected": {
+          "description": "The points rejected over those outcomes",
+          "title": "Rejected",
+          "type": "integer"
+        },
         "cost": {
+          "description": "What those initiatives' worklogs at the whole step spent, of those that reported a cost",
           "title": "Cost",
           "type": "number"
         }
@@ -53,6 +60,7 @@
         "outcomes",
         "like_numbers",
         "caught",
+        "rejected",
         "cost"
       ],
       "title": "StepHistory",
@@ -139,10 +147,15 @@
               "type": "null"
             }
           ],
-          "description": "What history would do; null where it is too thin to say",
-          "title": "Recommendation"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Recommendation",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "note": {
+          "description": "What the history says of the step's review, in words, or why it says nothing",
           "title": "Note",
           "type": "string"
         },
@@ -155,7 +168,12 @@
               "type": "null"
             }
           ],
-          "title": "Expected Catch"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Expected Catch",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "expected_cost": {
           "anyOf": [
@@ -166,7 +184,12 @@
               "type": "null"
             }
           ],
-          "title": "Expected Cost"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Expected Cost",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "catch_per_cost": {
           "anyOf": [
@@ -177,8 +200,12 @@
               "type": "null"
             }
           ],
-          "description": "The posterior mean of the points it catches per unit of cost",
-          "title": "Catch Per Cost"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Catch Per Cost",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "baseline_catch_per_cost": {
           "anyOf": [
@@ -189,8 +216,12 @@
               "type": "null"
             }
           ],
-          "description": "Every step's points caught over their cost, pooled",
-          "title": "Baseline Catch Per Cost"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Baseline Catch Per Cost",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "probability_run_beats_baseline": {
           "anyOf": [
@@ -201,8 +232,12 @@
               "type": "null"
             }
           ],
-          "description": "The posterior probability that running it catches more per unit of cost than the baseline",
-          "title": "Probability Run Beats Baseline"
+          "default": null,
+          "deprecated": true,
+          "description": "Always null",
+          "title": "Probability Run Beats Baseline",
+          "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+          "x-sunset": "2027-01-05"
         },
         "history": {
           "$ref": "#/$defs/StepHistory"
@@ -232,7 +267,7 @@
               "type": "null"
             }
           ],
-          "description": "What this initiative's worklogs at the step spent; null where none reported",
+          "description": "What this initiative's worklogs at the whole step spent; null where none reported",
           "title": "Cost"
         }
       },
@@ -279,15 +314,19 @@
     },
     "bandit": {
       "const": "majority_thompson_arm_over_nearest_outcomes",
-      "description": "The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw",
+      "default": "majority_thompson_arm_over_nearest_outcomes",
+      "deprecated": true,
+      "description": "Always this value, though no bandit is read",
       "title": "Bandit",
-      "type": "string"
+      "type": "string",
+      "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+      "x-sunset": "2027-01-05"
     },
     "rule": {
       "$ref": "#/$defs/RuleInForce"
     },
     "rule_decides": {
-      "description": "Always true: the rule decides, and the recommendation is printed beside it",
+      "description": "Always true: the rule decides, and history is printed beside it",
       "title": "Rule Decides",
       "type": "boolean"
     },

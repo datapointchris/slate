@@ -3551,7 +3551,7 @@
     "/api/v1/initiatives/{id}/steps": {
       "get": {
         "summary": "Read Steps",
-        "description": "Each planning step's recommendation from what it caught against its cost on like initiatives, beside the rule that decides.",
+        "description": "What each planning step's review caught on initiatives like this one, beside the rule that decides.",
         "operationId": "initiatives_read_steps",
         "parameters": [
           {
@@ -15236,7 +15236,11 @@
             "type": "string",
             "const": "majority_thompson_arm_over_nearest_outcomes",
             "title": "Bandit",
-            "description": "The arm that Thompson sampling over the nearest outcomes plays more often, read without a draw"
+            "description": "Always this value, though no bandit is read",
+            "default": "majority_thompson_arm_over_nearest_outcomes",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "rule": {
             "$ref": "#/components/schemas/RuleInForce"
@@ -15244,7 +15248,7 @@
           "rule_decides": {
             "type": "boolean",
             "title": "Rule Decides",
-            "description": "Always true: the rule decides, and the recommendation is printed beside it"
+            "description": "Always true: the rule decides, and history is printed beside it"
           },
           "steps": {
             "items": {
@@ -20400,7 +20404,7 @@
           "statement"
         ],
         "title": "RuleInForce",
-        "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. A recommendation changes nothing."
+        "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing."
       },
       "ScoreFactor": {
         "properties": {
@@ -20865,7 +20869,7 @@
           "outcomes": {
             "type": "integer",
             "title": "Outcomes",
-            "description": "Outcomes of the step with a recorded cost, on initiatives other than this one"
+            "description": "Outcomes of the step on initiatives other than this one"
           },
           "like_numbers": {
             "items": {
@@ -20877,11 +20881,18 @@
           },
           "caught": {
             "type": "integer",
-            "title": "Caught"
+            "title": "Caught",
+            "description": "The points kept, accepted or changed, over those outcomes"
+          },
+          "rejected": {
+            "type": "integer",
+            "title": "Rejected",
+            "description": "The points rejected over those outcomes"
           },
           "cost": {
             "type": "number",
-            "title": "Cost"
+            "title": "Cost",
+            "description": "What those initiatives' worklogs at the whole step spent, of those that reported a cost"
           }
         },
         "type": "object",
@@ -20889,10 +20900,11 @@
           "outcomes",
           "like_numbers",
           "caught",
+          "rejected",
           "cost"
         ],
         "title": "StepHistory",
-        "description": "The outcomes of the same step on the initiatives nearest this one, which the recommendation draws on."
+        "description": "The outcomes of the same step on the initiatives nearest this one, which the note counts."
       },
       "StepOutcome": {
         "properties": {
@@ -21034,11 +21046,15 @@
               }
             ],
             "title": "Recommendation",
-            "description": "What history would do; null where it is too thin to say"
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "note": {
             "type": "string",
-            "title": "Note"
+            "title": "Note",
+            "description": "What the history says of the step's review, in words, or why it says nothing"
           },
           "expected_catch": {
             "anyOf": [
@@ -21049,7 +21065,11 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Catch"
+            "title": "Expected Catch",
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "expected_cost": {
             "anyOf": [
@@ -21060,7 +21080,11 @@
                 "type": "null"
               }
             ],
-            "title": "Expected Cost"
+            "title": "Expected Cost",
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "catch_per_cost": {
             "anyOf": [
@@ -21072,7 +21096,10 @@
               }
             ],
             "title": "Catch Per Cost",
-            "description": "The posterior mean of the points it catches per unit of cost"
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "baseline_catch_per_cost": {
             "anyOf": [
@@ -21084,7 +21111,10 @@
               }
             ],
             "title": "Baseline Catch Per Cost",
-            "description": "Every step's points caught over their cost, pooled"
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "probability_run_beats_baseline": {
             "anyOf": [
@@ -21096,7 +21126,10 @@
               }
             ],
             "title": "Probability Run Beats Baseline",
-            "description": "The posterior probability that running it catches more per unit of cost than the baseline"
+            "description": "Always null",
+            "deprecated": true,
+            "x-deprecated-reason": "slate gives no run-or-skip verdict. Read the step's history and note.",
+            "x-sunset": "2027-01-05"
           },
           "history": {
             "$ref": "#/components/schemas/StepHistory"
@@ -21127,7 +21160,7 @@
               }
             ],
             "title": "Cost",
-            "description": "What this initiative's worklogs at the step spent; null where none reported"
+            "description": "What this initiative's worklogs at the whole step spent; null where none reported"
           }
         },
         "type": "object",
