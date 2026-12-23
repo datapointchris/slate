@@ -19,9 +19,15 @@ Each amount names one kind. A Claude Code session reports four:
 
 Another reporter names its own kinds, such as `hours`. The weights in force
 give each kind a weight ([weights.md](weights.md)). A cost is each amount times
-its kind's weight, summed, in the weights' unit. Focus usage is such a cost
-([focus.md](focus.md)). Every other read carries the amounts by kind and never
-sums across kinds.
+its kind's weight, summed, in the weights' unit. These reads price such a cost:
+
+- focus usage ([focus.md](focus.md))
+- a record's estimate and its score ([weights.md](weights.md))
+- the forecasts, and the history of planning steps and of like issues
+  ([forecasts.md](forecasts.md))
+
+Totals and a session's own read carry the amounts by kind and never sum across
+kinds.
 
 A kind the weights leave out counts at weight 0. slate keeps it rather than
 refusing the report, because a reporter can start spending a kind before
