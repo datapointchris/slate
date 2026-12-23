@@ -136,14 +136,14 @@ row already reads, and draw in braille through gotermboard's `chart` package.
 ```text
 slate · queue   60 open · 1 claimed · first 50   read 1s ago
 
-   #     KIND        STEP       BAND      INITIATIVE  REPO       TITLE
-▌  3148  initiative  shape      unscored  —           —          Every change to the watering schedule runs beside the old…  pinned
-   1482  initiative  design     week      —           gates, +2  Lock every gate in the garden
-   1192  issue       decide     week*     1482        gates      Decide whether the side gate takes a key or a code
-   1193  issue       build      week*     1482        gates      Fit the padlock on the back gate
-   1963  initiative  design     month     —           shed       Sort the shed into labeled bins  waits on #1482
+   #     KIND        STEP       BAND      SCORE 14D       INITIATIVE  REPO       TITLE
+▌  3148  initiative  shape      unscored                  —           —          Every change to the watering schedule runs beside the old…  pinned
+   1482  initiative  design     week      ▁▁▁▄▄▄▆▆▆▆████  —           gates, +2  Lock every gate in the garden
+   1192  issue       decide     week*     ▁▁▁▄▄▄▆▆▆▆████  1482        gates      Decide whether the side gate takes a key or a code
+   1193  issue       build      week*     ▁▁▁▄▄▄▆▆▆▆████  1482        gates      Fit the padlock on the back gate
+   1963  initiative  design     month     █████▄▄▄▄▁▁▁▁▁  —           shed       Sort the shed into labeled bins  waits on #1482
  ▾ claimed · 1
-   4271  initiative  preflight  unscored  —           journal    The garden keeps its own journal  held by cda42040 · waiting on…
+   4271  initiative  preflight  unscored                  —           journal    The garden keeps its own journal  held by cda42040 · waiting on…
 ```
 
 Initiative 1963 waits on the open initiative 1482, so its row names the wait in yellow. It
@@ -267,7 +267,7 @@ panel, so the matrix keeps the whole width, and `enter` opens a row's paths in p
 ## The rounds tab groups one plan's open issues by the round each can start in
 
 ```text
-slate · rounds   plan 1482 Lock every gate in the garden   3 rounds · 3 issues · 1 held
+slate · rounds   21:32:57   plan 1482 Lock every gate in the garden   3 rounds · 3 issues · 1 held   read 1s ago
 
            REPO   AFTER  TITLE
      round 1 · 1 issue
@@ -275,7 +275,7 @@ slate · rounds   plan 1482 Lock every gate in the garden   3 rounds · 3 issues
      round 2 · 1 issue
    ▸ 1193  gates  #1192  Fit the padlock on the back gate
      round 3 · 1 issue
-   ▸ 1194  gates  #1193  Oil the hinges once the locks are on   held by cda42040 · in initiative 1482
+   ▸ 1194  gates  #1193  Oil the hinges once the locks are on   held by cda42040
 ```
 
 **A round is a level of the plan's dependency graph.** Round 1 waits on nothing open, and each
@@ -298,12 +298,12 @@ slate · forecast   costs in sessions · up to 8 weeks of closes · 1000 runs ·
          SLOT  TITLE                            LEFT  AHEAD  P50 FINISH  P85 FINISH  SCORE 14D
      initiative lane · 2 slots · 14 left
      closes 6 a week · arrivals 4 a week · 8 weeks of closes
-▌  ▸ 1  1482  Lock every gate in the garden       9      0  2026-12-15  2026-12-29  ▃▃▃▅▅▅▆▆▆▆████
-   ▸ 2  1963  Sort the shed into labeled bins     5      9  2026-12-22  2027-01-12  ▅▅▅▅▅▄▄▄▄▃▃▃▃▃
+▌  ▸ 1  1482  Lock every gate in the garden       9      0  2026-12-15  2026-12-29  ▁▁▁▄▄▄▆▆▆▆████
+   ▸ 2  1963  Sort the shed into labeled bins     5      9  2026-12-22  2027-01-12  █████▄▄▄▄▁▁▁▁▁
      free lane · 1 slot · 2 left
      closes 3 a week · arrivals 5 a week · 8 weeks of closes
      no finish while arrivals outrun closes: 5 arriving a week, 3 closed
-   ▸ 1  2301  Replace the rain gauge              2      0  no finish   no finish   ▄▄▄▄▄▄▄▄▄▄▄▄▄▄
+   ▸ 1  2301  Replace the rain gauge              2      0  no finish   no finish   ▅▅▅▅▅▅▅▅▅▅▅▅▅▅
 ```
 
 The tab draws `GET /forecasts` as `slate forecast` prints it, read again each
@@ -559,7 +559,6 @@ wrote  240/plan v1
 tokens             uncached   cache  cache  output
                       input   write   read
 this worklog            523  763.0k  58.5M  352.0k
-its estimate              —       —      —    2.4M
 240 all its work      12.9k   15.9M   1.2B    5.3M
 ```
 
