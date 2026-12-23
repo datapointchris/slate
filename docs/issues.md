@@ -496,10 +496,11 @@ warnings, and how a claim expires and ends.
 An issue's `footprint` is a list of members, one for each repo its change
 reaches. A member holds the `paths` the change makes in that repo, from its
 root. `joined_by` is `declared` for a member that a write named, or the sha of
-the commit whose link added it, and `joined_ts` is when it joined. Declared
-members come in the order a write named them, and a member that a commit adds
-goes after the last one held. Each row is a row of `footprint_members`, and its
-`position` holds that order.
+the commit whose link added it, and `joined_ts` is when it joined.
+`is_declared` is true for a declared member, and a client reads it rather than
+comparing `joined_by`. Declared members come in the order a write named them,
+and a member that a commit adds goes after the last one held. Each row is a row
+of `footprint_members`, and its `position` holds that order.
 
 Every answer carrying an issue carries `footprint`, and a create, an update or
 an idea's promotion to an issue names its repos there. An update's `footprint`

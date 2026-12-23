@@ -53,6 +53,7 @@
           "docs"
         ],
         "joined_by": "declared",
+        "is_declared": true,
         "joined_ts": "2026-11-23T20:08:24.048789Z"
       }
     ],
