@@ -146,6 +146,7 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `changes_read`, `changes` | the counted rows, grouped by the record each reaches, with its fields and writers |
 | `owed` | each finding from an earlier pass still unsettled, first |
 | `findings` | each finding this pass computed, grouped by `kind` in the order below |
+| `pursuits` | each active pursuit's number, name and summary where `owed` or `findings` holds a `no_pursuit` finding, else empty |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
 | `unscored`, `cost_unit` | the slots that need a benefit judged in the unit in force, and that unit |
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
@@ -184,7 +185,9 @@ kinds:
   writes the repo first, then the paths.
 - **`no_pursuit`**: an issue in no initiative reaching no pursuit, so the
   focus factor scores it −1 ([weights.md](weights.md)). The agent places it in
-  the pursuit its work serves, or leaves it with a note where none fits.
+  the one of the brief's `pursuits` that its work serves, or leaves it with a
+  note where none fits. The list sits once in the brief rather than in each
+  finding's `detail`, because every such finding chooses from the same rows.
 
 Both raise one for each such issue that a change touched, a filing included,
 as `listed_because: changed`. Both raise one for each such issue that the pass

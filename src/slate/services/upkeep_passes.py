@@ -1002,6 +1002,14 @@ def brief(session: Session, pass_id: int, now: dt.datetime, zone: str, settings:
     return compose_brief(session, upkeep, rows, records_of_rows(session, rows), new, carried, now)
 
 
+def pursuits_to_place_in(session: Session, findings: Iterable[Finding]) -> list[schemas.ActivePursuit]:
+    """Each active pursuit where a `no_pursuit` finding needs one chosen, so the agent places the issue without another read."""
+    if not any(finding.kind == 'no_pursuit' for finding in findings):
+        return []
+    active = session.scalars(select(models.Pursuit).where(models.Pursuit.status == 'active').order_by(models.Pursuit.number))
+    return [schemas.ActivePursuit(number=pursuit.number, name=pursuit.name, summary=pursuit.summary) for pursuit in active]
+
+
 def compose_brief(
     session: Session,
     upkeep: Pass,
@@ -1025,6 +1033,7 @@ def compose_brief(
         changes=summarize_by_record(session, rows, reached),
         owed=[finding_read(finding) for finding in carried],
         findings=[finding_read(finding) for finding in sorted(new, key=lambda finding: (FINDING_KINDS.index(finding.kind), finding.id))],
+        pursuits=pursuits_to_place_in(session, chain(carried, new)),
         held_by_person=[schemas.HeldField.model_validate(hold) for hold in held.get('held_by_person', [])],
         held_by_claim=[schemas.HeldRecord.model_validate(hold) for hold in held.get('held_by_claim', [])],
         unscored=unscored_reads(session, held.get('unscored', [])),

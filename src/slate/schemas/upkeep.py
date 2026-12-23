@@ -141,11 +141,21 @@ class UnscoredSlot(WireModel):
     judged: bool
 
 
+class ActivePursuit(WireModel):
+    """A pursuit the agent may place an issue in: the number `--pursuit` takes, its name, and what it means."""
+
+    number: int
+    name: str
+    summary: str
+
+
 class UpkeepBrief(WireModel):
     """What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
 
     `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
     this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+    `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
+    and is empty otherwise.
     `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
     `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
     watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
@@ -156,6 +166,7 @@ class UpkeepBrief(WireModel):
     changes: list[ChangedRecord]
     owed: list[UpkeepFinding]
     findings: list[UpkeepFinding]
+    pursuits: list[ActivePursuit]
     held_by_person: list[HeldField]
     held_by_claim: list[HeldRecord]
     unscored: list[UnscoredSlot]
