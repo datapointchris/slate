@@ -506,7 +506,7 @@ type serviceRun struct {
 // forestVerbRuns runs each forest verb on a one-member forest, laid out as far as the verb needs.
 func forestVerbRuns(heldClaim, worklog, wroteWorklog string) []serviceRun {
 	issue := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"Carry the change","status":"open",` +
-		`"footprint":[{"repo":"alpha","paths":[],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"}],` +
+		`"footprint":[{"repo":"alpha","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"}],` +
 		`"landing":{"kind":"pull-request","line":"a pull request"}}`
 	linking := map[string]string{"/api/v1/worklogs": "[" + worklog + "]", "/api/v1/worklogs/412.1/links": wroteWorklog}
 	laid := func(t *testing.T) string {
@@ -663,7 +663,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{
 			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"},
 			openIssue,
-			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","footprint":[{"repo":"slate","paths":[],"joined_by":"declared","joined_ts":"2026-01-01T00:00:00Z"}]}`},
+			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","footprint":[{"repo":"slate","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-01-01T00:00:00Z"}]}`},
 		},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
 		{

@@ -85,8 +85,10 @@ def test_commit_link_grows_footprint(committed_api):
     assert "'../secrets.env'" in effects(grown)[1][1]
     merged = link('c3d4e5f', 'api', ['src/schema.py'])
     assert effects(merged) == []
-    footprint = members(ok(person.get(f'/issues/{number}')))
+    read = ok(person.get(f'/issues/{number}'))
+    footprint = members(read)
     assert footprint == [('api', ['src/routes.py', 'src/schema.py'], 'declared'), ('web', ['ui/schema.ts'], 'a1b2c3d')]
+    assert [member['is_declared'] for member in read['footprint']] == [True, False]
 
     stranger = committed_api.call_as(ScopedClient(client_id='slate-svc-stranger', scopes=frozenset({'slate.worklogs.write'})))
     body = {'kind': 'commit', 'ref': 'd4e5f6a', 'repo': 'docs', 'paths': ['index.md'], 'linked_by': 'slate-svc-stranger'}

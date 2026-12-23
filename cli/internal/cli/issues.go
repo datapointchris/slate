@@ -407,7 +407,7 @@ func footprintRepoLine(footprint []api.FootprintMember) string {
 	repos := make([]string, len(footprint))
 	for i, member := range footprint {
 		repos[i] = member.Repo
-		if member.JoinedBy != api.Declared {
+		if !member.IsDeclared {
 			repos[i] += " (by commit " + member.JoinedBy[:min(len(member.JoinedBy), 7)] + ")"
 		}
 	}
@@ -425,7 +425,7 @@ func footprintMemberLines(footprint []api.FootprintMember) string {
 	lines := make([]string, len(footprint))
 	for i, member := range footprint {
 		joined := "declared"
-		if member.JoinedBy != api.Declared {
+		if !member.IsDeclared {
 			joined = "by commit " + member.JoinedBy[:min(len(member.JoinedBy), 7)]
 		}
 		lines[i] = fmt.Sprintf("%-*s  %s   %s", width, member.Repo, orDash(strings.Join(member.Paths, ", ")), joined)

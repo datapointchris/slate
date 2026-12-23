@@ -58,15 +58,11 @@ type DeclaredMember struct {
 	Paths []string `json:"paths,omitempty"`
 }
 
-// Declared is what joined_by reads on a member that a write declared, where a
-// member a commit link added reads that commit's sha.
-const Declared = "declared"
-
 // FirstDeclaredRepo is the repo of a footprint's first declared member, in its
 // order, or nil where it declares none.
 func FirstDeclaredRepo(footprint []FootprintMember) *string {
 	for _, member := range footprint {
-		if member.JoinedBy == Declared {
+		if member.IsDeclared {
 			return &member.Repo
 		}
 	}

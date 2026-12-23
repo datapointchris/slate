@@ -5123,13 +5123,15 @@ type FocusWritten struct {
 // FootprintMember One repo an issue's change reaches, with the paths it changes there.
 //
 // `joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the
-// commit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint
-// order: declared members in the order a write named them, and a commit's member after the last held.
+// commit whose link added it. `is_declared` is that answer as a flag, so a reader compares no
+// value of `joined_by`. `joined_ts` is when it joined. An issue's members come in footprint order:
+// declared members in the order a write named them, and a commit's member after the last held.
 type FootprintMember struct {
-	JoinedBy string    `json:"joined_by"`
-	JoinedTS time.Time `json:"joined_ts"`
-	Paths    []string  `json:"paths"`
-	Repo     string    `json:"repo"`
+	IsDeclared bool      `json:"is_declared"`
+	JoinedBy   string    `json:"joined_by"`
+	JoinedTS   time.Time `json:"joined_ts"`
+	Paths      []string  `json:"paths"`
+	Repo       string    `json:"repo"`
 }
 
 // Forecast defines model for Forecast.

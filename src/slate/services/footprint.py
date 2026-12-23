@@ -123,7 +123,7 @@ def member_repos_or_none(members: Iterable[models.FootprintMember | schemas.Foot
 
 def first_repo(members: Iterable[models.FootprintMember | schemas.FootprintMember]) -> str | None:
     """The first declared member's repo, in footprint order, or None where the issue declares none."""
-    return next((member.repo for member in members if member.joined_by == DECLARED), None)
+    return next((member.repo for member in members if member.is_declared), None)
 
 
 def created_members(issue: schemas.IssueCreate) -> list[models.FootprintMember]:

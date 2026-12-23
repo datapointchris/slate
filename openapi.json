@@ -12322,6 +12322,10 @@
             "type": "string",
             "title": "Joined By"
           },
+          "is_declared": {
+            "type": "boolean",
+            "title": "Is Declared"
+          },
           "joined_ts": {
             "type": "string",
             "format": "date-time",
@@ -12333,10 +12337,11 @@
           "repo",
           "paths",
           "joined_by",
+          "is_declared",
           "joined_ts"
         ],
         "title": "FootprintMember",
-        "description": "One repo an issue's change reaches, with the paths it changes there.\n\n`joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the\ncommit whose link added it. `joined_ts` is when it joined. An issue's members come in footprint\norder: declared members in the order a write named them, and a commit's member after the last held."
+        "description": "One repo an issue's change reaches, with the paths it changes there.\n\n`joined_by` is `declared` where a person or a filing named it, and otherwise the sha of the\ncommit whose link added it. `is_declared` is that answer as a flag, so a reader compares no\nvalue of `joined_by`. `joined_ts` is when it joined. An issue's members come in footprint order:\ndeclared members in the order a write named them, and a commit's member after the last held."
       },
       "Forecast": {
         "properties": {

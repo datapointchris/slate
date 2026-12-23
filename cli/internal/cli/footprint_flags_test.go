@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -19,8 +20,8 @@ func TestPathFlagForms(t *testing.T) {
 	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
 	issueWith := func(webJoinedBy string) string {
 		return `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"],"footprint":[` +
-			`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","joined_ts":"2026-12-01T00:00:00Z"},` +
-			`{"repo":"web","paths":["ui/y.ts"],"joined_by":"` + webJoinedBy + `","joined_ts":"2026-12-02T00:00:00Z"}]}`
+			`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"},` +
+			`{"repo":"web","paths":["ui/y.ts"],"joined_by":"` + webJoinedBy + `","is_declared":` + strconv.FormatBool(webJoinedBy == "declared") + `,"joined_ts":"2026-12-02T00:00:00Z"}]}`
 	}
 	committedWeb, declaredWeb := issueWith("a1b2c3d"), issueWith("declared")
 	cases := []struct {

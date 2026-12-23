@@ -38,7 +38,7 @@ func newForestAnswers(number int, landing string, repos ...string) *forestAnswer
 		worklog: slateclient.Worklog{Name: "412.1", RecordNumber: number, State: "live", Links: []slateclient.WorklogLink{}},
 	}
 	for _, repo := range repos {
-		answers.issue.Footprint = append(answers.issue.Footprint, slateclient.FootprintMember{Repo: repo, Paths: []string{}, JoinedBy: "declared"})
+		answers.issue.Footprint = append(answers.issue.Footprint, slateclient.FootprintMember{Repo: repo, Paths: []string{}, JoinedBy: "declared", IsDeclared: true})
 	}
 	return answers
 }

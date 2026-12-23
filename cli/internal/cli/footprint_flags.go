@@ -103,7 +103,7 @@ func (e footprintEdit) apply(current []api.FootprintMember, registry *repos.Regi
 	var declared, committed []string
 	for _, member := range current {
 		held[member.Repo] = member.Paths
-		if member.JoinedBy == api.Declared {
+		if member.IsDeclared {
 			declared = append(declared, member.Repo)
 		} else {
 			committed = append(committed, member.Repo)

@@ -28,6 +28,7 @@
             "repo": "synthetic",
             "paths": [],
             "joined_by": "declared",
+            "is_declared": true,
             "joined_ts": "2026-01-01T00:00:00Z"
           }
         ],
@@ -597,6 +598,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -733,6 +735,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -1131,6 +1134,7 @@
             "repo": "synthetic",
             "paths": [],
             "joined_by": "declared",
+            "is_declared": true,
             "joined_ts": "2026-01-01T00:00:00Z"
           }
         ],
@@ -1407,6 +1411,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -1546,6 +1551,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -1681,6 +1687,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -1805,6 +1812,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -1923,6 +1931,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2037,6 +2046,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2164,6 +2174,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2272,6 +2283,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2392,6 +2404,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2508,6 +2521,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2631,6 +2645,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2754,6 +2769,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -2883,6 +2899,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -3011,6 +3028,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -3131,6 +3149,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -3255,6 +3274,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -3382,6 +3402,7 @@
                 "repo": "synthetic",
                 "paths": [],
                 "joined_by": "declared",
+                "is_declared": true,
                 "joined_ts": "2026-01-01T00:00:00Z"
               }
             ],
@@ -5051,6 +5072,7 @@
                       "repo": "synthetic",
                       "paths": [],
                       "joined_by": "declared",
+                      "is_declared": true,
                       "joined_ts": "2026-01-01T00:00:00Z"
                     }
                   ],
@@ -5309,6 +5331,7 @@
                       "repo": "synthetic",
                       "paths": [],
                       "joined_by": "declared",
+                      "is_declared": true,
                       "joined_ts": "2026-01-01T00:00:00Z"
                     }
                   ],
@@ -5430,6 +5453,7 @@
                     "repo": "synthetic",
                     "paths": [],
                     "joined_by": "declared",
+                    "is_declared": true,
                     "joined_ts": "2026-01-01T00:00:00Z"
                   }
                 ],
@@ -5706,6 +5730,7 @@
                     "repo": "synthetic",
                     "paths": [],
                     "joined_by": "declared",
+                    "is_declared": true,
                     "joined_ts": "2026-01-01T00:00:00Z"
                   }
                 ],
@@ -6006,6 +6031,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -6264,6 +6290,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -6577,6 +6604,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -6715,6 +6743,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -6861,6 +6890,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -6999,6 +7029,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -7229,6 +7260,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -7370,6 +7402,7 @@
                   "repo": "synthetic",
                   "paths": [],
                   "joined_by": "declared",
+                  "is_declared": true,
                   "joined_ts": "2026-01-01T00:00:00Z"
                 }
               ],
@@ -7513,6 +7546,7 @@
               "repo": "synthetic",
               "paths": [],
               "joined_by": "declared",
+              "is_declared": true,
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
@@ -7874,6 +7908,7 @@
               "repo": "synthetic",
               "paths": [],
               "joined_by": "declared",
+              "is_declared": true,
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
@@ -8033,6 +8068,7 @@
               "repo": "synthetic",
               "paths": [],
               "joined_by": "declared",
+              "is_declared": true,
               "joined_ts": "2026-01-01T00:00:00Z"
             }
           ],
