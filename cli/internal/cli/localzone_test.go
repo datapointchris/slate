@@ -7,16 +7,6 @@ import (
 	"time"
 )
 
-// time.Local carries the right offset rules but reports "Local" as its name on
-// every machine that loads a zone from /etc/localtime. That is the whole reason
-// this file exists, so it is worth pinning: if Go ever starts reporting the IANA
-// name, LocalZoneName can be deleted.
-func TestTimeLocalDoesNotCarryTheIANAName(t *testing.T) {
-	if name := time.Local.String(); name != "Local" && os.Getenv("TZ") == "" {
-		t.Logf("time.Local.String() = %q — Go now names the zone, so LocalZoneName may be redundant", name)
-	}
-}
-
 func TestZoneFromEnv(t *testing.T) {
 	cases := []struct {
 		name string
