@@ -137,6 +137,8 @@ class WriteEffectCode(enum.StrEnum):
     PATH_REFUSED = 'path_refused'
     # An edit removing a repo from an issue's footprint, a commit's member included.
     FOOTPRINT_MEMBER_LEFT = 'footprint_member_left'
+    # A warning on a create or an edit naming a footprint, for each other open issue that shares a path with it.
+    OPEN_ISSUES_SHARING_PATHS = 'open_issues_sharing_paths'
 
     # Warnings on a claim write that changed nothing, or went through without the lease asked for.
     ALREADY_HELD = 'already_held'

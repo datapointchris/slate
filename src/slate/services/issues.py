@@ -11,6 +11,7 @@ from slate.services.footprint import created_members
 from slate.services.idea_promotion import PromotedIdea
 from slate.services.idea_promotion import in_place_of
 from slate.services.likely_duplicates import warn_likely_duplicates
+from slate.services.plan_overlaps import warn_open_issues_sharing_paths
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_lookup import resolve_issue
 from slate.services.record_lookup import resolve_labels
@@ -62,7 +63,9 @@ def set_labels(session: Session, issue: models.Issue, slugs: list[str]) -> None:
 def new_issue(
     session: Session, issue: schemas.IssueCreate, linked_by: str, effects: WriteEffects, from_idea: PromotedIdea | None = None
 ) -> models.Issue:
-    """Add an issue after every check a create makes, link its refs as `linked_by`, and warn of each open record it reads like.
+    """Add an issue after every check a create makes, and link its refs as `linked_by`.
+
+    It warns of each open record the issue reads like, and of each open issue sharing a path with it.
 
     Its record goes last and takes its writer's flow, as every new one does. In place of an idea, it
     keeps the idea's record, `id` and `created_ts`, with the place, pin and flow the record holds.
@@ -118,4 +121,5 @@ def new_issue(
         session.add(models.IssueDependency(issue_id=db_issue.id, depends_on_id=blocker.id))
     session.flush()
     warn_likely_duplicates(session, db_issue.number, db_issue.title, {member.repo for member in footprint}, effects)
+    warn_open_issues_sharing_paths(session, db_issue, effects)
     return db_issue

@@ -623,6 +623,14 @@ that another holder claims, on an issue and on an initiative alike. Nothing
 refuses: two holders on the same code is often fine, and a refusal would make
 both ask twice.
 
+When a create, an edit or an idea's promotion names an issue's footprint, the
+API warns `open_issues_sharing_paths` for each other open issue that shares a
+path. Each warning names that issue and the shared paths. It counts blocked and
+deferred issues, claimed or not. `next` names those only while someone holds
+them. So whoever names the paths sees the other work without searching for each
+path. The API warns of none where the write leaves the issue closed or names no
+path.
+
 A write normalizes each path, dropping `.` and empty segments, and refuses an
 empty path, one climbing out with `..`, and a glob. Paths need a repo, because
 a path is read in it.

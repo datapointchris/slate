@@ -5,14 +5,15 @@ members. `issue_paths.py` says when two paths overlap. A plan is an initiative's
 of a plan sitting behind its edges count as much as its ready ones. Two plans share each path that
 `meeting` returns in either direction, on a repo both name, written `<repo>:<path>`. Both
 directions count, because a directory on one side meets several files on the other.
-`slate next`, an initiative's hold, the upkeep brief and the plans tab of `slate tui` read this, so
-they name the same paths.
+`slate next`, an initiative's hold, a write naming an issue's footprint, the upkeep brief and the
+plans tab of `slate tui` read this, so they name the same paths.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 from collections import defaultdict
+from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -33,6 +34,8 @@ from slate.services.issue_paths import meeting
 from slate.services.open_records import is_open
 from slate.services.record_pursuits import filtered_pursuit
 from slate.services.record_pursuits import in_pursuit
+from slate.services.write_effects import WriteEffectCode
+from slate.services.write_effects import WriteEffects
 
 # How many unclaimed initiatives the default cut of shared paths takes after the claimed ones.
 NEXT_IN_ORDER = 10
@@ -52,16 +55,19 @@ class PathIssue:
         return frozenset(repo for repo, _ in self.members)
 
 
-def open_issues_naming_paths(session: Session) -> list[PathIssue]:
-    rows = session.execute(
+def open_issues_naming_paths(session: Session, repos: Collection[str] | None = None) -> list[PathIssue]:
+    """Every open issue naming paths, or, given `repos`, each one naming paths in any of them, holding those members alone."""
+    query = (
         select(models.Issue.number, models.Issue.title, models.Initiative.number, Member.repo, Member.paths)
         .join(Member, Member.issue_id == models.Issue.id)
         .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
         .where(is_open(Kind.ISSUE), Member.paths != [])
         .order_by(models.Issue.number, *FOOTPRINT_ORDER)
-    ).all()
+    )
+    if repos is not None:
+        query = query.where(Member.repo.in_(repos))
     found: dict[int, PathIssue] = {}
-    for number, title, initiative, repo, paths in rows:
+    for number, title, initiative, repo, paths in session.execute(query).all():
         held = found.get(number)
         members = (*held.members, (repo, tuple(paths))) if held is not None else ((repo, tuple(paths)),)
         found[number] = PathIssue(number, title, initiative, members)
@@ -84,6 +90,25 @@ def shared_paths(mine: Iterable[PathIssue], theirs: Iterable[PathIssue]) -> list
         shared.update(f'{repo}:{path}' for path in meeting(own[repo], other[repo]))
         shared.update(f'{repo}:{path}' for path in meeting(other[repo], own[repo]))
     return sorted(shared)
+
+
+def warn_open_issues_sharing_paths(session: Session, issue: models.Issue, effects: WriteEffects) -> None:
+    """Warn of each other open issue that names a path `issue` names, claimed or not, ready or blocked.
+
+    The issue's own paths come from the footprint it holds rather than from the query, because its
+    row may hold changes not yet flushed.
+    """
+    members = tuple((member.repo, tuple(member.paths)) for member in issue.footprint if member.paths)
+    if issue.is_closed or not members:
+        return
+    mine = PathIssue(issue.number, issue.title, None, members)
+    for other in open_issues_naming_paths(session, mine.repos):
+        if other.number != mine.number and (paths := shared_paths([mine], [other])):
+            effects.warn(
+                WriteEffectCode.OPEN_ISSUES_SHARING_PATHS,
+                f'#{other.number} {other.title!r}, an open issue, shares {", ".join(paths)} with #{mine.number}.',
+                other.number,
+            )
 
 
 @dataclass(frozen=True)

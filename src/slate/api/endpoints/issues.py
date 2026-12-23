@@ -63,6 +63,7 @@ from slate.services.issues import ensure_parent_open
 from slate.services.issues import new_issue
 from slate.services.issues import set_labels
 from slate.services.issues import unprocessable
+from slate.services.plan_overlaps import warn_open_issues_sharing_paths
 from slate.services.queue_moves import move_in_queue
 from slate.services.record_deletes import name_issue_delete
 from slate.services.record_dependencies import add_issue_dependency
@@ -594,6 +595,7 @@ def update(
     issue.updated_ts = now
     if footprint is not None:
         apply_footprint_edit(session, issue, footprint, now, effects)
+        warn_open_issues_sharing_paths(session, issue, effects)
     # After the row is whole, because reading the claim flushes it, and a later change would reach
     # the audit trail as a second write.
     if change.closing:

@@ -49,6 +49,17 @@ def test_footprint_members(txn_api_logged_in):
     assert members(edited['issue']) == [('api', ['src/z.py'], 'declared'), ('docs', [], 'declared')]
     assert 'footprint_member_left' in [effect['code'] for effect in edited['side_effects']]
 
+    # A directory meets the file under it, and the same path in another repo meets nothing.
+    def sharing(answer: dict) -> list[int]:
+        return [warning['record'] for warning in answer['warnings'] if warning['code'] == 'open_issues_sharing_paths']
+
+    routes = {'title': 'Split the routes', 'footprint': [{'repo': 'api', 'paths': ['src']}, {'repo': 'web', 'paths': ['src/z.py']}]}
+    split = ok(client.post('/issues', json=routes), status.HTTP_201_CREATED)
+    assert sharing(split) == sorted([spread['number'], cache['number']])
+    ok(client.patch(f'/issues/{cache["number"]}', json={'status': 'completed'}))
+    respread = ok(client.patch(f'/issues/{spread["number"]}', json={'footprint': [{'repo': 'api', 'paths': ['src/cache.py']}]}))
+    assert sharing(respread) == [split['issue']['number']]
+
 
 def test_commit_link_grows_footprint(committed_api):
     person = committed_api.call_as(TEST_PERSON)
