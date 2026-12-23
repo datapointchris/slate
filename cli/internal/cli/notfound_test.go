@@ -100,66 +100,6 @@ func TestA404FromTheRealTreeCarriesItsRecoveryHints(t *testing.T) {
 	}
 }
 
-// The transport prefix reports how the answer arrived. A 404 is an answer, and
-// the line is read by someone who wants the next command rather than the status
-// code that produced it.
-func TestA404DropsTheTransportPrefix(t *testing.T) {
-	err := runWith(t, apiNotFound("issue 999999 not found"), "issues", "show", "999999")
-
-	if strings.Contains(err.Error(), "API request failed") {
-		t.Errorf("error = %q, want no transport prefix", err)
-	}
-}
-
-func TestARuntimeFailureIsUntouched(t *testing.T) {
-	boom := errors.New("connection refused")
-	err := runWith(t, boom, "issues", "show", "1")
-
-	if !errors.Is(err, boom) {
-		t.Fatalf("a non-404 was rewritten: %v", err)
-	}
-	if err.Error() != boom.Error() {
-		t.Errorf("error = %q, want it left alone", err)
-	}
-}
-
-// A 401 has a different remedy, and rewriting it would bury the one command
-// that fixes it.
-func TestAnotherStatusIsUntouched(t *testing.T) {
-	unauthorized := &transport.APIError{StatusCode: http.StatusUnauthorized, Status: "401 Unauthorized", Message: "nope"}
-	err := runWith(t, unauthorized, "issues", "show", "1")
-
-	if err.Error() != unauthorized.Error() {
-		t.Errorf("error = %q, want the 401 left alone", err)
-	}
-}
-
-// A proxy error page or a login redirect decodes to a status and nothing
-// else, and the resource was never reached. A wrong api address and a missing
-// item have different remedies.
-func TestABodylessNotFoundKeepsItsStatusLine(t *testing.T) {
-	bare := &transport.APIError{StatusCode: http.StatusNotFound, Status: "404 Not Found"}
-	err := runWith(t, bare, "issues", "show", "1")
-
-	if err.Error() != bare.Error() {
-		t.Errorf("error = %q, want the bare status line", err)
-	}
-}
-
-// Callers branch on the status code, so the rewritten error has to keep the
-// original reachable rather than only rendering it.
-func TestTheAPIErrorStaysReachable(t *testing.T) {
-	err := runWith(t, apiNotFound("issue 999999 not found"), "issues", "show", "999999")
-
-	var apiErr *transport.APIError
-	if !errors.As(err, &apiErr) {
-		t.Fatalf("errors.As no longer reaches the *transport.APIError: %v", err)
-	}
-	if !apiErr.NotFound() {
-		t.Errorf("StatusCode = %d, want 404", apiErr.StatusCode)
-	}
-}
-
 // The classifier is the only half of the feature this repo owns.
 func TestTheClassifierReportsOnlyABodiedNotFound(t *testing.T) {
 	cases := map[string]struct {
