@@ -174,6 +174,7 @@ from slate.schemas.tag import TagDeleted
 from slate.schemas.tag import TagUpdate
 from slate.schemas.tag import TagWritten
 from slate.schemas.tokens import AmountsByKind
+from slate.schemas.upkeep import ActivePursuit
 from slate.schemas.upkeep import ChangedRecord
 from slate.schemas.upkeep import HeldField
 from slate.schemas.upkeep import HeldRecord
@@ -407,6 +408,7 @@ __all__ = [
     'WorklogWritten',
     'WriteEffect',
     'Written',
+    'ActivePursuit',
     'ChangedRecord',
     'HeldField',
     'HeldRecord',

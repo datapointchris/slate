@@ -11,6 +11,7 @@
     "changes",
     "owed",
     "findings",
+    "pursuits",
     "held_by_person",
     "held_by_claim",
     "unscored",
@@ -113,6 +114,31 @@
       "type": "array",
       "items": {
         "$ref": "#/definitions/finding"
+      }
+    },
+    "pursuits": {
+      "description": "Each active pursuit in number order where owed or findings holds a no_pursuit finding, else empty. The agent places the issue with --pursuit on its edit.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "name",
+          "summary"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "summary": {
+            "description": "What the pursuit means, on one line.",
+            "type": "string"
+          }
+        }
       }
     },
     "held_by_person": {

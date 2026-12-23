@@ -3996,6 +3996,13 @@ func (e WorklogsReadManyParamsState) Valid() bool {
 	}
 }
 
+// ActivePursuit A pursuit the agent may place an issue in: the number `--pursuit` takes, its name, and what it means.
+type ActivePursuit struct {
+	Name    string `json:"name"`
+	Number  int    `json:"number"`
+	Summary string `json:"summary"`
+}
+
 // AgentSession A session slate has seen, with what it spent by kind: in all, in each span, and outside every worklog.
 //
 // `message_count` counts the moments slate holds for it. `usage_reported_ts` is when a report last
@@ -8440,6 +8447,8 @@ type UnscoredSlotListedBecause string
 //
 // `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
 // this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+// `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
+// and is empty otherwise.
 // `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
 // `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
 // watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
@@ -8452,6 +8461,7 @@ type UpkeepBrief struct {
 	HeldByPerson []HeldField     `json:"held_by_person"`
 	MoreWaiting  int             `json:"more_waiting"`
 	Owed         []UpkeepFinding `json:"owed"`
+	Pursuits     []ActivePursuit `json:"pursuits"`
 	Unscored     []UnscoredSlot  `json:"unscored"`
 
 	// UpkeepPass One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.
@@ -8530,6 +8540,8 @@ type UpkeepPassOpened struct {
 	//
 	// `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
 	// this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+	// `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
+	// and is empty otherwise.
 	// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
 	// `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
 	// watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.

@@ -237,7 +237,7 @@ def test_a_pass_that_reads_due_raises_each_due_issues_missing_paths_and_pursuit(
     held = file(person, 'Drop the stale upload queue', repo='sync')
     ok(person.post('/claims', json={'record': held, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
     first = opened(committed_api)
-    assert (of_kind(first, 'missing_paths'), of_kind(first, 'no_pursuit')) == ([], [])
+    assert (of_kind(first, 'missing_paths'), of_kind(first, 'no_pursuit'), first['pursuits']) == ([], [], [])
     finished(committed_api, first['upkeep_pass']['id'])
     person = committed_api.call_as(PERSON)
     ok(person.post(f'/claims/{held}/release', json={'released_by': 'river'}, headers=under()))
@@ -264,6 +264,7 @@ def test_a_free_issue_in_no_pursuit_is_owed_until_a_pass_places_it(committed_api
     upkeep = brief['upkeep_pass']['id']
     (finding,) = of_kind(brief, 'no_pursuit')
     assert finding['numbers'] == [filed]
+    assert brief['pursuits'] == [{'number': pursuit, 'name': 'Sync', 'summary': 'Uploads finish'}]
     ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, pursuits=[pursuit]))
     summary = finished(committed_api, upkeep)
     assert finding['id'] in ids(summary['written'])

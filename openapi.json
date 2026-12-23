@@ -8341,6 +8341,30 @@
   },
   "components": {
     "schemas": {
+      "ActivePursuit": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "name",
+          "summary"
+        ],
+        "title": "ActivePursuit",
+        "description": "A pursuit the agent may place an issue in: the number `--pursuit` takes, its name, and what it means."
+      },
       "AgentSession": {
         "properties": {
           "id": {
@@ -21653,6 +21677,13 @@
             "type": "array",
             "title": "Findings"
           },
+          "pursuits": {
+            "items": {
+              "$ref": "#/components/schemas/ActivePursuit"
+            },
+            "type": "array",
+            "title": "Pursuits"
+          },
           "held_by_person": {
             "items": {
               "$ref": "#/components/schemas/HeldField"
@@ -21694,6 +21725,7 @@
           "changes",
           "owed",
           "findings",
+          "pursuits",
           "held_by_person",
           "held_by_claim",
           "unscored",
@@ -21702,7 +21734,7 @@
           "more_waiting"
         ],
         "title": "UpkeepBrief",
-        "description": "What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.\n\n`owed` are findings earlier passes left unsettled, which head the brief. `findings` are those\nthis pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.\n`unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.\n`watermark_age_seconds` is how long the oldest committed change has waited behind the feed's\nwatermark. `more_waiting` counts the changes after this pass's range, which the next pass reads."
+        "description": "What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.\n\n`owed` are findings earlier passes left unsettled, which head the brief. `findings` are those\nthis pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.\n`pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,\nand is empty otherwise.\n`unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.\n`watermark_age_seconds` is how long the oldest committed change has waited behind the feed's\nwatermark. `more_waiting` counts the changes after this pass's range, which the next pass reads."
       },
       "UpkeepFinding": {
         "properties": {
