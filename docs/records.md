@@ -361,9 +361,10 @@ promotion naming pursuits meets the same refusal.
 
 `--pursuit` takes a number or the exact name. The CLI reads a name's number
 with `GET /pursuits/{ref}` before the write, which is why `slate.records.plan`
-reaches that read. A promotion to an initiative keeps the idea's pursuits
-unless the request names its own. A promotion to an issue drops them, with a
-`pursuits_dropped` warning naming each, because an issue holds none.
+reaches that read. A promotion to an initiative, or to an issue in none, keeps
+the idea's pursuits unless the request names its own. A promotion to an issue in
+an initiative drops them, with a `pursuits_dropped` warning naming each, because
+that issue takes its initiative's.
 
 `pursuit` narrows `GET /ideas`, `GET /initiatives`, `GET /issues` through each
 issue's initiative, and every read `ReadyFilter` filters, such as `GET /queue`
