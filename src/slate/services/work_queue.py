@@ -4,7 +4,7 @@ Each row carries the step taking it means:
 
 - `discuss` for an idea nobody has promoted
 - `shape`, `design` or `preflight` for an active initiative, the first of them it plans past its furthest
-  checked step, unless it checked none and holds open issues
+  checked step, whether or not it holds open issues
 - `decide` for a ready decision issue
 - `build` for any other ready issue, and for a held initiative whose issues are being built or that has
   no step left to offer

@@ -46,7 +46,7 @@ A row is a record and what taking it means:
 | Step | Row |
 | --- | --- |
 | `discuss` | an idea, which a promotion or a fold ends |
-| `shape`, `design`, `preflight` | an active initiative, at the first of them it plans past its furthest checked step, unless it checked none and holds an unclosed issue |
+| `shape`, `design`, `preflight` | an active initiative, at the first of them it plans past its furthest checked step, whether or not it holds an unclosed issue |
 | `decide` | a ready `decision` issue |
 | `build` | any other ready issue, or a held initiative whose issues are being built or that has no step left to offer |
 | `retro` | an active initiative that plans it, past its steps before building with no unclosed issue |
