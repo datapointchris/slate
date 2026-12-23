@@ -141,6 +141,20 @@ jobs:
         id: client
         run: release/resolve-version --prefix client/v --push --path client >>"$GITHUB_OUTPUT"
 
+      # Each stream's publishing job says what became of its version. Where no
+      # stream has one, those jobs are skipped, so this job speaks for the run.
+      - name: Say what the release did
+        if: steps.cli.outputs.tag == '' && steps.api.outputs.tag == '' && steps.client.outputs.tag == ''
+        env:
+          SUPERSEDED: ${{ steps.cli.outputs.superseded || steps.api.outputs.superseded || steps.client.outputs.superseded }}
+        run: |
+          outcome="nothing to release"
+          if [ "$SUPERSEDED" = true ]; then
+            outcome="left to a newer push"
+          fi
+          echo "release-outcome: ${outcome}"
+          echo "::notice::release-outcome: ${outcome}"
+
   cli-build:
     name: Build the CLI for ${{ matrix.goos }}/${{ matrix.goarch }}
     needs: versions
@@ -264,6 +278,21 @@ jobs:
         run: |
           release/publish-github-release "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" \
             --notes-file release-notes.md --latest
+
+      # A program waiting on this commit finds the job by this step's name, and
+      # reads the plain line from its log. A person reads the notice on the
+      # run's page. The name and the prefix stay as they are, because those
+      # readers match them.
+      - name: Say what the release did
+        env:
+          SUPERSEDED: ${{ steps.tip.outputs.superseded }}
+        run: |
+          outcome="published ${TAG}"
+          if [ "$SUPERSEDED" = true ]; then
+            outcome="left to a newer push"
+          fi
+          echo "release-outcome: ${outcome}"
+          echo "::notice::release-outcome: ${outcome}"
 
   api-publish:
     name: Publish the API image and its manifests
@@ -459,6 +488,11 @@ jobs:
           release/publish-github-release "$TAG" --verify-tag --title "$TAG" \
             --notes-file release-notes.md --latest=false
 
+      - name: Say what the release did
+        run: |
+          echo "release-outcome: published ${TAG}"
+          echo "::notice::release-outcome: published ${TAG}"
+
   client-release:
     name: Publish the client release
     needs: versions
@@ -502,3 +536,8 @@ jobs:
         run: |
           release/publish-github-release "$TAG" --verify-tag --title "$TAG" \
             --notes-file release-notes.md --latest=false
+
+      - name: Say what the release did
+        run: |
+          echo "release-outcome: published ${TAG}"
+          echo "::notice::release-outcome: published ${TAG}"
