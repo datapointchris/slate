@@ -35,7 +35,7 @@ record's totals calls it rather than summing a second way.
 | an initiative's number | its own worklogs, every issue in it, and every issue under those |
 | a pursuit's number | its own worklogs, each idea and initiative in it, and what each of those initiatives reaches |
 | a worklog's name | that worklog |
-| `repo` | the worklogs of the issues whose `repo` is that name; an empty name reaches the issues on no repo |
+| `repo` | the worklogs of the issues whose footprint reaches that repo; an empty name reaches the issues whose footprint reaches none |
 | none | every worklog, and every moment no worklog held |
 
 Named together, they narrow together. `slate totals 2072 --repo slate` is the
@@ -59,18 +59,19 @@ read that totals a record's work asks it.
 
 ## A repo's total is its issues' worklogs
 
-A worklog counts toward the repo its record's issue names.
+A worklog counts toward every repo that its issue's footprint reaches
+([issues.md](issues.md)).
 
-- An issue names its repo from the moment it is filed. So a worklog counts
+- An issue can declare its repos when it is filed. A worklog on it then counts
   from its start, before it has committed anything.
-- A worklog sits on one record, and an issue names one repo. So no worklog
-  counts in two repos.
-- A commit an issue's worklog made in another repo counts in the issue's repo.
-  An initiative's own worklogs and an idea's count in no repo.
+- A footprint can reach several repos. Each worklog on that issue counts whole
+  in every one of them, so the repos' totals can add up to more than the work.
+- Linking a commit made in another repo adds that repo to the footprint. Every
+  worklog on the issue then counts there too.
+- An initiative's own worklogs and an idea's count in no repo.
 
 *Rejected:* the worklogs whose links name the repo. A worklog that has not
-committed yet would count nowhere, and one that committed to two repos would
-count in both.
+committed yet would count nowhere.
 
 ## A window narrows each figure to what happened inside it
 
