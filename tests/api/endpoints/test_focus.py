@@ -86,7 +86,7 @@ def test_a_focus_fills_the_shares_it_left_unnamed_and_reads_each_pursuits_factor
     in_a = an_initiative(client, 'Load the events', [a])
     in_a_and_b = an_initiative(client, 'Lock the loader', [a, b])
     issue = created(client, '/issues', {'title': 'Write the loader', 'initiative': in_a})['issue']['number']
-    loose = created(client, '/issues', {'title': 'In no initiative'})['issue']['number']
+    loose = created(client, '/issues', {'title': 'In no initiative', 'autofix': False})['issue']['number']
     created(client, '/ideas', {'title': 'Light the hall', 'pursuits': [c]})
 
     focus = ok(

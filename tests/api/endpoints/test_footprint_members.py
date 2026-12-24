@@ -24,14 +24,15 @@ def numbers_in(client, repo: str) -> list[int]:
 
 def test_footprint_members(txn_api_logged_in):
     client, _ = txn_api_logged_in
-    old = client.post('/issues', json={'title': 'Serve the schema', 'repo': 'api'})
+    old = client.post('/issues', json={'autofix': False, 'title': 'Serve the schema', 'repo': 'api'})
     assert old.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(old)
     assert '`slate update`' in old.json()['message']
 
     # The body `slate issues create --repo web --repo api` sends.
     footprint = [{'repo': 'web', 'paths': ['ui/schema.ts']}, {'repo': 'api', 'paths': ['src/schema.py']}]
     spread = ok(
-        client.post('/issues', json={'title': 'Serve the schema to the web client', 'footprint': footprint}), status.HTTP_201_CREATED
+        client.post('/issues', json={'autofix': False, 'title': 'Serve the schema to the web client', 'footprint': footprint}),
+        status.HTTP_201_CREATED,
     )
     spread = spread['issue']
     assert members(spread) == [('web', ['ui/schema.ts'], 'declared'), ('api', ['src/schema.py'], 'declared')]
@@ -39,7 +40,10 @@ def test_footprint_members(txn_api_logged_in):
     assert members(spec) == members(spread)
 
     cache = ok(
-        client.post('/issues', json={'title': 'Cache the parsed schema', 'footprint': [{'repo': 'api', 'paths': ['src/cache.py']}]}),
+        client.post(
+            '/issues',
+            json={'autofix': False, 'title': 'Cache the parsed schema', 'footprint': [{'repo': 'api', 'paths': ['src/cache.py']}]},
+        ),
         status.HTTP_201_CREATED,
     )['issue']
     assert (numbers_in(client, 'web'), numbers_in(client, 'api')) == ([spread['number']], sorted([spread['number'], cache['number']]))
@@ -53,7 +57,11 @@ def test_footprint_members(txn_api_logged_in):
     def sharing(answer: dict) -> list[int]:
         return [warning['record'] for warning in answer['warnings'] if warning['code'] == 'open_issues_sharing_paths']
 
-    routes = {'title': 'Split the routes', 'footprint': [{'repo': 'api', 'paths': ['src']}, {'repo': 'web', 'paths': ['src/z.py']}]}
+    routes = {
+        'title': 'Split the routes',
+        'autofix': False,
+        'footprint': [{'repo': 'api', 'paths': ['src']}, {'repo': 'web', 'paths': ['src/z.py']}],
+    }
     split = ok(client.post('/issues', json=routes), status.HTTP_201_CREATED)
     assert sharing(split) == sorted([spread['number'], cache['number']])
     ok(client.patch(f'/issues/{cache["number"]}', json={'status': 'completed'}))
@@ -64,7 +72,9 @@ def test_footprint_members(txn_api_logged_in):
 def test_commit_link_grows_footprint(committed_api):
     person = committed_api.call_as(TEST_PERSON)
     issue = ok(
-        person.post('/issues', json={'title': 'Serve the schema', 'footprint': [{'repo': 'api', 'paths': ['src/schema.py']}]}),
+        person.post(
+            '/issues', json={'autofix': False, 'title': 'Serve the schema', 'footprint': [{'repo': 'api', 'paths': ['src/schema.py']}]}
+        ),
         status.HTTP_201_CREATED,
     )
     number = issue['issue']['number']

@@ -20,7 +20,7 @@ def ok(response, code=status.HTTP_200_OK):
 
 
 def issue(client, title: str, **fields) -> int:
-    return ok(client.post('/issues', json={'title': title, **fields}), status.HTTP_201_CREATED)['issue']['number']
+    return ok(client.post('/issues', json={'autofix': False, 'title': title, **fields}), status.HTTP_201_CREATED)['issue']['number']
 
 
 def checked_days_ago(session, number: int, days: int) -> None:

@@ -34,7 +34,9 @@ def ok(response, code=status.HTTP_200_OK):
 def issue(client, title: str, repo: str | None = None, paths: list[str] | None = None, **fields) -> int:
     """File an issue, declaring `repo` with `paths` as its one footprint member where a repo is given."""
     footprint = {'footprint': [{'repo': repo, 'paths': paths or []}]} if repo else {}
-    return ok(client.post('/issues', json={'title': title, **footprint, **fields}), status.HTTP_201_CREATED)['issue']['number']
+    return ok(client.post('/issues', json={'autofix': False, 'title': title, **footprint, **fields}), status.HTTP_201_CREATED)['issue'][
+        'number'
+    ]
 
 
 def initiative(client, name: str, **fields) -> int:

@@ -5383,7 +5383,7 @@ type IdeaListedStatusEffectiveBand string
 // so a client sending one learns it was not applied.
 type IdeaPromote struct {
 	Acceptance      *string                       `json:"acceptance"`
-	Autofix         *bool                         `json:"autofix,omitempty"`
+	Autofix         *bool                         `json:"autofix"`
 	Description     *string                       `json:"description"`
 	Footprint       *[]DeclaredFootprintMember    `json:"footprint"`
 	Initiative      *IdeaPromote_Initiative       `json:"initiative"`
@@ -6406,9 +6406,10 @@ type IssueEffectiveBand string
 // `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
 // and `pin_via` is the ref that carried it to them.
 // `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
+// `autofix` is the filer's choice, and an issue in no initiative and under no parent must send it.
 type IssueCreate struct {
 	Acceptance        *string                       `json:"acceptance"`
-	Autofix           *bool                         `json:"autofix,omitempty"`
+	Autofix           *bool                         `json:"autofix"`
 	DeferredUntilDate *string                       `json:"deferred_until_date"`
 	DependsOn         *[]IssueCreate_DependsOn_Item `json:"depends_on,omitempty"`
 	Description       *string                       `json:"description"`

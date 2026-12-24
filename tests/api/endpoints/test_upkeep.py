@@ -51,7 +51,9 @@ def file(
 ) -> int:
     """File an issue, declaring `repo` with `paths` as its one footprint member where a repo is given."""
     footprint = {'footprint': [{'repo': repo, 'paths': paths or []}]} if repo else {}
-    return ok(client.post('/issues', json={'title': title, **footprint, **fields}, headers=headers or under()))['issue']['number']
+    return ok(client.post('/issues', json={'autofix': False, 'title': title, **footprint, **fields}, headers=headers or under()))['issue'][
+        'number'
+    ]
 
 
 def opened(api) -> dict:

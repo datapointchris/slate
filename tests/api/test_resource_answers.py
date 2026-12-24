@@ -323,7 +323,7 @@ def test_the_ideas_list_keeps_each_ended_idea_beside_the_open_ones_as_resources(
     promoted, folded, into = (
         ok(client.post('/ideas', json={'title': title}), status.HTTP_201_CREATED)['idea']['number'] for title in titles
     )
-    ok(client.post(f'/ideas/{promoted}/promote', json={'kind': 'issue'}))
+    ok(client.post(f'/ideas/{promoted}/promote', json={'kind': 'issue', 'autofix': False}))
     ok(client.post(f'/ideas/{folded}/fold', json={'into': into}))
     for state in ('open', 'ended', 'all'):
         default = ok(client.get('/ideas', params={'state': state}))
@@ -427,7 +427,7 @@ def test_each_answer_in_the_table_reads_under_the_resource_media_type_and_defaul
     answer('a write', 'POST', '/records/{ref}/dependencies', f'/records/{issue}/dependencies', 201, {'depends_on': free})
     judgment = {'benefit_per_week': 2.0, 'benefit_reason': 'It saves a review a week'}
     answer('a write', 'PUT', '/records/{number}/benefit', f'/records/{issue}/benefit', body=judgment)
-    answer('a write', 'POST', '/ideas/{id}/promote', f'/ideas/{other_idea}/promote', body={'kind': 'issue'})
+    answer('a write', 'POST', '/ideas/{id}/promote', f'/ideas/{other_idea}/promote', body={'kind': 'issue', 'autofix': False})
     answer('a write', 'POST', '/worklogs', '/worklogs', 201, {'record': free, 'opened_by': 'test-person'})
     hold = {'record': initiative, 'holder': 'test-person'}
     ok(client.post('/claims', json=hold))

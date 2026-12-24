@@ -224,7 +224,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     ),
     (PINS, 'POST', f'{API_PREFIX}/issues'): (
         '/issues',
-        {'title': 'Undo drops the last edit', 'status': 'incoming', 'pin_for': 'chris', 'pin_via': CAPTURE_REF},
+        {'title': 'Undo drops the last edit', 'status': 'incoming', 'autofix': False, 'pin_for': 'chris', 'pin_via': CAPTURE_REF},
         status.HTTP_201_CREATED,
     ),
     (PLAN, 'POST', f'{API_PREFIX}/initiatives'): (
@@ -533,7 +533,7 @@ def test_only_the_pin_scope_files_a_carried_pin_and_a_planner_or_a_person_carrie
 
     A planner holding slate.records.plan, the automated order, sends the same pin and is refused.
     """
-    marked_now = {'title': 'Undo drops the last edit', 'status': 'incoming', 'pin_for': 'chris', 'pin_via': CAPTURE_REF}
+    marked_now = {'title': 'Undo drops the last edit', 'status': 'incoming', 'autofix': False, 'pin_for': 'chris', 'pin_via': CAPTURE_REF}
     by_the_planner = as_caller.caller(scoped(PLAN)).post(as_caller.url('/issues'), json=marked_now)
     assert by_the_planner.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(by_the_planner)
     assert Refusal.SCOPED_CLIENT_FILES_ONLY_AS_INCOMING in by_the_planner.json()['message']
@@ -579,7 +579,7 @@ def test_the_recheck_scope_accepts_closes_and_rewords_what_the_plan_scope_is_ref
     """A recheck places an incoming filing, closes what is done or duplicated, corrects a title and description, and checks each."""
 
     def filed(title, **fields):
-        response = as_caller.caller(PERSON).post('/issues', json={'title': title, **fields})
+        response = as_caller.caller(PERSON).post('/issues', json={'autofix': False, 'title': title, **fields})
         assert response.status_code == status.HTTP_201_CREATED, show_status_and_response(response)
         return response.json()['issue']['number']
 

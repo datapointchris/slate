@@ -17,7 +17,10 @@ def carried(record: dict) -> list[tuple[str, str, str | None, str | None]]:
 
 def test_a_ref_filed_with_a_record_is_found_by_its_prefix(txn_api_logged_in):
     client, _ = txn_api_logged_in
-    issue = ok(client.post('/issues', json={'title': 'Capture keeps the pane', 'refs': ['capture/issue']}), status.HTTP_201_CREATED)
+    issue = ok(
+        client.post('/issues', json={'autofix': False, 'title': 'Capture keeps the pane', 'refs': ['capture/issue']}),
+        status.HTTP_201_CREATED,
+    )
     idea = ok(client.post('/ideas', json={'title': 'Capture keeps the font', 'refs': ['capture/idea']}), status.HTTP_201_CREATED)
     other = ok(client.post('/ideas', json={'title': 'Capture keeps the theme', 'refs': ['capture/other']}), status.HTTP_201_CREATED)
     assert carried(issue['issue']) == [('capture/issue', 'key', None, TEST_PERSON.actor)]

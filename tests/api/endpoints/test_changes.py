@@ -80,7 +80,7 @@ def events_after(client, cursor: str) -> tuple[list[dict], str]:
 def test_the_feed_answers_cloudevents_only_when_asked_and_names_each_record_written(committed_api):
     client = committed_api.client
     start = ok(client.get('/changes'))['next']
-    number = ok(client.post('/issues', json={'title': 'Stream each write'}))['issue']['number']
+    number = ok(client.post('/issues', json={'autofix': False, 'title': 'Stream each write'}))['issue']['number']
     ok(client.post('/labels', json={'slug': 'no-record-holds-it', 'description': 'a write to no resource'}))
 
     plain = client.get('/changes', params={'after': start})
@@ -98,7 +98,7 @@ def test_the_feed_answers_cloudevents_only_when_asked_and_names_each_record_writ
 
 def test_a_write_after_a_list_is_served_after_the_lists_cursor(committed_api):
     client = committed_api.client
-    number = ok(client.post('/issues', json={'title': 'Listed, then edited'}))['issue']['number']
+    number = ok(client.post('/issues', json={'autofix': False, 'title': 'Listed, then edited'}))['issue']['number']
     listed = client.get('/records', headers=RESOURCE)
     cursor = listed.json()['feed_cursor']
     assert listed.headers['slate-feed-cursor'] == cursor
@@ -113,7 +113,7 @@ def test_a_write_after_a_list_is_served_after_the_lists_cursor(committed_api):
 
 def test_a_worklog_and_each_span_in_it_are_events_on_the_worklog(committed_api):
     client = committed_api.client
-    number = ok(client.post('/issues', json={'title': 'Work it'}))['issue']['number']
+    number = ok(client.post('/issues', json={'autofix': False, 'title': 'Work it'}))['issue']['number']
     cursor = ok(client.get('/worklogs', headers=RESOURCE))['feed_cursor']
     start = {'record': number, 'opened_by': 'claude-code/one', 'session': 'one', 'step': 'build'}
     worklog = ok(client.post('/worklogs', json=start))['worklog']['name']
@@ -145,7 +145,7 @@ def test_a_fold_that_renumbers_a_worklog_keeps_each_event_id_and_moves_every_sub
     """An idea with a worklog folds into an issue, which renumbers the worklog under the issue."""
     client = committed_api.client
     cursor = ok(client.get('/worklogs', headers=RESOURCE))['feed_cursor']
-    into = ok(client.post('/issues', json={'title': 'Covers the idea'}))['issue']['number']
+    into = ok(client.post('/issues', json={'autofix': False, 'title': 'Covers the idea'}))['issue']['number']
     idea = ok(client.post('/ideas', json={'title': 'Worked on before it folded'}))['idea']['number']
     start = {'record': idea, 'opened_by': 'claude-code/one', 'session': 'one', 'step': 'build'}
     ok(client.post('/worklogs', json=start))

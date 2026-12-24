@@ -61,7 +61,7 @@ def test_active_initiatives_order_by_placed_score_with_the_unscored_oldest_first
 )
 def test_a_sort_reorders_the_active_initiatives(client, sort, expected):
     for title, initiative in (('a', 'Retire the old capture path'), ('b', 'Retire the old capture path'), ('c', 'Ship the issue tracker')):
-        ok(client.post('/issues', json={'title': title, 'initiative': initiative}), status.HTTP_201_CREATED)
+        ok(client.post('/issues', json={'autofix': False, 'title': title, 'initiative': initiative}), status.HTTP_201_CREATED)
     ok(client.post(INITIATIVES, json={'summary': 'It is done.', 'name': 'Started last'}), status.HTTP_201_CREATED)
     assert names(ok(client.get(INITIATIVES, params={'sort': sort}))) == expected
 
@@ -81,7 +81,11 @@ def test_an_initiative_answers_to_its_name(client):
 def test_an_initiative_answers_to_its_number(client):
     number = ok(client.get(f'{INITIATIVES}/Ship the issue tracker'))['number']
     assert ok(client.get(f'{INITIATIVES}/{number}'))['name'] == 'Ship the issue tracker'
-    filed = wrote(client.post('/issues', json={'title': 'filed by number', 'initiative': f'#{number}'}), 'issue', status.HTTP_201_CREATED)
+    filed = wrote(
+        client.post('/issues', json={'autofix': False, 'title': 'filed by number', 'initiative': f'#{number}'}),
+        'issue',
+        status.HTTP_201_CREATED,
+    )
     assert filed['initiative']['number'] == number
 
 
@@ -105,7 +109,9 @@ def test_a_short_name_is_answered_with_the_initiative_it_meant(client):
 def test_counts_partition_the_issues_and_repos_name_the_work_done_or_left(client):
     created = {
         repo: wrote(
-            client.post('/issues', json={'title': repo, 'footprint': [{'repo': repo}], 'initiative': 'Ship the issue tracker'}),
+            client.post(
+                '/issues', json={'autofix': False, 'title': repo, 'footprint': [{'repo': repo}], 'initiative': 'Ship the issue tracker'}
+            ),
             'issue',
             status.HTTP_201_CREATED,
         )
@@ -141,7 +147,9 @@ def test_only_one_active_initiative_holds_a_name(client):
 
 def test_deleting_an_initiative_keeps_its_issues(client):
     created = wrote(
-        client.post('/issues', json={'title': 'kept', 'initiative': 'Ship the issue tracker'}), 'issue', status.HTTP_201_CREATED
+        client.post('/issues', json={'autofix': False, 'title': 'kept', 'initiative': 'Ship the issue tracker'}),
+        'issue',
+        status.HTTP_201_CREATED,
     )
     answer = ok(client.delete(f'{INITIATIVES}/Ship the issue tracker'))
     assert [(effect['code'], effect['record']) for effect in answer['side_effects']] == [('issue_detached', created['number'])]
@@ -157,7 +165,7 @@ def filed_initiative(client, name: str) -> dict:
 
 
 def filed_issue(client, title: str, **fields) -> int:
-    return wrote(client.post('/issues', json={'title': title, **fields}), 'issue', status.HTTP_201_CREATED)['number']
+    return wrote(client.post('/issues', json={'autofix': False, 'title': title, **fields}), 'issue', status.HTTP_201_CREATED)['number']
 
 
 def wait(client, waiter: int | str, depends_on: int):
@@ -295,7 +303,9 @@ def test_the_burnup_counts_an_issue_moved_in_from_its_move_and_a_canceled_one_ou
         ]
 
     def filed(initiative: int, title: str) -> int:
-        return wrote(client.post('/issues', json={'title': title, 'initiative': initiative}), 'issue', status.HTTP_201_CREATED)['number']
+        return wrote(
+            client.post('/issues', json={'autofix': False, 'title': title, 'initiative': initiative}), 'issue', status.HTTP_201_CREATED
+        )['number']
 
     burning, elsewhere = created('Burning'), created('Elsewhere')
     kept, done, dropped, moved = filed(burning, 'Kept'), filed(burning, 'Done'), filed(burning, 'Dropped'), filed(elsewhere, 'Moved in')
@@ -421,7 +431,10 @@ def test_the_board_asks_the_same_queries_however_many_initiatives_it_answers(cli
             number = wrote(
                 client.post(INITIATIVES, json={'summary': 'It is done.', 'name': f'{prefix} {at}'}), 'initiative', status.HTTP_201_CREATED
             )['number']
-            ok(client.post('/issues', json={'title': f'{prefix} {at} issue', 'initiative': number}), status.HTTP_201_CREATED)
+            ok(
+                client.post('/issues', json={'autofix': False, 'title': f'{prefix} {at} issue', 'initiative': number}),
+                status.HTTP_201_CREATED,
+            )
 
     def queries_to_read(path: str) -> int:
         statements: list[str] = []
@@ -456,9 +469,11 @@ def test_the_board_text_holds_each_summary_and_description_and_an_issue_excerpt_
     )['number']
 
     def filed(title: str, **fields) -> int:
-        return wrote(client.post('/issues', json={'title': title, 'initiative': number, **fields}), 'issue', status.HTTP_201_CREATED)[
-            'number'
-        ]
+        return wrote(
+            client.post('/issues', json={'autofix': False, 'title': title, 'initiative': number, **fields}),
+            'issue',
+            status.HTTP_201_CREATED,
+        )['number']
 
     with_text, bare, long = filed('Marked', description=marked), filed('Bare'), filed('Long', description=long_paragraph)
 
@@ -522,7 +537,13 @@ def test_shared_paths_count_every_open_issue_of_each_plan_with_the_claimed_plans
     def issue(initiative: int, path: str, **fields) -> int:
         created = client.post(
             '/issues',
-            json={'title': f'Change {path}', 'initiative': initiative, 'footprint': [{'repo': 'webapp', 'paths': [path]}], **fields},
+            json={
+                'autofix': False,
+                'title': f'Change {path}',
+                'initiative': initiative,
+                'footprint': [{'repo': 'webapp', 'paths': [path]}],
+                **fields,
+            },
         )
         return wrote(created, 'issue', status.HTTP_201_CREATED)['number']
 

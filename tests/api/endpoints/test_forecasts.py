@@ -35,7 +35,7 @@ def spend(client, number: int, units: float, step: str = 'build') -> None:
 
 
 def file_issue(client, title: str, initiative: int | None = None) -> int:
-    body = {'title': title} if initiative is None else {'title': title, 'initiative': initiative}
+    body = {'title': title, 'autofix': False} if initiative is None else {'title': title, 'initiative': initiative}
     return ok(client.post('/issues', json=body), status.HTTP_201_CREATED)['issue']['number']
 
 

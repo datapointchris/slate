@@ -128,6 +128,7 @@ class IssueCreate(RecordModel):
     `pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,
     and `pin_via` is the ref that carried it to them.
     `pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.
+    `autofix` is the filer's choice, and an issue in no initiative and under no parent must send it.
     """
 
     model_config = ConfigDict(from_attributes=True, extra='forbid')
@@ -139,7 +140,7 @@ class IssueCreate(RecordModel):
     type: str = 'task'
     status: str = 'open'
     deferred_until_date: dt.date | None = None
-    autofix: bool = False
+    autofix: bool | None = None
     initiative: InitiativeRef | None = None
     parent: IssueRef | None = None
     discovered_from: IssueRef | None = None

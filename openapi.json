@@ -13398,9 +13398,15 @@
             "default": "active"
           },
           "autofix": {
-            "type": "boolean",
-            "title": "Autofix",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autofix"
           },
           "pursuits": {
             "anyOf": [
@@ -16099,9 +16105,15 @@
             "title": "Deferred Until Date"
           },
           "autofix": {
-            "type": "boolean",
-            "title": "Autofix",
-            "default": false
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Autofix"
           },
           "initiative": {
             "anyOf": [
@@ -16243,7 +16255,7 @@
           "title"
         ],
         "title": "IssueCreate",
-        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`footprint` declares every repo the change reaches, each with the files and directories the work\nchanges there. `refs` are linked as the caller, each once.\n`pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,\nand `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's."
+        "description": "`status` takes `incoming` for work filed by a machine, which waits there until accepted.\n\n`footprint` declares every repo the change reaches, each with the files and directories the work\nchanges there. `refs` are linked as the caller, each once.\n`pin_for` and `pin_via` travel together: a service carries the pin of the person `pin_for` names,\nand `pin_via` is the ref that carried it to them.\n`pursuits` places an issue in no initiative, because one in an initiative reads its initiative's.\n`autofix` is the filer's choice, and an issue in no initiative and under no parent must send it."
       },
       "IssueDependencySummary": {
         "properties": {

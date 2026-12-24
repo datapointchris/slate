@@ -97,7 +97,9 @@ def test_a_free_issue_keeps_its_pursuits_until_it_joins_an_initiative(client):
     idea = new_idea(client, pursuits=pursuits)
     fields = {'type': 'feature', 'acceptance': 'Rounds start on time'}
     footprint = [{'repo': 'webapp', 'paths': ['src/rounds']}]
-    promoted = ok(client.post(f'{IDEAS}/{idea["number"]}/promote', json={'kind': 'issue', 'footprint': footprint, **fields}))
+    promoted = ok(
+        client.post(f'{IDEAS}/{idea["number"]}/promote', json={'kind': 'issue', 'footprint': footprint, 'autofix': False, **fields})
+    )
     issue = promoted['issue']
     assert (issue['number'], issue['id'], issue['status']) == (idea['number'], idea['id'], 'open')
     assert {field: issue[field] for field in fields} == fields

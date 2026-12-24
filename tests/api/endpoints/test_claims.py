@@ -150,9 +150,9 @@ def test_a_worker_outside_a_held_plan_is_told_whose_it_is_on_hold_next_and_on_ho
     task = number(client, 'Ready task without priority')
     ok(client.patch(f'{ISSUES}/{task}', json={'initiative': 'Ship the issue tracker'}))
     plan = initiative_number(client, 'Ship the issue tracker')
-    dependency = ok(client.post(ISSUES, json={'title': 'Shared parser'}), status.HTTP_201_CREATED)['issue']['number']
+    dependency = ok(client.post(ISSUES, json={'autofix': False, 'title': 'Shared parser'}), status.HTTP_201_CREATED)['issue']['number']
     ok(client.post(f'{ISSUES}/{task}/dependencies', json={'depends_on': dependency}), status.HTTP_201_CREATED)
-    ok(client.post(ISSUES, json={'title': 'Document the tracker', 'initiative': plan}), status.HTTP_201_CREATED)
+    ok(client.post(ISSUES, json={'autofix': False, 'title': 'Document the tracker', 'initiative': plan}), status.HTTP_201_CREATED)
     hold(client, plan, 'claude-code/lead')
 
     passed_over = ok(client.post(f'{CLAIMS}/next', json={'holder': 'claude-code/worker', 'initiative': plan}))
@@ -195,10 +195,17 @@ def test_a_hold_names_another_holders_issue_changing_the_same_code(client):
     ok(client.patch(f'{ISSUES}/{held}', json={'footprint': [{'repo': 'webapp', 'paths': ['src/api']}]}))
     hold(client, held, 'agent-a')
     elsewhere = ok(
-        client.post(ISSUES, json={'title': 'Same path, other repo', 'footprint': [{'repo': 'mobile', 'paths': ['src/api']}]}), 201
+        client.post(
+            ISSUES, json={'autofix': False, 'title': 'Same path, other repo', 'footprint': [{'repo': 'mobile', 'paths': ['src/api']}]}
+        ),
+        201,
     )
     meets = ok(
-        client.post(ISSUES, json={'title': 'Touches a file under it', 'footprint': [{'repo': 'webapp', 'paths': ['src/api/main.py']}]}), 201
+        client.post(
+            ISSUES,
+            json={'autofix': False, 'title': 'Touches a file under it', 'footprint': [{'repo': 'webapp', 'paths': ['src/api/main.py']}]},
+        ),
+        201,
     )
 
     answer = hold(client, meets['issue']['number'], 'agent-b')
@@ -226,9 +233,13 @@ def test_a_person_may_release_another_holders_claim_and_is_warned(client):
 
 
 def test_deleting_an_issue_another_session_holds_warns_and_names_each_record_it_changed(client):
-    parent = ok(client.post(ISSUES, json={'title': 'Filed by mistake'}), status.HTTP_201_CREATED)['issue']['number']
-    child = ok(client.post(ISSUES, json={'title': 'Its child', 'parent': parent}), status.HTTP_201_CREATED)['issue']['number']
-    dependent = ok(client.post(ISSUES, json={'title': 'Waits on it', 'depends_on': [parent]}), status.HTTP_201_CREATED)['issue']['number']
+    parent = ok(client.post(ISSUES, json={'autofix': False, 'title': 'Filed by mistake'}), status.HTTP_201_CREATED)['issue']['number']
+    child = ok(client.post(ISSUES, json={'autofix': False, 'title': 'Its child', 'parent': parent}), status.HTTP_201_CREATED)['issue'][
+        'number'
+    ]
+    dependent = ok(client.post(ISSUES, json={'autofix': False, 'title': 'Waits on it', 'depends_on': [parent]}), status.HTTP_201_CREATED)[
+        'issue'
+    ]['number']
     hold(client, parent, 'agent-z')
 
     answer = ok(client.delete(f'{ISSUES}/{parent}'))

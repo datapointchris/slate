@@ -242,8 +242,12 @@ func newIssuesCreateCommand() *cobra.Command {
 			"--status incoming holds it out of the queue until someone accepts it, so no\n" +
 			"agent takes it first. Anything a hook or a script files belongs there.\n" +
 			"\n" +
-			"An issue starts with autofix off, so only a session takes it. --autofix opens\n" +
-			"it to an unattended fix, unless its initiative or an unclosed parent is off.\n" +
+			"An issue in no initiative and under no parent names its autofix choice, because\n" +
+			"the filer holds the context. --autofix opens it to an unattended fix where one\n" +
+			"small commit per repo carries the whole issue, something written decides the\n" +
+			"change, a test or command shows it holds, and nothing needs a person.\n" +
+			"--autofix=false keeps it for a session. In an initiative or under a parent it\n" +
+			"may be left out, and the issue starts off.\n" +
 			"\n" +
 			"--path names a file or directory the issue changes, relative to its repo's\n" +
 			"root, and a directory covers everything under it. Holding a claim on it warns\n" +

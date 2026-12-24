@@ -143,7 +143,6 @@
     "issue"
   ],
   "promote_initiative_fields": [
-    "autofix",
     "name",
     "not_planned_steps",
     "status",
@@ -157,6 +156,7 @@
     "type"
   ],
   "promote_shared_fields": [
+    "autofix",
     "description",
     "pursuits",
     "tags"

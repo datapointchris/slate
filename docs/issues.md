@@ -305,9 +305,23 @@ the design it belongs to. That design is an initiative, or a parent issue split
 into children. A standalone issue may need a person, or someone may simply
 want to do it themselves.
 
-Issues and initiatives each carry `autofix`, false by default, so a record
-filed without a word about it stays with a session. Opening one is a choice
-that someone makes. An issue is autofixable when it says true and none of its
+Issues and initiatives each carry `autofix`. When an issue is in no initiative
+and under no parent, its filer has to choose. A create that sends neither true
+nor false answers 422. The filer has just read the problem, so the choice costs
+it nothing, while a judge deciding later costs a model call per issue. The bar
+for true is the fix judge's four conditions:
+
+- one small commit per repo carries the whole issue
+- something written decides the change
+- a test or command shows it holds
+- nothing needs a person
+
+fleet's triage and fix runs file false, because each files an issue only once
+it found the work too large for a fix. An issue in an initiative or under a
+parent may leave it out and starts false, because the record above it holds it
+anyway. An initiative starts false unless its creator opens it.
+
+An issue is autofixable when it says true and none of its
 initiative and its unclosed parent says false, and the parent is read the same
 way up the tree. That is derived on every read with readiness and returned as
 `is_autofixable`. So an issue filed later into an initiative that says false,

@@ -30,6 +30,13 @@ from slate.services.write_effects import WriteEffects
 # A new issue starts in one of these. Working it reaches every later status.
 CREATE_STATUSES = ('incoming', 'open')
 
+# The filer holds the context, so an issue that no initiative or parent holds names its own choice.
+AUTOFIX_CHOICE_MISSING = (
+    'An issue in no initiative and under no parent needs an autofix choice: autofix true (--autofix) '
+    'where one small commit per repo carries the whole issue, something written decides the change, '
+    'a test or command shows it holds and nothing needs a person, else autofix false (--autofix=false)'
+)
+
 
 def unprocessable(detail: str) -> HTTPException:
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
@@ -74,6 +81,8 @@ def new_issue(
     """
     if issue.status not in CREATE_STATUSES:
         raise unprocessable(f'A new issue starts as {" or ".join(CREATE_STATUSES)}, not {issue.status!r}')
+    if issue.autofix is None and issue.initiative is None and issue.parent is None:
+        raise unprocessable(AUTOFIX_CHOICE_MISSING)
     validate_lookup(session, models.IssueType, issue.type, 'issue type')
     footprint = created_members(issue)
     tags = resolve_tags(session, issue.tags)
@@ -86,7 +95,7 @@ def new_issue(
         type=issue.type,
         status=issue.status,
         deferred_until_date=issue.deferred_until_date,
-        autofix=issue.autofix,
+        autofix=bool(issue.autofix),
         **in_place_of(from_idea),
     )
     if issue.initiative is not None:

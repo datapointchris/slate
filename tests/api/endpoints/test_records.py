@@ -44,7 +44,7 @@ def test_the_changes_read_every_write_to_an_issue_and_its_rows_with_imported_his
     client, txn_api_logged_in, app_writes_the_trail
 ):
     _, session = txn_api_logged_in
-    issue = ok(client.post('/issues', json={'title': 'Read the changes'}), status.HTTP_201_CREATED)['issue']
+    issue = ok(client.post('/issues', json={'autofix': False, 'title': 'Read the changes'}), status.HTTP_201_CREATED)['issue']
     number, issue_id = issue['number'], issue['id']
     ok(client.patch(f'/issues/{number}', json={'title': 'Read every change'}))
     ok(client.post('/comments', json={'record': number, 'body': 'Looks right'}), status.HTTP_201_CREATED)
@@ -113,9 +113,9 @@ def test_a_search_reads_every_kind_closed_ones_included_and_unclosed_first(clien
     initiative = ok(client.post('/initiatives', json={'summary': 'It is done.', 'name': 'Quarry ideas'}), status.HTTP_201_CREATED)[
         'initiative'
     ]['number']
-    closed = ok(client.post('/issues', json={'title': 'Old quarry'}), status.HTTP_201_CREATED)['issue']['number']
+    closed = ok(client.post('/issues', json={'autofix': False, 'title': 'Old quarry'}), status.HTTP_201_CREATED)['issue']['number']
     ok(client.patch(f'/issues/{closed}', json={'status': 'completed'}))
-    urgent = ok(client.post('/issues', json={'title': 'A', 'description': 'quarry it'}), status.HTTP_201_CREATED)
+    urgent = ok(client.post('/issues', json={'autofix': False, 'title': 'A', 'description': 'quarry it'}), status.HTTP_201_CREATED)
     urgent = urgent['issue']['number']
 
     found = [(row['kind'], row['number']) for row in ok(client.get('/records', params={'search': 'QUARRY'}))]
@@ -124,7 +124,7 @@ def test_a_search_reads_every_kind_closed_ones_included_and_unclosed_first(clien
 
 
 def test_a_number_finds_its_own_record_first_closed_or_not_then_the_records_citing_it(client):
-    named = ok(client.post('/issues', json={'title': 'The six audits start'}), status.HTTP_201_CREATED)['issue']['number']
+    named = ok(client.post('/issues', json={'autofix': False, 'title': 'The six audits start'}), status.HTTP_201_CREATED)['issue']['number']
     ok(client.patch(f'/issues/{named}', json={'status': 'completed'}))
     citing = ok(client.post('/initiatives', json={'summary': f'Nothing runs before {named}.', 'name': 'Audits'}), status.HTTP_201_CREATED)
     citing = citing['initiative']['number']
@@ -143,7 +143,7 @@ def test_placed_scores_replay_each_days_last_write_from_the_trail(client, txn_ap
     _, session = txn_api_logged_in
 
     def filed(title: str) -> int:
-        return ok(client.post('/issues', json={'title': title}), status.HTTP_201_CREATED)['issue']['number']
+        return ok(client.post('/issues', json={'autofix': False, 'title': title}), status.HTTP_201_CREATED)['issue']['number']
 
     moved, closed = filed('Moved by three passes'), filed('Closed since')
     place_scores(session, {moved: 0.9, closed: 0.4})

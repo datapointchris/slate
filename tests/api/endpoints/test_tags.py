@@ -32,7 +32,7 @@ def test_an_issue_reads_its_initiatives_tags_and_every_list_narrows_on_them(clie
     initiative = created(client, '/initiatives', {'name': 'Harden the servers', 'summary': 'No plaintext secret is left'})['initiative']
     check_step(client, initiative['number'], 'preflight')
     inside = created(client, '/issues', {'title': 'Rotate the keys', 'initiative': initiative['number'], 'tags': ['performance']})['issue']
-    created(client, '/issues', {'title': 'Elsewhere'})
+    created(client, '/issues', {'title': 'Elsewhere', 'autofix': False})
     idea = created(client, '/ideas', {'title': 'Scan images', 'tags': ['security']})['idea']
 
     assert ok(client.patch(f'/initiatives/{initiative["number"]}', json={'tags': ['security']}))['initiative']['tags'] == ['security']
@@ -57,8 +57,8 @@ def test_a_tag_nobody_made_is_refused_naming_the_tags_that_exist(client):
 
 
 def test_a_rename_keeps_every_carrier_and_a_delete_names_each_it_came_off(client):
-    issue = created(client, '/issues', {'title': 'Cache the board', 'tags': ['performance']})['issue']
-    closed = created(client, '/issues', {'title': 'Closed one', 'tags': ['performance']})['issue']
+    issue = created(client, '/issues', {'title': 'Cache the board', 'tags': ['performance'], 'autofix': False})['issue']
+    closed = created(client, '/issues', {'title': 'Closed one', 'tags': ['performance'], 'autofix': False})['issue']
     ok(client.patch(f'/issues/{closed["number"]}', json={'status': 'completed'}))
 
     def taggings(number: int) -> list[dict]:

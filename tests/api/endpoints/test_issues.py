@@ -14,7 +14,9 @@ from .crud_test import ApiCrudTester
 
 ISSUES = '/issues'
 
-NEW_ISSUE = schemas.IssueCreate.model_validate({'title': 'Write the issues CLI', 'footprint': [{'repo': 'webapp'}], 'type': 'feature'})
+NEW_ISSUE = schemas.IssueCreate.model_validate(
+    {'title': 'Write the issues CLI', 'footprint': [{'repo': 'webapp'}], 'type': 'feature', 'autofix': False}
+)
 
 
 @pytest.fixture
@@ -53,7 +55,7 @@ def issue(client, title: str) -> dict:
 
 
 def create(client, **fields) -> dict:
-    return wrote(client.post(ISSUES, json={'title': 'Created in a test', **fields}), status.HTTP_201_CREATED)
+    return wrote(client.post(ISSUES, json={'autofix': False, 'title': 'Created in a test', **fields}), status.HTTP_201_CREATED)
 
 
 def ready(client, **params) -> list[dict]:
@@ -88,20 +90,20 @@ class TestCreate:
 
     def test_a_new_issue_starts_open_or_incoming(self, client):
         assert create(client, status='incoming')['status'] == 'incoming'
-        detail = refused(client.post(ISSUES, json={'title': 'Done already', 'status': 'completed'}), 422)
+        detail = refused(client.post(ISSUES, json={'autofix': False, 'title': 'Done already', 'status': 'completed'}), 422)
         assert 'incoming or open' in detail
 
     def test_an_unknown_type_names_the_known_ones(self, client):
-        detail = refused(client.post(ISSUES, json={'title': 'x', 'type': 'epic'}), 422)
+        detail = refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'type': 'epic'}), 422)
         assert 'decision' in detail
 
     def test_an_unknown_label_is_refused_rather_than_created(self, client):
-        detail = refused(client.post(ISSUES, json={'title': 'x', 'labels': ['area-db']}), 422)
+        detail = refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'labels': ['area-db']}), 422)
         assert 'area-db' in detail
         assert 'area-api' in detail
 
     def test_two_labels_from_one_group_are_refused(self, client):
-        detail = refused(client.post(ISSUES, json={'title': 'x', 'labels': ['area-api', 'area-cli']}), 422)
+        detail = refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'labels': ['area-api', 'area-cli']}), 422)
         assert 'area' in detail
 
     def test_labels_from_different_groups_are_kept(self, client):
@@ -117,26 +119,36 @@ class TestCreate:
     def test_depending_on_its_own_parent_is_refused(self, client):
         """The parent waits on its open child and the child on the parent, so neither would ever enter the ready queue."""
         parent = issue(client, 'Ready task without priority')
-        detail = refused(client.post(ISSUES, json={'title': 'x', 'parent': parent['number'], 'depends_on': [parent['number']]}), 409)
+        detail = refused(
+            client.post(ISSUES, json={'autofix': False, 'title': 'x', 'parent': parent['number'], 'depends_on': [parent['number']]}), 409
+        )
         assert f'#{parent["number"]}' in detail
 
     def test_a_finished_initiative_takes_no_new_work(self, client):
-        detail = refused(client.post(ISSUES, json={'title': 'x', 'initiative': 'Finished migration'}), 409)
+        detail = refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'initiative': 'Finished migration'}), 409)
         assert 'completed' in detail
 
     def test_paths_are_kept_as_prefixes_on_a_repo_and_a_wildcard_is_refused(self, client):
         created = create(client, footprint=[{'repo': 'webapp', 'paths': ['./src/api/', 'src//api', 'docs']}])
         assert created['footprint'][0]['paths'] == ['docs', 'src/api']
-        refused(client.post(ISSUES, json={'title': 'x', 'footprint': [{'repo': 'webapp', 'paths': ['src/*.py']}]}), 422)
+        refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'footprint': [{'repo': 'webapp', 'paths': ['src/*.py']}]}), 422)
 
     def test_a_title_reading_like_an_open_issue_files_and_names_it(self, client):
         bug = issue(client, 'Ready bug with high priority')
-        answer = ok(client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'webapp'}]}), 201)
+        answer = ok(
+            client.post(
+                ISSUES, json={'autofix': False, 'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'webapp'}]}
+            ),
+            201,
+        )
         assert answer['warnings'][0]['code'] == 'possible_duplicate'
         assert answer['warnings'][0]['record'] == bug['number']
 
         elsewhere = ok(
-            client.post(ISSUES, json={'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'mobile'}]}), 201
+            client.post(
+                ISSUES, json={'autofix': False, 'title': 'The ready bug at high priority returns', 'footprint': [{'repo': 'mobile'}]}
+            ),
+            201,
         )
         assert bug['number'] not in [warning['record'] for warning in elsewhere['warnings']]
 
@@ -240,12 +252,14 @@ class TestReadyQueue:
     def test_an_issue_is_autofixable_only_set_true_with_no_parent_or_initiative_saying_false(self, client):
         bug = issue(client, 'Ready bug with high priority')
         task = issue(client, 'Ready task without priority')
-        unset = create(client, title='Filed with autofix unset')
+        detail = refused(client.post(ISSUES, json={'title': 'Filed with no choice'}), 422)
+        unset = wrote(client.post(ISSUES, json={'title': 'Filed into an initiative', 'initiative': 'Ship the issue tracker'}), 201)
         wrote(patch(client, task['number'], autofix=True, initiative='Ship the issue tracker'))
         ok(client.patch('/initiatives/Ship the issue tracker', json={'autofix': False}))
         parent = create(client, title='Parent with autofix off', autofix=False)
         child = create(client, title='Child of that parent', parent=parent['number'], autofix=True)
 
+        assert '--autofix' in detail and '--autofix=false' in detail
         assert unset['autofix'] is False
         assert titles(ready(client, autofixable=True)) == ['Ready chore with low priority']
         everything = {bug['title'], task['title'], child['title'], unset['title'], 'Ready chore with low priority'}
@@ -390,7 +404,7 @@ class TestEdges:
     def test_a_closed_issue_takes_no_new_open_child(self, client):
         completed = issue(client, 'Completed feature')
         task = issue(client, 'Ready task without priority')
-        assert 'completed' in refused(client.post(ISSUES, json={'title': 'x', 'parent': completed['number']}), 409)
+        assert 'completed' in refused(client.post(ISSUES, json={'autofix': False, 'title': 'x', 'parent': completed['number']}), 409)
         assert 'completed' in refused(patch(client, task['number'], parent=completed['number']), 409)
 
     def test_a_dependency_is_added_once(self, client):
@@ -465,7 +479,7 @@ def test_an_older_clis_priority_is_refused_on_issue_and_idea_writes_and_the_issu
     bug = issue(client, 'Ready bug with high priority')
     idea = ok(client.post('/ideas', json={'title': 'An idea'}), status.HTTP_201_CREATED)['idea']
     for response in (
-        client.post(ISSUES, json={'title': 'Filed with a tier', 'priority': 1}),
+        client.post(ISSUES, json={'autofix': False, 'title': 'Filed with a tier', 'priority': 1}),
         patch(client, bug['number'], priority=1),
         client.post('/ideas', json={'title': 'Filed with a tier', 'priority': 2}),
         client.patch(f'/ideas/{idea["number"]}', json={'priority': 2}),

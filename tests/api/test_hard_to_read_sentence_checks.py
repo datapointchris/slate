@@ -176,7 +176,7 @@ def scenario(find: Route) -> Iterator[Scenario]:
 
 
 def file_as_the_script(client: Any, title: str) -> dict[str, Any]:
-    response = client.post('/issues', json={'title': title, 'status': 'incoming'})
+    response = client.post('/issues', json={'autofix': False, 'title': title, 'status': 'incoming'})
     assert response.status_code == status.HTTP_201_CREATED, show_status_and_response(response)
     return response.json()['issue']
 

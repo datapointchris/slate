@@ -24,7 +24,7 @@ def test_a_hold_continues_the_callers_trace_and_names_its_record_worklog_and_bag
     exporter = InMemorySpanExporter()
     provider = new_tracer_provider([exporter])
     with transactional_api_client(create_api(test_settings, provider), caller=lambda: TEST_PERSON) as (client, session):
-        number = client.post('/issues', json={'title': 'Follow a hold through its trace'}).json()['issue']['number']
+        number = client.post('/issues', json={'autofix': False, 'title': 'Follow a hold through its trace'}).json()['issue']['number']
         response = client.post(
             '/claims',
             json={'record': number, 'holder': 'claude-code/tracer'},
@@ -56,7 +56,9 @@ def test_a_hold_continues_the_callers_trace_and_names_its_record_worklog_and_bag
 def test_the_request_line_names_its_record_and_worklog_when_the_callers_sampler_dropped_the_trace():
     """A caller whose sampler dropped the trace sends flags `00`, so the server span records nothing."""
     with transactional_api_client(create_api(test_settings, new_tracer_provider([])), caller=lambda: TEST_PERSON) as (client, _):
-        number = client.post('/issues', json={'title': 'Name the record on an unsampled request'}).json()['issue']['number']
+        number = client.post('/issues', json={'autofix': False, 'title': 'Name the record on an unsampled request'}).json()['issue'][
+            'number'
+        ]
         with capture_logs() as lines:
             response = client.post(
                 '/claims',

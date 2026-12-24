@@ -114,7 +114,7 @@ def test_a_new_record_gets_a_range_estimate_and_keeps_its_first(txn_api_logged_i
         ('uncached_input', 100.0, 6),
     ]
 
-    ok(client.post(f'/ideas/{idea}/promote', json={'kind': 'issue', 'footprint': [{'repo': 'sync'}]}))
+    ok(client.post(f'/ideas/{idea}/promote', json={'kind': 'issue', 'footprint': [{'repo': 'sync'}], 'autofix': False}))
     promoted = ok(client.get(f'/records/{idea}'))['estimate']
     assert (promoted['count'], promoted['first']['record_kind'], promoted['first']['too_little_history']) == (2, 'idea', True)
     assert (promoted['latest']['record_kind'], promoted['latest']['cost_p50']) == ('issue', 275.0)

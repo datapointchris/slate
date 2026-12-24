@@ -20,7 +20,7 @@ def ok(response, code=status.HTTP_200_OK):
 
 
 def filed(client, json) -> dict:
-    return ok(client.post('/issues', json=json), status.HTTP_201_CREATED)['issue']
+    return ok(client.post('/issues', json={'autofix': False, **json}), status.HTTP_201_CREATED)['issue']
 
 
 def test_grouped_labels_list_first_with_their_open_counts(client):

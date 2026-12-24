@@ -24,7 +24,7 @@ def under(baggage: str | None = None) -> dict[str, str]:
 
 
 def file_issue(client, title: str, baggage: str | None = None) -> int:
-    return ok(client.post('/issues', json={'title': title}, headers=under(baggage)))['issue']['number']
+    return ok(client.post('/issues', json={'autofix': False, 'title': title}, headers=under(baggage)))['issue']['number']
 
 
 def flow_of(client, number: int) -> str | None:

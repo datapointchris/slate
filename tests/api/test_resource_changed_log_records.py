@@ -60,7 +60,7 @@ def test_a_committed_write_reaches_the_collector_with_its_cloudevents_attributes
         logger_provider = new_logger_provider([OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')])
         api = create_api(settings, logger_provider=logger_provider)
         with transactional_api_client(api, caller=lambda: TEST_PERSON) as (client, _session):
-            created = client.post('/issues', json={'title': 'Export each write'})
+            created = client.post('/issues', json={'autofix': False, 'title': 'Export each write'})
             assert created.status_code == status.HTTP_201_CREATED, show_status_and_response(created)
             number = created.json()['issue']['number']
             epoch = Cursor.parse(client.get('/records').headers['slate-feed-cursor']).epoch
@@ -99,7 +99,10 @@ def test_an_export_sends_each_named_event_again_as_its_commit_did_and_answers_an
         resend_exporters = [OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')]
         api = create_api(settings, TracerProvider(), logger_provider, resend_exporters)
         with transactional_api_client(api, caller=lambda: TEST_PERSON) as (client, _session):
-            numbers = [client.post('/issues', json={'title': title}).json()['issue']['number'] for title in ('Send it', 'Send it again')]
+            numbers = [
+                client.post('/issues', json={'autofix': False, 'title': title}).json()['issue']['number']
+                for title in ('Send it', 'Send it again')
+            ]
             epoch = Cursor.parse(client.get('/records').headers['slate-feed-cursor']).epoch
             logger_provider.force_flush()
             live = {str(record.attributes['cloudevents.event_id']): record for record in resource_changed_records(collector)}
@@ -126,7 +129,7 @@ def test_an_export_answers_502_where_the_collector_refuses_the_records(monkeypat
         logger_provider = new_logger_provider([])
         api = create_api(settings, logger_provider=logger_provider, resend_exporters=[OTLPLogExporter(endpoint=f'{collector_url}/v1/logs')])
         with transactional_api_client(api, caller=lambda: TEST_PERSON) as (client, _session):
-            number = client.post('/issues', json={'title': 'Refused downstream'}).json()['issue']['number']
+            number = client.post('/issues', json={'autofix': False, 'title': 'Refused downstream'}).json()['issue']['number']
             epoch = Cursor.parse(client.get('/records').headers['slate-feed-cursor']).epoch
             [trail_row] = [row for row in client.get(f'/records/{number}/changes').json() if row['table_name'] == 'issues']
             refused = client.post('/changes/export', json={'ids': [f'{epoch}.{trail_row["id"]}/records/{number}']})

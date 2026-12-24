@@ -573,7 +573,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 	f.StringVar(&summary, "summary", "", initiativeSummaryHelp+" (required for an initiative)")
 	f.StringVar(&name, "name", "", "The initiative's name (default the idea's title)")
 	f.StringVar(&status, "status", "", "One of: "+strings.Join(promoteStatuses, ", ")+" (default active)")
-	f.BoolVar(&autofix, "autofix", false, initiativeAutofixHelp)
+	f.BoolVar(&autofix, "autofix", false, "True opens it to an unattended fix; false keeps it for a session (required for an issue in no initiative and under no parent)")
 	f.StringArrayVar(&pursuits, "pursuit", nil, "Pursuit it is in, by number or exact name (repeatable; default the idea's, empty for none)")
 	f.StringArrayVar(&notPlanned, "not-planned", nil, notPlannedSetHelp)
 	withFlagValues(cmd, "not-planned", api.InitiativeOptionalSteps...)

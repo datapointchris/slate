@@ -32,7 +32,7 @@ def test_an_initiative_placed_in_a_pursuit_lends_it_to_its_issues_and_every_list
     initiative = created(client, '/initiatives', {'name': 'Load the events', 'summary': 'Every event lands in a table'})['initiative']
     check_step(client, initiative['number'], 'preflight')
     inside = created(client, '/issues', {'title': 'Write the loader', 'initiative': initiative['number']})['issue']
-    created(client, '/issues', {'title': 'Elsewhere'})
+    created(client, '/issues', {'title': 'Elsewhere', 'autofix': False})
     idea = created(client, '/ideas', {'title': 'Model the sessions', 'pursuits': [pursuit['number']]})['idea']
 
     edited = ok(client.patch(f'/initiatives/{initiative["number"]}', json={'pursuits': [pursuit['number']]}))['initiative']

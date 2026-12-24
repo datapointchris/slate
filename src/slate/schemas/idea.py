@@ -71,11 +71,12 @@ IdeaStateFilter = Literal['open', 'ended', 'all']
 
 # Each kind's own fields on a promotion, each named as that kind's create names it.
 FIELDS_OF_KIND: dict[PromotedKind, frozenset[str]] = {
-    'initiative': frozenset({'summary', 'name', 'status', 'autofix', 'not_planned_steps'}),
+    'initiative': frozenset({'summary', 'name', 'status', 'not_planned_steps'}),
     'issue': frozenset({'footprint', 'type', 'acceptance', 'initiative', 'parent'}),
 }
-# The fields a promotion to either kind takes. An issue in an initiative refuses `pursuits`.
-SHARED_FIELDS = frozenset({'description', 'tags', 'pursuits'})
+# The fields a promotion to either kind takes. An issue in an initiative refuses `pursuits`, and one in
+# no initiative and under no parent needs `autofix`.
+SHARED_FIELDS = frozenset({'description', 'tags', 'pursuits', 'autofix'})
 
 
 class IdeaFold(RecordModel):
@@ -110,7 +111,7 @@ class IdeaPromote(RecordModel):
     summary: SummaryText | None = None
     name: Title | None = None
     status: Literal['active', 'someday'] = 'active'
-    autofix: bool = False
+    autofix: bool | None = None
     pursuits: list[int] | None = None
     not_planned_steps: list[NotPlannedStep] = []
     footprint: DeclaredFootprint | None = None
