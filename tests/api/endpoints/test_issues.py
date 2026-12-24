@@ -258,13 +258,15 @@ class TestReadyQueue:
         ok(client.patch('/initiatives/Ship the issue tracker', json={'autofix': False}))
         parent = create(client, title='Parent with autofix off', autofix=False)
         child = create(client, title='Child of that parent', parent=parent['number'], autofix=True)
+        two_repos = create(client, title='Reaches two repos', autofix=True, footprint=[{'repo': 'webapp'}, {'repo': 'mobile'}])
 
         assert '--autofix' in detail and '--autofix=false' in detail
         assert unset['autofix'] is False
-        assert titles(ready(client, autofixable=True)) == ['Ready chore with low priority']
-        everything = {bug['title'], task['title'], child['title'], unset['title'], 'Ready chore with low priority'}
+        assert titles(ready(client, autofixable=True)) == ['Ready chore with low priority', two_repos['title']]
+        everything = {bug['title'], task['title'], child['title'], unset['title'], two_repos['title'], 'Ready chore with low priority'}
         assert set(titles(ready(client))) == everything
         assert issue(client, task['title'])['is_autofixable'] is False
+        assert issue(client, two_repos['title'])['is_autofixable'] is True
 
     def test_free_keeps_the_issues_in_no_initiative_in_score_order_beside_autofixable(self, seeded):
         client, session = seeded

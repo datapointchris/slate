@@ -23,9 +23,7 @@ finishes only once the other issue closes.
 An issue is autofixable when none of it, its initiative and its unclosed parent
 says `autofix` is false, and the parent is read the same way up the tree. That
 is a person's veto on an unattended fix, and says nothing about whether anyone
-may take the issue now, which `ready` answers. An issue whose footprint holds
-two or more members is never autofixable either, because an unattended fix lands
-one commit in one repo. Its children are read on their own footprints.
+may take the issue now, which `ready` answers.
 
 The queue is ordered in slots. A slot is an active initiative with the issues
 it holds, or a record standing alone: an idea, an initiative with no issues, an
@@ -58,7 +56,6 @@ from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
 
-from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -323,9 +320,6 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         slot_key_by_number[number] = slot_key(placed_score, number, pin_term(pinned_ts))
     someday_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.status == 'someday')).all())
     no_autofix_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.autofix.is_(False))).all())
-    many_members = set(
-        session.scalars(select(models.FootprintMember.issue_id).group_by(models.FootprintMember.issue_id).having(func.count() > 1)).all()
-    )
     edges = session.execute(
         select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id, models.IssueDependency.holds)
     ).all()
@@ -460,7 +454,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         withheld_memo[issue_id] = result
         return result
 
-    autofixable = {issue_id for issue_id in rows if not withheld(issue_id) and issue_id not in many_members}
+    autofixable = {issue_id for issue_id in rows if not withheld(issue_id)}
 
     return IssueReadiness(
         blocked=frozenset(blocked),

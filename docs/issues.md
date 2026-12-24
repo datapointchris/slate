@@ -325,9 +325,7 @@ An issue is autofixable when it says true and none of its
 initiative and its unclosed parent says false, and the parent is read the same
 way up the tree. That is derived on every read with readiness and returned as
 `is_autofixable`. So an issue filed later into an initiative that says false,
-or under such a parent, is kept out whatever it says itself. An issue whose
-footprint reaches two or more repos is kept out too, because an unattended fix
-lands one commit in one repo. Its children do not inherit that.
+or under such a parent, is kept out whatever it says itself.
 
 `autofix` says nothing about whether an issue is ready. A session reads the
 whole queue with `slate next`. `slate next --step build --autofixable` is the

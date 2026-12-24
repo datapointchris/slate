@@ -6306,8 +6306,7 @@ type InitiativeWritten struct {
 // The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
 // now, whatever its type; the queue gives a decision its own step.
 // `autofix` is the issue's own setting, and `is_autofixable` is false when it,
-// its initiative's or an unclosed parent's is false, or when its footprint holds two or more
-// members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
+// its initiative's or an unclosed parent's is false. `footprint` is every repo the
 // change reaches, in footprint order. `claim` is the issue's
 // unended claim, live or expired, and null when nobody holds it. `rank` orders
 // it among its initiative's issues. `initiative_waits_on` is each record an
@@ -6793,8 +6792,7 @@ type IssueRow struct {
 	// The queue sorts by the score, which `ScoreStanding` carries. `is_ready` says whether an agent could take it
 	// now, whatever its type; the queue gives a decision its own step.
 	// `autofix` is the issue's own setting, and `is_autofixable` is false when it,
-	// its initiative's or an unclosed parent's is false, or when its footprint holds two or more
-	// members, because an unattended fix lands one commit in one repo. `footprint` is every repo the
+	// its initiative's or an unclosed parent's is false. `footprint` is every repo the
 	// change reaches, in footprint order. `claim` is the issue's
 	// unended claim, live or expired, and null when nobody holds it. `rank` orders
 	// it among its initiative's issues. `initiative_waits_on` is each record an
