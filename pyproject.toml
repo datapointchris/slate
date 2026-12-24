@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
   "alembic>=1.13.1",
-  "fastapi>=0.111.0",
+  "fastapi>=0.157.0",
   # httpx's successor rather than a typosquat of it: same author, developed at pydantic/httpx2 under BSD-3.
   "httpx2>=2.13.0",
   # OTLP over HTTP with protobuf, the spec's default protocol, which needs no grpc.
@@ -23,13 +23,13 @@ dependencies = [
   "psycopg[binary]>=3.1.19",
   # Its client-credentials token source, which keeps the inbox client's token in memory and asks for a new one when it lapses.
   "pyclilogin>=0.2.4",
-  "pydantic>=2.7.1",
+  "pydantic>=2.12.0",
   # [crypto] pulls `cryptography`, which PyJWT needs to verify RS256 access tokens.
   "pyjwt[crypto]>=2.8.0",
   "python-dotenv>=1.0.1",
   # Reads a weights file, which a deployment writes as YAML.
   "pyyaml>=6.0.1",
-  "sqlalchemy>=2.0.29",
+  "sqlalchemy>=2.1.0",
   "structlog>=24.0.0",
   # The zone names the IANA database publishes, which `IanaZone` checks a name against.
   "tzdata>=2025.3",
