@@ -177,16 +177,16 @@ func git(dir string, args ...string) (string, error) {
 }
 
 // stubWorktree lays out, pushes and orders a forest as dotfiles' worktree
-// does, printing the lines it prints. Its order is the footprint's reversed,
-// named as the first member requiring the last, so a caller that follows it
+// does, printing what it prints. Its order is the footprint's reversed,
+// recorded as the first member requiring the last, so a caller that follows it
 // is told apart from one that keeps the footprint's order.
 func stubWorktree(args []string) error {
 	if len(args) < 2 || args[0] != "forest" {
 		return fmt.Errorf("the worktree stub runs forest verbs, not %v", args)
 	}
 	root := ""
-	if len(args) > 2 {
-		root = args[2]
+	if at := slices.IndexFunc(args[2:], func(arg string) bool { return !strings.HasPrefix(arg, "--") }); at >= 0 {
+		root = args[2+at]
 	}
 	switch args[1] {
 	case "new":
@@ -213,15 +213,22 @@ func stubWorktree(args []string) error {
 			return err
 		}
 		names := footprint.Names()
+		requirements := []workforest.Requirement{}
 		if len(names) > 1 {
-			_, _ = fmt.Fprintf(os.Stderr, "  ● %s requires %s: %s/pyproject.toml names %s\n", names[0], names[len(names)-1], names[0], names[len(names)-1])
-		} else {
-			_, _ = fmt.Fprintln(os.Stderr, "  ● No go.mod or pyproject.toml joins two members, so this is the footprint's order")
+			library := names[len(names)-1]
+			requirements = append(requirements, workforest.Requirement{
+				Member: names[0], Sibling: library, Manifest: "pyproject.toml", Module: library,
+				Language: "python", DeclaredIn: "pyproject.toml", Nested: []string{},
+			})
 		}
 		slices.Reverse(names)
-		for _, name := range names {
-			_, _ = fmt.Println(name)
+		record, err := json.Marshal(map[string]any{
+			"schema_version": workforest.RecordSchemaVersion, "root": root, "members": names, "requirements": requirements,
+		})
+		if err != nil {
+			return err
 		}
+		_, _ = fmt.Println(string(record))
 		return nil
 	}
 	return fmt.Errorf("the worktree stub has no forest %s", args[1])

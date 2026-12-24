@@ -2,8 +2,9 @@
 // change reaches, all on one branch, under one root that `worktree forest` lays
 // out. The root's .footprint.json names the members and carries the caller's
 // label, which slate sets to the issue's number, so a forest is found again by
-// its issue whatever its branch is called. What a push or a landing did is read
-// from git afterwards, since worktree prints its results for a person.
+// its issue whatever its branch is called. The order and each Go pin's verdict
+// are read from worktree's --json records, and what a push or a landing did is
+// read from git afterwards.
 package workforest
 
 import (
@@ -13,16 +14,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
-	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
-
-	"golang.org/x/mod/modfile"
 )
 
 // FootprintFile is the file at a root naming its members, in schema FootprintSchema.
@@ -297,55 +297,91 @@ func (r *Root) Diff(ctx context.Context, member string, w io.Writer) error {
 	return nil
 }
 
+// RecordSchemaVersion is the schema_version slate reads in each worktree forest
+// --json record. dotfiles keeps each shape as schemas/worktree-forest-<verb>.schema.json.
+const RecordSchemaVersion = 1
+
 // Requirement is one member's manifest requiring a module a sibling declares,
-// as worktree forest order names it.
+// as worktree forest order --json prints it.
 type Requirement struct {
-	Member, Sibling string
+	Member  string `json:"member"`
+	Sibling string `json:"sibling"`
 	// Manifest is the requiring go.mod or pyproject.toml, from the member's root.
-	Manifest string
-	Module   string
+	Manifest string `json:"manifest"`
+	Module   string `json:"module"`
+	// Language is go or python. Only a go requirement is ever pinned.
+	Language string `json:"language"`
+	// Version is what a go.mod requires the module at, and empty for a pyproject.toml.
+	Version string `json:"version"`
+	// DeclaredIn is the sibling's manifest declaring the module, from the sibling's root.
+	DeclaredIn string `json:"declared_in"`
+	// Nested is each module directory inside DeclaredIn's, whose files are no part of the module.
+	Nested []string `json:"nested"`
 }
 
 // Order is the members in require order, libraries first, and each requirement that set it.
 type Order struct {
-	Members      []string
-	Requirements []Requirement
+	Members      []string      `json:"members"`
+	Requirements []Requirement `json:"requirements"`
 }
 
-var (
-	requirementLine = regexp.MustCompile(`^(\S+) requires (\S+): (\S+) names (\S+)$`)
-	noRequirement   = regexp.MustCompile(`^No .+ joins two members`)
-)
-
-// Order runs worktree forest order on the root. worktree prints the members on
-// stdout and each requirement as a line on stderr, with no --json. A run that
-// prints neither a requirement nor that none joins two members is refused, so
-// a reworded line stops the verb rather than reading as no requirement.
+// Order runs worktree forest order --json on the root.
 func (r *Root) Order(ctx context.Context) (Order, error) {
-	out, err := runWorktree(ctx, "", nil, "forest", "order", r.Path)
-	if err != nil {
+	var order Order
+	if err := r.readRecord(ctx, &order, "order", "--json", r.Path); err != nil {
 		return Order{}, err
 	}
-	order := Order{Members: lines(out.stdout)}
-	none := false
-	for _, line := range lines(out.stderr) {
-		_, said := marked(line)
-		if found := requirementLine.FindStringSubmatch(said); found != nil {
-			order.Requirements = append(order.Requirements, Requirement{
-				Member: found[1], Sibling: found[2], Manifest: strings.TrimPrefix(found[3], found[1]+"/"), Module: found[4],
-			})
-		}
-		none = none || noRequirement.MatchString(said)
-	}
-	if len(order.Requirements) == 0 && !none {
-		said := strings.TrimRight(out.stderr, "\n")
-		if said == "" {
-			said = "(its stderr was empty)"
-		}
-		return Order{}, fmt.Errorf("worktree forest order printed no requirement, and no line saying none joins two members, "+
-			"so slate cannot tell which members require which:\n%s", said)
-	}
 	return order, nil
+}
+
+// Pin is one Go requirement between members, as worktree forest pins --json
+// prints it: the sibling commit its version names, the commit the module's
+// source was compared with, and whether that source differs.
+type Pin struct {
+	Requirement
+	// RequiredCommit is nil where git in the sibling cannot name the version.
+	RequiredCommit *string `json:"required_commit"`
+	ComparedWith   string  `json:"compared_with"`
+	Differs        bool    `json:"differs"`
+}
+
+// Pins runs worktree forest pins --json on the root. against names the commit
+// each sibling's modules are compared with, and a sibling it leaves out is
+// compared with its branch head.
+func (r *Root) Pins(ctx context.Context, against map[string]string) ([]Pin, error) {
+	args := []string{"pins", "--json", r.Path}
+	for _, sibling := range slices.Sorted(maps.Keys(against)) {
+		args = append(args, "--against", sibling+"="+against[sibling])
+	}
+	var pins struct {
+		Pins []Pin `json:"pins"`
+	}
+	if err := r.readRecord(ctx, &pins, args...); err != nil {
+		return nil, err
+	}
+	return pins.Pins, nil
+}
+
+// readRecord runs a worktree forest verb whose stdout is one --json record, and
+// decodes it into into, refusing a record of a schema_version slate does not read.
+func (r *Root) readRecord(ctx context.Context, into any, args ...string) error {
+	out, err := runWorktree(ctx, "", nil, append([]string{"forest"}, args...)...)
+	if err != nil {
+		return err
+	}
+	var version struct {
+		SchemaVersion int `json:"schema_version"`
+	}
+	if err := json.Unmarshal([]byte(out.stdout), &version); err != nil {
+		return fmt.Errorf("worktree forest %s printed no JSON record: %w", args[0], err)
+	}
+	if version.SchemaVersion != RecordSchemaVersion {
+		return fmt.Errorf("worktree forest %s printed schema_version %d, and slate reads %d", args[0], version.SchemaVersion, RecordSchemaVersion)
+	}
+	if err := json.Unmarshal([]byte(out.stdout), into); err != nil {
+		return fmt.Errorf("worktree forest %s's record does not read: %w", args[0], err)
+	}
+	return nil
 }
 
 // Pushed is what origin holds after worktree forest push: each member, in the
@@ -420,46 +456,6 @@ func (r *Root) Landed(ctx context.Context, member, base, commit string) (bool, e
 	return gitAnswers(ctx, dir, "merge-base", "--is-ancestor", commit, "refs/remotes/origin/"+branch)
 }
 
-// ModuleDir is the directory, from a member's root, of the go.mod that
-// declares module at commit, and each directory below it with a go.mod of its own.
-func (r *Root) ModuleDir(ctx context.Context, member, commit, module string) (dir string, nested []string, err error) {
-	listed, err := r.Git(ctx, member, "ls-tree", "-r", "--name-only", commit)
-	if err != nil {
-		return "", nil, err
-	}
-	var modules []string
-	for _, name := range strings.Split(listed, "\n") {
-		if path.Base(name) != "go.mod" {
-			continue
-		}
-		modules = append(modules, path.Dir(name))
-		if dir != "" {
-			continue
-		}
-		text, err := r.Git(ctx, member, "show", commit+":"+name)
-		if err != nil {
-			return "", nil, err
-		}
-		if modfile.ModulePath([]byte(text)) == module {
-			dir = path.Dir(name)
-		}
-	}
-	if dir == "" {
-		return "", nil, fmt.Errorf("%s: no go.mod at %.12s declares %s", member, commit, module)
-	}
-	for _, other := range modules {
-		if other != dir && (dir == "." || strings.HasPrefix(other, dir+"/")) {
-			nested = append(nested, other)
-		}
-	}
-	return dir, nested, nil
-}
-
-// Same reports whether a member's paths hold the same content at two commits.
-func (r *Root) Same(ctx context.Context, member, from, to string, paths ...string) (bool, error) {
-	return gitAnswers(ctx, r.Dir(member), append([]string{"diff", "--quiet", from, to, "--"}, paths...)...)
-}
-
 // gitIn runs git in dir and answers what it printed, trimmed.
 func gitIn(ctx context.Context, dir string, args ...string) (string, error) {
 	var stdout, stderr bytes.Buffer
@@ -522,18 +518,6 @@ func (e *WorktreeError) Error() string {
 }
 
 func (e *WorktreeError) Unwrap() error { return e.err }
-
-// marked splits a line worktree prints into its glyph and its text, the
-// glyph empty for a line that continues the one above.
-func marked(line string) (glyph, text string) {
-	trimmed := strings.TrimLeft(line, " ")
-	for _, mark := range []string{"✓", "✗", "▲", "●"} {
-		if rest, ok := strings.CutPrefix(trimmed, mark+" "); ok {
-			return mark, rest
-		}
-	}
-	return "", strings.TrimRight(line, " ")
-}
 
 func lines(text string) []string {
 	var kept []string

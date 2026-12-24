@@ -5,15 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"path"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
-	"golang.org/x/mod/modfile"
-	"golang.org/x/mod/module"
 
 	"github.com/datapointchris/slate/cli/internal/api"
 	"github.com/datapointchris/slate/cli/internal/pullrequests"
@@ -355,85 +352,41 @@ func settledMergeState(ctx context.Context, repo pullrequests.Repo, number int) 
 	return pr, err
 }
 
-// pinsFollowMerges refuses a Go member whose go.mod, at head, requires a merged
-// library's module at a commit whose module source differs from the head that
-// merged. worktree forest push re-pins a requirement by the same test, so the
-// pin this refuses is one the next push moves.
+// pinsFollowMerges refuses a Go member whose go.mod requires a merged library's
+// module at a commit whose module source differs from the head that merged.
+// worktree forest pins makes that test, and forest push re-pins a requirement
+// by the same test, so the pin this refuses is one the next push moves. pins
+// reads the member's tree, so a tree holding commits its pull request lacks is
+// refused first: GitHub merges head, not the tree.
 func (l *landing) pinsFollowMerges(member, head string, merged map[string]string) error {
 	ctx := l.cmd.Context()
+	against := map[string]string{}
 	for _, req := range l.order.Requirements {
-		library, landed := merged[req.Sibling]
-		if req.Member != member || path.Base(req.Manifest) != "go.mod" || !landed {
-			continue
+		if library, landed := merged[req.Sibling]; req.Member == member && req.Language == "go" && landed {
+			against[req.Sibling] = library
 		}
-		text, err := l.root.Git(ctx, member, "show", head+":"+req.Manifest)
-		if err != nil {
-			return err
-		}
-		version := requiredVersion(text, req.Module)
-		if version == "" {
-			continue
-		}
-		trails, pin, err := l.pinTrails(req, version, library)
-		if err != nil {
-			return err
-		}
-		if trails {
-			return fmt.Errorf("%s pins %s at %s, behind %s's merge; run slate issues push %d", member, shownModule(req), pin, req.Sibling, l.issue.Number)
+	}
+	if len(against) == 0 {
+		return nil
+	}
+	standing, err := l.root.Head(ctx, member)
+	if err != nil {
+		return err
+	}
+	if standing != head {
+		return fmt.Errorf("%s stands at %.12s, and its pull request's head is %.12s; run slate issues push %d", member, standing, head, l.issue.Number)
+	}
+	pins, err := l.root.Pins(ctx, against)
+	if err != nil {
+		return err
+	}
+	for _, pin := range pins {
+		if _, landed := against[pin.Sibling]; pin.Member == member && landed && pin.Differs {
+			return fmt.Errorf("%s pins %s at %s, behind %s's merge; run slate issues push %d",
+				member, shownModule(pin.Requirement), pin.Version, pin.Sibling, l.issue.Number)
 		}
 	}
 	return nil
-}
-
-// pinTrails reports whether version, as a go.mod requires req's module at it,
-// names a commit whose source for the module differs from merged's: the
-// module's own directory, less each module nested in it. A version git cannot
-// name trails. pin is the version as a person reads it, its commit for a
-// pseudo-version.
-func (l *landing) pinTrails(req workforest.Requirement, version, merged string) (trails bool, pin string, err error) {
-	ctx := l.cmd.Context()
-	dir, nested, err := l.root.ModuleDir(ctx, req.Sibling, merged, req.Module)
-	if err != nil {
-		return false, "", err
-	}
-	pin = version
-	var ref string
-	if module.IsPseudoVersion(version) {
-		if pin, err = module.PseudoVersionRev(version); err != nil {
-			return false, "", fmt.Errorf("%s requires %s at %s: %w", req.Member, req.Module, version, err)
-		}
-		ref = pin + "^{commit}"
-	} else {
-		tag := strings.TrimSuffix(version, "+incompatible")
-		if dir != "." {
-			tag = dir + "/" + tag
-		}
-		ref = "refs/tags/" + tag + "^{commit}"
-	}
-	pinned, err := l.root.Git(ctx, req.Sibling, "rev-parse", "--verify", "--quiet", ref)
-	if err != nil {
-		return true, pin, nil
-	}
-	paths := []string{dir}
-	for _, other := range nested {
-		paths = append(paths, ":(exclude)"+other)
-	}
-	same, err := l.root.Same(ctx, req.Sibling, pinned, merged, paths...)
-	return !same, pin, err
-}
-
-// requiredVersion is the version a go.mod requires module at, or empty.
-func requiredVersion(goMod, modulePath string) string {
-	file, err := modfile.ParseLax("go.mod", []byte(goMod), nil)
-	if err != nil {
-		return ""
-	}
-	for _, req := range file.Require {
-		if req.Mod.Path == modulePath {
-			return req.Mod.Version
-		}
-	}
-	return ""
 }
 
 // shownModule is a module path from its library's repo name on, as slate/client

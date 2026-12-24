@@ -528,7 +528,9 @@ this session holds it, and lays out the workforest: a worktree of each
 member's registry checkout under one root, all on a branch named for the
 issue's title. The root's `.footprint.json` carries the issue's number as its
 label, and the other verbs find the forest by it. `diff`, `push` and `land`
-each read the members in `worktree forest order`'s order. `diff` prints each
+each read the members in the order that `worktree forest order --json` prints.
+dotfiles keeps that record's shape, and the shape of `worktree forest pins
+--json`, as `schemas/worktree-forest-<verb>.schema.json`. `diff` prints each
 member's commits as one diff, each path named `<repo>/<path>`. `push` runs
 `worktree forest push`, then reads from git which branches origin holds. It
 opens or updates one pull request for each member holding commits, and links
@@ -559,9 +561,12 @@ partway leaves what it did linked for the next run to finish.
 A Go member's pin trails its library where its `go.mod` requires the module
 at a commit whose source for the module differs from the library's merged
 head. The source is the module's own directory, less each module nested in it,
-and a version that git cannot name trails too. That is the test by which
-`worktree forest push` re-pins a requirement, so the next `push` moves each
-pin that `land` refuses.
+and a version that git cannot name trails too. `land` reads that verdict from
+`worktree forest pins --against <library>=<merged head>`. `worktree forest
+push` re-pins a requirement by the same test, so the next `push` moves each
+pin that `land` refuses. `pins` reads the member's tree, and GitHub merges
+the pull request's head. So `land` first refuses a Go member whose tree stands
+at another commit than that head.
 
 | Verb | Case | Prints | Exit |
 | --- | --- | --- | --- |
@@ -571,7 +576,8 @@ pin that `land` refuses.
 | `diff` | no member holds a commit | nothing | 0 |
 | `diff`, `push`, `land` | a member has no tree | `<repo> has no tree in <root>; run slate issues start <n>` | 1 |
 | `diff`, `push`, `land` | the forest holds a member with commits that the footprint leaves out | `<repo> holds <k> commit(s) in <root>, and <n>'s footprint leaves it out; name it again with slate issues edit <n> --repo, or drop its commits` | 1 |
-| `diff`, `push`, `land` | `worktree forest order` prints neither a requirement nor that none joins two members | that, and what it printed on stderr | 1 |
+| `diff`, `push`, `land` | `worktree forest order --json` prints no JSON record | `worktree forest order printed no JSON record: <why>` | 1 |
+| `diff`, `push`, `land` | its record carries a `schema_version` other than 1 | `worktree forest order printed schema_version <k>, and slate reads 1` | 1 |
 | `push` | a push answers 403 | `<pushed> pushed; <repo> refused: not in this run's reach; the coordinator declares it and dispatches again` | 1 |
 | `push` | no member holds a commit | `nothing to push` | 0 |
 | `push` | a member's linked pull request has merged | `<repo>#<k> merged, so nothing to open` | 0 |
@@ -579,7 +585,8 @@ pin that `land` refuses.
 | `review` | fleet's dispatch fails | the dispatch, and how fleet exited | 1 |
 | `land` | a pull request's merge state is not `CLEAN` | the member, its pull request, the state, and each member merged before it | 1 |
 | `land` | the issue lands through a round, and neither a finished round document nor a round comment names a pull request | the member, its pull request, `no review round has finished on it`, and each member merged before it | 1 |
-| `land` | a Go member's pin trails its merged library | `<repo> pins <module> at <sha12 or version>, behind <library>'s merge; run slate issues push <n>` | 1 |
+| `land` | a Go member's tree is not at its pull request's head, while a library it requires has merged | `<repo> stands at <sha12>, and its pull request's head is <sha12>; run slate issues push <n>` | 1 |
+| `land` | a Go member's pin trails its merged library | `<repo> pins <module> at <version>, behind <library>'s merge; run slate issues push <n>` | 1 |
 | `land` | every member has merged | `already landed` | 0 |
 | any | slate gives no answer | the request, and why no answer came | 4 |
 
