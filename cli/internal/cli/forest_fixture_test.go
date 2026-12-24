@@ -328,6 +328,7 @@ type ghPullRequest struct {
 	HeadRefName      string `json:"headRefName"`
 	HeadRefOid       string `json:"headRefOid"`
 	MergeStateStatus string `json:"mergeStateStatus"`
+	IsDraft          bool   `json:"isDraft"`
 	MergeCommit      *struct {
 		Oid string `json:"oid"`
 	} `json:"mergeCommit"`
@@ -442,6 +443,7 @@ func stubGH(args []string) error {
 		pr := &ghPullRequest{
 			Repo: repo, Number: number, URL: fmt.Sprintf("https://github.example/%s/pull/%d", repo, number), Title: flag("--title"),
 			State: "OPEN", Body: string(body), HeadRefName: flag("--head"), HeadRefOid: head, MergeStateStatus: "CLEAN",
+			IsDraft: slices.Contains(args, "--draft"),
 		}
 		state.PullRequests = append(state.PullRequests, pr)
 		_, _ = fmt.Println(pr.URL)

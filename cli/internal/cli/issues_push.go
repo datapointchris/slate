@@ -19,7 +19,8 @@ import (
 )
 
 func newIssuesPushCommand() *cobra.Command {
-	return &cobra.Command{
+	var draft bool
+	cmd := &cobra.Command{
 		Use:   "push <issue>",
 		Short: "Push each member of an issue's workforest and open or update its pull request",
 		Long: "Runs `worktree forest push`, which pins and pushes each member as\n" +
@@ -31,11 +32,14 @@ func newIssuesPushCommand() *cobra.Command {
 			"the member lines, and adds this session's line where the body lacks it, so\n" +
 			"what a session wrote in the body stays. A member whose linked pull request\n" +
 			"has merged opens no other. Each pull request is linked to the issue's worklog.\n" +
+			"--draft opens each new pull request as a draft, whose events a generated\n" +
+			"validate.yml skips, so its review round runs before CI. `gh pr ready` marks\n" +
+			"it ready.\n" +
 			"\n" +
 			"A second run changes nothing. A run that stops partway leaves what it did\n" +
 			"linked, and the next run does the rest. A forest with no commits prints\n" +
 			"`nothing to push`.",
-		Example:     "  slate issues push 5288",
+		Example:     "  slate issues push 5288\n  slate issues push 5288 --draft",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead, scopeWorklogsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -58,9 +62,11 @@ func newIssuesPushCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return push(cmd, client, issue, change)
+			return push(cmd, client, issue, change, draft)
 		},
 	}
+	cmd.Flags().BoolVar(&draft, "draft", false, "open each new pull request as a draft")
+	return cmd
 }
 
 // memberChange is one member of the change, and the pull request carrying its part.
@@ -76,7 +82,7 @@ type memberChange struct {
 
 func (m memberChange) name() string { return m.member + "#" + strconv.Itoa(m.number) }
 
-func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange) error {
+func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange, draft bool) error {
 	ctx := cmd.Context()
 	root, members := change.root, change.order.Members
 	var all []*memberChange
@@ -134,7 +140,7 @@ func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change 
 			continue
 		}
 		body := pullRequestBody(issue, memberBlock(c, carried), session)
-		url, err := c.repo.Create(ctx, c.branch, pullRequestTitle(issue, c.subjects), body)
+		url, err := c.repo.Create(ctx, c.branch, pullRequestTitle(issue, c.subjects), body, draft)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.member, err)
 		}

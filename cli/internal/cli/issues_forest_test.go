@@ -117,6 +117,25 @@ func (f *forestAnswers) links(kind string) []string {
 // before push, and after it asks fleet for one round over the issue. land then merges them in worktree
 // forest order's order, which here reverses the footprint's, and links both
 // landings. A second run of each changes nothing.
+// A queued worker opens its pull requests as drafts, so its review round runs before CI.
+func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
+	newForestFixture(t, "alpha")
+	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha")
+	handToken(t, slatefake.Serve(t, answers).URL, "handed-access-token")
+	out, _, err := runCapturing(t, "issues", "start", "412")
+	if err != nil {
+		t.Fatalf("issues start: %v", err)
+	}
+	commit(t, filepath.Join(strings.TrimSpace(out), "alpha"), "a.txt", "feat: add a")
+
+	if out, _, err = runCapturing(t, "issues", "push", "412", "--draft"); err != nil {
+		t.Fatalf("issues push --draft: %v\n%s", err, out)
+	}
+	if opened := readGHState(t).PullRequests; len(opened) != 1 || !opened[0].IsDraft {
+		t.Errorf("issues push --draft opened %+v; want one draft", opened)
+	}
+}
+
 func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 	newForestFixture(t, "alpha", "beta")
 	const session = "0f6e2a4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b"
