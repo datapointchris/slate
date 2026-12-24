@@ -32,9 +32,7 @@ func newIssuesPushCommand() *cobra.Command {
 			"the member lines, and adds this session's line where the body lacks it, so\n" +
 			"what a session wrote in the body stays. A member whose linked pull request\n" +
 			"has merged opens no other. Each pull request is linked to the issue's worklog.\n" +
-			"--draft opens each new pull request as a draft, whose events a generated\n" +
-			"validate.yml skips, so its review round runs before CI. `gh pr ready` marks\n" +
-			"it ready.\n" +
+			"--draft opens each new pull request as a draft. `gh pr ready` marks it ready.\n" +
 			"\n" +
 			"A second run changes nothing. A run that stops partway leaves what it did\n" +
 			"linked, and the next run does the rest. A forest with no commits prints\n" +

@@ -109,15 +109,7 @@ func (f *forestAnswers) links(kind string) []string {
 	return refs
 }
 
-// start lays out a forest of both repos and holds the claim once. push opens a
-// pull request per member, each naming its sibling and the session, and links
-// both. A session then writes its own section into a body, and a second push
-// keeps it. The issue lands through a review round, so land refuses until a
-// finished review-round document names each pull request. review refuses
-// before push, and after it asks fleet for one round over the issue. land then merges them in worktree
-// forest order's order, which here reverses the footprint's, and links both
-// landings. A second run of each changes nothing.
-// A queued worker opens its pull requests as drafts, so its review round runs before CI.
+// issues push --draft opens each new pull request as a draft.
 func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
 	newForestFixture(t, "alpha")
 	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha")
@@ -136,6 +128,14 @@ func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
 	}
 }
 
+// start lays out a forest of both repos and holds the claim once. push opens a
+// pull request per member, each naming its sibling and the session, and links
+// both. A session then writes its own section into a body, and a second push
+// keeps it. The issue lands through a review round, so land refuses until a
+// finished review-round document names each pull request. review refuses
+// before push, and after it asks fleet for one round over the issue. land then merges them in worktree
+// forest order's order, which here reverses the footprint's, and links both
+// landings. A second run of each changes nothing.
 func TestIssuesStartPushLandCarryATwoRepoChange(t *testing.T) {
 	newForestFixture(t, "alpha", "beta")
 	const session = "0f6e2a4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b"

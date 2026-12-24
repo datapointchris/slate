@@ -549,8 +549,7 @@ member's commits as one diff, each path named `<repo>/<path>`. `push` runs
 `worktree forest push`, then reads from git which branches origin holds. It
 opens or updates one pull request for each member holding commits, and links
 it to the issue's worklog. With `--draft`, each new pull request opens as a
-draft. forge's generated `validate.yml` skips a draft's events, so a queued
-worker's review round runs before CI. A body opens as the issue's description, then a line
+draft. A body opens as the issue's description, then a line
 for each member's pull request where more than one member holds commits, then
 a line `Opened by Claude Code session <id>.`. fleet's `ownPullRequest` passes
 a run's hand-off on a pull request whose body names the run's session. A later
