@@ -109,6 +109,25 @@ func (f *forestAnswers) links(kind string) []string {
 	return refs
 }
 
+// issues push --draft opens each new pull request as a draft.
+func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
+	newForestFixture(t, "alpha")
+	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha")
+	handToken(t, slatefake.Serve(t, answers).URL, "handed-access-token")
+	out, _, err := runCapturing(t, "issues", "start", "412")
+	if err != nil {
+		t.Fatalf("issues start: %v", err)
+	}
+	commit(t, filepath.Join(strings.TrimSpace(out), "alpha"), "a.txt", "feat: add a")
+
+	if out, _, err = runCapturing(t, "issues", "push", "412", "--draft"); err != nil {
+		t.Fatalf("issues push --draft: %v\n%s", err, out)
+	}
+	if opened := readGHState(t).PullRequests; len(opened) != 1 || !opened[0].IsDraft {
+		t.Errorf("issues push --draft opened %+v; want one draft", opened)
+	}
+}
+
 // start lays out a forest of both repos and holds the claim once. push opens a
 // pull request per member, each naming its sibling and the session, and links
 // both. A session then writes its own section into a body, and a second push

@@ -100,9 +100,13 @@ func (r Repo) Comments(ctx context.Context, number int) ([]string, error) {
 	return bodies, nil
 }
 
-// Create opens a pull request from branch onto the repo's default branch, and answers its URL.
-func (r Repo) Create(ctx context.Context, branch, title, body string) (string, error) {
-	out, err := r.gh(ctx, strings.NewReader(body), "pr", "create", "--head", branch, "--title", title, "--body-file", "-")
+// Create opens a pull request from branch onto the repo's default branch, as a draft where draft holds, and answers its URL.
+func (r Repo) Create(ctx context.Context, branch, title, body string, draft bool) (string, error) {
+	args := []string{"pr", "create", "--head", branch, "--title", title, "--body-file", "-"}
+	if draft {
+		args = append(args, "--draft")
+	}
+	out, err := r.gh(ctx, strings.NewReader(body), args...)
 	if err != nil {
 		return "", err
 	}
