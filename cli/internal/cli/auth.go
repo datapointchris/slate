@@ -90,9 +90,13 @@ func newAuthLoginCommand() *cobra.Command {
 
 			token, err := goclilogin.Login(ctx, login, func(p goclilogin.DevicePrompt) {
 				goclilogin.WriteInstructions(cmd.ErrOrStderr(), login.ClientID, p)
-				if openErr := openQuietly(p.BrowserURL()); openErr != nil {
-					_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "(could not open a browser here: %v)\n", openErr)
-				}
+				// xdg-open can stay in the foreground until the browser it started exits, so the
+				// poll must not wait on it.
+				go func() {
+					if openErr := openQuietly(p.BrowserURL()); openErr != nil {
+						_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "(could not open a browser here: %v)\n", openErr)
+					}
+				}()
 			})
 			if err != nil {
 				if errors.Is(err, context.DeadlineExceeded) {

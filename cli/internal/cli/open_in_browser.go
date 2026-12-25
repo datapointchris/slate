@@ -14,7 +14,8 @@ var browserStreams sync.Mutex
 // over what the program shows: a board, or a login's code and its URL. The streams are a file
 // rather than io.Discard. os/exec hands a file to the launcher as a descriptor, and gives any
 // other writer a pipe. Wait then holds that pipe until every process writing to it exits, the
-// launched browser among them. A login opening the browser before it polls would then not poll.
+// launched browser among them. The launcher itself can also stay until the browser exits, so a
+// caller that must not block opens it from a goroutine.
 func openQuietly(link string) error {
 	browserStreams.Lock()
 	defer browserStreams.Unlock()
