@@ -99,10 +99,12 @@ def new_issue(
         autofix=bool(issue.autofix),
         **in_place_of(from_idea),
     )
+    filed_under = None
     if issue.initiative is not None:
         initiative = resolve_initiative(session, issue.initiative)
         ensure_initiative_open(initiative)
         db_issue.initiative_id = initiative.id
+        filed_under = initiative.number
     if issue.parent is not None:
         parent = resolve_issue(session, issue.parent)
         ensure_parent_open(parent)
@@ -130,6 +132,6 @@ def new_issue(
     for blocker in depends_on:
         session.add(models.IssueDependency(issue_id=db_issue.id, depends_on_id=blocker.id))
     session.flush()
-    warn_likely_duplicates(session, db_issue.number, db_issue.title, {member.repo for member in footprint}, effects)
+    warn_likely_duplicates(session, db_issue.number, db_issue.title, {member.repo for member in footprint}, effects, filed_under)
     warn_open_issues_sharing_paths(session, db_issue, effects)
     return db_issue

@@ -152,6 +152,16 @@ class TestCreate:
         )
         assert bug['number'] not in [warning['record'] for warning in elsewhere['warnings']]
 
+    def test_an_issue_is_not_named_a_duplicate_of_the_initiative_it_is_filed_under(self, client):
+        initiative = next(row for row in ok(client.get('/initiatives')) if row['name'] == 'Ship the issue tracker')
+
+        def warned(**fields) -> list[int]:
+            answer = ok(client.post(ISSUES, json={'autofix': False, 'title': 'Ship the issue tracker', **fields}), 201)
+            return [warning['record'] for warning in answer['warnings'] if warning['code'] == 'possible_duplicate']
+
+        assert initiative['number'] not in warned(initiative=initiative['number'])
+        assert initiative['number'] in warned()
+
 
 class TestList:
     def test_closed_issues_are_left_out_unless_asked_for(self, client):

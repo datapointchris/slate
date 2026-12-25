@@ -701,7 +701,8 @@ search configuration stems and drops stop words, so `transcripts` meets
 above warns. `services/likely_duplicates.py` holds both values. Two issues whose
 footprints share no repo are different work, so they are never compared. An
 issue reaching no repo, an idea and an initiative are compared with
-everything.
+everything. An issue filed under an initiative is never compared with that
+initiative, because it shares the initiative's words by design.
 
 The bar was set by replaying each filing in a tracker of about 1,900 issues
 against the issues open when it was filed. The figures hold for the stemming

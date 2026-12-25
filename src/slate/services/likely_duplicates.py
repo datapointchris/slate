@@ -107,10 +107,17 @@ def most_alike(number: int, title_stems: frozenset[str], repos: Collection[str],
     return [record for _, record in scored[:MOST_NAMED]]
 
 
-def likely_duplicates(session: Session, number: int, title: str, repos: Collection[str]) -> list[OpenRecord]:
-    """The open records whose titles read most like `title`, most alike first."""
+def likely_duplicates(
+    session: Session, number: int, title: str, repos: Collection[str], filed_under: int | None = None
+) -> list[OpenRecord]:
+    """The open records whose titles read most like `title`, most alike first.
+
+    An issue filed under an initiative shares its words by design, so the initiative `filed_under`
+    names is left out.
+    """
     filed = frozenset(session.scalar(select(stems(literal(title)))) or ())
-    return most_alike(number, filed, repos, open_records(session))
+    candidates = [record for record in open_records(session) if record.number != filed_under]
+    return most_alike(number, filed, repos, candidates)
 
 
 def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int, list[OpenRecord]]:
@@ -150,8 +157,10 @@ def likely_duplicates_of_open(session: Session, numbers: list[int]) -> dict[int,
     }
 
 
-def warn_likely_duplicates(session: Session, number: int, title: str, repos: Collection[str], effects: WriteEffects) -> None:
-    for record in likely_duplicates(session, number, title, repos):
+def warn_likely_duplicates(
+    session: Session, number: int, title: str, repos: Collection[str], effects: WriteEffects, filed_under: int | None = None
+) -> None:
+    for record in likely_duplicates(session, number, title, repos, filed_under):
         effects.warn(
             WriteEffectCode.POSSIBLE_DUPLICATE,
             f'#{record.number} {record.title!r}, an open {record.kind}, reads like #{number}. Check it is not the same work.',
