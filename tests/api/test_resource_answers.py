@@ -27,7 +27,8 @@ from tests.util import show_status_and_response
 
 COPIES = Path(__file__).parents[2] / 'src' / 'slate' / 'schemas' / 'fleet_library_copies'
 SHAPE = Draft202012Validator(json.loads((COPIES / 'resource-shape-schema.json').read_text()))
-CONDITION_TYPES = Draft202012Validator(json.loads((COPIES / 'resource-condition-types-schema.json').read_text()))
+CONDITION_TYPES_SCHEMA: dict[str, Any] = json.loads((COPIES / 'resource-condition-types-schema.json').read_text())
+CONDITION_TYPES = Draft202012Validator(CONDITION_TYPES_SCHEMA)
 COLLECTIONS = Draft202012Validator(json.loads((COPIES / 'service-resource-collections-schema.json').read_text()))
 SLATE_KINDS = {'idea', 'initiative', 'issue', 'pursuit', 'worklog'}
 IDENTIFIERS = Draft202012Validator(json.loads((COPIES / 'identifiers-shared-across-stores-schema.json').read_text()))
@@ -201,7 +202,7 @@ def reasons_slate_kinds_carry() -> dict[str, set[str]]:
     reasons for the fleet daemon's runs and inbox rows do.
     """
     reasons: dict[str, set[str]] = {}
-    for name, definition in CONDITION_TYPES.schema['$defs'].items():
+    for name, definition in CONDITION_TYPES_SCHEMA['$defs'].items():
         for reason in definition['properties']['reason']['oneOf']:
             if SLATE_KINDS & set(reason.get('x-kinds', definition['x-kinds'])):
                 reasons.setdefault(name, set()).add(reason['const'])

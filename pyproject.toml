@@ -96,6 +96,8 @@ dev = [
   "testcontainers>=4",
   "ruff==0.17.1",
   "jsonschema>=4.23",
+  "types-jsonschema>=4.26.0.20261224",
+  "types-pyyaml>=6.0.12.20261223",
 ]
 
 [tool.pytest.ini_options]
