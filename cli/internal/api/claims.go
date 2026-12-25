@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // The states a claim reads as, derived by the API on every read. A live claim
@@ -65,8 +67,12 @@ func (c *Client) ListClaims(ctx context.Context, filter ClaimFilter, limit *int)
 	}
 	applyChangedSince(query, filter.ChangedSince)
 	applyLimit(query, limit)
+	ctx, answered := transport.KeepAnsweredHeader(ctx)
 	var claims []ClaimOnRecord
 	if err := c.Get(ctx, withQuery("/claims", query), &claims); err != nil {
+		return nil, err
+	}
+	if err := changedSinceHonored(filter.ChangedSince, answered); err != nil {
 		return nil, err
 	}
 	return claims, nil

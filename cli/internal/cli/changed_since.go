@@ -12,7 +12,7 @@ import (
 // It registers no --until, because a row reads as it stands now.
 func addChangedSinceFlag(cmd *cobra.Command, rows string) {
 	cmd.Flags().String("since", "", fmt.Sprintf(
-		"Only %s that read differently than they did at this time: a span back from now (10m, 2h), a day or an RFC 3339 instant", rows))
+		"Only %s that read differently than they did at this time: %s", rows, windowForms))
 }
 
 // readChangedSince resolves --since to an instant, zero where it is unset.

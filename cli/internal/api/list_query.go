@@ -1,9 +1,12 @@
 package api
 
 import (
+	"errors"
 	"net/url"
 	"strconv"
 	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // applyLimit writes a row cap into params, or writes nothing when there is no
@@ -43,12 +46,29 @@ func applyWindow(params url.Values, w Window) {
 	}
 }
 
+// ChangedSinceHeader names the header in which a list answers the instant it
+// narrowed to.
+const ChangedSinceHeader = "Slate-Changed-Since"
+
+// ErrChangedSinceIgnored is an API that took changed_since and answered no
+// Slate-Changed-Since, so it predates the filter and answered every row.
+var ErrChangedSinceIgnored = errors.New("the API answered no " + ChangedSinceHeader + ", so it predates --since on this list and answered every row; read the list without --since, or use a newer API")
+
 // applyChangedSince writes the instant a changed-since list reads from, and
 // nothing where it is zero.
 func applyChangedSince(params url.Values, since time.Time) {
 	if !since.IsZero() {
 		params.Set("changed_since", since.Format(time.RFC3339Nano))
 	}
+}
+
+// changedSinceHonored fails a read that asked for the rows changed since an
+// instant and got an answer that never says it narrowed to one.
+func changedSinceHonored(since time.Time, answered *transport.AnsweredHeader) error {
+	if !since.IsZero() && answered.Get(ChangedSinceHeader) == "" {
+		return ErrChangedSinceIgnored
+	}
+	return nil
 }
 
 // repoQuery renders the repo filter. A nil pointer asks for everything; a

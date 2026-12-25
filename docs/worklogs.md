@@ -269,8 +269,12 @@ The API takes the instant as `changed_since`. A worklog changes after it ends:
 a session reports its tokens later, a pull request lands, its record's status
 moves. No column stores when a worklog last changed, and its parts sit in
 several tables. The audit trail holds every write to each of those tables. So
-the read derives its answer from the trail. `services/changed_since.py` holds
-one select for each part:
+the read derives its answer from the trail. `worklog_parts` in
+`services/changed_since.py` holds one part for each input. Each part names
+the tables that it follows writes to. The tables under a worklog come from the
+schema's cascading keys. The change feed reads the same keys.
+`test_changed_since_follows_every_table_that_the_views_read` runs the view and
+fails on any table that no part names.
 
 | Part of the worklog | What moves it |
 | --- | --- |
@@ -279,7 +283,7 @@ one select for each part:
 | claim | any write to its claim |
 | waits | any write to one of its waits, or to one of its claim's |
 | amounts | each usage report from a session with a span in it |
-| document versions, and the `planned` stage | each version written in it |
+| document versions, and the `planned` stage | each version written in it, and each move or rename of a document that it wrote in |
 | record | any write to its record's title, name, status or kind |
 | `follows` | each fold that renames the worklog before it |
 | state, `held_until`, each span's end | its claim running out, with no write |
@@ -291,8 +295,20 @@ because no row was written.
 **The caller asks from a little before its last read.** Each trail row's
 `changed_ts` is when its transaction began. When a transaction began before
 the time and committed after the caller's last read, the list leaves its write
-out. Each of slate's transactions lasts one request, so an overlap of a minute
-covers them. The overlap costs the caller rows that it already holds.
+out. So the caller asks from earlier than its last read, by more than the
+longest that a writing transaction runs. No setting in slate bounds that
+length. The overlap costs the caller rows that it already holds.
+
+**The answer carries the instant back as `Slate-Changed-Since`.** When the API
+predates the filter, it ignores `changed_since` and answers every row. The CLI
+reads the header, and fails where `--since` was sent and no header came back.
+
+**After a restore, the caller reads the whole list again.** Restoring a dump
+undoes each write made after it, and removes that write's trail row too. The
+caller's copy still holds those writes. The trail no longer names them, so the
+filtered list never answers them. The change feed answers 410 `feed_restored`
+at that point, as [change-feed.md](change-feed.md) describes. The filtered
+lists carry no such signal.
 
 The list takes no `--until`. Each row reads as it stands now, so no read
 answers what had changed by an earlier time.

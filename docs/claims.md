@@ -302,8 +302,9 @@ leaves a week-long lease on a parked claim alone.
 `slate claims list --state all --since 10m --json` answers the claims that
 moved, for a reader that keeps a copy of every claim. The API takes the instant
 as `changed_since` and derives the answer from the audit trail, as the worklog
-list does. [worklogs.md](worklogs.md) says why, and why a caller asks from a
-little before its last read.
+list does. [worklogs.md](worklogs.md) says why. It also says why a caller asks
+from before its last read, what the `Slate-Changed-Since` header tells it, and
+why it reads the whole list again after a restore.
 
 | Part of the claim | What moves it |
 | --- | --- |

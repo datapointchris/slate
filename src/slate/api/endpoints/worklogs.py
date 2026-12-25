@@ -45,6 +45,7 @@ from slate.models.worklog import with_worklog_claim
 from slate.schemas.resource import WorklogResource
 from slate.schemas.resource import WorklogResourceList
 from slate.schemas.resource import WorklogResourceWritten
+from slate.services.changed_since import CHANGED_SINCE_HEADER
 from slate.services.changed_since import worklogs_changed_since
 from slate.services.record_lookup import resolve_record
 from slate.services.row_limit import PAGE_ROWS_MAX
@@ -148,7 +149,7 @@ def read_many(
     `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
     carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
     reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
-    and each whose claim ran out since.
+    and each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.
     """
     now = dt.datetime.now(dt.UTC)
     latest_first = models.Worklog.held_until(now) if state in ('expired', 'ended') else models.Worklog.started_ts
@@ -170,6 +171,7 @@ def read_many(
         query = query.where(models.Worklog.is_ended)
     if changed_since is not None:
         query = query.where(models.Worklog.id.in_(worklogs_changed_since(changed_since, now)))
+        response.headers[CHANGED_SINCE_HEADER] = changed_since.isoformat()
     ids = list(session.scalars(query).all())
     page = page_of(ids, limit, page_token)
     shown = ids[page.start : page.end]

@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/url"
 	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // The states a worklog reads as, the same three a claim does, derived by the
@@ -100,9 +102,13 @@ func (c *Client) ListWorklogsSayingWhetherMoreRemain(ctx context.Context, filter
 		}
 	}
 	applyChangedSince(query, filter.ChangedSince)
+	ctx, answered := transport.KeepAnsweredHeader(ctx)
 	var list WorklogList
 	listed, err := c.readPages(ctx, "/worklogs", query, limit, "items", &list.Worklogs)
 	if err != nil {
+		return WorklogList{}, err
+	}
+	if err := changedSinceHonored(filter.ChangedSince, answered); err != nil {
 		return WorklogList{}, err
 	}
 	list.Listed = listed
