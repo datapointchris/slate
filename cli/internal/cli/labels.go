@@ -18,7 +18,7 @@ func newLabelsCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "labels",
 		Short: "Manage the labels an issue's --label accepts",
-		Long: "A label marks how an issue was filed, such as needs-design or agent-friction.\n" +
+		Long: "A label marks how an issue was filed, such as agent-friction or experiment.\n" +
 			"What the work is about is a tag: see slate tags.\n" +
 			"\n" +
 			"An issue carries only labels made here, so a typo is refused rather than\n" +
@@ -27,7 +27,7 @@ func newLabelsCommand() *cobra.Command {
 			"never meet on one issue.",
 		Example: "  slate labels list                                   every label, grouped, with its unclosed issues\n" +
 			"  slate labels create found-by-hook --group found-by  a label --label then accepts\n" +
-			"  slate labels show needs-design                      one label",
+			"  slate labels show agent-friction                    one label",
 	})
 	goclikit.WithRecoveryHints(cmd, labelHints...)
 	splitReadingFromChanging(cmd)
@@ -76,7 +76,7 @@ func newLabelsShowCommand() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:         "show <label>",
 		Short:       "Show one label",
-		Example:     "  slate labels show needs-design",
+		Example:     "  slate labels show agent-friction",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {

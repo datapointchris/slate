@@ -283,7 +283,7 @@ func newIssuesCreateCommand() *cobra.Command {
 			"could ever start.",
 		Example: "  slate issues create\n" +
 			"  slate issues create --title \"Routing drops /issues\" --type bug --repo webapp\n" +
-			"  slate issues create --title \"Pick a rank scheme\" --type decision --label needs-design\n" +
+			"  slate issues create --title \"Pick a rank scheme\" --type decision --label experiment\n" +
 			"  slate issues create --title \"TestSync fails one CI run in five\" --type bug --status incoming --discovered-from 412 --description-file log.md\n" +
 			"  slate issues create --title \"Capture keeps the focused pane\" --status incoming --ref capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
 			"  slate issues create --title \"Undo drops the last edit\" --status incoming --pin-for chris --pin-via capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n" +
@@ -597,7 +597,7 @@ func newIssuesEditCommand() *cobra.Command {
 		Example: "  slate issues edit 412 --autofix=false\n" +
 			"  slate issues edit 412 --description-file description.md\n" +
 			"  slate issues edit 412 --acceptance-file acceptance.md\n" +
-			"  slate issues edit 412 --label needs-design --tag security\n" +
+			"  slate issues edit 412 --label agent-friction --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
 			"  slate issues edit 412 --repo slate --repo fleet --path slate:cli/internal/cli --path fleet:cmd/fleet\n" +
 			"  slate issues edit 412 --pursuit \"Fleet Security\"\n" +
