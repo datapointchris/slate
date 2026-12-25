@@ -556,7 +556,7 @@ as when a dependency closes or a deferral day arrives.
 
 | Type | Kinds | Reasons |
 | --- | --- | --- |
-| `Ready` | issue | `Closed`, `Incoming`, `InitiativeShelved`, `DependencyOpen`, `InitiativeWaits`, `ChildrenOpen`, `Deferred`, `Claimed`, `NothingBlocks`: the first that holds |
+| `Ready` | issue | `Closed`, `Incoming`, `InitiativeShelved`, `DependencyOpen`, `InitiativeWaits`, `ChildrenOpen`, `Deferred`, `WaitsOnEvent`, `Claimed`, `NothingBlocks`: the first that holds |
 | `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |

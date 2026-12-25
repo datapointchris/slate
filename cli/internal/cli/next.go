@@ -43,8 +43,8 @@ func newNextCommand() *cobra.Command {
 			"score puts it, in the order their ranks set, and `slate issues reorder` moves\n" +
 			"one among them.\n" +
 			"\n" +
-			"An issue is ready when it is open, unblocked, not deferred past today, and has\n" +
-			"no open children. Work a live claim holds is listed apart under Claimed, by\n" +
+			"An issue is ready when it is open, unblocked, not deferred past today, waits\n" +
+			"on no outside event, and has no open children. Work a live claim holds is listed apart under Claimed, by\n" +
 			"holder. A live claim on an initiative holds the ready issues to build in its\n" +
 			"plan the same way, and `slate claims hold --next` gives them only to that\n" +
 			"claim's holder. A row naming paths that a held issue on its repo also changes\n" +

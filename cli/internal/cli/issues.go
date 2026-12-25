@@ -530,6 +530,9 @@ func issueStateNotes(issue api.Issue, now time.Time) []string {
 	if day := strValue(issue.DeferredUntilDate); day != "" && day > now.Local().Format(dayLayout) {
 		notes = append(notes, "deferred until "+day)
 	}
+	if event := strValue(issue.WaitsOnEvent); event != "" {
+		notes = append(notes, "waits on event: "+event)
+	}
 	if issue.OpenChildCount > 0 {
 		notes = append(notes, fmt.Sprintf("%d open %s", issue.OpenChildCount, plural(issue.OpenChildCount, "child", "children")))
 	}
@@ -669,6 +672,7 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 		field("paths", strings.Join(footprintPaths(footprint), ", "))
 	}
 	field("deferred", strValue(issue.DeferredUntilDate))
+	field("waits on", strValue(issue.WaitsOnEvent))
 	field("documents", documentsField(issue.Documents))
 	field("created", localDay(issue.CreatedTS))
 	field("last check", lastCheckNote(issue.LastCheck))

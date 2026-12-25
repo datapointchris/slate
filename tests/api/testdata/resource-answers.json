@@ -34,6 +34,7 @@
         ],
         "type": "task",
         "deferred_until_date": null,
+        "waits_on_event": null,
         "autofix": false,
         "initiative": null,
         "parent": null,
@@ -75,7 +76,7 @@
         "changes": {
           "rows": [
             {
-              "id": 100,
+              "id": 103,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claim_waits",
               "record_id": "1",
@@ -114,7 +115,7 @@
               "referenced_names": {}
             },
             {
-              "id": 88,
+              "id": 91,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "claims",
               "record_id": "3",
@@ -373,7 +374,7 @@
         "changes": {
           "rows": [
             {
-              "id": 99,
+              "id": 102,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_checks",
               "record_id": "7",
@@ -418,7 +419,7 @@
               "referenced_names": {}
             },
             {
-              "id": 91,
+              "id": 94,
               "changed_ts": "2026-01-01T00:00:00Z",
               "table_name": "record_pursuits",
               "record_id": "6,00000000-0000-0000-0000-000000000000",
@@ -465,7 +466,7 @@
         },
         "estimate": {
           "first": {
-            "id": 20,
+            "id": 21,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "initiative",
@@ -482,7 +483,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 20,
+            "id": 21,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "initiative",
@@ -501,7 +502,7 @@
           "count": 1,
           "series": [
             {
-              "id": 20,
+              "id": 21,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "initiative",
@@ -604,6 +605,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": {
                 "id": "00000000-0000-0000-0000-000000000000",
@@ -742,6 +744,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": {
                 "id": "00000000-0000-0000-0000-000000000000",
@@ -886,7 +889,7 @@
         },
         "estimate": {
           "first": {
-            "id": 23,
+            "id": 24,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "idea",
@@ -903,7 +906,7 @@
             "kinds": []
           },
           "latest": {
-            "id": 23,
+            "id": 24,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "idea",
@@ -922,7 +925,7 @@
           "count": 1,
           "series": [
             {
-              "id": 23,
+              "id": 24,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "idea",
@@ -1141,6 +1144,7 @@
         ],
         "type": "task",
         "deferred_until_date": null,
+        "waits_on_event": null,
         "autofix": false,
         "initiative": null,
         "parent": null,
@@ -1418,6 +1422,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": {
               "id": "00000000-0000-0000-0000-000000000000",
@@ -1559,6 +1564,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -1703,6 +1709,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -1829,6 +1836,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": {
               "id": "00000000-0000-0000-0000-000000000000",
@@ -1948,6 +1956,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": {
               "id": "00000000-0000-0000-0000-000000000000",
@@ -2063,6 +2072,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": {
               "id": "00000000-0000-0000-0000-000000000000",
@@ -2191,6 +2201,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -2300,6 +2311,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": {
@@ -2386,7 +2398,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 19,
+            "estimate_id": 20,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2421,6 +2433,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -2538,6 +2551,7 @@
             ],
             "type": "task",
             "deferred_until_date": "2026-01-01",
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -2662,6 +2676,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -2786,6 +2801,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -2916,6 +2932,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -3046,6 +3063,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -3168,6 +3186,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -3263,6 +3282,114 @@
         },
         {
           "schema_version": 1,
+          "name": "slate/records/24",
+          "metadata": {
+            "created": "2026-01-01T00:00:00Z",
+            "updated": "2026-01-01T00:00:00Z",
+            "owners": [],
+            "relations": [],
+            "identifiers": {
+              "slate-record": 24,
+              "flow": "00000000000000000000000000000000",
+              "repo": "synthetic"
+            }
+          },
+          "kind": "issue",
+          "spec": {
+            "title": "Waits on an outside event 0",
+            "description": null,
+            "acceptance": null,
+            "footprint": [
+              {
+                "repo": "synthetic",
+                "paths": [],
+                "joined_by": "declared",
+                "is_declared": true,
+                "joined_ts": "2026-01-01T00:00:00Z"
+              }
+            ],
+            "type": "task",
+            "deferred_until_date": null,
+            "waits_on_event": "a vendor ships the fix",
+            "autofix": false,
+            "initiative": null,
+            "parent": null,
+            "discovered_from": null,
+            "duplicate_of": null,
+            "labels": [],
+            "tags": [],
+            "refs": [],
+            "depends_on": []
+          },
+          "status": {
+            "benefit_per_week": null,
+            "benefit_unit": null,
+            "cost": null,
+            "cost_basis": null,
+            "placed_score": null,
+            "effective_score": null,
+            "effective_band": "unscored",
+            "score_inherited_from": null,
+            "cost_unit": "units",
+            "state": "open",
+            "state_reason": null,
+            "conditions": [
+              {
+                "type": "Ready",
+                "status": "False",
+                "reason": "WaitsOnEvent",
+                "message": "waits on a vendor ships the fix"
+              },
+              {
+                "type": "Held",
+                "status": "False",
+                "reason": "NoClaim"
+              },
+              {
+                "type": "NeedsPerson",
+                "status": "False",
+                "reason": "NothingAsked"
+              },
+              {
+                "type": "FitsOneSession",
+                "status": "Unknown",
+                "reason": "NoEstimate",
+                "message": "too little history: 0 records like it"
+              }
+            ],
+            "id": "00000000-0000-0000-0000-000000000000",
+            "rank": 0.5,
+            "pinned_ts": null,
+            "pinned_by": null,
+            "pinned_session": null,
+            "pinned_via": null,
+            "claim": null,
+            "last_check": null,
+            "check_request": null,
+            "effective_tags": [],
+            "pursuits": [],
+            "blocks": [],
+            "merge_held_by": [],
+            "initiative_waits_on": [],
+            "waiting_initiatives": [],
+            "blocked_by": [],
+            "child_count": 0,
+            "open_child_count": 0,
+            "comment_count": 0,
+            "is_blocked": false,
+            "is_ready": false,
+            "is_autofixable": false,
+            "landing": {
+              "kind": "unknown",
+              "line": null
+            },
+            "estimate_id": 19,
+            "closed_ts": null,
+            "closed_by": null
+          }
+        },
+        {
+          "schema_version": 1,
           "name": "slate/records/4",
           "metadata": {
             "created": "2026-01-01T00:00:00Z",
@@ -3293,6 +3420,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": {
               "id": "00000000-0000-0000-0000-000000000000",
@@ -3421,6 +3549,7 @@
             ],
             "type": "task",
             "deferred_until_date": null,
+            "waits_on_event": null,
             "autofix": false,
             "initiative": null,
             "parent": null,
@@ -3958,6 +4087,50 @@
     "content_type": "application/vnd.fleet.resource+json",
     "body": {
       "items": [
+        {
+          "schema_version": 1,
+          "name": "slate/records/24",
+          "metadata": {
+            "created": "2026-01-01T00:00:00Z",
+            "owners": [],
+            "relations": [],
+            "identifiers": {
+              "slate-record": 24
+            }
+          },
+          "kind": "issue",
+          "spec": {
+            "title": "Waits on an outside event 0"
+          },
+          "status": {
+            "state": "open",
+            "conditions": [
+              {
+                "type": "Ready",
+                "status": "False",
+                "reason": "WaitsOnEvent",
+                "message": "waits on a vendor ships the fix"
+              },
+              {
+                "type": "Held",
+                "status": "False",
+                "reason": "NoClaim"
+              },
+              {
+                "type": "NeedsPerson",
+                "status": "False",
+                "reason": "NothingAsked"
+              },
+              {
+                "type": "FitsOneSession",
+                "status": "Unknown",
+                "reason": "NoEstimate",
+                "message": "too little history: 0 records like it"
+              }
+            ],
+            "placed_score": null
+          }
+        },
         {
           "schema_version": 1,
           "name": "slate/records/23",
@@ -5035,6 +5208,7 @@
             "blocked": 0,
             "incoming": 0,
             "deferred": 0,
+            "awaiting_event": 0,
             "shelved": 0,
             "open_children": 0
           },
@@ -5091,6 +5265,7 @@
                   ],
                   "type": "task",
                   "deferred_until_date": null,
+                  "waits_on_event": null,
                   "autofix": false,
                   "initiative": {
                     "id": "00000000-0000-0000-0000-000000000000",
@@ -5351,6 +5526,7 @@
                   ],
                   "type": "task",
                   "deferred_until_date": null,
+                  "waits_on_event": null,
                   "autofix": false,
                   "initiative": {
                     "id": "00000000-0000-0000-0000-000000000000",
@@ -5473,6 +5649,7 @@
                 ],
                 "type": "task",
                 "deferred_until_date": null,
+                "waits_on_event": null,
                 "autofix": false,
                 "initiative": {
                   "id": "00000000-0000-0000-0000-000000000000",
@@ -5712,6 +5889,7 @@
             "blocked": 1,
             "incoming": 0,
             "deferred": 0,
+            "awaiting_event": 0,
             "shelved": 0,
             "open_children": 0
           },
@@ -5750,6 +5928,7 @@
                 ],
                 "type": "task",
                 "deferred_until_date": null,
+                "waits_on_event": null,
                 "autofix": false,
                 "initiative": {
                   "id": "00000000-0000-0000-0000-000000000000",
@@ -6051,6 +6230,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": {
                 "id": "00000000-0000-0000-0000-000000000000",
@@ -6311,6 +6491,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": {
                 "id": "00000000-0000-0000-0000-000000000000",
@@ -6625,6 +6806,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": {
@@ -6711,7 +6893,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 19,
+              "estimate_id": 20,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6764,6 +6946,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": null,
@@ -6912,6 +7095,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": null,
@@ -7052,6 +7236,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": null,
@@ -7283,6 +7468,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": null,
@@ -7425,6 +7611,7 @@
               ],
               "type": "task",
               "deferred_until_date": null,
+              "waits_on_event": null,
               "autofix": false,
               "initiative": null,
               "parent": null,
@@ -7569,6 +7756,7 @@
           ],
           "type": "task",
           "deferred_until_date": null,
+          "waits_on_event": null,
           "autofix": false,
           "initiative": {
             "id": "00000000-0000-0000-0000-000000000000",
@@ -7931,6 +8119,7 @@
           ],
           "type": "task",
           "deferred_until_date": null,
+          "waits_on_event": null,
           "autofix": false,
           "initiative": {
             "id": "00000000-0000-0000-0000-000000000000",
@@ -8092,6 +8281,7 @@
           ],
           "type": "task",
           "deferred_until_date": null,
+          "waits_on_event": null,
           "autofix": false,
           "initiative": {
             "id": "00000000-0000-0000-0000-000000000000",
@@ -8259,6 +8449,7 @@
           "footprint": [],
           "type": "task",
           "deferred_until_date": null,
+          "waits_on_event": null,
           "autofix": false,
           "initiative": null,
           "parent": null,
@@ -8356,7 +8547,7 @@
             "kind": "unknown",
             "line": null
           },
-          "estimate_id": 25,
+          "estimate_id": 26,
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []

@@ -272,6 +272,7 @@ def test_progress_counts_each_issue_in_one_state_and_lists_what_runs_waits_is_bl
         'blocked': 1,
         'incoming': 1,
         'deferred': 1,
+        'awaiting_event': 0,
         'shelved': 0,
         'open_children': 1,
     }

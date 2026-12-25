@@ -107,6 +107,8 @@ def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetim
         effects.warn(WriteEffectCode.INCOMING, f'#{number} is incoming, so nobody has accepted it as work yet.', number)
     if issue.id in readiness.deferred:
         effects.warn(WriteEffectCode.DEFERRED, f'#{number} is deferred until {issue.deferred_until_date}.', number)
+    if issue.id in readiness.awaiting_event:
+        effects.warn(WriteEffectCode.WAITS_ON_EVENT, f'#{number} waits on {issue.waits_on_event}.', number)
     if issue.id in readiness.shelved and issue.initiative is not None:
         effects.warn(
             WriteEffectCode.SHELVED,

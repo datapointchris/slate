@@ -9,6 +9,7 @@ means all of these hold:
 
 - it is `open`, and no live claim holds it; an expired claim holds nothing
 - its deferral day, if any, has arrived in the reader's calendar
+- it names no outside event in `waits_on_event`
 - every issue it depends on through a `start` edge is closed
 - its initiative, while open, waits on no open initiative or issue
 - it has no open children, since a parent is finished by its children
@@ -157,6 +158,7 @@ def first_ready_reason(
     blocked_by: Mapping[UUID, tuple[Blocking, ...]],
     open_child_count: Mapping[UUID, int],
     deferred: Collection[UUID],
+    awaiting_event: Collection[UUID],
     held: Collection[int],
 ) -> ReadyReason:
     """The first reason, in the order resource-condition-types-schema.json lists them, that holds the issue back.
@@ -179,6 +181,8 @@ def first_ready_reason(
         return 'ChildrenOpen'
     if issue_id in deferred:
         return 'Deferred'
+    if issue_id in awaiting_event:
+        return 'WaitsOnEvent'
     if number in held:
         return 'Claimed'
     return 'NothingBlocks'
@@ -192,6 +196,8 @@ class IssueReadiness:
     # Each unclosed issue's unclosed merge holds by number, which leave it ready and hold its merge.
     merge_held_by: dict[UUID, tuple[int, ...]]
     deferred: frozenset[UUID]
+    # Each unclosed issue that names an outside event it waits on.
+    awaiting_event: frozenset[UUID]
     shelved: frozenset[UUID]
     # Each record number a live claim holds.
     held: frozenset[int]
@@ -223,6 +229,7 @@ class IssueReadiness:
             blocked_by=self.blocked_by,
             open_child_count=self.open_child_count,
             deferred=self.deferred,
+            awaiting_event=self.awaiting_event,
             held=self.held,
         )
 
@@ -291,6 +298,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         models.Issue.initiative_id,
         models.Issue.parent_id,
         models.Issue.deferred_until_date,
+        models.Issue.waits_on_event,
         models.Issue.autofix,
         models.Record.rank,
         models.Record.pinned_ts,
@@ -410,6 +418,8 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         issue_id for issue_id in unclosed if rows[issue_id].deferred_until_date is not None and rows[issue_id].deferred_until_date > today
     }
 
+    awaiting_event = {issue_id for issue_id in unclosed if rows[issue_id].waits_on_event}
+
     shelved_memo: dict[UUID, bool] = {}
 
     def is_shelved(issue_id: UUID) -> bool:
@@ -437,6 +447,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
             blocked_by=blocked_by,
             open_child_count=open_child_count,
             deferred=deferred,
+            awaiting_event=awaiting_event,
             held=held,
         )
         == 'NothingBlocks'
@@ -461,6 +472,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         blocked_by=blocked_by,
         merge_held_by=merge_held_by,
         deferred=frozenset(deferred),
+        awaiting_event=frozenset(awaiting_event),
         shelved=frozenset(shelved),
         held=frozenset(held),
         ready=frozenset(ready),

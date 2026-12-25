@@ -216,6 +216,7 @@ func newIssuesCreateCommand() *cobra.Command {
 		refs           []string
 		pursuits       []string
 		deferredUntil  string
+		waitsOnEvent   string
 		autofix        bool
 		pinFor         string
 		pinVia         string
@@ -392,6 +393,7 @@ func newIssuesCreateCommand() *cobra.Command {
 				}
 			}
 			in.DeferredUntilDate = valuedStrFlag(f, "deferred-until", &deferredUntil)
+			in.WaitsOnEvent = valuedStrFlag(f, "waits-on-event", &waitsOnEvent)
 			if f.Changed("autofix") {
 				in.Autofix = &autofix
 			}
@@ -469,6 +471,7 @@ func newIssuesCreateCommand() *cobra.Command {
 	f.StringArrayVar(&paths, "path", nil, footprintPathHelp)
 	f.StringArrayVar(&refs, "ref", nil, refSetHelp)
 	f.StringVar(&deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD")
+	f.StringVar(&waitsOnEvent, "waits-on-event", "", waitsOnEventHelp)
 	f.BoolVar(&autofix, "autofix", false, autofixSetHelp)
 	f.StringVar(&pinFor, "pin-for", "", "Person whose pin the filing carries, under slate.pins.carry alone (needs --pin-via)")
 	f.StringVar(&pinVia, "pin-via", "", "Ref that carried the person's pin, such as capture/<id> (needs --pin-for)")
@@ -529,7 +532,7 @@ func sessionIssue(ctx context.Context, client *api.Client, session string) (*str
 var issueClearableFlags = map[string]string{
 	"description": "description", "acceptance": "acceptance",
 	"initiative": "initiative", "parent": "parent", "discovered-from": "discovered_from",
-	"deferred-until": "deferred_until_date",
+	"deferred-until": "deferred_until_date", "waits-on-event": "waits_on_event",
 }
 
 // issueRequiredFlags are the fields every issue carries, so none can be emptied.
@@ -539,6 +542,9 @@ var issueRequiredFlags = []string{"title", "type"}
 // every noun's edit is suggested when one of them is typed in its place.
 var editMistakenFor = []string{"update", "change", "modify", "set"}
 
+// waitsOnEventHelp is the help an issue write's --waits-on-event carries.
+const waitsOnEventHelp = "Outside event, in words, that it is not ready before"
+
 // autofixSetHelp is the help an issue write's --autofix carries.
 const autofixSetHelp = "True opens it to an unattended fix, unless its initiative or a parent is off; false keeps it and its children from one"
 
@@ -546,6 +552,7 @@ type issueEditFlags struct {
 	title, description, acceptance                    string
 	issueType                                         string
 	initiative, parent, discoveredFrom, deferredUntil string
+	waitsOnEvent                                      string
 	repos, labels, tags, paths, pursuits              []string
 	autofix                                           bool
 	benefit                                           benefitFlags
@@ -567,7 +574,9 @@ func newIssuesEditCommand() *cobra.Command {
 			"lifecycle verbs instead: accept, complete, cancel and reopen.\n" +
 			"\n" +
 			"An empty value empties the field: --repo \"\" takes it off every repo and\n" +
-			"--deferred-until \"\" makes it ready today. --label replaces the whole set,\n" +
+			"--deferred-until \"\" makes it ready today. --waits-on-event names an outside\n" +
+			"event that the work cannot start before, and keeps the issue out of `slate\n" +
+			"next` until --waits-on-event \"\" says the event happened. --label replaces the whole set,\n" +
 			"and --label \"\" removes every label. --tag, --path and --pursuit do the same\n" +
 			"for its tags, the paths it changes and its pursuits. Its initiative's tags stay\n" +
 			"on it either way. --pursuit is refused on an issue in an initiative, which\n" +
@@ -639,6 +648,7 @@ func (v *issueEditFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.parent, "parent", "", "Parent issue (empty removes it)")
 	f.StringVar(&v.discoveredFrom, "discovered-from", "", "Issue whose work turned this up (empty removes it)")
 	f.StringVar(&v.deferredUntil, "deferred-until", "", "Day before which it is not ready, as YYYY-MM-DD (empty clears)")
+	f.StringVar(&v.waitsOnEvent, "waits-on-event", "", waitsOnEventHelp+" (empty says it happened)")
 	f.StringArrayVar(&v.labels, "label", nil, "Label (repeatable; replaces the set, empty removes every label)")
 	f.StringArrayVar(&v.tags, "tag", nil, tagReplaceHelp)
 	f.StringArrayVar(&v.paths, "path", nil, footprintPathHelp+"; replaces the set, empty removes every path")
@@ -683,6 +693,7 @@ func (v *issueEditFlags) update(cmd *cobra.Command) (api.IssueUpdateInput, []str
 		Parent:            valuedStrFlag(f, "parent", &v.parent),
 		DiscoveredFrom:    valuedStrFlag(f, "discovered-from", &v.discoveredFrom),
 		DeferredUntilDate: valuedStrFlag(f, "deferred-until", &v.deferredUntil),
+		WaitsOnEvent:      valuedStrFlag(f, "waits-on-event", &v.waitsOnEvent),
 	}
 	if f.Changed("autofix") {
 		in.Autofix = &v.autofix

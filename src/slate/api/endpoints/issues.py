@@ -461,7 +461,7 @@ UNCLOSED_STATUSES = frozenset(ISSUE_STATUSES) - CLOSING_STATUSES
 # initiatives, tags it, places it in a pursuit or specifies it, and slate.records.recheck accepts, closes,
 # renames or describes an issue a read against the world found wrong. A body passes when one body of one held
 # scope admits all of it, so a client holding several still sends what each admits apart.
-SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'footprint', 'tags', 'pursuits')
+SCOPED_PLAN_FIELDS = ('initiative', 'acceptance', 'footprint', 'tags', 'pursuits', 'waits_on_event')
 SCOPED_UPDATES: dict[str, ScopedBodies] = {
     ISSUES_CLOSE: ScopedBodies(
         Refusal.SCOPED_CLIENT_ONLY_CLOSES,

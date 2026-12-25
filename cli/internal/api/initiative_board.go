@@ -8,10 +8,11 @@ import (
 // The states a board issue's State holds, beside IssueStatusCompleted and
 // IssueStatusCanceled.
 const (
-	BoardStateRunning      = "running"
-	BoardStateWaiting      = "waiting"
-	BoardStateBlocked      = "blocked"
-	BoardStateOpenChildren = "open_children"
+	BoardStateRunning       = "running"
+	BoardStateWaiting       = "waiting"
+	BoardStateBlocked       = "blocked"
+	BoardStateOpenChildren  = "open_children"
+	BoardStateAwaitingEvent = "awaiting_event"
 )
 
 func boardQuery(initiativeStatus string) url.Values {

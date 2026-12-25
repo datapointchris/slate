@@ -95,6 +95,7 @@ def new_issue(
         type=issue.type,
         status=issue.status,
         deferred_until_date=issue.deferred_until_date,
+        waits_on_event=issue.waits_on_event,
         autofix=bool(issue.autofix),
         **in_place_of(from_idea),
     )

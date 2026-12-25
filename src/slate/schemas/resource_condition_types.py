@@ -8,7 +8,16 @@ from typing import Literal
 
 ConditionType = Literal['Ready', 'Held', 'StillHolds', 'NeedsPerson', 'Admitted', 'FitsOneSession']
 ReadyReason = Literal[
-    'Closed', 'Incoming', 'InitiativeShelved', 'DependencyOpen', 'InitiativeWaits', 'ChildrenOpen', 'Deferred', 'Claimed', 'NothingBlocks'
+    'Closed',
+    'Incoming',
+    'InitiativeShelved',
+    'DependencyOpen',
+    'InitiativeWaits',
+    'ChildrenOpen',
+    'Deferred',
+    'WaitsOnEvent',
+    'Claimed',
+    'NothingBlocks',
 ]
 HeldReason = Literal['LiveClaim', 'NoClaim']
 StillHoldsReason = Literal['Holds', 'Corrected', 'Done', 'Gone', 'Duplicate', 'Contradicts', 'Unclear']

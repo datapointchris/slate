@@ -18,6 +18,7 @@ An issue is ready when all of these hold:
 
 - it is `open`, and nobody holds a live claim on it
 - its not-before day, `deferred_until_date`, has arrived in the reader's calendar
+- it names no outside event in `waits_on_event`
 - no `start` edge waits on an unclosed issue
 - its initiative, while open, waits on no open initiative or issue
 - it has no open children
@@ -296,6 +297,45 @@ An initiative placed behind another stays active. Judging its benefit lower
 places it later at the next upkeep pass, and `slate dependencies add
 <initiative> --depends-on <other>` blocks its issues until the other closes.
 Shelving it to `someday` instead takes it out of the queue entirely.
+
+## An issue waits on an outside event until whatever watches the event clears it
+
+Some work cannot start before something happens outside slate: a vendor ships a
+release, an alert first fires, a trial period ends on evidence rather than a
+day. A dependency names another issue and a defer date names a day, and neither
+names that. So an issue names the event in words:
+
+```bash
+slate issues edit 2715 --waits-on-event "the first Flux alert files an inbox row"
+slate issues edit 2715 --waits-on-event ""    # the event happened
+```
+
+- **While `waits_on_event` holds text, the issue is not ready.** Its `Ready`
+  condition reads `WaitsOnEvent` with the event as its message. `next` and
+  `POST /claims/next` leave it out, and `issues list` prints the event beside
+  its title. It does not count as blocked, as a deferred issue does not.
+- **A hold that names the issue goes through and warns `waits_on_event`.** A
+  person who knows the event happened can take the work and clear the field
+  after.
+- **slate reads no event.** It runs no command and polls nothing. Whatever
+  watches the event ends the wait by sending the field empty, and a blank value
+  stores null. That is a Kubernetes scheduling gate: the scheduler skips a gated
+  pod, and a controller outside it removes the gate.
+- **A service ends a wait under `slate.records.plan`.** The field is one of the
+  plan fields, so a job that watches an event can clear it without a person.
+- **The audit trail holds who set and cleared each wait, and when.** So the
+  wait is a column on the issue rather than rows of its own.
+- **An initiative's progress counts the issue as `awaiting_event` unless a
+  claim, a block or a deferral counts first.**
+- **A fleet reminder is the watcher.** `fleet reminders create --check '<shell
+  line>' --when "<words>" --about slate/<n>` runs the check that reads whether
+  the event happened, and names the issue. When it fires, whoever takes the
+  issue clears the field.
+- *Rejected:* a check command stored on the issue and run by slate. A stored
+  shell line runs wherever its runner does, with whatever that runner may
+  reach, and a scheduler that already walls such a runner exists outside slate.
+- *Rejected:* a waiting claim. `slate claims wait` parks a claim that a holder
+  keeps alive, and an event weeks away has no holder.
 
 ## An issue reaches an unattended fix only where it and every record above it say `autofix: true`
 
@@ -787,6 +827,7 @@ takes the first state that holds:
 | `blocked` | an unclosed issue or its initiative's wait holds its start |
 | `ready` | `next` would hand it out |
 | `deferred` | its not-before day has not come |
+| `awaiting_event` | it names an outside event in `waits_on_event`, and nothing above holds it |
 | `shelved` | its initiative is someday, and nothing outside someday depends on it |
 | `open_children` | only its open children hold it back |
 

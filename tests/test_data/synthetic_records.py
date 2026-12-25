@@ -106,6 +106,8 @@ def unit_rows(index: int, today: dt.date) -> Unit:
         'Deferred': [expired],
         'Claimed': [claimed, waiting_on_person],
         'NothingBlocks': [first, merges_first, merge_held, waits_on, child, issue(f'Ready {index}', initiative=home)],
+        # Listed last, out of the library's order, so the unit's other records keep their numbers.
+        'WaitsOnEvent': [issue(f'Waits on an outside event {index}', waits_on_event='a vendor ships the fix')],
     }
     ideas = [models.Idea(title=f'Idea {index}'), models.Idea(title=f'Claimed idea {index}')]
     return Unit(

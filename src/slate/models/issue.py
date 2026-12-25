@@ -95,6 +95,9 @@ class Issue(NumberedRecord, Base):
     # A calendar day. The issue stays out of the ready queue until the day
     # arrives in the reader's zone, and does not count as blocked meanwhile.
     deferred_until_date: Mapped[dt.date | None] = mapped_column(Date, nullable=True)
+    # An outside event, in words, that the work cannot start before. The issue stays out of the
+    # ready queue while this holds text. slate reads no event, so whatever watches it clears this.
+    waits_on_event: Mapped[str | None] = mapped_column(Text, nullable=True)
     # False keeps the issue from an unattended fix. Its initiative's false does too.
     # An issue starts false and is opened to one by setting it true.
     autofix: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text('false'))

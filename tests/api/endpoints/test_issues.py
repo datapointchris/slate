@@ -290,6 +290,16 @@ class TestReadyQueue:
         assert task['title'] in titles(ready(client, timezone='Pacific/Kiritimati'))
         assert task['title'] not in titles(ready(client, timezone='Pacific/Pago_Pago'))
 
+    def test_an_issue_waiting_on_an_outside_event_is_not_ready_until_the_event_is_cleared(self, client):
+        task = issue(client, 'Ready task without priority')
+        wrote(patch(client, task['number'], waits_on_event='the first Flux alert files an inbox row'))
+        waiting = issue(client, task['title'])
+        assert (waiting['is_ready'], waiting['waits_on_event']) == (False, 'the first Flux alert files an inbox row')
+        assert task['title'] not in titles(ready(client))
+        wrote(patch(client, task['number'], waits_on_event=''))
+        assert issue(client, task['title'])['waits_on_event'] is None
+        assert task['title'] in titles(ready(client))
+
 
 class TestStatusTransitions:
     def test_completing_stamps_the_close_and_ends_the_claim_and_its_worklog_naming_both(self, client):
