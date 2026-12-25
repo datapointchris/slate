@@ -9196,6 +9196,7 @@
               "blocked",
               "incoming",
               "deferred",
+              "awaiting_event",
               "shelved",
               "open_children"
             ],
@@ -15749,6 +15750,17 @@
             ],
             "title": "Deferred Until Date"
           },
+          "waits_on_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits On Event"
+          },
           "claim": {
             "anyOf": [
               {
@@ -16006,6 +16018,7 @@
           "pinned_via",
           "flow_id",
           "deferred_until_date",
+          "waits_on_event",
           "claim",
           "last_check",
           "check_request",
@@ -16103,6 +16116,17 @@
               }
             ],
             "title": "Deferred Until Date"
+          },
+          "waits_on_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits On Event"
           },
           "autofix": {
             "anyOf": [
@@ -16591,6 +16615,17 @@
             ],
             "title": "Deferred Until Date"
           },
+          "waits_on_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits On Event"
+          },
           "claim": {
             "anyOf": [
               {
@@ -16860,6 +16895,7 @@
           "pinned_via",
           "flow_id",
           "deferred_until_date",
+          "waits_on_event",
           "claim",
           "last_check",
           "check_request",
@@ -17328,6 +17364,11 @@
             "title": "Deferred",
             "default": 0
           },
+          "awaiting_event": {
+            "type": "integer",
+            "title": "Awaiting Event",
+            "default": 0
+          },
           "shelved": {
             "type": "integer",
             "title": "Shelved",
@@ -17349,11 +17390,12 @@
           "blocked",
           "incoming",
           "deferred",
+          "awaiting_event",
           "shelved",
           "open_children"
         ],
         "title": "IssueStateCounts",
-        "description": "How many of the initiative's issues are in each state. The counts partition its `issue_count`.\n\n`running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.\n`open_children` is an open issue nothing else holds back but its open children."
+        "description": "How many of the initiative's issues are in each state. The counts partition its `issue_count`.\n\n`running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.\n`awaiting_event` is an open issue that names an outside event it waits on.\n`open_children` is an open issue nothing else holds back but its open children."
       },
       "IssueSteps": {
         "properties": {
@@ -17566,6 +17608,17 @@
               }
             ],
             "title": "Deferred Until Date"
+          },
+          "waits_on_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits On Event"
           },
           "autofix": {
             "anyOf": [
@@ -26816,6 +26869,17 @@
             ],
             "title": "Deferred Until Date"
           },
+          "waits_on_event": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waits On Event"
+          },
           "autofix": {
             "type": "boolean",
             "title": "Autofix"
@@ -26897,6 +26961,7 @@
           "footprint",
           "type",
           "deferred_until_date",
+          "waits_on_event",
           "autofix",
           "initiative",
           "parent",

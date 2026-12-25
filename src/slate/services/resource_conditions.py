@@ -58,6 +58,7 @@ def ready_message(
     blocked_by: Sequence[tuple[int, int | None]],
     open_children: int,
     deferred_until: dt.date | None,
+    waits_on_event: str | None,
     holder: str | None,
 ) -> str | None:
     """The reason's detail: what holds the issue back, by number where a record does."""
@@ -79,6 +80,8 @@ def ready_message(
             return f'{open_children} child issue{"s" if open_children != 1 else ""} open'
         case 'Deferred':
             return f'deferred until {deferred_until}'
+        case 'WaitsOnEvent':
+            return f'waits on {waits_on_event}'
         case 'Claimed':
             return f'held by {holder}' if holder else None
         case 'NothingBlocks':
@@ -96,7 +99,9 @@ def ready(issue: schemas.Issue) -> Condition:
     live_holder = issue.claim.holder if issue.claim is not None and issue.claim.state == 'live' else None
     blocked_by = [(blocker.number, blocker.through_initiative) for blocker in issue.blocked_by]
     initiative = issue.initiative.number if issue.initiative is not None else None
-    message = ready_message(reason, issue.status, initiative, blocked_by, issue.open_child_count, issue.deferred_until_date, live_holder)
+    message = ready_message(
+        reason, issue.status, initiative, blocked_by, issue.open_child_count, issue.deferred_until_date, issue.waits_on_event, live_holder
+    )
     return ready_condition(reason, message)
 
 
@@ -222,6 +227,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
                 models.Issue.number,
                 models.Issue.status,
                 models.Issue.deferred_until_date,
+                models.Issue.waits_on_event,
                 models.Initiative.number.label('initiative_number'),
             )
             .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
@@ -245,6 +251,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
                 blocked_by,
                 readiness.open_child_count.get(issue.id, 0),
                 issue.deferred_until_date,
+                issue.waits_on_event,
                 live_holder,
             )
             ready_of = ready_condition(reason, message)

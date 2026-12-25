@@ -193,6 +193,7 @@ func stateCounts(s api.IssueStateCounts) []stateCount {
 		{s.Ready, "ready", ""},
 		{s.Incoming, "incoming", ""},
 		{s.Deferred, "deferred", ""},
+		{s.AwaitingEvent, "awaiting an event", ""},
 		{s.Shelved, "shelved", ""},
 		{s.OpenChildren, "with open children", ""},
 		{s.Canceled, "canceled", ""},

@@ -203,7 +203,7 @@ reaches only the routes its scopes list:
 | `slate.checks.request` | marking an issue or initiative to be checked next, and withdrawing the mark |
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
-| `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's initiative, acceptance and paths, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
+| `slate.records.plan` | filing an incoming issue that carries no pin, setting an issue's initiative, acceptance and paths and the outside event it waits on, adding and removing what an issue or an initiative waits on, moving an issue among its initiative's issues, and creating and editing initiatives, reading a pursuit to place one in it |
 | `slate.records.recheck` | accepting an incoming issue, completing or canceling one not yet closed with its reason or the issue it duplicates, and rewriting an issue's title and description, each in an update of its own, and adding a check on an issue or initiative under the service's own client id |
 | `slate.pins.carry` | filing an incoming issue pinned for the person who chose it first, naming that person and the ref that carried their choice, such as a capture marked now. It pins nothing else |
 | `slate.ideas.write` | filing an idea with its refs |

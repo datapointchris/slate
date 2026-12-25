@@ -245,21 +245,24 @@ func (e BoardIssueEffectiveBand) Valid() bool {
 
 // Defines values for BoardIssueState.
 const (
-	BoardIssueStateBlocked      BoardIssueState = "blocked"
-	BoardIssueStateCanceled     BoardIssueState = "canceled"
-	BoardIssueStateCompleted    BoardIssueState = "completed"
-	BoardIssueStateDeferred     BoardIssueState = "deferred"
-	BoardIssueStateIncoming     BoardIssueState = "incoming"
-	BoardIssueStateOpenChildren BoardIssueState = "open_children"
-	BoardIssueStateReady        BoardIssueState = "ready"
-	BoardIssueStateRunning      BoardIssueState = "running"
-	BoardIssueStateShelved      BoardIssueState = "shelved"
-	BoardIssueStateWaiting      BoardIssueState = "waiting"
+	BoardIssueStateAwaitingEvent BoardIssueState = "awaiting_event"
+	BoardIssueStateBlocked       BoardIssueState = "blocked"
+	BoardIssueStateCanceled      BoardIssueState = "canceled"
+	BoardIssueStateCompleted     BoardIssueState = "completed"
+	BoardIssueStateDeferred      BoardIssueState = "deferred"
+	BoardIssueStateIncoming      BoardIssueState = "incoming"
+	BoardIssueStateOpenChildren  BoardIssueState = "open_children"
+	BoardIssueStateReady         BoardIssueState = "ready"
+	BoardIssueStateRunning       BoardIssueState = "running"
+	BoardIssueStateShelved       BoardIssueState = "shelved"
+	BoardIssueStateWaiting       BoardIssueState = "waiting"
 )
 
 // Valid indicates whether the value is a known member of the BoardIssueState enum.
 func (e BoardIssueState) Valid() bool {
 	switch e {
+	case BoardIssueStateAwaitingEvent:
+		return true
 	case BoardIssueStateBlocked:
 		return true
 	case BoardIssueStateCanceled:
@@ -4082,6 +4085,7 @@ type BoardBand struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4114,6 +4118,7 @@ type BoardCounts struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4139,6 +4144,7 @@ type BoardGroupingRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	UntouchedLongest *BoardUntouched  `json:"untouched_longest"`
@@ -4187,6 +4193,7 @@ type BoardInitiative struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States    IssueStateCounts `json:"states"`
 	Status    string           `json:"status"`
@@ -4278,6 +4285,7 @@ type BoardPursuitRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	UntouchedLongest *BoardUntouched  `json:"untouched_longest"`
@@ -4299,6 +4307,7 @@ type BoardRepo struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4317,6 +4326,7 @@ type BoardRepoCounts struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4336,6 +4346,7 @@ type BoardRepoRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4354,6 +4365,7 @@ type BoardRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4373,6 +4385,7 @@ type BoardTagRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	Tag              *string          `json:"tag"`
@@ -5954,6 +5967,7 @@ type InitiativeProgress struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 
@@ -5993,6 +6007,7 @@ type InitiativeProgressOfResources struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 
@@ -6390,6 +6405,7 @@ type Issue struct {
 	Type               string           `json:"type"`
 	UpdatedTS          time.Time        `json:"updated_ts"`
 	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
+	WaitsOnEvent       *string          `json:"waits_on_event"`
 }
 
 // IssueCostBasis defines model for Issue.CostBasis.
@@ -6425,6 +6441,7 @@ type IssueCreate struct {
 	Tags              *[]string                     `json:"tags,omitempty"`
 	Title             string                        `json:"title"`
 	Type              *string                       `json:"type,omitempty"`
+	WaitsOnEvent      *string                       `json:"waits_on_event"`
 }
 
 // IssueCreateDependsOn0 defines model for IssueCreate.DependsOn.0.
@@ -6568,6 +6585,7 @@ type IssueDetail struct {
 	Type               string           `json:"type"`
 	UpdatedTS          time.Time        `json:"updated_ts"`
 	WaitingInitiatives []RecordSummary  `json:"waiting_initiatives"`
+	WaitsOnEvent       *string          `json:"waits_on_event"`
 }
 
 // IssueDetailCostBasis defines model for IssueDetail.CostBasis.
@@ -6854,23 +6872,26 @@ type IssueSpec struct {
 	Tags              []string                 `json:"tags"`
 	Title             string                   `json:"title"`
 	Type              string                   `json:"type"`
+	WaitsOnEvent      *string                  `json:"waits_on_event"`
 }
 
 // IssueStateCounts How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 //
 // `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+// `awaiting_event` is an open issue that names an outside event it waits on.
 // `open_children` is an open issue nothing else holds back but its open children.
 type IssueStateCounts struct {
-	Blocked      int `json:"blocked"`
-	Canceled     int `json:"canceled"`
-	Completed    int `json:"completed"`
-	Deferred     int `json:"deferred"`
-	Incoming     int `json:"incoming"`
-	OpenChildren int `json:"open_children"`
-	Ready        int `json:"ready"`
-	Running      int `json:"running"`
-	Shelved      int `json:"shelved"`
-	Waiting      int `json:"waiting"`
+	AwaitingEvent int `json:"awaiting_event"`
+	Blocked       int `json:"blocked"`
+	Canceled      int `json:"canceled"`
+	Completed     int `json:"completed"`
+	Deferred      int `json:"deferred"`
+	Incoming      int `json:"incoming"`
+	OpenChildren  int `json:"open_children"`
+	Ready         int `json:"ready"`
+	Running       int `json:"running"`
+	Shelved       int `json:"shelved"`
+	Waiting       int `json:"waiting"`
 }
 
 // IssueStatus An issue's status read whole. `child_issues` is its default answer's `children`.
@@ -7001,6 +7022,7 @@ type IssueUpdate struct {
 	Tags              *[]string                   `json:"tags"`
 	Title             *string                     `json:"title"`
 	Type              *string                     `json:"type"`
+	WaitsOnEvent      *string                     `json:"waits_on_event"`
 }
 
 // IssueUpdateDiscoveredFrom0 defines model for IssueUpdate.DiscoveredFrom.0.
@@ -8004,6 +8026,7 @@ type RepoRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+	// `awaiting_event` is an open issue that names an outside event it waits on.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }

@@ -120,6 +120,14 @@ class IssueDependencySummary(IssueSummary):
     initiative: InitiativeSummary | None = None
 
 
+def none_when_blank(text: str | None) -> str | None:
+    return (text.strip() or None) if text else None
+
+
+# An outside event in words. Blank text reads as no event, so an empty value ends the wait.
+EventWaitedOn = Annotated[str | None, AfterValidator(none_when_blank)]
+
+
 class IssueCreate(RecordModel):
     """`status` takes `incoming` for work filed by a machine, which waits there until accepted.
 
@@ -140,6 +148,7 @@ class IssueCreate(RecordModel):
     type: str = 'task'
     status: str = 'open'
     deferred_until_date: dt.date | None = None
+    waits_on_event: EventWaitedOn = None
     autofix: bool | None = None
     initiative: InitiativeRef | None = None
     parent: IssueRef | None = None
@@ -194,6 +203,7 @@ class IssueUpdate(RecordModel):
     status: NotNull[str] = None
     status_reason: str | None = None
     deferred_until_date: dt.date | None = None
+    waits_on_event: EventWaitedOn = None
     autofix: NotNull[bool] = None
     initiative: InitiativeRef | None = None
     parent: IssueRef | None = None
@@ -273,6 +283,7 @@ class Issue(InPursuits, ScoreStanding):
     pinned_via: str | None = None
     flow_id: str | None = None
     deferred_until_date: dt.date | None = None
+    waits_on_event: str | None = None
     claim: Claim | None = None
     last_check: LastCheck | None = None
     check_request: CheckRequest | None = None

@@ -23,7 +23,8 @@
           "footprint",
           "initiative",
           "pursuits",
-          "tags"
+          "tags",
+          "waits_on_event"
         ]
       }
     ],
@@ -81,7 +82,8 @@
           "status",
           "tags",
           "title",
-          "type"
+          "type",
+          "waits_on_event"
         ],
         "statuses": [
           "incoming"
@@ -107,7 +109,8 @@
           "status",
           "tags",
           "title",
-          "type"
+          "type",
+          "waits_on_event"
         ],
         "required": [
           "pin_for",

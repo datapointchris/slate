@@ -11,13 +11,16 @@ from slate.schemas.record import RecordModel
 from slate.schemas.work_totals import WorkTotals
 
 # Each issue counts in exactly one of these. `issue_state` decides which, in its own order.
-IssueState = Literal['completed', 'canceled', 'running', 'waiting', 'ready', 'blocked', 'incoming', 'deferred', 'shelved', 'open_children']
+IssueState = Literal[
+    'completed', 'canceled', 'running', 'waiting', 'ready', 'blocked', 'incoming', 'deferred', 'awaiting_event', 'shelved', 'open_children'
+]
 
 
 class IssueStateCounts(RecordModel):
     """How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 
     `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
+    `awaiting_event` is an open issue that names an outside event it waits on.
     `open_children` is an open issue nothing else holds back but its open children.
     """
 
@@ -29,6 +32,7 @@ class IssueStateCounts(RecordModel):
     blocked: int = 0
     incoming: int = 0
     deferred: int = 0
+    awaiting_event: int = 0
     shelved: int = 0
     open_children: int = 0
 

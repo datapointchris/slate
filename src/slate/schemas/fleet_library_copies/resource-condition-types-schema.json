@@ -48,6 +48,7 @@
             {"const": "InitiativeWaits", "description": "Its initiative waits on an open record."},
             {"const": "ChildrenOpen", "description": "A child issue is open."},
             {"const": "Deferred", "description": "Its deferred-until date is ahead."},
+            {"const": "WaitsOnEvent", "description": "It waits on an outside event that has not happened."},
             {"const": "Claimed", "description": "A live claim holds it."},
             {"const": "NothingBlocks", "description": "None of the reasons above holds, so the issue can start."}
           ]

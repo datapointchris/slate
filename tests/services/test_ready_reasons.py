@@ -15,13 +15,19 @@ THROUGH = Blocking(4, 9)
 
 
 def readiness(
-    shelved: bool = False, blocked_by: tuple[Blocking, ...] = (), open_children: int = 0, deferred: bool = False, held: bool = False
+    shelved: bool = False,
+    blocked_by: tuple[Blocking, ...] = (),
+    open_children: int = 0,
+    deferred: bool = False,
+    awaiting_event: bool = False,
+    held: bool = False,
 ) -> IssueReadiness:
     return IssueReadiness(
         blocked=frozenset([ISSUE] if blocked_by else []),
         blocked_by={ISSUE: blocked_by} if blocked_by else {},
         merge_held_by={},
         deferred=frozenset([ISSUE] if deferred else []),
+        awaiting_event=frozenset([ISSUE] if awaiting_event else []),
         shelved=frozenset([ISSUE] if shelved else []),
         held=frozenset([NUMBER] if held else []),
         ready=frozenset(),
@@ -38,7 +44,7 @@ def readiness(
     )
 
 
-EVERYTHING = {'shelved': True, 'blocked_by': (DIRECT, THROUGH), 'open_children': 1, 'deferred': True, 'held': True}
+EVERYTHING = {'shelved': True, 'blocked_by': (DIRECT, THROUGH), 'open_children': 1, 'deferred': True, 'awaiting_event': True, 'held': True}
 
 # Each row is an issue's status and what holds it, and the reason that names it. A row holding
 # several things names the first reason, so each reason is read with everything after it also true.
@@ -49,8 +55,9 @@ DECISIONS: list[tuple[str, dict, ReadyReason]] = [
     ('open', EVERYTHING, 'InitiativeShelved'),
     ('open', {**EVERYTHING, 'shelved': False}, 'DependencyOpen'),
     ('open', {**EVERYTHING, 'shelved': False, 'blocked_by': (THROUGH,)}, 'InitiativeWaits'),
-    ('open', {'open_children': 2, 'deferred': True, 'held': True}, 'ChildrenOpen'),
-    ('open', {'deferred': True, 'held': True}, 'Deferred'),
+    ('open', {'open_children': 2, 'deferred': True, 'awaiting_event': True, 'held': True}, 'ChildrenOpen'),
+    ('open', {'deferred': True, 'awaiting_event': True, 'held': True}, 'Deferred'),
+    ('open', {'awaiting_event': True, 'held': True}, 'WaitsOnEvent'),
     ('open', {'held': True}, 'Claimed'),
     ('open', {}, 'NothingBlocks'),
 ]

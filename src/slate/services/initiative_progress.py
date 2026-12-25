@@ -65,6 +65,8 @@ def issue_state(issue: models.Issue, claim: models.Claim | None, readiness: Issu
         return 'ready'
     if issue.id in readiness.deferred:
         return 'deferred'
+    if issue.id in readiness.awaiting_event:
+        return 'awaiting_event'
     if issue.id in readiness.shelved:
         return 'shelved'
     return 'open_children'

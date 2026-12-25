@@ -213,6 +213,7 @@ class IssueSpec(WireModel):
     footprint: list[FootprintMember]
     type: str
     deferred_until_date: dt.date | None
+    waits_on_event: str | None
     autofix: bool
     initiative: InitiativeSummary | None
     parent: IssueSummary | None

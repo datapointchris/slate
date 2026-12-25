@@ -78,17 +78,17 @@ func parsedEdit(t *testing.T, args ...string) (*issueEditFlags, *cobra.Command) 
 	return v, cmd
 }
 
-// An empty --deferred-until or --initiative goes out as a null. An empty
+// An empty --deferred-until, --waits-on-event or --initiative goes out as a null. An empty
 // --label goes out as an empty list, because the API answers a null labels
 // with 422.
 func TestIssueEdit_EmptyValuesClearEachFieldItsOwnWay(t *testing.T) {
-	v, cmd := parsedEdit(t, "--deferred-until", "", "--initiative", "", "--label", "")
+	v, cmd := parsedEdit(t, "--deferred-until", "", "--waits-on-event", "", "--initiative", "", "--label", "")
 	in, clear, err := v.update(cmd)
 	if err != nil {
 		t.Fatalf("update: %v", err)
 	}
-	if strings.Join(clear, ",") != "deferred_until_date,initiative" {
-		t.Errorf("clear = %v, want the deferral and the initiative", clear)
+	if strings.Join(clear, ",") != "deferred_until_date,initiative,waits_on_event" {
+		t.Errorf("clear = %v, want the deferral, the initiative and the event", clear)
 	}
 	if in.Labels == nil || len(*in.Labels) != 0 {
 		t.Errorf("labels = %v, want an empty list", in.Labels)
@@ -232,18 +232,20 @@ func TestIssueStateNotes_SayWhyAnIssueWaits(t *testing.T) {
 		Status:            api.IssueStatusOpen,
 		Claim:             &api.Claim{Holder: "claude-code/abc", ExpiresTS: later, State: api.ClaimStateLive},
 		DeferredUntilDate: &tomorrow,
+		WaitsOnEvent:      ptr("ty ships a Stable release"),
 		BlockedBy: []api.Blocker{
 			{Number: 411},
 			{Number: 498, ThroughInitiative: ptr(520)},
 		},
 		OpenChildCount: 1,
 	}
-	want := "claimed by claude-code/abc until 14:00; blocked by #411; #498 through initiative #520; deferred until " + tomorrow + "; 1 open child"
+	want := "claimed by claude-code/abc until 14:00; blocked by #411; #498 through initiative #520; deferred until " + tomorrow + "; waits on event: ty ships a Stable release; 1 open child"
 	if got := strings.Join(issueStateNotes(issue, now), "; "); got != want {
 		t.Errorf("notes = %q\nwant    %q", got, want)
 	}
 
 	issue.DeferredUntilDate = &yesterday
+	issue.WaitsOnEvent = nil
 	issue.Claim.State = api.ClaimStateExpired
 	issue.BlockedBy = nil
 	issue.OpenChildCount = 0

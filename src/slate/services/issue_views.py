@@ -159,6 +159,7 @@ def issue_view(
         pinned_via=issue.pinned_via,
         flow_id=issue.flow_id,
         deferred_until_date=issue.deferred_until_date,
+        waits_on_event=issue.waits_on_event,
         claim=claims.get(issue.number),
         last_check=last_check,
         check_request=check_request,

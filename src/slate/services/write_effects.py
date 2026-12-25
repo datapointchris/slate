@@ -174,6 +174,7 @@ class WriteEffectCode(enum.StrEnum):
     RECORD_CLOSED = 'record_closed'
     INCOMING = 'incoming'
     DEFERRED = 'deferred'
+    WAITS_ON_EVENT = 'waits_on_event'
     SHELVED = 'shelved'
     OPEN_DEPENDENCY = 'open_dependency'
     MERGE_HELD = 'merge_held'

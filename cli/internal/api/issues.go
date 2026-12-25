@@ -90,6 +90,7 @@ type IssueCreateInput struct {
 	Type              *string          `json:"type,omitempty"`
 	Status            *string          `json:"status,omitempty"`
 	DeferredUntilDate *string          `json:"deferred_until_date,omitempty"`
+	WaitsOnEvent      *string          `json:"waits_on_event,omitempty"`
 	Autofix           *bool            `json:"autofix,omitempty"`
 	Initiative        *string          `json:"initiative,omitempty"`
 	Parent            *string          `json:"parent,omitempty"`
@@ -118,6 +119,7 @@ type IssueUpdateInput struct {
 	Status            *string           `json:"status,omitempty"`
 	StatusReason      *string           `json:"status_reason,omitempty"`
 	DeferredUntilDate *string           `json:"deferred_until_date,omitempty"`
+	WaitsOnEvent      *string           `json:"waits_on_event,omitempty"`
 	Autofix           *bool             `json:"autofix,omitempty"`
 	Initiative        *string           `json:"initiative,omitempty"`
 	Parent            *string           `json:"parent,omitempty"`
