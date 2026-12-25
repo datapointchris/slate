@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/datapointchris/goclikit/timewindow"
 	"github.com/spf13/cobra"
 )
 
@@ -12,7 +13,7 @@ import (
 // It registers no --until, because a row reads as it stands now.
 func addChangedSinceFlag(cmd *cobra.Command, rows string) {
 	cmd.Flags().String("since", "", fmt.Sprintf(
-		"Only %s that read differently than they did at this time: %s", rows, windowForms))
+		"Only %s that read differently than they did at this time: %s", rows, timewindow.Forms))
 }
 
 // readChangedSince resolves --since to an instant, zero where it is unset.
