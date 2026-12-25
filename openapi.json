@@ -17395,7 +17395,7 @@
           "open_children"
         ],
         "title": "IssueStateCounts",
-        "description": "How many of the initiative's issues are in each state. The counts partition its `issue_count`.\n\n`running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.\n`awaiting_event` is an open issue that names an outside event it waits on.\n`open_children` is an open issue nothing else holds back but its open children."
+        "description": "How many of the initiative's issues are in each state. The counts partition its `issue_count`.\n\n`running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.\n`awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.\n`open_children` is an open issue nothing else holds back but its open children."
       },
       "IssueSteps": {
         "properties": {

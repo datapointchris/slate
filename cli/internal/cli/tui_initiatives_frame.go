@@ -758,8 +758,11 @@ func workCount(worklogs []api.Worklog) string {
 const issueStateWidth = 8
 
 func boardStateWord(state string) string {
-	if state == api.BoardStateOpenChildren {
+	switch state {
+	case api.BoardStateOpenChildren:
 		return "children"
+	case api.BoardStateAwaitingEvent:
+		return "awaiting"
 	}
 	return state
 }

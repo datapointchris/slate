@@ -4085,7 +4085,7 @@ type BoardBand struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4118,7 +4118,7 @@ type BoardCounts struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4144,7 +4144,7 @@ type BoardGroupingRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	UntouchedLongest *BoardUntouched  `json:"untouched_longest"`
@@ -4193,7 +4193,7 @@ type BoardInitiative struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States    IssueStateCounts `json:"states"`
 	Status    string           `json:"status"`
@@ -4285,7 +4285,7 @@ type BoardPursuitRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	UntouchedLongest *BoardUntouched  `json:"untouched_longest"`
@@ -4307,7 +4307,7 @@ type BoardRepo struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4326,7 +4326,7 @@ type BoardRepoCounts struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4346,7 +4346,7 @@ type BoardRepoRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4365,7 +4365,7 @@ type BoardRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }
@@ -4385,7 +4385,7 @@ type BoardTagRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States           IssueStateCounts `json:"states"`
 	Tag              *string          `json:"tag"`
@@ -5967,7 +5967,7 @@ type InitiativeProgress struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 
@@ -6007,7 +6007,7 @@ type InitiativeProgressOfResources struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 
@@ -6878,7 +6878,7 @@ type IssueSpec struct {
 // IssueStateCounts How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 //
 // `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-// `awaiting_event` is an open issue that names an outside event it waits on.
+// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 // `open_children` is an open issue nothing else holds back but its open children.
 type IssueStateCounts struct {
 	AwaitingEvent int `json:"awaiting_event"`
@@ -8026,7 +8026,7 @@ type RepoRollup struct {
 	// States How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 	//
 	// `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-	// `awaiting_event` is an open issue that names an outside event it waits on.
+	// `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
 	// `open_children` is an open issue nothing else holds back but its open children.
 	States IssueStateCounts `json:"states"`
 }

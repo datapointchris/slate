@@ -187,6 +187,7 @@ else it finds, and the answer carries a warning for each thing:
 | `record_closed` | the record is closed |
 | `incoming` | the issue is incoming, so nobody has accepted it |
 | `deferred` | the issue's deferral day has not come |
+| `waits_on_event` | the issue names an outside event in `waits_on_event` |
 | `shelved` | the initiative is someday, or the issue is shelved in one |
 | `open_dependency` | a start edge waits on an unclosed issue, one warning each |
 | `merge_held` | a merge edge waits on an unclosed issue, one warning each; the build may start |
@@ -203,7 +204,8 @@ warnings under their own comment.
 A neighbor that the same holder claims is not named, because a lead holding an
 initiative and its issues is one actor working one plan.
 
-Incoming, closed, blocked and deferred work are warnings rather than refusals.
+Incoming, closed, blocked, deferred and event-waiting work are warnings rather
+than refusals.
 Each is a judgment that the holder can make with the fact in hand. A second
 holder is not: two sessions editing one record collide.
 

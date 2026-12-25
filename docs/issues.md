@@ -325,7 +325,12 @@ slate issues edit 2715 --waits-on-event ""    # the event happened
   plan fields, so a job that watches an event can clear it without a person.
 - **The audit trail holds who set and cleared each wait, and when.** So the
   wait is a column on the issue rather than rows of its own.
-- **An initiative's progress counts the issue as `awaiting_event`.**
+- **An initiative's progress counts the issue as `awaiting_event` unless a
+  claim, a block or a deferral counts first.**
+- **A fleet reminder is the watcher.** `fleet reminders create --check '<shell
+  line>' --when "<words>" --about slate/<n>` runs the check that reads whether
+  the event happened, and names the issue. When it fires, whoever takes the
+  issue clears the field.
 - *Rejected:* a check command stored on the issue and run by slate. A stored
   shell line runs wherever its runner does, with whatever that runner may
   reach, and a scheduler that already walls such a runner exists outside slate.
@@ -822,6 +827,7 @@ takes the first state that holds:
 | `blocked` | an unclosed issue or its initiative's wait holds its start |
 | `ready` | `next` would hand it out |
 | `deferred` | its not-before day has not come |
+| `awaiting_event` | it names an outside event in `waits_on_event`, and nothing above holds it |
 | `shelved` | its initiative is someday, and nothing outside someday depends on it |
 | `open_children` | only its open children hold it back |
 

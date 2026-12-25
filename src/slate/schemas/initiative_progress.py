@@ -20,7 +20,7 @@ class IssueStateCounts(RecordModel):
     """How many of the initiative's issues are in each state. The counts partition its `issue_count`.
 
     `running` and `waiting` are issues under a live claim, `waiting` where the holder parked it.
-    `awaiting_event` is an open issue that names an outside event it waits on.
+    `awaiting_event` is an open issue that names an outside event, where no claim, block or deferral counts first.
     `open_children` is an open issue nothing else holds back but its open children.
     """
 
