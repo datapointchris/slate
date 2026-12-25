@@ -329,8 +329,10 @@ slate issues edit 2715 --waits-on-event ""    # the event happened
   claim, a block or a deferral counts first.**
 - **A fleet reminder is the watcher.** `fleet reminders create --check '<shell
   line>' --when "<words>" --about slate/<n>` runs the check that reads whether
-  the event happened, and names the issue. When it fires, whoever takes the
-  issue clears the field.
+  the event happened, and names the issue. When that check is met, the fleet
+  daemon clears the field on each issue that the reminder is about, as fleet's
+  `docs/reminders.md` says. Only a wait that no reminder watches is cleared by
+  hand.
 - *Rejected:* a check command stored on the issue and run by slate. A stored
   shell line runs wherever its runner does, with whatever that runner may
   reach, and a scheduler that already walls such a runner exists outside slate.
