@@ -1,10 +1,19 @@
 import datetime as dt
+import re
 
 import pytest
 from fastapi import status
+from sqlalchemy import event
+from sqlalchemy import select
 from sqlalchemy import update
 
 from slate import models
+from slate.services.changed_since import MOVED_WITH
+from slate.services.changed_since import claim_parts
+from slate.services.changed_since import worklog_parts
+from slate.services.claim_views import claims_on_records
+from slate.services.worklog_views import WORKLOG_LOAD_OPTIONS
+from slate.services.worklog_views import worklog_views
 from tests.session_database import insert_test_data_transactional
 from tests.util import show_status_and_response
 
@@ -190,3 +199,69 @@ def test_a_claim_moves_to_the_worklog_its_session_starts_or_joins_so_a_hold_and_
     )
     released = ok(client.post(f'/claims/{initiative}/release', json={'released_by': 'claude-code/s5'}))
     assert (released['claim']['worklog'], ok(client.get(f'{WORKLOGS}/{initiative}.2'))['outcome']) == (f'{initiative}.2', 'released')
+
+
+def test_changed_since_answers_a_late_token_report_and_a_lapsed_claim_and_leaves_out_an_untouched_worklog(
+    txn_api_logged_in, app_writes_the_trail
+):
+    """A report after a worklog ended moves the worklog and no claim. A claim that ran out moves both with no write."""
+    client, session = txn_api_logged_in
+    insert_test_data_transactional(session, 'issues', 'issue_labels', 'issue_initiatives')
+    bug, chore, task = (
+        number(client, f'Ready {title}') for title in ('bug with high priority', 'chore with low priority', 'task without priority')
+    )
+    for record, name in ((bug, 's1'), (chore, 's2'), (task, 's3')):
+        ok(client.post('/claims', json={'record': record, 'holder': f'claude-code/{name}', 'session': name}))
+    ok(client.post(f'/claims/{bug}/release', json={'released_by': 'claude-code/s1'}))
+    now = dt.datetime.now(dt.UTC)
+    lapsing = models.Claim.record_number == chore
+    session.execute(
+        update(models.Claim).where(lapsing).values(started_ts=now - dt.timedelta(hours=3), expires_ts=now - dt.timedelta(minutes=1))
+    )
+    session.execute(update(models.RecordChange).values(changed_ts=now - dt.timedelta(hours=2)))
+    session.flush()
+    since = {'state': 'all', 'changed_since': (now - dt.timedelta(minutes=30)).isoformat()}
+
+    def changed() -> tuple[set[str], set[int]]:
+        listed = client.get(WORKLOGS, params=since)
+        assert dt.datetime.fromisoformat(listed.headers['Slate-Changed-Since']) == dt.datetime.fromisoformat(since['changed_since'])
+        worklogs = {worklog['name'] for worklog in ok(listed)}
+        return worklogs, {claim['record_number'] for claim in ok(client.get('/claims', params=since))}
+
+    assert changed() == ({f'{chore}.1'}, {chore})
+
+    spent = dt.datetime.fromisoformat(ok(client.get(f'{WORKLOGS}/{bug}.1'))['spans'][0]['started_ts'])
+    moment = {'key': 'msg_late', 'spent_ts': spent.isoformat(), 'model': 'claude-opus-5-5', 'amounts': {'output': 90}}
+    ok(client.put('/sessions/s1/amounts', json={'host': 'desk', 'moments': [moment]}))
+    assert changed() == ({f'{bug}.1', f'{chore}.1'}, {chore})
+
+
+def test_changed_since_follows_every_table_that_the_views_read(txn_api_logged_in):
+    """Each table that a worklog's or a claim's view selects from is named by a part, or listed as moving with one that is."""
+    client, session = txn_api_logged_in
+    insert_test_data_transactional(session, 'issues', 'issue_labels', 'issue_initiatives')
+    bug = number(client, 'Ready bug with high priority')
+    ok(client.post('/claims', json={'record': bug, 'holder': 'claude-code/s1', 'session': 's1'}))
+    ok(client.post(f'/claims/{bug}/wait', json={'holder': 'claude-code/s1', 'waiting_on': 'a merge'}))
+    ok(client.put(f'/documents/{bug}/plan', json={'body': 'The plan.', 'kind': 'plan', 'session': 's1'}), status.HTTP_201_CREATED)
+    ok(client.post(f'{WORKLOGS}/{bug}.1/links', json={'kind': 'commit', 'ref': 'abc123', 'linked_by': 'claude-code/s1'}))
+    session.expire_all()
+    now = dt.datetime.now(dt.UTC)
+    read: dict[str, set[str]] = {'worklogs': set(), 'claims': set()}
+
+    def reading(view: str):
+        def note(_connection, _cursor, statement, *_):
+            read[view] |= set(re.findall(r'\b(?:FROM|JOIN)\s+([a-z_]+)', statement))
+
+        return note
+
+    for view, parts in (('worklogs', worklog_parts(now, now)), ('claims', claim_parts(now, now))):
+        note = reading(view)
+        event.listen(session.connection(), 'before_cursor_execute', note)
+        if view == 'worklogs':
+            worklog_views(session, list(session.scalars(select(models.Worklog).options(*WORKLOG_LOAD_OPTIONS))), now)
+        else:
+            claims_on_records(session, list(session.scalars(select(models.Claim))), now)
+        event.remove(session.connection(), 'before_cursor_execute', note)
+        followed = {table for part in parts for table in part.tables} | set(MOVED_WITH)
+        assert read[view] - followed == set(), f'{view} read tables that changed_since follows no write to'

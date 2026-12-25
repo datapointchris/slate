@@ -520,12 +520,17 @@ func newClaimsListCommand() *cobra.Command {
 			"Claude Code session.",
 		Example: "  slate claims list\n" +
 			"  slate claims list --holder claude-code/\n" +
-			"  slate claims list --record 412 --state all --json",
+			"  slate claims list --record 412 --state all --json\n" +
+			"  slate claims list --state all --since 10m --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if filter.State != "" && !slices.Contains(api.ClaimStates, filter.State) {
 				return goclikit.UsageError(fmt.Errorf("unknown state %q — one of: %s", filter.State, strings.Join(api.ClaimStates, ", ")))
+			}
+			var err error
+			if filter.ChangedSince, err = readChangedSince(cmd); err != nil {
+				return err
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -546,6 +551,7 @@ func newClaimsListCommand() *cobra.Command {
 	f.StringVar(&filter.Holder, "holder", "", "Only claims whose holder starts with this")
 	f.StringVar(&filter.Record, "record", "", "Only claims on this record, by number")
 	f.StringVar(&filter.State, "state", "", "One of: "+strings.Join(api.ClaimStates, ", ")+" (default live)")
+	addChangedSinceFlag(cmd, "claims")
 	addLimitFlag(cmd, &limit)
 	f.BoolVar(&asJSON, "json", false, "Output claims as JSON to stdout")
 	return cmd

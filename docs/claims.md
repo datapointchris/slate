@@ -299,6 +299,23 @@ An extend never moves an expiry earlier. A lease already running past
 `lease_already_longer`. So a coordinator that extends by a day each round
 leaves a week-long lease on a parked claim alone.
 
+## `--since` lists only the claims that read differently than they did at a time
+
+`slate claims list --state all --since 10m --json` answers the claims that
+moved, for a reader that keeps a copy of every claim. The API takes the instant
+as `changed_since` and derives the answer from the audit trail, as the worklog
+list does. [worklogs.md](worklogs.md) says why. It also says why a caller asks
+from before its last read, what the `Slate-Changed-Since` header tells it, and
+why it reads the whole list again after a restore.
+
+| Part of the claim | What moves it |
+| --- | --- |
+| its own fields | any write to its row, such as an extend or its ending |
+| `waiting` | any write to one of its waits |
+| `worklog` | the claim moving to another worklog, or a fold renaming its worklog |
+| record | any write to its record's title, name, status or kind |
+| state | the claim running out, with no write |
+
 ## A service claims under its own client id
 
 `slate.claims.hold` reaches the hold, extend, release, wait, resume and

@@ -208,7 +208,7 @@
     "/api/v1/claims": {
       "get": {
         "summary": "Read Many",
-        "description": "Claims, latest started first. The default reads the live ones: who holds what now.",
+        "description": "Claims, latest started first. The default reads the live ones: who holds what now.\n\n`changed_since` keeps the claims that a write changed since that instant, and each that ran out since.\nThe answer then carries the instant back as `Slate-Changed-Since`.",
         "operationId": "claims_read_many",
         "parameters": [
           {
@@ -264,6 +264,25 @@
               "title": "State"
             },
             "description": "live holds its record now; expired ran out unended; ended is history"
+          },
+          {
+            "name": "changed_since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only claims that read differently than they did at this instant, RFC 3339 with an offset",
+              "title": "Changed Since"
+            },
+            "description": "Only claims that read differently than they did at this instant, RFC 3339 with an offset"
           },
           {
             "name": "limit",
@@ -7719,7 +7738,7 @@
     "/api/v1/worklogs": {
       "get": {
         "summary": "Read Many",
-        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.\n`Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list\ncarries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel=\"next\"\nreads the next page.",
+        "description": "Worklogs, the live ones and `all` latest started first, the expired and ended latest stopped first, a page at a time.\n\nThe default reads the live ones: what is under way now. Under a limit, the expired and ended\nreads keep the worklogs that most recently ran out or ended, however long ago each started.\n`Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list\ncarries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel=\"next\"\nreads the next page. `changed_since` keeps the worklogs that a write changed since that instant,\nand each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.",
         "operationId": "worklogs_read_many",
         "parameters": [
           {
@@ -7775,6 +7794,25 @@
               "title": "State"
             },
             "description": "live is under way; expired lost its claim; ended is history"
+          },
+          {
+            "name": "changed_since",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only worklogs that read differently than they did at this instant, RFC 3339 with an offset",
+              "title": "Changed Since"
+            },
+            "description": "Only worklogs that read differently than they did at this instant, RFC 3339 with an offset"
           },
           {
             "name": "limit",

@@ -78,12 +78,17 @@ func newWorklogsListCommand() *cobra.Command {
 			"document, then committed, pull_request and landed as its links reach them.",
 		Example: "  slate worklogs list\n" +
 			"  slate worklogs list --record 1991 --state all\n" +
-			"  slate worklogs list --session \"$CLAUDE_CODE_SESSION_ID\" --state all --json",
+			"  slate worklogs list --session \"$CLAUDE_CODE_SESSION_ID\" --state all --json\n" +
+			"  slate worklogs list --state all --since 10m --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if filter.State != "" && !slices.Contains(api.WorklogStates, filter.State) {
 				return goclikit.UsageError(fmt.Errorf("unknown state %q — one of: %s", filter.State, strings.Join(api.WorklogStates, ", ")))
+			}
+			var err error
+			if filter.ChangedSince, err = readChangedSince(cmd); err != nil {
+				return err
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -107,6 +112,7 @@ func newWorklogsListCommand() *cobra.Command {
 	f.StringVar(&filter.Record, "record", "", "Only worklogs on this record, by number")
 	f.StringVar(&filter.Session, "session", "", "Only worklogs this agent session joined")
 	f.StringVar(&filter.State, "state", "", "One of: "+strings.Join(api.WorklogStates, ", ")+" (default live)")
+	addChangedSinceFlag(cmd, "worklogs")
 	addLimitFlag(cmd, &limit)
 	f.BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	return cmd

@@ -154,6 +154,9 @@ type ClientInterface interface {
 	//
 	// Claims, latest started first. The default reads the live ones: who holds what now.
 	//
+	// `changed_since` keeps the claims that a write changed since that instant, and each that ran out since.
+	// The answer then carries the instant back as `Slate-Changed-Since`.
+	//
 	// Corresponds with GET /api/v1/claims (the `ClaimsReadMany` operationId).
 	ClaimsReadMany(ctx context.Context, params *ClaimsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -1629,7 +1632,8 @@ type ClientInterface interface {
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
 	// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
-	// reads the next page.
+	// reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
+	// and each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.
 	//
 	// Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 	WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1881,6 +1885,9 @@ func (c *Client) ChecksReadDue(ctx context.Context, params *ChecksReadDueParams,
 // ClaimsReadMany Read Many
 //
 // Claims, latest started first. The default reads the live ones: who holds what now.
+//
+// `changed_since` keeps the claims that a write changed since that instant, and each that ran out since.
+// The answer then carries the instant back as `Slate-Changed-Since`.
 //
 // Corresponds with GET /api/v1/claims (the `ClaimsReadMany` operationId).
 func (c *Client) ClaimsReadMany(ctx context.Context, params *ClaimsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4817,7 +4824,8 @@ func (c *Client) WeightsReadHistory(ctx context.Context, params *WeightsReadHist
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
 // carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
-// reads the next page.
+// reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
+// and each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.
 //
 // Corresponds with GET /api/v1/worklogs (the `WorklogsReadMany` operationId).
 func (c *Client) WorklogsReadMany(ctx context.Context, params *WorklogsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5320,6 +5328,18 @@ func NewClaimsReadManyRequest(server string, params *ClaimsReadManyParams) (*htt
 		if params.State != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ChangedSince != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changed_since", *params.ChangedSince, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12488,6 +12508,18 @@ func NewWorklogsReadManyRequest(server string, params *WorklogsReadManyParams) (
 
 		}
 
+		if params.ChangedSince != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changed_since", *params.ChangedSince, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -13086,6 +13118,9 @@ type ClientWithResponsesInterface interface {
 	// ClaimsReadManyWithResponse Read Many
 	//
 	// Claims, latest started first. The default reads the live ones: who holds what now.
+	//
+	// `changed_since` keeps the claims that a write changed since that instant, and each that ran out since.
+	// The answer then carries the instant back as `Slate-Changed-Since`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14678,7 +14713,8 @@ type ClientWithResponsesInterface interface {
 	// reads keep the worklogs that most recently ran out or ended, however long ago each started.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
 	// carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
-	// reads the next page.
+	// reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
+	// and each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -21325,6 +21361,9 @@ func (c *ClientWithResponses) ChecksReadDueWithResponse(ctx context.Context, par
 //
 // Claims, latest started first. The default reads the live ones: who holds what now.
 //
+// `changed_since` keeps the claims that a write changed since that instant, and each that ran out since.
+// The answer then carries the instant back as `Slate-Changed-Since`.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/claims (the `ClaimsReadMany` operationId).
@@ -23792,7 +23831,8 @@ func (c *ClientWithResponses) WeightsReadHistoryWithResponse(ctx context.Context
 // reads keep the worklogs that most recently ran out or ended, however long ago each started.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
 // carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
-// reads the next page.
+// reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
+// and each whose claim ran out since. The answer then carries the instant back as `Slate-Changed-Since`.
 //
 // Returns a wrapper object for the known response body format(s).
 //

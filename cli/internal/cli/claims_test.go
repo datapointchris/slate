@@ -89,3 +89,21 @@ func TestClaimsHold_PrintsEachWarningToStderrAndEachSideEffectUnderTheHold(t *te
 		}
 	}
 }
+
+// An API released before --since ignores changed_since and answers every claim,
+// so the list fails rather than print them all as changed.
+func TestClaimsList_SinceFailsAgainstAnAPIThatAnswersNoChangedSinceHeader(t *testing.T) {
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("changed_since") == "" {
+			t.Errorf("the list asked %s, with no changed_since", r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte("[]"))
+	}))
+	t.Cleanup(api.Close)
+	asService(t, serviceIDP(t).URL, api.URL, serviceSecret)
+
+	if _, err := runService(t, "claims", "list", "--state", "all", "--since", "10m"); err == nil || !strings.Contains(err.Error(), "Slate-Changed-Since") {
+		t.Errorf("claims list --since against an API with no Slate-Changed-Since answered %v, want an error naming the header", err)
+	}
+}
