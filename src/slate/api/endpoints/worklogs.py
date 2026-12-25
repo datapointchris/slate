@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import Request
 from fastapi import status
+from pydantic import AwareDatetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.responses import Response
@@ -44,6 +45,7 @@ from slate.models.worklog import with_worklog_claim
 from slate.schemas.resource import WorklogResource
 from slate.schemas.resource import WorklogResourceList
 from slate.schemas.resource import WorklogResourceWritten
+from slate.services.changed_since import worklogs_changed_since
 from slate.services.record_lookup import resolve_record
 from slate.services.row_limit import PAGE_ROWS_MAX
 from slate.services.row_limit import PageLimit
@@ -132,6 +134,10 @@ def read_many(
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
     state: Annotated[WorklogStateFilter, Query(description='live is under way; expired lost its claim; ended is history')] = 'live',
+    changed_since: Annotated[
+        AwareDatetime | None,
+        Query(description='Only worklogs that read differently than they did at this instant, RFC 3339 with an offset'),
+    ] = None,
     limit: PageLimit = PAGE_ROWS_MAX,
     page_token: PageToken = None,
 ):
@@ -141,7 +147,8 @@ def read_many(
     reads keep the worklogs that most recently ran out or ended, however long ago each started.
     `Slate-Feed-Cursor` says where the change feed stood before the read, and the resource list
     carries it as `feed_cursor` too. `X-Total-Count` counts every match, and `Link` rel="next"
-    reads the next page.
+    reads the next page. `changed_since` keeps the worklogs that a write changed since that instant,
+    and each whose claim ran out since.
     """
     now = dt.datetime.now(dt.UTC)
     latest_first = models.Worklog.held_until(now) if state in ('expired', 'ended') else models.Worklog.started_ts
@@ -161,6 +168,8 @@ def read_many(
         query = query.where(models.Worklog.is_expired(now))
     elif state == 'ended':
         query = query.where(models.Worklog.is_ended)
+    if changed_since is not None:
+        query = query.where(models.Worklog.id.in_(worklogs_changed_since(changed_since, now)))
     ids = list(session.scalars(query).all())
     page = page_of(ids, limit, page_token)
     shown = ids[page.start : page.end]

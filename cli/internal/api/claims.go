@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // The states a claim reads as, derived by the API on every read. A live claim
@@ -46,6 +47,8 @@ type ClaimFilter struct {
 	Holder string
 	Record string
 	State  string
+	// ChangedSince keeps the claims that read differently than they did then. Zero keeps all.
+	ChangedSince time.Time
 }
 
 func claimPath(record, action string) string {
@@ -60,6 +63,7 @@ func (c *Client) ListClaims(ctx context.Context, filter ClaimFilter, limit *int)
 			query.Set(name, value)
 		}
 	}
+	applyChangedSince(query, filter.ChangedSince)
 	applyLimit(query, limit)
 	var claims []ClaimOnRecord
 	if err := c.Get(ctx, withQuery("/claims", query), &claims); err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"time"
 )
 
 // The states a worklog reads as, the same three a claim does, derived by the
@@ -66,6 +67,8 @@ type WorklogFilter struct {
 	Record  string
 	Session string
 	State   string
+	// ChangedSince keeps the worklogs that read differently than they did then. Zero keeps all.
+	ChangedSince time.Time
 }
 
 func worklogPath(name, action string) string {
@@ -96,6 +99,7 @@ func (c *Client) ListWorklogsSayingWhetherMoreRemain(ctx context.Context, filter
 			query.Set(name, value)
 		}
 	}
+	applyChangedSince(query, filter.ChangedSince)
 	var list WorklogList
 	listed, err := c.readPages(ctx, "/worklogs", query, limit, "items", &list.Worklogs)
 	if err != nil {

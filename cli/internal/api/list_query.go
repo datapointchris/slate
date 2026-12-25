@@ -43,6 +43,14 @@ func applyWindow(params url.Values, w Window) {
 	}
 }
 
+// applyChangedSince writes the instant a changed-since list reads from, and
+// nothing where it is zero.
+func applyChangedSince(params url.Values, since time.Time) {
+	if !since.IsZero() {
+		params.Set("changed_since", since.Format(time.RFC3339Nano))
+	}
+}
+
 // repoQuery renders the repo filter. A nil pointer asks for everything; a
 // pointer to "" asks for the untagged rows, which is a different question and
 // so has to survive as an explicit empty parameter rather than being dropped.

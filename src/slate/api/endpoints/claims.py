@@ -13,6 +13,7 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Query
 from fastapi import status
+from pydantic import AwareDatetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +27,7 @@ from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
+from slate.services.changed_since import claims_changed_since
 from slate.services.claim_views import claims_on_records
 from slate.services.claim_views import unended_claims
 from slate.services.claims import adopt
@@ -84,9 +86,15 @@ def read_many(
     holder: str | None = Query(None, description="Claims whose holder starts with this, such as 'claude-code/'"),
     record: str | None = Query(None, description='Claims on this record, by number'),
     state: Annotated[ClaimStateFilter, Query(description='live holds its record now; expired ran out unended; ended is history')] = 'live',
+    changed_since: Annotated[
+        AwareDatetime | None, Query(description='Only claims that read differently than they did at this instant, RFC 3339 with an offset')
+    ] = None,
     limit: RowLimit = None,
 ):
-    """Claims, latest started first. The default reads the live ones: who holds what now."""
+    """Claims, latest started first. The default reads the live ones: who holds what now.
+
+    `changed_since` keeps the claims that a write changed since that instant, and each that ran out since.
+    """
     now = dt.datetime.now(dt.UTC)
     query = select(models.Claim).order_by(models.Claim.started_ts.desc(), models.Claim.id.desc())
     if holder:
@@ -101,6 +109,8 @@ def read_many(
         query = query.where(models.Claim.is_expired(now))
     elif state == 'ended':
         query = query.where(models.Claim.ended_ts.is_not(None))
+    if changed_since is not None:
+        query = query.where(models.Claim.id.in_(claims_changed_since(changed_since, now)))
     return claims_on_records(session, list(session.scalars(apply_row_limit(query, limit)).all()), now)
 
 

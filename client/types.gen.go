@@ -9113,6 +9113,9 @@ type ClaimsReadManyParams struct {
 	// State live holds its record now; expired ran out unended; ended is history
 	State *ClaimsReadManyParamsState `form:"state,omitempty" json:"state,omitempty"`
 
+	// ChangedSince Only claims that read differently than they did at this instant, RFC 3339 with an offset
+	ChangedSince *time.Time `form:"changed_since,omitempty" json:"changed_since,omitempty"`
+
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
@@ -9996,6 +9999,9 @@ type WorklogsReadManyParams struct {
 
 	// State live is under way; expired lost its claim; ended is history
 	State *WorklogsReadManyParamsState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ChangedSince Only worklogs that read differently than they did at this instant, RFC 3339 with an offset
+	ChangedSince *time.Time `form:"changed_since,omitempty" json:"changed_since,omitempty"`
 
 	// Limit Return at most this many rows on this page: 500 when omitted, and no more. 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`

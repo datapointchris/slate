@@ -255,6 +255,54 @@ estimate of its own: `PATCH /worklogs/{name}` takes only `step`, and
 keeps each older preflight estimate that fleet's import read while worklogs
 held one.
 
+## `--since` lists only the worklogs that read differently than they did at a time
+
+Some readers keep a copy of every worklog, as a warehouse import does. Such a
+reader asks for what moved rather than for the whole list:
+
+```bash
+slate worklogs list --state all --since 10m --json
+slate worklogs list --state all --since 2026-12-25T07:40:00Z --json
+```
+
+The API takes the instant as `changed_since`. A worklog changes after it ends:
+a session reports its tokens later, a pull request lands, its record's status
+moves. No column stores when a worklog last changed, and its parts sit in
+several tables. The audit trail holds every write to each of those tables. So
+the read derives its answer from the trail. `services/changed_since.py` holds
+one select for each part:
+
+| Part of the worklog | What moves it |
+| --- | --- |
+| its own fields | any write to its row |
+| spans, links, former names | any write to one of its spans, links or redirects |
+| claim | any write to its claim |
+| waits | any write to one of its waits, or to one of its claim's |
+| amounts | each usage report from a session with a span in it |
+| document versions, and the `planned` stage | each version written in it |
+| record | any write to its record's title, name, status or kind |
+| `follows` | each fold that renames the worklog before it |
+| state, `held_until`, each span's end | its claim running out, with no write |
+
+The last row is read from the claim's `expires_ts`: an unended claim whose
+expiry falls between the time and now. The change feed names no such worklog,
+because no row was written.
+
+**The caller asks from a little before its last read.** Each trail row's
+`changed_ts` is when its transaction began. When a transaction began before
+the time and committed after the caller's last read, the list leaves its write
+out. Each of slate's transactions lasts one request, so an overlap of a minute
+covers them. The overlap costs the caller rows that it already holds.
+
+The list takes no `--until`. Each row reads as it stands now, so no read
+answers what had changed by an earlier time.
+
+- *Rejected:* an `updated_ts` column on the worklog. Every write to each of
+  those tables would have to advance it. When a write path forgot, the list
+  would leave a row out with no error.
+- *Rejected:* more worklog events on the change feed. No row is written when a
+  claim runs out, so a follower would still list every worklog to find those.
+
 ## A service writes worklogs under its own client id
 
 `slate.records.read` reaches every worklog read. `slate.worklogs.write`
