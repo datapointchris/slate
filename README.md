@@ -293,9 +293,9 @@ message:
 | Status | Means |
 | --- | --- |
 | 0 | it worked |
-| 1 | slate answered and refused, or the record is not there |
+| 1 | slate answered and refused, or the record is not there. Also a write that reached slate and lost its answer or got a 502 or 504, so read the record before sending it again, and a failure that a rerun meets again, such as a refused TLS certificate |
 | 2 | the command line was wrong |
-| 4 | no whole answer came: unreachable, timed out, cut short, or a 429 or 5xx, so the same command run later can succeed |
+| 4 | no whole answer came: never sent, timed out, reset, cut short, or a 429 or 5xx, so the same command run later can succeed |
 | 5 | a login, token, scope or config stopped the request, so a person has to fix it |
 
 `slate auth status` and `slate config show` exit 1 for a login or config that is

@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -110,7 +111,8 @@ func (c *Client) Send(ctx context.Context, method, path string, body, out any) e
 //
 // A request that got no response, such as one whose connection was reset, is
 // sent once more after a second where its method is idempotent. A POST is not,
-// because the server may have acted on it before the connection dropped.
+// because the server may have acted on it before the connection dropped. Such a
+// write fails as an *OutcomeUnknownError instead.
 func (c *Client) request(ctx context.Context, method, path string, body, out any) (http.Header, error) {
 	header, err := c.exchange(ctx, method, path, body, out)
 	var unreached *unreachedError
@@ -122,9 +124,48 @@ func (c *Client) request(ctx context.Context, method, path string, body, out any
 		}
 	}
 	if err != nil {
+		if !idempotent[method] && mayHaveLanded(err) {
+			err = &OutcomeUnknownError{BaseURL: c.baseURL, Method: method, Err: err}
+		}
 		return nil, c.wrap(err)
 	}
 	return header, nil
+}
+
+// OutcomeUnknownError is a write that reached the slate API and got no whole answer, so
+// the API may have carried it out. Sending it again could do it twice.
+type OutcomeUnknownError struct {
+	BaseURL string
+	Method  string
+	Err     error
+}
+
+func (e *OutcomeUnknownError) Error() string {
+	return fmt.Sprintf("the slate API at %s may have carried out the %s before its answer was lost (%v), "+
+		"so read the record with `slate show` before sending it again", e.BaseURL, e.Method, e.Err)
+}
+
+func (e *OutcomeUnknownError) Unwrap() error { return e.Err }
+
+// mayHaveLanded reports a write failure that came after the request left: a
+// connection lost before the whole answer came, or a 502 or 504 from a proxy
+// that gave up after forwarding it. A name that never resolved, a dial that
+// failed and a person's interrupt each mean the API never acted.
+func mayHaveLanded(err error) bool {
+	var apiErr *APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.StatusCode == http.StatusBadGateway || apiErr.StatusCode == http.StatusGatewayTimeout
+	}
+	var unreached *unreachedError
+	return errors.As(err, &unreached) && !NeverSent(err) && !errors.Is(err, context.Canceled)
+}
+
+// NeverSent is a name that did not resolve or a connection that did not open,
+// so the server never saw the request.
+func NeverSent(err error) bool {
+	var lookup *net.DNSError
+	var op *net.OpError
+	return errors.As(err, &lookup) || (errors.As(err, &op) && op.Op == "dial")
 }
 
 // FollowRedirectsHeader, sent as "true", asks the API to answer a read of a

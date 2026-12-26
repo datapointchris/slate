@@ -201,8 +201,8 @@ func newTUICommand() *cobra.Command {
 			"initiative's issues, since a score places every slot. Where the API would refuse the move, the\n" +
 			"footer gives its reason and nothing is written. A move asks first where it passes\n" +
 			"a row hidden by the scope. The queue and initiatives tabs share one writer, so one\n" +
-			"write runs at a time across both. tui-queue.schema.json in slate's\n" +
-			"cli/internal/cli holds the shape --json prints of it.\n\n" +
+			"write runs at a time across both. The data catalog's contract slate/tui-queue\n" +
+			"holds the shape --json prints of it.\n\n" +
 			"plans is a matrix of a cut of the active initiatives: the claimed, then the\n" +
 			"unclaimed next in the order, as many as the strip says, or with --pursuit and u\n" +
 			"one pursuit's. --pursuit opens on this tab. Each cell counts the distinct paths\n" +
@@ -211,20 +211,19 @@ func newTUICommand() *cobra.Command {
 			"the paths of the row's cell on it, then every plan the row shares paths with.\n" +
 			"Where the matrix is wider than the screen, it draws the plan columns that fit\n" +
 			"around the column, and the line under the strip names the range. r opens the\n" +
-			"row's rounds. tui-plans.schema.json in slate's cli/internal/cli holds the shape\n" +
-			"--json prints of it.\n\n" +
+			"row's rounds. The data catalog's contract slate/tui-plans holds the shape --json\n" +
+			"prints of it.\n\n" +
 			"rounds is one plan's open issues by round, as `slate next --for --rounds` groups\n" +
 			"them: round 1 waits on nothing open, and each later round only on rounds before\n" +
 			"it. --for names the plan and opens on this tab. Without it, the first plan of the\n" +
 			"plans tab's cut opens, and --pursuit cuts those plans here too. h and l step\n" +
 			"through that cut, and enter opens an issue's paths and description.\n" +
-			"tui-rounds.schema.json in slate's cli/internal/cli holds the shape --json prints\n" +
-			"of it.\n\n" +
+			"The data catalog's contract slate/tui-rounds holds the shape --json prints of it.\n\n" +
 			"forecast is each lane's slots in the order, as `slate forecast` reads them: the\n" +
 			"cost each has left and the cost ahead of it, its p50 and p85 finish, and a spark\n" +
 			"of its placed score by day. An undated slot says why in its date cells, and\n" +
-			"enter says it whole. tui-forecast.schema.json in slate's cli/internal/cli holds\n" +
-			"the shape --json prints of it.\n\n" +
+			"enter says it whole. The data catalog's contract slate/tui-forecast holds the\n" +
+			"shape --json prints of it.\n\n" +
 			"repos is every repo the issues name on the same columns, then how long its oldest\n" +
 			"ready issue has waited and its closes in each recent week. Repos with nothing\n" +
 			"open and no close in those weeks fold under quiet. The panel draws a repo's\n" +
@@ -234,14 +233,14 @@ func newTUICommand() *cobra.Command {
 			"band, the day it was created, its pursuits, its tags and how many refs it\n" +
 			"carries. u narrows it to one pursuit and # to one tag, each cycling back to all\n" +
 			"after the last. enter opens an idea's read: its placements, its refs and its\n" +
-			"description. tui-ideas.schema.json in slate's cli/internal/cli holds the shape\n" +
-			"--json prints of it.\n\n" +
+			"description. The data catalog's contract slate/tui-ideas holds the shape --json\n" +
+			"prints of it.\n\n" +
 			fmt.Sprintf("documents is every document on the %d records written to last, each under its\n", documentRecordsStep) +
 			fmt.Sprintf("record, the newest written first in both. + and - read %d records more or fewer.\n", documentRecordsStep) +
 			"enter opens a document's latest version full screen, its line comments listed\n" +
 			"after it, each quoting its line. No earlier version shows. / matches a document's\n" +
-			"name, its kind and its record's title. tui-documents.schema.json in slate's\n" +
-			"cli/internal/cli holds the shape --json prints of it.\n\n" +
+			"name, its kind and its record's title. The data catalog's contract\n" +
+			"slate/tui-documents holds the shape --json prints of it.\n\n" +
 			"pursuits is each pursuit's standing against the focus in force, as `slate focus\n" +
 			"show` reads it: its share, its usage, its factor, its output, its initiatives and\n" +
 			"ideas, and when it was last worked. The named shares come first, then the rest,\n" +
@@ -250,8 +249,8 @@ func newTUICommand() *cobra.Command {
 			"each day of the focus beside its share, as `slate focus usage` reads it, and the\n" +
 			"total's stacks every named share and the rest. h and l move to the focus set\n" +
 			"before and after, which show their shares and their figures at the end of their\n" +
-			"last day. tui-pursuits.schema.json in slate's cli/internal/cli holds the shape\n" +
-			"--json prints of it.\n\n" +
+			"last day. The data catalog's contract slate/tui-pursuits holds the shape --json\n" +
+			"prints of it.\n\n" +
 			"worklogs is the live worklogs, the expired ones whose claim ran out, and the\n" +
 			fmt.Sprintf("%d that ended last, each with its step, stage, when it came to that state,\n", endedWorklogsStep) +
 			fmt.Sprintf("sessions, holder and what its claim waits on. + and - read %d ended more or\n", endedWorklogsStep) +
@@ -261,7 +260,7 @@ func newTUICommand() *cobra.Command {
 			"browser and names any other. The panel holds the claim and its waits, each\n" +
 			"session's span, the links and the document versions it wrote, then its tokens by\n" +
 			"kind beside its record's total and the record's estimate, as `slate totals` reads\n" +
-			"them. tui-worklogs.schema.json in slate's cli/internal/cli holds the shape --json\n" +
+			"them. The data catalog's contract slate/tui-worklogs holds the shape --json\n" +
 			"prints of it.\n\n" +
 			"t on a row goes to another tab that draws what the row names, where one does, and\n" +
 			"esc comes back. Where a row names two such things, t asks which. t on a pull\n" +

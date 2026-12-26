@@ -172,11 +172,18 @@ type credentialRefused struct{ error }
 
 func (c credentialRefused) Unwrap() error { return c.error }
 
-// noAnswer is a request the API or the login server never judged: it could not be
-// reached, or it answered 429 or 5xx. The same command run later can succeed.
+// noAnswer is a request the API or the login server never judged: it was never
+// sent, its answer was lost, or it answered 429 or 5xx. The same command run later
+// can succeed. A write whose outcome is unknown is not one, because running it
+// again could do it twice. A transport failure off that list, such as a refused
+// certificate, fails the same way every time.
 func noAnswer(err error) bool {
 	unjudged := func(status int) bool {
 		return status == http.StatusTooManyRequests || status >= http.StatusInternalServerError
+	}
+	var unknown *transport.OutcomeUnknownError
+	if errors.As(err, &unknown) {
+		return false
 	}
 	var apiErr *transport.APIError
 	if errors.As(err, &apiErr) {
@@ -188,8 +195,8 @@ func noAnswer(err error) bool {
 	if errors.As(err, &retrieve) && retrieve.Response != nil && unjudged(retrieve.Response.StatusCode) {
 		return true
 	}
-	var transport *url.Error
-	return errors.As(err, &transport)
+	var request *url.Error
+	return errors.As(err, &request) && (transport.NeverSent(request.Err) || lostInTransport(request.Err))
 }
 
 // refusedServiceClient is the provider refusing the service client itself,
