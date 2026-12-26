@@ -155,144 +155,38 @@ jobs:
           echo "release-outcome: ${outcome}"
           echo "::notice::release-outcome: ${outcome}"
 
-  cli-build:
-    name: Build the CLI for ${{ matrix.goos }}/${{ matrix.goarch }}
+  # The CLI's binaries, built for each platform and published as its tag's
+  # release. The release takes every asset before it is published, which is
+  # when GitHub creates the tag, so a failed build leaves no tag and the next
+  # run cuts the same version again. Latest marks the CLI's newest release,
+  # since the API is pulled from ghcr rather than downloaded from here.
+  cli-release:
+    name: Release the CLI
     needs: versions
     if: needs.versions.outputs.cli-tag != ''
-    runs-on: ubuntu-26.04
-    strategy:
-      fail-fast: false
-      matrix:
-        goos: [linux, darwin]
-        goarch: [amd64, arm64]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: cli/go.mod
-          cache-dependency-path: cli/go.sum
-
-      # The archive is `slate_<version>_<os>_<arch>.tar.gz`. goselfupdate
-      # matches the OS and the Go arch as delimited words in an asset's name,
-      # so the underscores are what make it findable. `-o slate`, because the
-      # module's last path element would name the binary `cli`. CGO off, so the
-      # binary runs on a machine without the build host's libc.
-      - name: Build and archive
-        working-directory: cli
-        env:
-          GOOS: ${{ matrix.goos }}
-          GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: '0'
-          TAG: ${{ needs.versions.outputs.cli-tag }}
-        run: |
-          version="${TAG#cli/}"
-          mkdir -p ../dist
-          go build -trimpath \
-            -ldflags "-s -w -X github.com/datapointchris/slate/cli/internal/cli.version=${version}" \
-            -o ../dist/slate .
-          tar -czf "../dist/slate_${version#v}_${GOOS}_${GOARCH}.tar.gz" -C ../dist slate
-          rm ../dist/slate
-
-      # The publish job attaches these to the release in this run, so a day outlives every use.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: slate-${{ matrix.goos }}-${{ matrix.goarch }}
-          path: dist/*.tar.gz
-          if-no-files-found: error
-          retention-days: 1
-
-  cli-publish:
-    name: Publish the CLI release
-    needs: [versions, cli-build]
-    runs-on: ubuntu-26.04
+    uses: datapointchris/reusable-workflows/.github/workflows/go-release-assets.yml@v1
     permissions:
       contents: write
-    env:
-      TAG: ${{ needs.versions.outputs.cli-tag }}
-      PREVIOUS: ${{ needs.versions.outputs.cli-previous }}
-      PATHS: ${{ needs.versions.outputs.cli-paths }}
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
+      # The shared workflow's cache job holds it. GitHub checks that job's
+      # grant at startup, though with no cache registry it skips.
+      id-token: write
+    with:
+      tag: ${{ needs.versions.outputs.cli-tag }}
+      previous: ${{ needs.versions.outputs.cli-previous }}
+      notes-paths: ${{ needs.versions.outputs.cli-paths }}
+      name: slate
+      directory: cli
+      version-variable: github.com/datapointchris/slate/cli/internal/cli.version
 
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: slate-*
-          path: dist
-          merge-multiple: true
-
-      # `--` rather than `./*`, because sha256sum echoes its argument and the
-      # release asset is named `name`, not `./name`.
-      - name: Generate checksums
-        run: cd dist && sha256sum -- *.tar.gz >checksums.txt
-
-      # Not GitHub's generated notes, which list merged pull requests, and
-      # would list the API's beside the CLI's.
-      - name: Build release notes
-        run: |
-          range="${PREVIOUS:+${PREVIOUS}..}HEAD"
-          read -ra paths <<<"$PATHS"
-          {
-            echo '## Changes'
-            echo
-            git log --no-merges --pretty='- %s (%h)' "$range" -- "${paths[@]}"
-            if [ -n "$PREVIOUS" ]; then
-              echo
-              echo "**Full changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${PREVIOUS}...${TAG}"
-            fi
-          } >release-notes.md
-          cat release-notes.md
-
-      # The run for a newer push resolves from the same previous tag, so it
-      # releases these commits too. GitHub also answers 403 to tagging an older
-      # commit once a newer push changed a workflow file, because GITHUB_TOKEN
-      # holds no workflows permission. A tag already on this commit was left by
-      # a publish GitHub failed partway, and the newer run refuses to version
-      # past it, so this run publishes it whatever the tip.
-      - name: Leave the release to a newer push
-        id: tip
-        run: |
-          tagged=$(git ls-remote origin "refs/tags/$TAG" | tail -n 1 | cut -f1)
-          if [ "$tagged" = "$GITHUB_SHA" ]; then
-            echo "$TAG already names ${GITHUB_SHA} with no release, so this run publishes it"
-            exit 0
-          fi
-          tip=$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)
-          [ -n "$tip" ] || { echo "origin names no commit for $GITHUB_REF" >&2; exit 1; }
-          if [ "$tip" != "$GITHUB_SHA" ]; then
-            echo "$GITHUB_REF is at ${tip}, past ${GITHUB_SHA}; the run for ${tip} releases these commits"
-            echo "superseded=true" >>"$GITHUB_OUTPUT"
-          fi
-
-      # gh uploads every asset to a draft and publishes it last. A failed upload
-      # leaves no tag, so the next run cuts the same version again. GitHub can
-      # also create the tag and then fail the publish, so the script retries,
-      # and a re-run of this run finishes what it could not. Latest marks the
-      # CLI's newest release, since the API is pulled from ghcr rather than
-      # downloaded from here.
-      - name: Publish the release
-        if: steps.tip.outputs.superseded != 'true'
-        run: |
-          release/publish-github-release "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" \
-            --notes-file release-notes.md --latest
-
-      # A program waiting on this commit finds the job by this step's name, and
-      # reads the plain line from its log. A person reads the notice on the
-      # run's page. The name and the prefix stay as they are, because those
-      # readers match them.
-      - name: Say what the release did
-        env:
-          SUPERSEDED: ${{ steps.tip.outputs.superseded }}
-        run: |
-          outcome="published ${TAG}"
-          if [ "$SUPERSEDED" = true ]; then
-            outcome="left to a newer push"
-          fi
-          echo "release-outcome: ${outcome}"
-          echo "::notice::release-outcome: ${outcome}"
+  # The build's archives live minutes rather than their day of retention.
+  delete-cli-release-artifact:
+    name: Delete the CLI's build artifact
+    needs: cli-release
+    uses: datapointchris/reusable-workflows/.github/workflows/delete-run-artifact.yml@v1
+    permissions:
+      actions: write
+    with:
+      artifact: ${{ needs.cli-release.outputs.artifact }}
 
   api-plan:
     name: Decide what to publish for the API
