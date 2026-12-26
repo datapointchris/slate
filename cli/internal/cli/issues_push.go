@@ -227,7 +227,7 @@ func pullRequestNumber(url string) (int, error) {
 }
 
 // sessionMarkerLine is the line naming a session that pushed a pull request.
-// fleet's ownPullRequest, in daemon/run_handoffs.go, looks for the run's
+// fleet's ownPullRequest, in runqueue/routes/run_handoffs.go, looks for the run's
 // session id in the body.
 var sessionMarkerLine = regexp.MustCompile(`(?m)^Opened by Claude Code session (\S+)\.$`)
 
