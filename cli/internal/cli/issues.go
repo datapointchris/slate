@@ -273,9 +273,15 @@ func newIssuesListCommand() *cobra.Command {
 			"completed to read a week's finished work.\n" +
 			"\n" +
 			"--closed-by matches the start of who closed an issue, so claude-code/ is\n" +
-			"every attended Claude Code session. docs/issues.md lists the kinds. --ref\n" +
-			"matches the start of a ref an issue carries, so capture/ is every issue\n" +
-			"filed from an inbox capture.",
+			"every attended Claude Code session. Who closed it takes one of these forms:\n" +
+			"  claude-code/<session>                      an attended Claude Code session\n" +
+			"  claude-code-unattended/<worker>/<session>  a session a named worker started\n" +
+			"  claude-code-unattended/<session>           an unattended session, unnamed\n" +
+			"  worker/<worker>                            a named worker running slate\n" +
+			"  user@host                                  a person at a terminal\n" +
+			"\n" +
+			"--ref matches the start of a ref an issue carries, so capture/ is every\n" +
+			"issue filed from an inbox capture.",
 		Example: "  slate issues list\n" +
 			"  slate issues list --repo webapp\n" +
 			"  slate issues list --search routing --repo webapp --status all\n" +
