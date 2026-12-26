@@ -1,0 +1,24 @@
+{
+  "host": "desk",
+  "moments": [
+    {
+      "key": "msg_thread_turn",
+      "spent_ts": "2026-12-24T02:53:49.956Z",
+      "model": "claude-opus-5-5",
+      "amounts": {"uncached_input": 2, "cache_write": 77595, "cache_read": 21118, "output": 145}
+    },
+    {
+      "key": "req_compaction",
+      "spent_ts": "2026-12-24T03:58:29.100Z",
+      "model": "claude-opus-5-5",
+      "amounts": {"uncached_input": 114483, "cache_write": 576, "cache_read": 249064, "output": 13360}
+    },
+    {
+      "key": "msg_subagent_turn",
+      "spent_ts": "2026-12-24T04:01:12.120Z",
+      "model": "claude-opus-5-5",
+      "subagent": "a2932d786d7f73416",
+      "amounts": {"uncached_input": 2, "cache_write": 721, "cache_read": 98713, "output": 213}
+    }
+  ]
+}

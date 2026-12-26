@@ -10,30 +10,29 @@ import (
 	"github.com/datapointchris/slate/cli/internal/api"
 )
 
-func TestSessionsReport_SendsEveryTokenKindOfEachMessageAsAmounts(t *testing.T) {
+func TestSessionsReport_SendsTheFilesReportWholeToTheSessionsAmounts(t *testing.T) {
 	const session = "0f6e2a4c-1b3d-4e5f-8a9b-0c1d2e3f4a5b"
-	answer := `{"session":{"id":"` + session + `","first_seen_ts":"2026-11-02T10:00:00Z","message_count":5,"spans":[]},"side_effects":[],"warnings":[]}`
+	answer := `{"session":{"id":"` + session + `","first_seen_ts":"2026-11-02T10:00:00Z","message_count":3,"spans":[]},"side_effects":[],"warnings":[]}`
 	var sent []string
-	var moments api.SessionAmountsReport
+	var report api.SessionAmountsReport
 	stand := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sent = append(sent, r.URL.Path)
+		sent = append(sent, r.Method+" "+r.URL.Path)
 		body, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(body, &moments)
+		_ = json.Unmarshal(body, &report)
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte(answer))
 	}))
 	defer stand.Close()
 	handToken(t, stand.URL, "handed-access-token")
-	if _, err := runService(t, "sessions", "report", "--transcript", "../transcript/testdata/project/"+session+".jsonl"); err != nil {
+	if _, err := runService(t, "sessions", "report", session, "--file", "testdata/sessions/amounts-report.json"); err != nil {
 		t.Fatal(err)
 	}
-	if len(sent) != 1 || sent[0] != "/api/v1/sessions/"+session+"/amounts" || len(moments.Moments) == 0 {
-		t.Fatalf("sent %v with %d moments, want the amounts route alone", sent, len(moments.Moments))
+	if len(sent) != 1 || sent[0] != "PUT /api/v1/sessions/"+session+"/amounts" {
+		t.Fatalf("sent %v, want the amounts route alone", sent)
 	}
-	for _, moment := range moments.Moments {
-		if len(moment.Amounts) != len(api.TokenKinds) {
-			t.Errorf("moment %s sent kinds %v, want every token kind", moment.Key, moment.Amounts)
-		}
+	if report.Host == nil || *report.Host != "desk" || len(report.Moments) != 3 || report.Moments[1].Amounts["uncached_input"] != 114483 ||
+		report.Moments[2].Subagent == nil || *report.Moments[2].Subagent != "a2932d786d7f73416" {
+		t.Fatalf("sent %+v, want the file's host and its three moments as written", report)
 	}
 }
 

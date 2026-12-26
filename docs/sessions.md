@@ -41,13 +41,13 @@ anyone declares it.
 ## A session's spending is stored as moments, each with its amounts by kind
 
 `cost_moments` holds one row per moment that a session reported. Each row
-holds when it was spent, its model, the subagent whose transcript held it, and
+holds when it was spent, its model, the subagent whose thread spent it, and
 the worklog span that held the session then. `cost_amounts` holds one row per
 moment and kind that it spent there, with the amount. A moment's key is the
 reporter's own, and an amount's is that key and the kind. Neither has a
 surrogate, because each row mirrors what the reporter already names. For
-Claude Code a moment is one model message. Deleting a moment deletes its
-amounts.
+Claude Code a moment is one model request, a compaction's included. Deleting a
+moment deletes its amounts.
 
 Claude Code can continue a session under a new id. The new transcript repeats
 the parent's messages, with their ids. So the session that reports a key first
@@ -69,8 +69,8 @@ count of moments counts `cost_moments` rows, whatever kinds each reported.
   span would need the sum split by time, which the row cannot give.
 - *Rejected:* one column per token kind. A kind beyond the four would need a
   migration, and weights could not price it.
-- *Rejected:* the audit trail on these rows. A report replaces a session's
-  rows wholesale, and the transcript is already their record. Each report that
+- *Rejected:* the audit trail on these rows. Each report replaces a session's
+  rows wholesale. The warehouse already keeps the requests they mirror. Each report that
   changes them sets `agent_sessions.usage_reported_ts`, and that row's audit
   names who reported. A report that changes nothing is not audited.
 
@@ -111,33 +111,34 @@ so far:
 ```
 
 `key` is the reporter's key for the moment. For Claude Code it is the
-provider's message id, or where the message was read when it has none. Either
-way it is unique across sessions, and a report names each key once. An amount
-is a finite number, zero or more, and a moment names at least one kind.
+provider's message id, or the request id of a request that no transcript line
+records. Either way it is unique across sessions, and a report names each key
+once. An amount is a finite number, zero or more, and a moment names at least
+one kind.
 
 Each moment that the report names is upserted on its key, and each of its
 amounts on the key and kind. A row is written only when something that the
 report carries for it differs from what slate holds. Each moment that the
 report omits is deleted with its amounts. So is each kind that a reported
-moment no longer names. So a session resumed under its own id reports its
-whole transcript again and counts nothing twice. A report naming exactly what slate holds writes nothing and warns
-`usage_unchanged`.
+moment no longer names. So a reporter sends the whole session each time and
+counts nothing twice. A report naming exactly what slate holds writes nothing
+and warns `usage_unchanged`.
 
-A report replaces only one it read at least as far as. A transcript only
-grows, so a report that read less is an earlier read, or one that came back
-empty or cut. Its newest moment from the session's own transcript must be no
-older than the newest slate holds from it, and the same holds for each
-subagent's transcript slate holds moments from. A report that falls short in
-any of them changes nothing, and warns `usage_stale` naming each one. An
-amount never shrinks either, so a read that caught a message mid-write keeps
-the figure slate holds.
+A report replaces only one it read at least as far as. The session's own
+thread only grows, and so does each subagent's. So when a report read less, it
+is an earlier read, or one that came back empty or cut. slate compares the
+newest moment that the report holds from each thread with the newest that slate
+holds from it. When the report's is older in any thread, the report changes
+nothing and warns `usage_stale` naming each one. An amount never shrinks
+either, so a read that caught a message mid-write keeps the figure slate holds.
 
 The session's row is locked while a report replaces its moments. Two reports
-of one session, such as a turn's and the session's last, then apply one after
-the other, and whichever read less changes nothing.
+of one session then apply one after the other, and whichever read less changes
+nothing.
 
-The write takes amounts, never a transcript, so any agent reports its own the
-same way. `GET /sessions/{id}` reads the session back: its moment count as
+The write takes amounts, never a transcript, so any reporter sends them the
+same way. `slate sessions report <session> --file <report.json>` sends one, and
+reads stdin where `--file` is `-` or absent. `GET /sessions/{id}` reads the session back: its moment count as
 `message_count`, and its amounts in all, in each span, and outside every
 worklog. A worklog's read sums its spans', and `slate worklogs show` prints that
 line. A sum over no reported moment is null, never zero, so a span nobody
@@ -146,67 +147,53 @@ worklog is a sum once the session has reported any moment, and zero when every
 one fell in a worklog. A session that works only inside worklogs is common, and
 null there would say it never reported.
 
-## `slate sessions report` counts each message in a Claude Code transcript once
+## fleet reports each Claude Code session from the warehouse, every minute
 
-Claude Code writes a session to `<project>/<session>.jsonl`. It writes one
-line per content block of a message, and each line repeats the whole message's
-`usage`. So the report keys each message by `message.id`, and takes the line
-with the most output as its final figure. A message with no id is keyed by its
-file and line. A line that does not parse is passed over, because a running
-session's last line can be cut short.
+Claude Code writes a transcript line only for a turn of a thread: the
+session's own, or a subagent's. Other requests call the model too:
 
-A subagent's tokens are the session's spend. Claude Code writes each subagent
-to `agent-<id>.jsonl` under `<project>/<session>/subagents/`. An older Claude
-Code wrote it flat beside the session as `<project>/agent-<id>.jsonl`, which
-names no session. So a flat one counts only where the session's own
-transcript names the subagent's id in a tool result's `agentId`.
+- an automatic compaction
+- a web fetch or a web search
+- a session title, or an agent summary
 
-The report sends each message's four token kinds as one moment's amounts,
-zero included.
+Each of those reaches only Claude Code's telemetry export. The fleet's
+warehouse merges the transcripts and that export by request id. So its
+`gold.api_message_runs` holds every request.
 
-`usage.iterations` lists each model call behind a message. The report reads
-the top-level `usage`, never the iterations. In Claude Code 2.1.316's
-transcripts, each message held one iteration equal to the top level.
+Counting the transcript alone left most uncached input out. Worker session
+`489ba989-cc6b-43fc-b559-2dc5b3ea390c`, read on 2026-12-26, shows it:
 
-## A Claude Code hook reports at every turn and at the session's end
+| Requests | Count | Uncached input |
+| --- | --: | --: |
+| its transcript's messages | 403 | 806 |
+| its compactions, in no transcript line | 3 | 343,449 |
 
-Add this to `~/.claude/settings.json` to report every session on the machine,
-or to a repository's `.claude/settings.json` for that repository alone:
+So fleet's job `slate-session-spend-apply` reports every session. Each minute,
+it lists the sessions with a request in the warehouse in the last 15 minutes.
+For each one, it reads every request and runs `slate sessions report <session>
+--file -`. Each request is one moment:
 
-```json
-{
-  "hooks": {
-    "SessionEnd": [
-      {"hooks": [{"type": "command", "command": "slate sessions report >/dev/null", "timeout": 30}]}
-    ],
-    "Stop": [
-      {"hooks": [{"type": "command", "command": "slate sessions report >/dev/null", "async": true}]}
-    ]
-  }
-}
-```
+| Moment field | From the request |
+| --- | --- |
+| `key` | its API message id, else its request id |
+| `spent_ts` | `sent_at` |
+| `model` | the model that answered |
+| `subagent` | `agent_id`, and none on the session's own thread |
+| `amounts` | `input_tokens` as `uncached_input`, `cache_creation_input_tokens` as `cache_write`, `cache_read_input_tokens` as `cache_read`, and `output_tokens` as `output` |
 
-Claude Code hands a hook its event as JSON on stdin, and the report reads
-`session_id` and `transcript_path` from it.
-
-- **SessionEnd gives the final count.** Claude Code 2.1.316 ran it when the
-  session exited, when its terminal closed, and when its tmux pane was killed,
-  idle or mid-tool. A hook still running after the hangup finished. Its
-  default hook budget was 1.5 seconds, too short for a token refresh and the
-  request, so `timeout: 30` raises it.
-- **Stop keeps a long session's count current.** Nothing runs when the agent
-  is killed with SIGKILL or its machine goes down. So a report after each turn
-  keeps what slate holds no more than a turn behind. `async` keeps the turn
-  from waiting on it. The transcript may not hold a turn's last message when
-  Stop fires, so that message arrives with the next report.
-- **`>/dev/null` drops the summary line**, which a hook has no reader for.
-  Warnings and errors go to stderr.
-
-Run by hand, `slate sessions report --transcript <path>` reports the session
-whose id names the file.
-
-In a container, the agent's settings carry the same block. The agent
-authenticates as a service client. Register that client for the scopes that
-`slate sessions report --help` and `slate sessions show --help` name under
-`Service scopes:`. A report names no actor, so where it changes the session,
-the audit row names the client.
+- **The key moves once a transcript line merges.** Before that, the request
+  carries its request id. The job reports the whole session again each minute
+  for 15 minutes after its last request. So every moment ends under its message
+  id, and the replace deletes the request id's moment.
+- **The job reaches every session that the warehouse holds**: a desk's, a
+  pod's, and one killed mid-turn. Nothing runs on the session's own box.
+- **A session's amounts trail its requests by about a minute.**
+- `fleet budget spend apply-to-slate --session <id>` reports one session by
+  hand. `--since <time>` reports each session with a request since then.
+- *Rejected:* a Claude Code hook that read the transcript at every turn and at
+  the session's end. It counted no compaction and no web request. Once a
+  session's process was killed, nothing reported it again. Session
+  `2b4f6c18-ba56-4e73-becd-30a7197de93b` ran four hours past its last report.
+- *Rejected:* the same hook reading the warehouse instead. Each turn reaches
+  the warehouse seconds after it ends. So the session's last report would leave
+  its last turn out for good.

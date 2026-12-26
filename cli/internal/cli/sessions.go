@@ -2,14 +2,10 @@ package cli
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"maps"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,16 +14,14 @@ import (
 	"github.com/datapointchris/goclikit"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
-	"golang.org/x/term"
 
 	"github.com/datapointchris/slate/cli/internal/api"
-	"github.com/datapointchris/slate/cli/internal/transcript"
 )
 
 var usageNotReplaced = []string{"usage_unchanged", "usage_stale"}
 
 var sessionHints = []string{
-	"A session slate has not seen appears once it reports: slate sessions report --transcript <path>",
+	"A session slate has not seen appears once something reports it: slate sessions report <session> --file <amounts.json>",
 	"Show what a session spent: slate sessions show <session>",
 }
 
@@ -36,18 +30,18 @@ func newSessionsCommand() *cobra.Command {
 		Use:   "sessions",
 		Short: "Report and read what each agent session spent, by kind, split across the worklogs it joined",
 		Long: "A session's spending is amounts by kind, such as a Claude Code session's four\n" +
-			"token kinds: uncached input, cache write, cache read and output. `report` reads\n" +
-			"a Claude Code session's transcript and its subagents', and sends each model\n" +
-			"message's tokens as one moment's amounts. slate puts each moment in the worklog\n" +
-			"span the session was in when it was spent, and keeps the rest as the session's\n" +
-			"alone. A report replaces the one before, so a session reports at every turn and\n" +
-			"at its end and counts nothing twice. The weights in force weigh each kind into\n" +
-			"one cost, and a kind they leave out counts 0 and warns.\n" +
+			"token kinds: uncached input, cache write, cache read and output. `report` sends\n" +
+			"every moment a session has spent at, each with its amounts, as one report. slate\n" +
+			"puts each moment in the worklog span the session was in when it was spent, and\n" +
+			"keeps the rest as the session's alone. A report replaces the one before, so a\n" +
+			"reporter sends the whole session each time and counts nothing twice. The weights\n" +
+			"in force weigh each kind into one cost, and a kind they leave out counts 0 and\n" +
+			"warns.\n" +
 			"\n" +
 			"`show` prints a session's amounts in all, in each worklog, and outside them.\n" +
 			"`slate worklogs show` prints a worklog's.",
-		Example: "  slate sessions show \"$" + claudeCodeSessionEnv + "\"  this session's tokens, by worklog\n" +
-			"  slate sessions report >/dev/null               from a Claude Code hook, at every turn",
+		Example: "  slate sessions show \"$" + claudeCodeSessionEnv + "\"           this session's tokens, by worklog\n" +
+			"  slate sessions report <session> --file amounts.json  replace what it spent",
 	})
 	goclikit.WithRecoveryHints(cmd, sessionHints...)
 	splitReadingFromChanging(cmd)
@@ -56,56 +50,42 @@ func newSessionsCommand() *cobra.Command {
 	return cmd
 }
 
-// hookEvent is what Claude Code hands a hook on stdin that report reads.
-type hookEvent struct {
-	SessionID      string `json:"session_id"`
-	TranscriptPath string `json:"transcript_path"`
-}
-
 func newSessionsReportCommand() *cobra.Command {
 	var (
 		asJSON bool
-		path   string
+		file   string
 	)
 	cmd := &cobra.Command{
-		Use:   "report [--transcript <path>]",
-		Short: "Report a session's tokens by kind from its transcript, replacing its last report",
-		Long: "Reads every model message the session's transcript and its subagents' hold,\n" +
-			"counted once each, and sends their tokens by kind as amounts. A message's lines\n" +
-			"repeat its usage, so each counts once by its id, at the figure with the most\n" +
-			"output.\n" +
+		Use:   "report <session> [--file <amounts.json>]",
+		Short: "Replace what a session spent with a report of every moment it spent at, by kind",
+		Long: "Sends the JSON object --file holds, or stdin, as the session's whole report:\n" +
+			"{\"host\": ..., \"moments\": [{\"key\", \"spent_ts\", \"model\", \"subagent\", \"amounts\"}]}.\n" +
+			"A moment's key is the reporter's own and unique across sessions, such as a model\n" +
+			"message's id, and its amounts name each kind it spent, such as uncached_input.\n" +
 			"\n" +
-			"Run as a Claude Code hook, it reads the session_id and transcript_path every\n" +
-			"hook is handed on stdin. Run by hand, --transcript names the file, and the\n" +
-			"session is the file's name. Reporting the same messages again changes nothing\n" +
-			"and warns.",
-		Example: "  slate sessions report --transcript ~/.claude/projects/-home-me-src-app/<session>.jsonl\n" +
-			"  # A SessionEnd or Stop hook in ~/.claude/settings.json:\n" +
-			"  #   {\"type\": \"command\", \"command\": \"slate sessions report >/dev/null\", \"timeout\": 30}",
-		Args:        cobra.NoArgs,
+			"Each moment the report names is kept, and each one slate held that it leaves out\n" +
+			"is deleted. A report that read less of the session than slate holds changes\n" +
+			"nothing and warns usage_stale. Reporting the same moments again changes nothing\n" +
+			"and warns usage_unchanged.",
+		Example: "  slate sessions report 6b3f0c1e-2d4a-4e8b-9c7d-0a1b2c3d4e51 --file amounts.json\n" +
+			"  producer | slate sessions report 6b3f0c1e-2d4a-4e8b-9c7d-0a1b2c3d4e51 --json",
+		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeSessionsWrite),
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			session, transcriptPath, err := sessionToReport(cmd.InOrStdin(), path)
+		RunE: func(cmd *cobra.Command, args []string) error {
+			session := args[0]
+			body, err := readBodyFlag(cmd, "file", file)
 			if err != nil {
 				return err
 			}
-			messages, err := transcript.SessionMessages(transcriptPath)
-			if path == "" && errors.Is(err, fs.ErrNotExist) {
-				// A CLI subcommand such as `claude mcp list` ends a hooked session that wrote no transcript.
-				return nil
-			}
-			if err != nil {
-				return fmt.Errorf("read the transcript of session %s: %w", session, err)
-			}
-			var host *string
-			if name, err := os.Hostname(); err == nil {
-				host = nonEmpty(name)
+			var report api.SessionAmountsReport
+			if err := json.Unmarshal([]byte(body), &report); err != nil {
+				return goclikit.UsageError(fmt.Errorf("the report holds no JSON object of host and moments: %w", err))
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, err := client.ReportSessionAmounts(cmd.Context(), session, momentsReport(host, messages), issueZone())
+			written, err := client.ReportSessionAmounts(cmd.Context(), session, report, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -117,44 +97,9 @@ func newSessionsReportCommand() *cobra.Command {
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), summary)
 		},
 	}
-	cmd.Flags().StringVar(&path, "transcript", "", "The session's transcript, <session>.jsonl (default: the hook event on stdin)")
+	cmd.Flags().StringVar(&file, "file", "", "The file holding the report, or - for stdin (default stdin)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
-}
-
-// momentsReport sends each message's four token kinds as its amounts, zero
-// included.
-func momentsReport(host *string, messages []transcript.Message) api.SessionAmountsReport {
-	report := api.SessionAmountsReport{Host: host, Moments: make([]api.MomentAmounts, 0, len(messages))}
-	for _, m := range messages {
-		amounts := api.Amounts{
-			"uncached_input": float64(m.Tokens.UncachedInput), "cache_write": float64(m.Tokens.CacheWrite),
-			"cache_read": float64(m.Tokens.CacheRead), "output": float64(m.Tokens.Output),
-		}
-		report.Moments = append(report.Moments, api.MomentAmounts{
-			Key: m.Key, SpentTS: m.WrittenAt, Model: nonEmpty(m.Model), Subagent: nonEmpty(m.Subagent), Amounts: amounts,
-		})
-	}
-	return report
-}
-
-// sessionToReport is the session and its transcript: the file --transcript
-// names, else the hook event on stdin, which a terminal never carries.
-func sessionToReport(stdin io.Reader, path string) (session, transcriptPath string, err error) {
-	if path != "" {
-		return strings.TrimSuffix(filepath.Base(path), ".jsonl"), path, nil
-	}
-	if f, ok := stdin.(*os.File); ok && term.IsTerminal(int(f.Fd())) {
-		return "", "", goclikit.UsageError(errors.New("pass --transcript, or run it as a Claude Code hook, which hands it the session on stdin"))
-	}
-	var event hookEvent
-	if err := json.NewDecoder(stdin).Decode(&event); err != nil {
-		return "", "", goclikit.UsageError(fmt.Errorf("read the hook event on stdin: %w", err))
-	}
-	if event.SessionID == "" || event.TranscriptPath == "" {
-		return "", "", goclikit.UsageError(errors.New("the hook event on stdin names no session_id and transcript_path"))
-	}
-	return event.SessionID, event.TranscriptPath, nil
 }
 
 func newSessionsShowCommand() *cobra.Command {
