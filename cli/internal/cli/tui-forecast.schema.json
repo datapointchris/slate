@@ -11,7 +11,7 @@
     "taken_at": {"type": "string", "format": "date-time"},
     "tab": {"const": "forecast"},
     "forecast": {
-      "description": "Both lanes' forecast, in the shape forecast.schema.json in slate's cli/internal/cli describes, which `slate forecast --json` prints.",
+      "description": "Both lanes' forecast, in the shape the data catalog's contract slate/forecast describes, which `slate forecast --json` prints.",
       "type": "object",
       "required": ["unit", "lanes"]
     },

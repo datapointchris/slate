@@ -69,7 +69,7 @@ func newWeightsShowCommand() *cobra.Command {
 		Short: "Show the weights in force: the unit, the basis, the digest, and each kind's and factor's weight",
 		Long: "Each kind a session reported that the weights leave out is listed at weight 0,\n" +
 			"with its amount in all. A weights file declaring it gives it a weight.\n\n" +
-			"--json prints the shape weights-show.schema.json in slate's cli/internal/cli\n" +
+			"--json prints the shape the data catalog's contract slate/weights-show\n" +
 			"describes. Its digest is the sha256 of the applied file's bytes, as sha256sum\n" +
 			"prints it, and null on slate's defaults.",
 		Example:     "  slate weights show\n  slate weights show --json | jq -r .digest",
