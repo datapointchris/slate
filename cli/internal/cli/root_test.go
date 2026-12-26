@@ -1,14 +1,19 @@
 package cli
 
 import (
+	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/datapointchris/goselfupdate/autoupdate"
@@ -25,7 +30,9 @@ func TestExitCodeFor(t *testing.T) {
 	}{
 		{"exitCode carries its own value", exitCode(1), 1},
 		{"generic runtime error is 1", errors.New("boom"), 1},
-		{"a refused connection is no answer", fmt.Errorf("reach the slate API at x: %w", &url.Error{Op: "Get", URL: "x", Err: errors.New("refused")}), statusNoAnswer},
+		{"a refused connection is no answer", fmt.Errorf("reach the slate API at x: %w", &url.Error{Op: "Get", URL: "x", Err: &net.OpError{Op: "dial", Err: syscall.ECONNREFUSED}}), statusNoAnswer},
+		{"a reset is no answer", &url.Error{Op: "Get", URL: "x", Err: &net.OpError{Op: "read", Err: syscall.ECONNRESET}}, statusNoAnswer},
+		{"a refused certificate fails the same way on a rerun", &url.Error{Op: "Get", URL: "x", Err: x509.UnknownAuthorityError{}}, 1},
 		{"a 503 is no answer", &transport.APIError{StatusCode: http.StatusServiceUnavailable}, statusNoAnswer},
 		{"a 429 is no answer", &transport.APIError{StatusCode: http.StatusTooManyRequests}, statusNoAnswer},
 		{"a login server's 503 is no answer", fmt.Errorf("obtain a token: %w", &oauth2.RetrieveError{Response: &http.Response{StatusCode: http.StatusServiceUnavailable}}), statusNoAnswer},
@@ -40,6 +47,22 @@ func TestExitCodeFor(t *testing.T) {
 				t.Errorf("exitCodeFor(%v) = %d, want %d", c.err, got, c.want)
 			}
 		})
+	}
+}
+
+// A write whose connection drops after it left may have landed, so its rerun is
+// no safe retry and it exits 1 rather than 4.
+func TestAWriteThatLostItsAnswerExits1(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
+			_ = conn.Close()
+		}
+	}))
+	defer server.Close()
+	err := transport.New(server.URL, server.Client()).Send(context.Background(), http.MethodPost, "/issues", map[string]string{}, nil)
+	var unknown *transport.OutcomeUnknownError
+	if !errors.As(err, &unknown) || exitCodeFor(err) != 1 {
+		t.Errorf("a POST whose connection dropped = %v, exit %d; want an unknown outcome, exit 1", err, exitCodeFor(err))
 	}
 }
 

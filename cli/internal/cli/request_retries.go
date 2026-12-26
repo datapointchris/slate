@@ -2,14 +2,17 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"math/rand/v2"
-	"net"
 	"net/http"
 	"strconv"
+	"syscall"
 	"time"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 const (
@@ -18,7 +21,7 @@ const (
 )
 
 // retryingTransport tries a request again where the API gave no answer. A read
-// retries any failure to reach it, an answer cut short, and a 429, 502, 503 or 504.
+// retries a failure to reach it, a lost or cut-short answer, and a 429, 502, 503 or 504.
 // A write retries only a failure before it was sent, because a retry after that
 // could do it twice. Every answer is read whole here, so one cut short is a failure
 // of the request rather than a decode error.
@@ -77,8 +80,7 @@ func readWhole(resp *http.Response) error {
 func worthRetrying(method string, resp *http.Response, err error) bool {
 	read := method == http.MethodGet
 	if err != nil {
-		var cut answerCutShort
-		return neverSent(err) || (read && (unreachable(err) || errors.As(err, &cut)))
+		return transport.NeverSent(err) || (read && lostInTransport(err))
 	}
 	if !read {
 		return false
@@ -90,17 +92,18 @@ func worthRetrying(method string, resp *http.Response, err error) bool {
 	return false
 }
 
-// neverSent is a name that did not resolve or a connection that did not open.
-func neverSent(err error) bool {
-	var lookup *net.DNSError
-	var op *net.OpError
-	return errors.As(err, &lookup) || (errors.As(err, &op) && op.Op == "dial")
-}
-
-// unreachable is a reset, a timeout or a connection cut before the whole answer.
-func unreachable(err error) bool {
-	var network net.Error
-	return errors.As(err, &network) || errors.Is(err, io.ErrUnexpectedEOF) || errors.Is(err, io.EOF)
+// lostInTransport is a request the server may have seen and never answered: a
+// reset, a broken pipe, a timeout or an answer cut short. Any other transport
+// failure, such as a certificate this box does not trust, fails the same way on
+// every attempt, so it is the answer. A *url.Error reports a timeout only where
+// the failure it wraps is one.
+func lostInTransport(err error) bool {
+	var timeout interface{ Timeout() bool }
+	var cut answerCutShort
+	return errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.EPIPE) ||
+		errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) ||
+		errors.As(err, &cut)
 }
 
 // randomPause waits what the server's Retry-After says, or else a random fraction

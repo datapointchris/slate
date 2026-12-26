@@ -276,7 +276,8 @@ var textFlags = []string{"description", "acceptance", "body", "evidence"}
 // exitCodeFor maps a command error to a process exit code. 0 is success, and 2 a
 // usage mistake. 4 means no answer came, and 5 a credential a person has to fix,
 // and neither says anything about the request. An explicit exitCode keeps its own
-// value, and anything else the API or the command refused is 1.
+// value. Anything else is 1: what the API or the command refused, a write whose
+// outcome is unknown, and a transport failure that no rerun changes.
 func exitCodeFor(err error) int {
 	if err == nil {
 		return 0
