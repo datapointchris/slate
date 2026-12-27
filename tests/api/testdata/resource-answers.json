@@ -541,6 +541,11 @@
         "state_reason": null,
         "conditions": [
           {
+            "type": "Ready",
+            "status": "True",
+            "reason": "NothingBlocks"
+          },
+          {
             "type": "Held",
             "status": "False",
             "reason": "NoClaim"
@@ -1080,6 +1085,11 @@
               "state": "active",
               "state_reason": null,
               "conditions": [
+                {
+                  "type": "Ready",
+                  "status": "True",
+                  "reason": "NothingBlocks"
+                },
                 {
                   "type": "Held",
                   "status": "False",
@@ -3702,6 +3712,11 @@
             "state_reason": null,
             "conditions": [
               {
+                "type": "Ready",
+                "status": "True",
+                "reason": "NothingBlocks"
+              },
+              {
                 "type": "Held",
                 "status": "False",
                 "reason": "NoClaim"
@@ -3794,6 +3809,12 @@
             "state_reason": null,
             "conditions": [
               {
+                "type": "Ready",
+                "status": "False",
+                "reason": "DependencyOpen",
+                "message": "waits on 23"
+              },
+              {
                 "type": "Held",
                 "status": "False",
                 "reason": "NoClaim"
@@ -3863,6 +3884,12 @@
             "state": "someday",
             "state_reason": null,
             "conditions": [
+              {
+                "type": "Ready",
+                "status": "False",
+                "reason": "InitiativeShelved",
+                "message": "someday"
+              },
               {
                 "type": "Held",
                 "status": "False",
@@ -4688,6 +4715,12 @@
             "state": "active",
             "conditions": [
               {
+                "type": "Ready",
+                "status": "False",
+                "reason": "DependencyOpen",
+                "message": "waits on 23"
+              },
+              {
                 "type": "Held",
                 "status": "False",
                 "reason": "NoClaim"
@@ -4764,6 +4797,12 @@
             "state": "someday",
             "conditions": [
               {
+                "type": "Ready",
+                "status": "False",
+                "reason": "InitiativeShelved",
+                "message": "someday"
+              },
+              {
                 "type": "Held",
                 "status": "False",
                 "reason": "NoClaim"
@@ -4839,6 +4878,11 @@
           "status": {
             "state": "active",
             "conditions": [
+              {
+                "type": "Ready",
+                "status": "True",
+                "reason": "NothingBlocks"
+              },
               {
                 "type": "Held",
                 "status": "False",
@@ -5190,6 +5234,11 @@
               "state_reason": null,
               "conditions": [
                 {
+                  "type": "Ready",
+                  "status": "True",
+                  "reason": "NothingBlocks"
+                },
+                {
                   "type": "Held",
                   "status": "False",
                   "reason": "NoClaim"
@@ -5469,6 +5518,11 @@
                   "state": "active",
                   "state_reason": null,
                   "conditions": [
+                    {
+                      "type": "Ready",
+                      "status": "True",
+                      "reason": "NothingBlocks"
+                    },
                     {
                       "type": "Held",
                       "status": "False",
@@ -5886,6 +5940,12 @@
               "state_reason": null,
               "conditions": [
                 {
+                  "type": "Ready",
+                  "status": "False",
+                  "reason": "DependencyOpen",
+                  "message": "waits on 23"
+                },
+                {
                   "type": "Held",
                   "status": "False",
                   "reason": "NoClaim"
@@ -6134,6 +6194,12 @@
                   "state": "active",
                   "state_reason": null,
                   "conditions": [
+                    {
+                      "type": "Ready",
+                      "status": "False",
+                      "reason": "DependencyOpen",
+                      "message": "waits on 23"
+                    },
                     {
                       "type": "Held",
                       "status": "False",
@@ -6442,6 +6508,11 @@
               "state_reason": null,
               "conditions": [
                 {
+                  "type": "Ready",
+                  "status": "True",
+                  "reason": "NothingBlocks"
+                },
+                {
                   "type": "Held",
                   "status": "False",
                   "reason": "NoClaim"
@@ -6691,6 +6762,12 @@
               "state": "active",
               "state_reason": null,
               "conditions": [
+                {
+                  "type": "Ready",
+                  "status": "False",
+                  "reason": "DependencyOpen",
+                  "message": "waits on 23"
+                },
                 {
                   "type": "Held",
                   "status": "False",
@@ -7962,6 +8039,11 @@
           "state": "active",
           "state_reason": null,
           "conditions": [
+            {
+              "type": "Ready",
+              "status": "True",
+              "reason": "NothingBlocks"
+            },
             {
               "type": "Held",
               "status": "False",

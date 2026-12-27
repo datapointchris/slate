@@ -50,10 +50,11 @@ hidden because it is blocked.
 waiter or parent that raised it, else its initiative's slot, else its own pin,
 else its roadmap's current phase, else its own placed score.
 
-An initiative is ready when it is active, no live claim holds it, and no open
-record it waits on holds its start. Every wait holds an initiative's start, as a
-`start` edge holds an issue's. `initiative_is_ready` answers it beside the issue
-answer, from what an initiative's read already holds.
+An initiative is ready when `first_initiative_ready_reason` finds nothing
+holding it back: it is active, no open record it waits on holds its start, and
+no live claim holds it. Every wait holds an initiative's start, as a `start`
+edge holds an issue's. `initiative_is_ready` answers it beside the issue answer,
+from what an initiative's read already holds.
 """
 
 from __future__ import annotations
@@ -73,6 +74,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.models.initiative import TERMINAL_INITIATIVE_STATUSES
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import HOLDS_MERGE
 from slate.models.record import Kind
@@ -220,15 +222,27 @@ def first_ready_reason(
     return 'NothingBlocks'
 
 
-def initiative_is_ready(status: str, claim: schemas.Claim | None, depends_on: Iterable[schemas.RecordSummary]) -> bool:
-    """Whether an initiative can be taken now: active, no live claim holds it, and no open record it waits on holds its start.
+def first_initiative_ready_reason(status: str, claim: schemas.Claim | None, depends_on: Iterable[schemas.RecordSummary]) -> ReadyReason:
+    """The first reason, in the order resource-condition-types-schema.json lists them, that holds the initiative back.
 
     `claim` is its unended claim, live or expired, and `depends_on` each record it waits on, open or
-    closed, as an initiative's read carries both.
+    closed, as an initiative's read carries both. Every wait holds an initiative's start, and
+    `Claimed` names a live claim only where nothing above it holds.
     """
-    if status != ACTIVE or (claim is not None and claim.state == 'live'):
-        return False
-    return not any(status_is_open(Kind(waited.kind), waited.status) for waited in depends_on)
+    if status in TERMINAL_INITIATIVE_STATUSES:
+        return 'Closed'
+    if status != ACTIVE:
+        return 'InitiativeShelved'
+    if any(status_is_open(Kind(waited.kind), waited.status) for waited in depends_on):
+        return 'DependencyOpen'
+    if claim is not None and claim.state == 'live':
+        return 'Claimed'
+    return 'NothingBlocks'
+
+
+def initiative_is_ready(status: str, claim: schemas.Claim | None, depends_on: Iterable[schemas.RecordSummary]) -> bool:
+    """Whether an initiative can be taken now, which `first_initiative_ready_reason` decides."""
+    return first_initiative_ready_reason(status, claim, depends_on) == 'NothingBlocks'
 
 
 @dataclass(frozen=True)

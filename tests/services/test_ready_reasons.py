@@ -1,12 +1,16 @@
-"""The `Ready` reason of each state an issue can be in, in the order the library lists the reasons."""
+"""The `Ready` reason of each state an issue or an initiative can be in, in the order the library lists the reasons."""
 
+import datetime as dt
 from uuid import uuid4
 
 import pytest
 
+from slate import schemas
+from slate.schemas.claim import ClaimState
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.services.issue_readiness import Blocking
 from slate.services.issue_readiness import IssueReadiness
+from slate.services.issue_readiness import first_initiative_ready_reason
 
 ISSUE = uuid4()
 NUMBER = 7
@@ -66,3 +70,35 @@ DECISIONS: list[tuple[str, dict, ReadyReason]] = [
 @pytest.mark.parametrize(('status', 'holds', 'reason'), DECISIONS, ids=[reason for _, _, reason in DECISIONS])
 def test_the_first_reason_that_holds_names_the_issue(status, holds, reason):
     assert readiness(**holds).ready_reason(ISSUE, NUMBER, status) == reason
+
+
+def claim(state: ClaimState) -> schemas.Claim:
+    at = dt.datetime(2026, 12, 27, tzinfo=dt.UTC)
+    return schemas.Claim(id=1, record_number=NUMBER, holder='claude-code/s1', started_ts=at, expires_ts=at, state=state)
+
+
+OPEN_ISSUE = schemas.RecordSummary(number=3, kind='issue', title='t', status='open')
+# Each kind closes by its own statuses: an issue canceled, an initiative dropped.
+CLOSED_WAITS = [
+    schemas.RecordSummary(number=4, kind='issue', title='t', status='canceled'),
+    schemas.RecordSummary(number=5, kind='initiative', title='n', status='dropped'),
+]
+
+# Each row is an initiative's status, its claim and what it waits on, and the reason that names it.
+INITIATIVE_DECISIONS: list[tuple[str, schemas.Claim | None, list[schemas.RecordSummary], ReadyReason]] = [
+    ('completed', claim('live'), [OPEN_ISSUE], 'Closed'),
+    ('dropped', None, [], 'Closed'),
+    ('someday', claim('live'), [OPEN_ISSUE], 'InitiativeShelved'),
+    ('active', claim('live'), [OPEN_ISSUE, *CLOSED_WAITS], 'DependencyOpen'),
+    ('active', claim('live'), CLOSED_WAITS, 'Claimed'),
+    ('active', claim('expired'), CLOSED_WAITS, 'NothingBlocks'),
+]
+
+
+@pytest.mark.parametrize(
+    ('status', 'held_by', 'waits_on', 'reason'),
+    INITIATIVE_DECISIONS,
+    ids=[f'{status}-{reason}' for status, _, _, reason in INITIATIVE_DECISIONS],
+)
+def test_the_first_reason_that_holds_names_the_initiative(status, held_by, waits_on, reason):
+    assert first_initiative_ready_reason(status, held_by, waits_on) == reason
