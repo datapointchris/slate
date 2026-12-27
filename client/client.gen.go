@@ -310,7 +310,9 @@ type ClientInterface interface {
 	// `step_finished` says the holder finished the step, and ends the worklog
 	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
-	// only a claim its own client id holds.
+	// a claim its own client id holds. It may release another holder's claim
+	// bare while that claim waits on a `window`, because a holder that parks a
+	// claim on a window hands its release to the queue.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -325,7 +327,9 @@ type ClientInterface interface {
 	// `step_finished` says the holder finished the step, and ends the worklog
 	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
-	// only a claim its own client id holds.
+	// a claim its own client id holds. It may release another holder's claim
+	// bare while that claim waits on a `window`, because a holder that parks a
+	// claim on a window hands its release to the queue.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2196,7 +2200,9 @@ func (c *Client) ClaimsExtendClaim(ctx context.Context, record string, params *C
 // `step_finished` says the holder finished the step, and ends the worklog
 // `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
-// only a claim its own client id holds.
+// a claim its own client id holds. It may release another holder's claim
+// bare while that claim waits on a `window`, because a holder that parks a
+// claim on a window hands its release to the queue.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2221,7 +2227,9 @@ func (c *Client) ClaimsReleaseClaimWithBody(ctx context.Context, record string, 
 // `step_finished` says the holder finished the step, and ends the worklog
 // `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
-// only a claim its own client id holds.
+// a claim its own client id holds. It may release another holder's claim
+// bare while that claim waits on a `window`, because a holder that parks a
+// claim on a window hands its release to the queue.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13503,7 +13511,9 @@ type ClientWithResponsesInterface interface {
 	// `step_finished` says the holder finished the step, and ends the worklog
 	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
-	// only a claim its own client id holds.
+	// a claim its own client id holds. It may release another holder's claim
+	// bare while that claim waits on a `window`, because a holder that parks a
+	// claim on a window hands its release to the queue.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13518,7 +13528,9 @@ type ClientWithResponsesInterface interface {
 	// `step_finished` says the holder finished the step, and ends the worklog
 	// `finished`, even where the claim ran out. A person may release another
 	// holder's claim, and the answer warns that it did. A scoped client releases
-	// only a claim its own client id holds.
+	// a claim its own client id holds. It may release another holder's claim
+	// bare while that claim waits on a `window`, because a holder that parks a
+	// claim on a window hands its release to the queue.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -21970,7 +21982,9 @@ func (c *ClientWithResponses) ClaimsExtendClaimWithResponse(ctx context.Context,
 // `step_finished` says the holder finished the step, and ends the worklog
 // `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
-// only a claim its own client id holds.
+// a claim its own client id holds. It may release another holder's claim
+// bare while that claim waits on a `window`, because a holder that parks a
+// claim on a window hands its release to the queue.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -21991,7 +22005,9 @@ func (c *ClientWithResponses) ClaimsReleaseClaimWithBodyWithResponse(ctx context
 // `step_finished` says the holder finished the step, and ends the worklog
 // `finished`, even where the claim ran out. A person may release another
 // holder's claim, and the answer warns that it did. A scoped client releases
-// only a claim its own client id holds.
+// a claim its own client id holds. It may release another holder's claim
+// bare while that claim waits on a `window`, because a holder that parks a
+// claim on a window hands its release to the queue.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

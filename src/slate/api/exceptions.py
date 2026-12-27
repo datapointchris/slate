@@ -42,6 +42,10 @@ class Refusal(enum.StrEnum):
     SCOPED_UPDATE_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole update, so send what each admits on its own'
     SCOPED_FILING_FITS_NO_HELD_SCOPE = 'No one scope this client holds admits the whole filing'
     SCOPED_CLIENT_RELEASES_ITS_OWN = 'A service client may only release a claim it holds'
+    SCOPED_CLIENT_RELEASES_A_WINDOW_WAIT_BARE = (
+        "A service client may release another holder's claim that waits on a window only without step_finished, "
+        'because only the holder says its step finished'
+    )
     SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF = 'A service client may only start, finish or link a worklog under its own client id'
     SCOPED_CLIENT_LINKS_REFS_AS_ITSELF = 'A service client may only link a ref under its own client id'
     PERSON_PINS_THROUGH_THE_PIN_ROUTE = (

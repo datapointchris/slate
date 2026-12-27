@@ -372,3 +372,22 @@ under its own client id, because its token says which service it is and
 nothing says which of its workers acted. It releases only a claim that id
 holds. `slate.records.read` reaches the claims list, so a service finds what it
 holds with `slate claims list --holder <client id>`.
+
+One release reaches past that. A scoped client may release another holder's
+claim while the claim's open wait has kind `window`. A holder that parks its
+claim on a window wait hands that claim's release to the queue, because a
+queued window run answers the wait and no person does. So when the window ends
+without opening its session, the queue's own login hands the record back
+rather than leaving it held until the lease runs out. Only the holder can park
+a claim on a window, so the holder opts in.
+
+- **That release is bare.** Sending `step_finished` on another holder's claim
+  answers 403, because only the holder can say that its step finished.
+- **The handler reads the claim locked**, as a resume does. A resume that lands
+  first ends the window wait, so the release that follows it answers 403.
+- **Every other claim of another holder answers 403**, whether it waits on
+  nothing or on another kind, `unstated` included.
+- **The claim, its wait and its worklog end `released`**, each with the client
+  id as `ended_by`, and the answer warns `released_anothers_claim`. A claim
+  whose lease already ran out ends `expired`, with no `ended_by`, as any
+  release of one does.

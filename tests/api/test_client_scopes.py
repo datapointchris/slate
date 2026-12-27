@@ -373,7 +373,7 @@ def as_caller(txn_api):
             finding=finding.id,
         )
 
-    return SimpleNamespace(caller=caller, url=url, issue=issue, session=session)
+    return SimpleNamespace(caller=caller, url=url, issue=issue, initiative=initiative, session=session)
 
 
 def filled(as_caller: SimpleNamespace, value: Any) -> Any:
@@ -630,20 +630,41 @@ def test_the_recheck_scope_accepts_closes_and_rewords_what_the_plan_scope_is_ref
     assert f'#{accepted} is open' in again.json()['message']
 
 
-def test_the_hold_scope_holds_under_its_own_id_and_releases_only_that(as_caller):
-    """A person may release whoever holds a record, so without the narrowing a job could free a session's work."""
+def test_the_hold_scope_releases_another_holders_claim_only_bare_while_it_waits_on_a_window(as_caller):
+    """A person may release whoever holds a record, so without the narrowing a job could free a session's work.
+
+    A holder parking its claim on a window hands the release to the queue, which sends it as fleet's daemon does.
+    """
+    record = str(as_caller.initiative.number)
+    release, park = f'/claims/{record}/release', f'/claims/{record}/wait'
+    peer = 'claude-code/peer'
+    held = as_caller.caller(PERSON).post('/claims', json={'record': record, 'holder': peer})
+    assert held.status_code == status.HTTP_200_OK, show_status_and_response(held)
+    worklog = held.json()['claim']['worklog']
+
+    for kind in (None, 'person', 'window'):
+        if kind is not None:
+            parked = as_caller.caller(PERSON).post(park, json={'holder': peer, 'waiting_on': f'a {kind}', 'kind': kind})
+            assert parked.status_code == status.HTTP_200_OK, show_status_and_response(parked)
+        service = as_caller.caller(scoped(CLAIM))
+        refused = service.post(release, json={'released_by': SERVICE, 'step_finished': kind == 'window'})
+        assert refused.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(refused)
+        refusal = Refusal.SCOPED_CLIENT_RELEASES_A_WINDOW_WAIT_BARE if kind == 'window' else Refusal.SCOPED_CLIENT_RELEASES_ITS_OWN
+        assert refusal in refused.json()['message']
+        assert f'claimed by {peer}' in refused.json()['message']
+
+    released = service.post(release, json={'released_by': SERVICE})
+    assert released.status_code == status.HTTP_200_OK, show_status_and_response(released)
+    claim = released.json()['claim']
+    assert (claim['holder'], claim['ending'], claim['ended_by']) == (peer, 'released', SERVICE)
+    assert [warning['code'] for warning in released.json()['warnings']] == ['released_anothers_claim']
+    ended = as_caller.caller(PERSON).get(f'/worklogs/{worklog}').json()
+    assert (ended['outcome'], ended['ended_by']) == ('released', SERVICE)
+
+
+def test_the_hold_scope_holds_and_releases_under_its_own_id(as_caller):
     record = as_caller.url('{issue}')
     release = as_caller.url('/claims/{issue}/release')
-    held = as_caller.caller(PERSON).post('/claims', json={'record': record, 'holder': 'claude-code/peer'})
-    assert held.status_code == status.HTTP_200_OK, show_status_and_response(held)
-
-    service = as_caller.caller(scoped(CLAIM))
-    freed = service.post(release, json={'released_by': SERVICE})
-    assert freed.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(freed)
-    assert Refusal.SCOPED_CLIENT_RELEASES_ITS_OWN in freed.json()['message']
-    assert 'claimed by claude-code/peer' in freed.json()['message']
-
-    as_caller.caller(PERSON).post(release, json={'released_by': 'claude-code/peer'})
     service = as_caller.caller(scoped(CLAIM))
     signed = service.post('/claims', json={'record': record, 'holder': 'claude-code/peer'})
     assert signed.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(signed)

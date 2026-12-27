@@ -85,8 +85,10 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Holding, extending, waiting on, advancing and releasing a claim, for a job holding a record
     # while an agent carries it through its steps. A hold opens the claim's worklog, and an advance
     # opens the next step's. The handlers let a scoped client act only under its own client id and
-    # release only a claim that id holds. Adopting another session's claim is in no scope, because
-    # only a person decides that a session is dead.
+    # release only a claim that id holds. The one exception is a bare release of another holder's
+    # claim while it waits with kind `window`, because a holder that parks its claim on a window
+    # hands that claim's release to the queue. Adopting another session's claim is in no scope,
+    # because only a person decides that a session is dead.
     'slate.claims.hold': frozenset(
         {
             ('POST', f'{API_PREFIX}/claims'),

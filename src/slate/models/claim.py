@@ -78,6 +78,8 @@ class ClaimEnding(Base):
 ClaimWaitKindName = Literal['person', 'panel', 'advisor', 'review', 'merge', 'window', 'unstated']
 CLAIM_WAIT_KINDS: list[str] = list(get_args(ClaimWaitKindName))
 UNSTATED_WAIT_KIND: ClaimWaitKindName = 'unstated'
+# A queued window run answers this kind, so the holder that parks a claim on one hands its release to the queue.
+WINDOW_WAIT_KIND: ClaimWaitKindName = 'window'
 # Whether a person answers each kind, so `NeedsPerson` reads true while a claim waits on one. A kind
 # missing here refuses the import, so adding a kind means choosing its answer. A kind that a newer
 # release wrote reads as asking a person, as `unstated` does.
