@@ -142,9 +142,10 @@ route.
 
 ## A waiting claim still holds its record
 
-A holder parks its claim with `slate claims wait <record> --on <what>`, and
+A holder parks its claim with
+`slate claims wait <record> --on <what> --for <kind>`, and
 `slate claims resume <record>` clears it. Each wait is a row of `claim_waits`:
-what the claim waits on, and when the wait began and ended. A claim answers its
+what the claim waits on, its kind, and when the wait began and ended. A claim answers its
 open wait as `waiting`, and `slate claims list` prints it under the claim until
 it clears.
 
@@ -167,6 +168,37 @@ step's worklog, rather than every wait on the last.
 Resuming puts the holder's session back in the claim's worklog, and so does
 holding the record again. A session parks one claim and holds the next, so its
 commits go to the second. Coming back sends them to the first again.
+
+## A wait names what kind of thing answers it
+
+`slate claims wait <record> --on <what> --for <kind>` names the wait's kind,
+one of the rows of `claim_wait_kinds`. `/vocabulary` serves them as
+`claim_wait_kinds`, each with what it means:
+
+| Kind | What answers the wait |
+| --- | --- |
+| `person` | a person, such as reading a design or answering a decision issue |
+| `panel` | a queued panel of models |
+| `advisor` | a queued advisor |
+| `review` | a pull request's review round |
+| `merge` | a pull request merging |
+| `window` | a queued window run that opens the record's next session |
+| `unstated` | the writer named none |
+
+The words in `--on` stay free text, so a reader never matches them to tell a
+wait on a person from one on a panel. The kind says it. That is what the
+warehouse's count of each stretch's waits on a person reads.
+
+The API stores a wait sent with no kind as `unstated`, so a CLI from before the
+kind still writes. A reader counts `unstated` beside `person`, because nobody
+said that no person answers it. The CLI warns on a wait with no `--for`. An
+unknown kind answers 422 naming the known ones. Waiting on the same words with
+another kind ends the wait before it, as waiting on something new does.
+
+`NeedsPerson` reads true only while the live claim waits on a `person` or an
+`unstated` wait. A wait of any other kind reads `NothingAsked`, with a message
+naming the wait and its kind. So `slate show` tells a wait on an advisor from
+a wait on a person.
 
 ## Only another holder's live claim refuses a hold
 

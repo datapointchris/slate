@@ -359,7 +359,8 @@ type ClientInterface interface {
 	// Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 	//
 	// The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-	// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+	// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+	// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -371,7 +372,8 @@ type ClientInterface interface {
 	// Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 	//
 	// The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-	// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+	// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+	// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2280,7 +2282,8 @@ func (c *Client) ClaimsResumeClaim(ctx context.Context, record string, params *C
 // Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 //
 // The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2302,7 +2305,8 @@ func (c *Client) ClaimsWaitOnClaimWithBody(ctx context.Context, record string, p
 // Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 //
 // The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13542,7 +13546,8 @@ type ClientWithResponsesInterface interface {
 	// Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 	//
 	// The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-	// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+	// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+	// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -13554,7 +13559,8 @@ type ClientWithResponsesInterface interface {
 	// Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 	//
 	// The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-	// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+	// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+	// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -22028,7 +22034,8 @@ func (c *ClientWithResponses) ClaimsResumeClaimWithResponse(ctx context.Context,
 // Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 //
 // The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -22046,7 +22053,8 @@ func (c *ClientWithResponses) ClaimsWaitOnClaimWithBodyWithResponse(ctx context.
 // Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 //
 // The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-// named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+// named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+// naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -2,6 +2,7 @@ from slate.models.agent_session import AgentSession
 from slate.models.claim import Claim
 from slate.models.claim import ClaimEnding
 from slate.models.claim import ClaimWait
+from slate.models.claim import ClaimWaitKind
 from slate.models.comment import Comment
 from slate.models.cost_amount import CostAmount
 from slate.models.cost_moment import CostMoment
@@ -68,6 +69,7 @@ __all__ = [
     'Claim',
     'ClaimEnding',
     'ClaimWait',
+    'ClaimWaitKind',
     'Comment',
     'Document',
     'DocumentKind',

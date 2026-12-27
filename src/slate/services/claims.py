@@ -43,6 +43,7 @@ from slate.services.claim_views import live_claims
 from slate.services.claim_views import locked_unended_claim
 from slate.services.open_records import status_is_open
 from slate.services.record_summaries import record_summaries
+from slate.services.vocabulary import validate_lookup
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -321,8 +322,9 @@ def hold_lapsed_claim_again(claim: models.Claim, minutes: int, now: dt.datetime,
     return True
 
 
-def wait(session: Session, number: int, holder: str, waiting_on: str, now: dt.datetime, effects: WriteEffects) -> models.Claim:
-    """Mark the holder's claim as waiting on something. The claim still holds its record while it waits."""
+def wait(session: Session, number: int, holder: str, waiting_on: str, kind: str, now: dt.datetime, effects: WriteEffects) -> models.Claim:
+    """Mark the holder's claim as waiting on something of `kind`. The claim still holds its record while it waits."""
+    validate_lookup(session, models.ClaimWaitKind, kind, 'claim wait kind')
     current = holders_claim(session, number, holder, now, effects)
     if current.is_expired(now):
         raise HTTPException(
@@ -330,10 +332,10 @@ def wait(session: Session, number: int, holder: str, waiting_on: str, now: dt.da
             detail=f'The claim on #{number} ran out at {effects.moment(current.expires_ts)}. Extend it, then wait.',
         )
     waiting = current.open_wait
-    if waiting is not None and waiting.waiting_on == waiting_on:
+    if waiting is not None and (waiting.waiting_on, waiting.kind) == (waiting_on, kind):
         effects.warn(
             WriteEffectCode.ALREADY_WAITING,
-            f'The claim on #{number} waits on {waiting_on!r} since {effects.moment(waiting.started_ts)}. Nothing changed.',
+            f'The claim on #{number} waits on {waiting_on!r} ({kind}) since {effects.moment(waiting.started_ts)}. Nothing changed.',
             number,
         )
         return current
@@ -346,8 +348,8 @@ def wait(session: Session, number: int, holder: str, waiting_on: str, now: dt.da
         )
         session.flush()
     worklog_id = current.worklog.id if current.worklog is not None else None
-    current.waits.append(models.ClaimWait(waiting_on=waiting_on, started_ts=now, worklog_id=worklog_id))
-    logger.info('claim_waiting', record=number, holder=holder, waiting_on=waiting_on)
+    current.waits.append(models.ClaimWait(waiting_on=waiting_on, kind=kind, started_ts=now, worklog_id=worklog_id))
+    logger.info('claim_waiting', record=number, holder=holder, waiting_on=waiting_on, kind=kind)
     return current
 
 

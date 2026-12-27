@@ -4718,17 +4718,29 @@ type ClaimResume struct {
 	Session   *string `json:"session"`
 }
 
-// ClaimWait A stretch the holder spent waiting while the claim still held its record.
+// ClaimWait A stretch the holder spent waiting while the claim still held its record. `kind` is one of `claim_wait_kinds`.
 type ClaimWait struct {
 	EndedBy   *string    `json:"ended_by"`
 	EndedTS   *time.Time `json:"ended_ts"`
+	Kind      string     `json:"kind"`
 	StartedTS time.Time  `json:"started_ts"`
 	WaitingOn string     `json:"waiting_on"`
 }
 
-// ClaimWaitStart defines model for ClaimWaitStart.
+// ClaimWaitKind One kind of thing a claim's wait waits on, and what it means.
+type ClaimWaitKind struct {
+	Description string `json:"description"`
+	Name        string `json:"name"`
+}
+
+// ClaimWaitStart Park the holder's claim on something.
+//
+// `kind` is one of `GET /vocabulary`'s `claim_wait_kinds`, and a wait naming none stores `unstated`.
 type ClaimWaitStart struct {
 	Holder string `json:"holder"`
+
+	// Kind What kind of thing answers the wait, such as a person or a panel
+	Kind *string `json:"kind,omitempty"`
 
 	// WaitingOn What the holder waits on
 	WaitingOn string `json:"waiting_on"`
@@ -8880,22 +8892,24 @@ type ValidationError_Loc_Item struct {
 // `worklog_steps` comes in position order, the order a record goes through them. `queue_steps` is
 // what a `GET /queue` row asks for: every worklog step, with `discuss` for an idea and `decide` for
 // a decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.
-// `check_verdicts` is what a check on an issue or an initiative may find. `idea_endings` is each
+// `check_verdicts` is what a check on an issue or an initiative may find. `claim_wait_kinds` is
+// each kind a claim's wait may name, in its declared order, with what it means. `idea_endings` is each
 // `how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest
 // payback first, as `GET /issues?band=` takes it.
 type Vocabulary struct {
-	Bands              []string      `json:"bands"`
-	CheckVerdicts      []string      `json:"check_verdicts"`
-	DocumentKinds      []string      `json:"document_kinds"`
-	IdeaEndings        []string      `json:"idea_endings"`
-	InitiativeStatuses []string      `json:"initiative_statuses"`
-	IssueStatuses      []string      `json:"issue_statuses"`
-	IssueTypes         []string      `json:"issue_types"`
-	Labels             []IssueLabel  `json:"labels"`
-	PursuitStatuses    []string      `json:"pursuit_statuses"`
-	QueueSteps         []string      `json:"queue_steps"`
-	Tags               []Tag         `json:"tags"`
-	WorklogSteps       []WorklogStep `json:"worklog_steps"`
+	Bands              []string        `json:"bands"`
+	CheckVerdicts      []string        `json:"check_verdicts"`
+	ClaimWaitKinds     []ClaimWaitKind `json:"claim_wait_kinds"`
+	DocumentKinds      []string        `json:"document_kinds"`
+	IdeaEndings        []string        `json:"idea_endings"`
+	InitiativeStatuses []string        `json:"initiative_statuses"`
+	IssueStatuses      []string        `json:"issue_statuses"`
+	IssueTypes         []string        `json:"issue_types"`
+	Labels             []IssueLabel    `json:"labels"`
+	PursuitStatuses    []string        `json:"pursuit_statuses"`
+	QueueSteps         []string        `json:"queue_steps"`
+	Tags               []Tag           `json:"tags"`
+	WorklogSteps       []WorklogStep   `json:"worklog_steps"`
 }
 
 // WeekClosed defines model for WeekClosed.
