@@ -17,6 +17,7 @@ from slate.schemas.claim import ClaimOnRecord
 from slate.schemas.claim import ClaimRelease
 from slate.schemas.claim import ClaimResume
 from slate.schemas.claim import ClaimWait
+from slate.schemas.claim import ClaimWaitKind
 from slate.schemas.claim import ClaimWaitStart
 from slate.schemas.claim import ClaimWritten
 from slate.schemas.comment import Comment
@@ -271,6 +272,7 @@ __all__ = [
     'ClaimRelease',
     'ClaimResume',
     'ClaimWait',
+    'ClaimWaitKind',
     'ClaimWaitStart',
     'ClaimWritten',
     'Comment',

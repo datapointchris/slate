@@ -35,6 +35,7 @@ type (
 	Claim                         = slateclient.Claim
 	ClaimOnRecord                 = slateclient.ClaimOnRecord
 	ClaimWait                     = slateclient.ClaimWait
+	ClaimWaitKind                 = slateclient.ClaimWaitKind
 	ClaimWritten                  = slateclient.ClaimWritten
 	Comment                       = slateclient.Comment
 	CommentDeleted                = slateclient.CommentDeleted

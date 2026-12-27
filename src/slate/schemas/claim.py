@@ -7,6 +7,7 @@ from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import model_validator
 
+from slate.models.claim import UNSTATED_WAIT_KIND
 from slate.models.issue import DECISION
 from slate.models.worklog import StepName
 from slate.schemas.ready_filter import ReadyFilter
@@ -68,8 +69,18 @@ class ClaimRelease(RecordModel):
 
 
 class ClaimWaitStart(RecordModel):
+    """Park the holder's claim on something.
+
+    `kind` is one of `GET /vocabulary`'s `claim_wait_kinds`, and a wait naming none stores `unstated`.
+    """
+
     holder: Actor
     waiting_on: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1), Field(description='What the holder waits on')]
+    kind: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1),
+        Field(description='What kind of thing answers the wait, such as a person or a panel'),
+    ] = UNSTATED_WAIT_KIND
 
 
 class ClaimResume(RecordModel):
@@ -116,10 +127,18 @@ class ClaimAdopt(RecordModel):
     directory: str | None = None
 
 
+class ClaimWaitKind(RecordModel):
+    """One kind of thing a claim's wait waits on, and what it means."""
+
+    name: str
+    description: str
+
+
 class ClaimWait(RecordModel):
-    """A stretch the holder spent waiting while the claim still held its record."""
+    """A stretch the holder spent waiting while the claim still held its record. `kind` is one of `claim_wait_kinds`."""
 
     waiting_on: str
+    kind: str
     started_ts: dt.datetime
     ended_ts: dt.datetime | None = None
     ended_by: str | None = None

@@ -7,6 +7,7 @@ from sqlalchemy import select
 from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.models.claim import CLAIM_WAIT_KINDS
 from slate.models.document import DOCUMENT_KINDS
 from slate.models.initiative import INITIATIVE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
@@ -36,6 +37,7 @@ def read(session: DbSession):
     document_kinds = set(session.scalars(select(models.DocumentKind.name)).all())
     check_verdicts = set(session.scalars(select(models.CheckVerdict.name)).all())
     worklog_steps = session.scalars(select(models.WorklogStep).order_by(models.WorklogStep.position)).all()
+    wait_kinds = {kind.name: kind for kind in session.scalars(select(models.ClaimWaitKind)).all()}
     return schemas.Vocabulary(
         issue_statuses=in_declared_order(issue_statuses, ISSUE_STATUSES),
         issue_types=in_declared_order(issue_types, ISSUE_TYPES),
@@ -43,6 +45,9 @@ def read(session: DbSession):
         pursuit_statuses=in_declared_order(pursuit_statuses, PURSUIT_STATUSES),
         document_kinds=in_declared_order(document_kinds, DOCUMENT_KINDS),
         check_verdicts=in_declared_order(check_verdicts, CHECK_VERDICTS),
+        claim_wait_kinds=[
+            schemas.ClaimWaitKind.model_validate(wait_kinds[name]) for name in in_declared_order(set(wait_kinds), CLAIM_WAIT_KINDS)
+        ],
         idea_endings=IDEA_ENDINGS,
         bands=list(BANDS),
         worklog_steps=[schemas.WorklogStep.model_validate(step) for step in worklog_steps],

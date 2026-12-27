@@ -466,7 +466,7 @@ func (b *worklogsBoard) worklogGroup(worklog api.Worklog, now time.Time) gotermb
 	sessions := sessionsIn(worklog)
 	waiting := ""
 	if claim := worklog.Claim; claim != nil && claim.Waiting != nil {
-		waiting = claim.Waiting.WaitingOn
+		waiting = waitedOn(*claim.Waiting)
 	}
 	step := gotermboard.C(orDash(strValue(worklog.Step)), "")
 	if worklog.Step == nil {
@@ -695,7 +695,7 @@ func claimLines(worklog api.Worklog, now time.Time) []gotermboard.Line {
 			code = gotermboard.Yellow
 		}
 		lines = append(lines, gotermboard.Line{
-			gotermboard.C("waits on "+wait.WaitingOn, code),
+			gotermboard.C("waits on "+waitedOn(wait), code),
 			gotermboard.C("   "+spanClock(wait.StartedTS, wait.EndedTS, now), dimCode),
 		})
 	}

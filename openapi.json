@@ -519,7 +519,7 @@
     "/api/v1/claims/{record}/wait": {
       "post": {
         "summary": "Wait On Claim",
-        "description": "Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.\n\nThe claim still holds its record, so nobody else can take it. A new wait ends the one before it,\nnamed in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.",
+        "description": "Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.\n\nThe claim still holds its record, so nobody else can take it. A new wait ends the one before it,\nnamed in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422\nnaming the known ones. 409 when the holder holds no claim on the record, or it ran out.",
         "operationId": "claims_wait_on_claim",
         "parameters": [
           {
@@ -10939,6 +10939,10 @@
             "type": "string",
             "title": "Waiting On"
           },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
           "started_ts": {
             "type": "string",
             "format": "date-time",
@@ -10971,12 +10975,32 @@
         "type": "object",
         "required": [
           "waiting_on",
+          "kind",
           "started_ts",
           "ended_ts",
           "ended_by"
         ],
         "title": "ClaimWait",
-        "description": "A stretch the holder spent waiting while the claim still held its record."
+        "description": "A stretch the holder spent waiting while the claim still held its record. `kind` is one of `claim_wait_kinds`."
+      },
+      "ClaimWaitKind": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "ClaimWaitKind",
+        "description": "One kind of thing a claim's wait waits on, and what it means."
       },
       "ClaimWaitStart": {
         "properties": {
@@ -10990,6 +11014,13 @@
             "minLength": 1,
             "title": "Waiting On",
             "description": "What the holder waits on"
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Kind",
+            "description": "What kind of thing answers the wait, such as a person or a panel",
+            "default": "unstated"
           }
         },
         "type": "object",
@@ -10997,7 +11028,8 @@
           "holder",
           "waiting_on"
         ],
-        "title": "ClaimWaitStart"
+        "title": "ClaimWaitStart",
+        "description": "Park the holder's claim on something.\n\n`kind` is one of `GET /vocabulary`'s `claim_wait_kinds`, and a wait naming none stores `unstated`."
       },
       "ClaimWritten": {
         "properties": {
@@ -23050,6 +23082,13 @@
             "type": "array",
             "title": "Check Verdicts"
           },
+          "claim_wait_kinds": {
+            "items": {
+              "$ref": "#/components/schemas/ClaimWaitKind"
+            },
+            "type": "array",
+            "title": "Claim Wait Kinds"
+          },
           "idea_endings": {
             "items": {
               "type": "string"
@@ -23101,6 +23140,7 @@
           "pursuit_statuses",
           "document_kinds",
           "check_verdicts",
+          "claim_wait_kinds",
           "idea_endings",
           "bands",
           "worklog_steps",
@@ -23109,7 +23149,7 @@
           "tags"
         ],
         "title": "Vocabulary",
-        "description": "Every value a closed field accepts, for a client building its pickers.\n\nA list one noun's field alone takes is named for that noun.\n`worklog_steps` comes in position order, the order a record goes through them. `queue_steps` is\nwhat a `GET /queue` row asks for: every worklog step, with `discuss` for an idea and `decide` for\na decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.\n`check_verdicts` is what a check on an issue or an initiative may find. `idea_endings` is each\n`how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest\npayback first, as `GET /issues?band=` takes it."
+        "description": "Every value a closed field accepts, for a client building its pickers.\n\nA list one noun's field alone takes is named for that noun.\n`worklog_steps` comes in position order, the order a record goes through them. `queue_steps` is\nwhat a `GET /queue` row asks for: every worklog step, with `discuss` for an idea and `decide` for\na decision issue, in the order work moves through them. `tags` is what every kind's `--tag` takes.\n`check_verdicts` is what a check on an issue or an initiative may find. `claim_wait_kinds` is\neach kind a claim's wait may name, in its declared order, with what it means. `idea_endings` is each\n`how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest\npayback first, as `GET /issues?band=` takes it."
       },
       "WeekClosed": {
         "properties": {

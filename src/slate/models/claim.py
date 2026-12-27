@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import datetime as dt
 from typing import TYPE_CHECKING
+from typing import Literal
+from typing import get_args
 
 from sqlalchemy import BigInteger
 from sqlalchemy import CheckConstraint
@@ -68,6 +70,34 @@ ONE_OPEN_WAIT_PER_CLAIM = 'uq_claim_waits_one_open_per_claim'
 class ClaimEnding(Base):
     __tablename__ = 'claim_endings'
     name: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
+# What a wait waits on, so a reader counts the waits on a person apart from the rest. A wait sent
+# with no kind stores `unstated`, which a reader counts beside `person`. The migration that adds a
+# kind seeds its row, because autogenerate does not see a lookup table's rows.
+ClaimWaitKindName = Literal['person', 'panel', 'advisor', 'review', 'merge', 'window', 'unstated']
+CLAIM_WAIT_KINDS: list[str] = list(get_args(ClaimWaitKindName))
+UNSTATED_WAIT_KIND: ClaimWaitKindName = 'unstated'
+# Whether a person answers each kind, so `NeedsPerson` reads true while a claim waits on one. A kind
+# missing here refuses the import, so adding a kind means choosing its answer. A kind that a newer
+# release wrote reads as asking a person, as `unstated` does.
+A_PERSON_ANSWERS: dict[str, bool] = {
+    'person': True,
+    'panel': False,
+    'advisor': False,
+    'review': False,
+    'merge': False,
+    'window': False,
+    UNSTATED_WAIT_KIND: True,
+}
+if set(A_PERSON_ANSWERS) != set(CLAIM_WAIT_KINDS):
+    raise RuntimeError(f'A_PERSON_ANSWERS names {sorted(A_PERSON_ANSWERS)}, and the wait kinds are {sorted(CLAIM_WAIT_KINDS)}')
+
+
+class ClaimWaitKind(Base):
+    __tablename__ = 'claim_wait_kinds'
+    name: Mapped[str] = mapped_column(Text, primary_key=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
 
 
 class Claim(Base):
@@ -161,6 +191,9 @@ class ClaimWait(Base):
     # The claim's worklog when the wait began. Null where the claim had none.
     worklog_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('worklogs.id', ondelete='SET NULL'), nullable=True)
     waiting_on: Mapped[str] = mapped_column(Text, nullable=False)
+    kind: Mapped[str] = mapped_column(
+        Text, ForeignKey('claim_wait_kinds.name'), nullable=False, server_default=text(f"'{UNSTATED_WAIT_KIND}'")
+    )
     started_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
     ended_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Who ended it: the holder resuming, or whoever ended the claim. Null when the claim expired.

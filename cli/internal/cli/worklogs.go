@@ -637,7 +637,7 @@ func printWorklogDetail(out io.Writer, worklog api.Worklog, conditions []api.Con
 	if len(worklog.Waits) > 0 {
 		_, _ = fmt.Fprintf(out, "\nWaits (%d):\n", len(worklog.Waits))
 		for _, wait := range worklog.Waits {
-			_, _ = fmt.Fprintf(out, "  %s  %s\n", wait.WaitingOn, spanTimes(wait.StartedTS, wait.EndedTS, now, "still waiting"))
+			_, _ = fmt.Fprintf(out, "  %s  %s\n", waitedOn(wait), spanTimes(wait.StartedTS, wait.EndedTS, now, "still waiting"))
 		}
 	}
 	if len(worklog.DocumentVersions) > 0 {

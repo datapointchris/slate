@@ -158,7 +158,7 @@ def unit_links(session: Session, unit: Unit, now: dt.datetime) -> None:
     for holder in (unit.claimed, unit.claimed_idea):
         session.add(claim(holder.number, later))
     waiting = claim(unit.waiting_on_person.number, later)
-    waiting.waits.append(models.ClaimWait(waiting_on='a person to pick the schema'))
+    waiting.waits.append(models.ClaimWait(waiting_on='a person to pick the schema', kind='person'))
     session.add(waiting)
     session.add(claim(unit.expired.number, now - dt.timedelta(hours=1)))
     for verdict, record in zip(sorted(CHECK_VERDICTS), unit.checked, strict=True):

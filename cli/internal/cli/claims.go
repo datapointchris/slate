@@ -50,12 +50,12 @@ func newClaimsCommand() *cobra.Command {
 			"\n" +
 			"`advance` moves a claim from one step of the record's life to another in one\n" +
 			"write, and `adopt` takes over the claim of a session that died.",
-		Example: "  slate claims hold 412                           take a record before the first edit on it\n" +
-			"  slate claims hold --next                        take the head of the queue\n" +
-			"  slate claims wait 412 --on \"slate#3 to merge\"   say what the work is parked on\n" +
-			"  slate claims advance 2804 --step build          end preflight and start the build\n" +
-			"  slate claims release 412                        hand the work back unfinished\n" +
-			"  slate claims list                               every claim held now",
+		Example: "  slate claims hold 412                                       take a record before the first edit on it\n" +
+			"  slate claims hold --next                                    take the head of the queue\n" +
+			"  slate claims wait 412 --on \"slate#3 to merge\" --kind merge  say what the work is parked on\n" +
+			"  slate claims advance 2804 --step build                      end preflight and start the build\n" +
+			"  slate claims release 412                                    hand the work back unfinished\n" +
+			"  slate claims list                                           every claim held now",
 	})
 	goclikit.WithRecoveryHints(cmd, claimHints...)
 	splitReadingFromChanging(cmd)
@@ -256,9 +256,10 @@ func newClaimsWaitCommand() *cobra.Command {
 		asJSON    bool
 		holder    string
 		waitingOn string
+		kind      string
 	)
 	cmd := &cobra.Command{
-		Use:   "wait <record> --on <what>",
+		Use:   "wait <record> --on <what> [--kind <kind>]",
 		Short: "Mark your claim as waiting on something, such as a merge",
 		Long: "The claim still holds its record, so nobody else takes it, and every read of\n" +
 			"it shows what it waits on until `resume`. That is how a session starting\n" +
@@ -266,9 +267,14 @@ func newClaimsWaitCommand() *cobra.Command {
 			"wait before it, printed under the line. Refused unless --holder holds the\n" +
 			"record's claim and it has not run out.\n" +
 			"\n" +
+			"--kind names what answers the wait, so a reader counts the waits on a person\n" +
+			"apart from the rest. `slate vocabulary` lists each kind under `claims wait\n" +
+			"--kind`, and an unknown one is refused with the known ones named. A wait with\n" +
+			"no --kind stores as unstated, which counts beside person, and warns.\n" +
+			"\n" +
 			"--holder " + narrowedActorHelp,
-		Example: "  slate claims wait 412 --on \"slate#3 to merge\"\n" +
-			"  slate claims wait 412 --on \"#398 to land first\"",
+		Example: "  slate claims wait 412 --on \"slate#3 to merge\" --kind merge\n" +
+			"  slate claims wait 412 --on \"decision issue 398\" --kind person",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -283,14 +289,21 @@ func newClaimsWaitCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, err := client.WaitOnClaim(cmd.Context(), args[0], holder, waitingOn, issueZone())
+			written, err := client.WaitOnClaim(cmd.Context(), args[0], holder, waitingOn, strings.TrimSpace(kind), issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
+			}
+			if err := honoredWaitKind(strings.TrimSpace(kind), written.Claim); err != nil {
+				return err
+			}
+			if strings.TrimSpace(kind) == "" {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: no --kind names the wait's kind, so it stores as unstated. Pass --kind, such as --kind person; `slate vocabulary` lists each kind.")
 			}
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimWaitSummary(written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&waitingOn, "on", "", "What the claim waits on (required)")
+	cmd.Flags().StringVar(&kind, "kind", "", "What kind of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
@@ -658,7 +671,31 @@ func claimWaitSummary(claim *api.ClaimOnRecord, now time.Time) string {
 		return claimSummary("Holding", claim, now)
 	}
 	return fmt.Sprintf("#%d %s waits on %s, held by %s until %s",
-		claim.Record.Number, claim.Record.Title, claim.Waiting.WaitingOn, claim.Holder, localClock(claim.ExpiresTS, now))
+		claim.Record.Number, claim.Record.Title, waitedOn(*claim.Waiting), claim.Holder, localClock(claim.ExpiresTS, now))
+}
+
+// honoredWaitKind refuses a wait whose answer carries another kind than the
+// --kind it was sent, as an API from before wait kinds drops it and answers as
+// though it stored it. An empty want sent none, so there is nothing to check.
+func honoredWaitKind(want string, claim *api.ClaimOnRecord) error {
+	if want == "" || claim == nil || claim.Waiting == nil || claim.Waiting.Kind == want {
+		return nil
+	}
+	carried := claim.Waiting.Kind
+	if carried == "" {
+		carried = "no kind"
+	}
+	return fmt.Errorf("the API ignored --kind: #%d was written waiting on %s with %s rather than %s, so it predates wait kinds",
+		claim.Record.Number, claim.Waiting.WaitingOn, carried, want)
+}
+
+// waitedOn is what a wait waits on, with its kind beside it where the API
+// answered one.
+func waitedOn(wait api.ClaimWait) string {
+	if wait.Kind == "" {
+		return wait.WaitingOn
+	}
+	return wait.WaitingOn + " (" + wait.Kind + ")"
 }
 
 // claimNote says who holds a record's claim and until when, and what it
@@ -669,7 +706,7 @@ func claimNote(claim api.Claim, now time.Time) string {
 	}
 	note := "claimed by " + claim.Holder + " until " + localClock(claim.ExpiresTS, now)
 	if wait := claim.Waiting; wait != nil {
-		note += ", waiting on " + wait.WaitingOn + " since " + localClock(wait.StartedTS, now)
+		note += ", waiting on " + waitedOn(*wait) + " since " + localClock(wait.StartedTS, now)
 	}
 	return note
 }
@@ -715,7 +752,7 @@ func printClaimHistory(out io.Writer, claims []api.Claim, now time.Time) {
 			line += ", worklog " + worklog
 		}
 		if wait := claim.Waiting; wait != nil {
-			line += ", waiting on " + wait.WaitingOn + " since " + localClock(wait.StartedTS, now)
+			line += ", waiting on " + waitedOn(*wait) + " since " + localClock(wait.StartedTS, now)
 		}
 		_, _ = fmt.Fprintln(out, line)
 	}
@@ -739,7 +776,7 @@ func printClaims(out io.Writer, claims []api.ClaimOnRecord, now time.Time) {
 			_, _ = fmt.Fprintf(out, "  in %s\n", where)
 		}
 		if wait := claim.Waiting; wait != nil {
-			_, _ = fmt.Fprintf(out, "  waiting on %s since %s\n", wait.WaitingOn, localClock(wait.StartedTS, now))
+			_, _ = fmt.Fprintf(out, "  waiting on %s since %s\n", waitedOn(*wait), localClock(wait.StartedTS, now))
 		}
 	}
 }

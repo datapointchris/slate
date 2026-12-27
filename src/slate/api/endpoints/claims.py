@@ -166,11 +166,12 @@ def wait_on_claim(record: RecordFromPath, request: schemas.ClaimWaitStart, sessi
     """Mark the holder's claim as waiting on something, which every read of it shows until the holder resumes.
 
     The claim still holds its record, so nobody else can take it. A new wait ends the one before it,
-    named in `side_effects`. 409 when the holder holds no claim on the record, or it ran out.
+    named in `side_effects`. A wait naming no `kind` stores `unstated`, and an unknown one answers 422
+    naming the known ones. 409 when the holder holds no claim on the record, or it ran out.
     """
     refuse_claiming_for_another(caller, request.holder)
     now = dt.datetime.now(dt.UTC)
-    return written(session, wait(session, record.number, request.holder, request.waiting_on, now, effects), now, effects)
+    return written(session, wait(session, record.number, request.holder, request.waiting_on, request.kind, now, effects), now, effects)
 
 
 @router.post('/{record}/resume', response_model=schemas.ClaimWritten, status_code=status.HTTP_200_OK)

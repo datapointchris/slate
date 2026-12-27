@@ -64,6 +64,7 @@
             "worklog": null,
             "waiting": {
               "waiting_on": "a person to pick the schema",
+              "kind": "person",
               "started_ts": "2026-01-01T00:00:00Z",
               "ended_ts": null,
               "ended_by": null
@@ -84,6 +85,9 @@
               "changes": {
                 "id": {
                   "new": 1
+                },
+                "kind": {
+                  "new": "person"
                 },
                 "claim_id": {
                   "new": 3
@@ -299,6 +303,7 @@
           "worklog": null,
           "waiting": {
             "waiting_on": "a person to pick the schema",
+            "kind": "person",
             "started_ts": "2026-01-01T00:00:00Z",
             "ended_ts": null,
             "ended_by": null
@@ -2887,6 +2892,7 @@
               "worklog": null,
               "waiting": {
                 "waiting_on": "a person to pick the schema",
+                "kind": "person",
                 "started_ts": "2026-01-01T00:00:00Z",
                 "ended_ts": null,
                 "ended_by": null
@@ -7715,6 +7721,7 @@
                 "worklog": null,
                 "waiting": {
                   "waiting_on": "a person to pick the schema",
+                  "kind": "person",
                   "started_ts": "2026-01-01T00:00:00Z",
                   "ended_ts": null,
                   "ended_by": null

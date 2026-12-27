@@ -113,13 +113,15 @@ func (c *Client) ExtendClaim(ctx context.Context, record, holder string, minutes
 	return written, nil
 }
 
-// WaitOnClaim marks the holder's claim on record as waiting on waitingOn. The
-// claim still holds its record.
-func (c *Client) WaitOnClaim(ctx context.Context, record, holder, waitingOn string, zone DayZone) (ClaimWritten, error) {
+// WaitOnClaim marks the holder's claim on record as waiting on waitingOn, of
+// kind. The claim still holds its record. An empty kind is left out, so the
+// API stores the wait as unstated.
+func (c *Client) WaitOnClaim(ctx context.Context, record, holder, waitingOn, kind string, zone DayZone) (ClaimWritten, error) {
 	body := struct {
 		Holder    string `json:"holder"`
 		WaitingOn string `json:"waiting_on"`
-	}{holder, waitingOn}
+		Kind      string `json:"kind,omitempty"`
+	}{holder, waitingOn, kind}
 	var written ClaimWritten
 	if err := c.Send(ctx, http.MethodPost, withQuery(claimPath(record, "wait"), zoneQuery(zone)), body, &written); err != nil {
 		return ClaimWritten{}, err

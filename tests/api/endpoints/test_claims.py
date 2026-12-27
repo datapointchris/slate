@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy import update
 
 from slate import models
+from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from tests.session_database import insert_test_data_transactional
 from tests.util import show_status_and_response
 
@@ -265,7 +266,7 @@ def test_a_waiting_claim_lists_where_its_holder_works_and_what_it_waits_on_until
     bug = number(client, 'Ready bug with high priority')
     hold(client, bug, 'claude-code/s3', session='s3', host='laptop', directory='/home/dev/slate')
     waited = ok(client.post(f'{CLAIMS}/{bug}/wait', json={'holder': 'claude-code/s3', 'waiting_on': 'slate#3 to merge'}))
-    assert waited['claim']['waiting']['waiting_on'] == 'slate#3 to merge'
+    assert (waited['claim']['waiting']['waiting_on'], waited['claim']['waiting']['kind']) == ('slate#3 to merge', 'unstated')
 
     (listed,) = ok(client.get(CLAIMS, params={'holder': 'claude-code/s3'}))
     assert (listed['host'], listed['directory'], listed['session'], listed['state']) == ('laptop', '/home/dev/slate', 's3', 'live')
@@ -276,6 +277,31 @@ def test_a_waiting_claim_lists_where_its_holder_works_and_what_it_waits_on_until
     assert listed['waiting'] is None
     (wait,) = ok(client.get(f'/worklogs/{listed["worklog"]}'))['waits']
     assert (wait['waiting_on'], wait['ended_by']) == ('slate#3 to merge', 'claude-code/s3')
+
+
+def test_a_wait_names_its_kind_and_only_a_wait_a_person_answers_needs_a_person(client):
+    bug = number(client, 'Ready bug with high priority')
+    hold(client, bug, 'claude-code/s3')
+
+    def wait(waiting_on: str, kind: str):
+        return client.post(f'{CLAIMS}/{bug}/wait', json={'holder': 'claude-code/s3', 'waiting_on': waiting_on, 'kind': kind})
+
+    def needs_person() -> tuple[str, str]:
+        resource = ok(client.get(f'/records/{bug}', headers={'Accept': RESOURCE_MEDIA_TYPE}))
+        (condition,) = [condition for condition in resource['status']['conditions'] if condition['type'] == 'NeedsPerson']
+        return condition['status'], condition['reason']
+
+    refused = wait('someone', 'someone')
+    assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
+    assert refused.json()['message'].endswith('Known: advisor, merge, panel, person, review, unstated, window')
+
+    assert ok(wait('advisor 12', 'advisor'))['claim']['waiting']['kind'] == 'advisor'
+    assert needs_person() == ('False', 'NothingAsked')
+    assert ok(wait('decision issue 7', 'person'))['claim']['waiting']['kind'] == 'person'
+    assert needs_person() == ('True', 'ClaimWaitsOnPerson')
+
+    kinds = ok(client.get('/vocabulary'))['claim_wait_kinds']
+    assert [kind['name'] for kind in kinds] == ['person', 'panel', 'advisor', 'review', 'merge', 'window', 'unstated']
 
 
 def test_the_list_reads_who_holds_what_by_holder_prefix_and_state(client):
