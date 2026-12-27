@@ -259,7 +259,7 @@ func newClaimsWaitCommand() *cobra.Command {
 		kind      string
 	)
 	cmd := &cobra.Command{
-		Use:   "wait <record> --on <what> [--kind <kind>]",
+		Use:   "wait <record> --on <what> --kind <kind>",
 		Short: "Mark your claim as waiting on something, such as a merge",
 		Long: "The claim still holds its record, so nobody else takes it, and every read of\n" +
 			"it shows what it waits on until `resume`. That is how a session starting\n" +
@@ -270,7 +270,7 @@ func newClaimsWaitCommand() *cobra.Command {
 			"--kind names what answers the wait, so a reader counts the waits on a person\n" +
 			"apart from the rest. `slate vocabulary` lists each kind under `claims wait\n" +
 			"--kind`, and an unknown one is refused with the known ones named. A wait with\n" +
-			"no --kind stores as unstated, which counts beside person, and warns.\n" +
+			"no --kind is refused, because a reader counts an unstated wait beside person.\n" +
 			"\n" +
 			"--holder " + narrowedActorHelp,
 		Example: "  slate claims wait 412 --on \"slate#3 to merge\" --kind merge\n" +
@@ -280,6 +280,9 @@ func newClaimsWaitCommand() *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(waitingOn) == "" {
 				return goclikit.UsageError(errors.New("--on is required — a wait says what it waits on"))
+			}
+			if strings.TrimSpace(kind) == "" {
+				return goclikit.UsageError(errors.New("--kind is required — a wait names what kind of thing answers it, such as --kind person, and `slate vocabulary` lists each kind"))
 			}
 			holder, err := narrowedActor(cmd, "holder", holder)
 			if err != nil {
@@ -296,14 +299,11 @@ func newClaimsWaitCommand() *cobra.Command {
 			if err := honoredWaitKind(strings.TrimSpace(kind), written.Claim); err != nil {
 				return err
 			}
-			if strings.TrimSpace(kind) == "" {
-				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: no --kind names the wait's kind, so it stores as unstated. Pass --kind, such as --kind person; `slate vocabulary` lists each kind.")
-			}
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimWaitSummary(written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&waitingOn, "on", "", "What the claim waits on (required)")
-	cmd.Flags().StringVar(&kind, "kind", "", "What kind of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them")
+	cmd.Flags().StringVar(&kind, "kind", "", "What kind of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them (required)")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd

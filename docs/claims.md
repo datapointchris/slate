@@ -142,9 +142,9 @@ route.
 
 ## A waiting claim still holds its record
 
-A holder parks its claim with
-`slate claims wait <record> --on <what> [--kind <kind>]`, and
-`slate claims resume <record>` clears it. Each wait is a row of `claim_waits`:
+The holder parks its claim with
+`slate claims wait <record> --on <what> --kind <kind>`.
+`slate claims resume <record>` clears the wait. Each wait is a row of `claim_waits`:
 what the claim waits on, its kind, and when the wait began and ended. A claim answers its
 open wait as `waiting`, and `slate claims list` prints it under the claim until
 it clears.
@@ -171,7 +171,7 @@ commits go to the second. Coming back sends them to the first again.
 
 ## A wait names what kind of thing answers it
 
-`slate claims wait <record> --on <what> [--kind <kind>]` names the wait's kind,
+`slate claims wait <record> --on <what> --kind <kind>` names the wait's kind,
 one of the rows of `claim_wait_kinds`. `/vocabulary` serves them as
 `claim_wait_kinds`, each with what it means:
 
@@ -191,7 +191,7 @@ waits on a person reads `kind` and never the words.
 
 The API stores a wait sent with no kind as `unstated`, so a CLI from before the
 kind still writes. A reader counts `unstated` beside `person`, because nobody
-said that no person answers it. The CLI warns on a wait with no `--kind`. An
+said that no person answers it. The CLI refuses a wait with no `--kind`. An
 unknown kind answers 422 naming the known ones. An API from before the kind
 drops `--kind` and stores the wait anyway, so the CLI exits non-zero where the
 answer carries another kind than the one it sent. Waiting on the same words with
