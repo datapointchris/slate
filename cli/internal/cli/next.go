@@ -75,7 +75,9 @@ func newNextCommand() *cobra.Command {
 			"--for reads the plan of one record: its own open work and every open issue it\n" +
 			"transitively waits on, in any initiative or repo, ready or not, in queue order.\n" +
 			"Each row says which of them it unblocks, and every row shows unless -n caps it.\n" +
-			"An initiative's claim moves nothing under --for, so its holder reads the plan whole.\n" +
+			"The claim on the --for initiative moves none of it, so its holder reads the plan whole.\n" +
+			"An issue that another claimed initiative's plan holds lists under Claimed,\n" +
+			"naming that initiative and its holder, so two coordinators never both take it.\n" +
 			"--rounds groups that plan by round: round 1 waits on nothing open, and each\n" +
 			"later round waits only on rounds before it, so a round's issues can start together.\n" +
 			"A claimed issue stays in its round, naming its holder.\n" +

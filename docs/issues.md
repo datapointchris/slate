@@ -160,6 +160,8 @@ initiative that waits on an open record also waits on that issue, or on each ope
 initiative, because an initiative is finished by its issues. The rows include work
 that is not ready yet, because that is the plan, and each names in `unblocks` which rows wait on it
 directly. The CLI's default cap does not apply, since a cut plan reads as a smaller one.
+The record's own claim moves none of its plan. An issue that another held initiative's plan keeps
+lists under `claimed`, as [claims.md](claims.md) says, so its coordinator leaves it to that plan.
 
 Each row of a plan also carries its `round`. Round 1 waits on nothing open. Each later round waits
 only on rounds before it, so a round's issues can start at once. This is a topological sort by

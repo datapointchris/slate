@@ -23,7 +23,9 @@ than at its place in the queue. Held rows are whatever the record is, ready or n
 A live claim on an initiative says someone is running its plan, so each ready issue in that plan to
 build is listed under that holder too, naming the initiative as `held_through`. A decision stays
 queued, because it waits on a person whoever coordinates. Readiness ignores the initiative's claim,
-so a worker's own claim and every other reader of readiness see the issue as ready.
+so a worker's own claim and every other reader of readiness see the issue as ready. A read of one
+plan keeps that plan queued under its own initiative's claim, and still lists an issue another held
+plan keeps under that holder, so two coordinators never both take it.
 
 `queued_issues`, `open_initiative_rows`, `initiative_row_step` and `open_ideas` say which records
 are rows. `issue_spot` and `record_spot` say where each sits and what put it there, and
@@ -99,6 +101,7 @@ from slate.services.record_groupings import narrowed_to_groupings
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_scores import Scores
 from slate.services.record_scores import score_all
+from slate.services.record_work import RecordWork
 from slate.services.record_work import record_work
 from slate.services.row_pages import Page
 from slate.services.row_pages import page_of
@@ -332,6 +335,18 @@ def candidates_to_hold(session: Session, readiness: IssueReadiness, filters: Rea
     return HoldCandidates(issues=[issue for issue in ready if issue.number not in passed_over], passed_over=passed_over)
 
 
+def plans_held_by_others(session: Session, held: Mapping[int, models.Claim], work: RecordWork | None) -> dict[int, models.Claim]:
+    """Each issue a held initiative's plan keeps, with that claim, less those the claim on `work`'s own record keeps.
+
+    `work` is the plan `for_record` reads. Its coordinator reads it whole, so its own claim moves none of it. An issue
+    that another plan's earlier claim keeps still lists under that holder, so two coordinators never both take it.
+    """
+    plans = held_plans(session, held)
+    if work is None:
+        return plans
+    return {number: claim for number, claim in plans.items() if claim.record_number != work.number}
+
+
 def read_queue(
     session: Session, zone: str, filters: schemas.QueueFilter, limit: int | None, page_token: str | None
 ) -> tuple[schemas.Queue, Page]:
@@ -366,15 +381,16 @@ def queue_page_as_measured(
 ) -> tuple[schemas.Queue, Page]:
     """The queue from readiness already measured at `now`, so a read that needs readiness for more shares its pass and its order.
 
-    `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so nothing moves under it.
+    `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so its own claim
+    moves none of it, and another held initiative's plan still moves under that holder.
     A read that scored already passes its `scores`, so the tracker is scored once. The page cuts `queue`, and `claimed`
     comes whole. An issue row's record is built only once its row is on the page or claimed.
     """
     held = live_claims_on_every_record(session, now)
-    placement: QueuePlacement[Row] = QueuePlacement(held, held_plans(session, held) if plans_hold and filters.for_record is None else {})
+    work = record_work(session, filters.for_record) if filters.for_record is not None else None
+    placement: QueuePlacement[Row] = QueuePlacement(held, plans_held_by_others(session, held, work) if plans_hold else {})
     scores = scores if scores is not None else score_all(session, now, zone)
 
-    work = record_work(session, filters.for_record) if filters.for_record is not None else None
     reads_other_kinds = not reads_only_issues(filters)
     initiative = resolve_initiative(session, filters.initiative) if filters.initiative is not None else None
     if work is not None:
