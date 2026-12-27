@@ -168,8 +168,8 @@ func newPursuitsCommand() *cobra.Command {
 			"pursuits list` counts the active ones.",
 		Example: "  slate pursuits list                                         the active ones, with what is in each\n" +
 			"  slate pursuits create --name \"Data Warehouse\" --summary \"All data flows through the warehouse\" --serves fleet-data --measure \"warehouse-coverage --json\"\n" +
-			"  slate initiatives edit 2653 --pursuit \"Data Warehouse\"\n" +
-			"  slate issues list --pursuit \"Data Warehouse\"",
+			"  slate initiatives edit 2653 --pursuit 2983\n" +
+			"  slate issues list --pursuit 2983",
 	})
 	goclikit.WithRecoveryHints(cmd, pursuitHints...)
 	splitReadingFromChanging(cmd)
@@ -286,7 +286,7 @@ func newPursuitsShowCommand() *cobra.Command {
 			"version, each phase in order with each record in it. Each initiative in it,\n" +
 			"whatever its status, prints with its open, done and canceled issues and the steps\n" +
 			"checked on it. Each idea and free issue prints by number and title.",
-		Example:     "  slate pursuits show \"Data Warehouse\"\n  slate pursuits show 2950 --json",
+		Example:     "  slate pursuits show 2983\n  slate pursuits show 2983 --json",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -390,7 +390,7 @@ func newPursuitsEditCommand() *cobra.Command {
 		Long: "Update only the fields whose flags you pass. --description \"\", --measure \"\"\n" +
 			"and --serves \"\" each clear their field. Status moves through complete, drop,\n" +
 			"shelve and reopen, and the roadmap through `slate pursuits roadmap set`.",
-		Example: "  slate pursuits edit \"Data Warehouse\" --name \"Warehouse\"\n" +
+		Example: "  slate pursuits edit 2983 --name \"Warehouse\"\n" +
 			"  slate pursuits edit 2950 --summary \"Every tool reads the warehouse\"\n" +
 			"  slate pursuits edit 2950 --measure \"warehouse-coverage --json\"\n" +
 			"  slate pursuits edit 2950 --serves fleet-data",
@@ -471,7 +471,7 @@ func newPursuitsCompleteCommand() *cobra.Command {
 		Use:         "complete <pursuit>",
 		Short:       "Mark a pursuit held, which hides it",
 		Long:        "Every idea and initiative in it stays in it, and keeps its own status.",
-		Example:     "  slate pursuits complete \"Data Warehouse\"",
+		Example:     "  slate pursuits complete 2983",
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
 		RunE: func(cmd *cobra.Command, args []string) error {

@@ -48,7 +48,7 @@ func newFocusCommand() *cobra.Command {
 			"reader ordering the queue takes slate's factor rather than working it out.",
 		Example: "  slate focus show\n" +
 			"  slate focus usage\n" +
-			"  slate focus set --statement \"Warehouse first this month\" --until 2026-12-31 --share \"Data Warehouse=0.6\"\n" +
+			"  slate focus set --statement \"Warehouse first this month\" --until 2026-12-31 --share 2983=0.6\n" +
 			"  slate focus end --reason \"The audit finished early\"\n" +
 			"  slate focus list",
 	})
@@ -221,7 +221,7 @@ func newFocusSetCommand() *cobra.Command {
 			"The shares sum to 1 at most, and each names an active pursuit. The active\n" +
 			"pursuits no share names split the rest of 1 evenly. A set naming what the focus\n" +
 			"in force already holds changes nothing.",
-		Example: "  slate focus set --statement \"Warehouse first this month\" --until 2026-12-31 --share \"Data Warehouse=0.6\"\n" +
+		Example: "  slate focus set --statement \"Warehouse first this month\" --until 2026-12-31 --share 2983=0.6\n" +
 			"  slate focus set --statement \"Even split\" --until 2026-12-31\n" +
 			"  slate focus set --statement \"Warehouse and queue\" --until 2026-12-15 --share 2950=0.5 --share 3010=0.3",
 		Args:        cobra.NoArgs,
@@ -320,7 +320,7 @@ func parseShares(values []string) ([]namedShare, error) {
 	for _, value := range values {
 		i := strings.LastIndex(value, "=")
 		if i < 0 {
-			return nil, goclikit.UsageError(fmt.Errorf("--share %q: a share is <pursuit>=<fraction>, such as \"Data Warehouse=0.6\"", value))
+			return nil, goclikit.UsageError(fmt.Errorf("--share %q: a share is <pursuit>=<fraction>, such as 2983=0.6", value))
 		}
 		pursuit, text := strings.TrimSpace(value[:i]), strings.TrimSpace(value[i+1:])
 		if pursuit == "" {

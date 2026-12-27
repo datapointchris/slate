@@ -345,7 +345,7 @@ func newInitiativesEditCommand() *cobra.Command {
 			"A service's grant asks for slate.records.plan for any field, and for\n" +
 			"slate.records.judge for a benefit.",
 		Example: "  slate initiatives edit 1491 --autofix=false\n" +
-			"  slate initiatives edit 1491 --tag security --pursuit \"Data Warehouse\"\n" +
+			"  slate initiatives edit 1491 --tag security --pursuit 2983\n" +
 			"  slate initiatives edit 1491 --not-planned design --not-planned retro\n" +
 			"  slate initiatives edit 1491 --benefit-per-week 40 --benefit-reason \"Every agent reads the order it ranks\"",
 		SuggestFor:  editMistakenFor,
