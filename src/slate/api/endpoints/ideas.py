@@ -129,7 +129,7 @@ def create(idea: schemas.IdeaCreate, session: DbSession, caller: CurrentCaller, 
     session.flush()
     name_record(db_obj.number)
     set_record_tags(session, db_obj.number, tags)
-    set_record_pursuits(session, db_obj.number, pursuits)
+    set_record_pursuits(session, db_obj.number, pursuits, effects)
     link_refs(session, db_obj.number, idea.refs, None, caller_actor(caller), effects)
     warn_likely_duplicates(session, db_obj.number, db_obj.title, (), effects)
     session.commit()
@@ -173,7 +173,7 @@ def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, 
     if 'tags' in update_data:
         set_record_tags(session, idea.number, resolve_tags(session, update_data.pop('tags')))
     if 'pursuits' in update_data:
-        set_record_pursuits(session, idea.number, resolve_pursuits(session, update_data.pop('pursuits')))
+        set_record_pursuits(session, idea.number, resolve_pursuits(session, update_data.pop('pursuits')), effects)
     for field, value in update_data.items():
         setattr(idea, field, value)
     idea.updated_ts = dt.datetime.now(dt.UTC)
@@ -245,6 +245,7 @@ def promote_to_initiative(
     initiative = new_initiative(
         session,
         schemas.InitiativeCreate.model_validate({'name': promoted.title, **create_fields(request, 'initiative', promoted)}),
+        effects,
         from_idea=promoted,
     )
     if initiative.status != 'active':

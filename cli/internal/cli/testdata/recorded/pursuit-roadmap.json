@@ -1,0 +1,58 @@
+{
+  "current_phase": 1,
+  "measure_holds": null,
+  "phases": [
+    {
+      "ends_when": "every CI job runs on one identical node shape",
+      "is_closed": false,
+      "position": 1,
+      "records": [
+        {
+          "held_by": null,
+          "is_open": true,
+          "kind": "initiative",
+          "number": 3,
+          "stage": null,
+          "status": "active",
+          "title": "One node shape"
+        },
+        {
+          "held_by": null,
+          "is_open": true,
+          "kind": "issue",
+          "number": 4,
+          "stage": null,
+          "status": "open",
+          "title": "Pin the runner image"
+        }
+      ]
+    },
+    {
+      "ends_when": "every app deploys one way, through Flux, on nodes named for what they do",
+      "is_closed": false,
+      "position": 2,
+      "records": [
+        {
+          "held_by": null,
+          "is_open": true,
+          "kind": "initiative",
+          "number": 5,
+          "stage": null,
+          "status": "active",
+          "title": "Flux deploys"
+        },
+        {
+          "held_by": null,
+          "is_open": true,
+          "kind": "idea",
+          "number": 6,
+          "stage": null,
+          "status": null,
+          "title": "Name nodes for what they do"
+        }
+      ]
+    }
+  ],
+  "pursuit": 1,
+  "version": 1
+}

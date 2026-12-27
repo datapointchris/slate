@@ -3255,6 +3255,33 @@ func (e ResourceChangedEventType) Valid() bool {
 	}
 }
 
+// Defines values for RoadmapRecordStage.
+const (
+	RoadmapRecordStageBuild     RoadmapRecordStage = "build"
+	RoadmapRecordStageDesign    RoadmapRecordStage = "design"
+	RoadmapRecordStagePreflight RoadmapRecordStage = "preflight"
+	RoadmapRecordStageRetro     RoadmapRecordStage = "retro"
+	RoadmapRecordStageShape     RoadmapRecordStage = "shape"
+)
+
+// Valid indicates whether the value is a known member of the RoadmapRecordStage enum.
+func (e RoadmapRecordStage) Valid() bool {
+	switch e {
+	case RoadmapRecordStageBuild:
+		return true
+	case RoadmapRecordStageDesign:
+		return true
+	case RoadmapRecordStagePreflight:
+		return true
+	case RoadmapRecordStageRetro:
+		return true
+	case RoadmapRecordStageShape:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScoreFactorName.
 const (
 	ScoreFactorNameAge               ScoreFactorName = "age"
@@ -7264,30 +7291,45 @@ type PlacedSlot struct {
 	PlacedFrom *float64 `json:"placed_from"`
 }
 
-// Pursuit A pursuit and every idea and initiative in it, each by number and in number order, whatever its status.
+// Pursuit A pursuit and every idea, initiative and free issue in it, each by number and in number order, whatever its status.
 //
-// `measure` is null where nothing measures the pursuit yet.
+// `measure` is null where nothing measures the pursuit yet, and `serves` where it names no big
+// idea yet. `roadmap` orders some of its members in phases.
 type Pursuit struct {
-	ClosedTS     *time.Time      `json:"closed_ts"`
-	CreatedTS    time.Time       `json:"created_ts"`
-	Description  *string         `json:"description"`
-	FlowID       *string         `json:"flow_id"`
-	ID           string          `json:"id"`
-	Ideas        []RecordSummary `json:"ideas"`
-	Initiatives  []RecordSummary `json:"initiatives"`
-	Measure      *string         `json:"measure"`
-	Name         string          `json:"name"`
-	Number       int             `json:"number"`
-	Status       string          `json:"status"`
-	StatusReason *string         `json:"status_reason"`
-	Summary      string          `json:"summary"`
+	ClosedTS    *time.Time      `json:"closed_ts"`
+	CreatedTS   time.Time       `json:"created_ts"`
+	Description *string         `json:"description"`
+	FlowID      *string         `json:"flow_id"`
+	ID          string          `json:"id"`
+	Ideas       []RecordSummary `json:"ideas"`
+	Initiatives []RecordSummary `json:"initiatives"`
+	Issues      []RecordSummary `json:"issues"`
+	Measure     *string         `json:"measure"`
+	Name        string          `json:"name"`
+	Number      int             `json:"number"`
+
+	// Roadmap A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.
+	//
+	// `current_phase` is the position of the lowest phase holding an open record, and null where
+	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
+	Roadmap      PursuitRoadmap `json:"roadmap"`
+	Serves       *string        `json:"serves"`
+	Status       string         `json:"status"`
+	StatusReason *string        `json:"status_reason"`
+	Summary      string         `json:"summary"`
 }
 
 // PursuitCreate `summary` says what the condition means, on one line. `measure` names the command that reads where it stands.
+//
+// `serves` is the key of the big idea it serves, from the fleet vision's table.
 type PursuitCreate struct {
 	Description  *string `json:"description"`
 	Measure      *string `json:"measure"`
 	Name         string  `json:"name"`
+	Serves       *string `json:"serves"`
 	Status       *string `json:"status,omitempty"`
 	StatusReason *string `json:"status_reason"`
 	Summary      string  `json:"summary"`
@@ -7305,13 +7347,24 @@ type PursuitDetail struct {
 	ID             string            `json:"id"`
 	Ideas          []RecordSummary   `json:"ideas"`
 	Initiatives    []RecordSummary   `json:"initiatives"`
+	Issues         []RecordSummary   `json:"issues"`
 	Measure        *string           `json:"measure"`
 	Name           string            `json:"name"`
 	Number         int               `json:"number"`
 	RedirectedFrom []RedirectedFrom  `json:"redirected_from"`
-	Status         string            `json:"status"`
-	StatusReason   *string           `json:"status_reason"`
-	Summary        string            `json:"summary"`
+
+	// Roadmap A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.
+	//
+	// `current_phase` is the position of the lowest phase holding an open record, and null where
+	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
+	Roadmap      PursuitRoadmap `json:"roadmap"`
+	Serves       *string        `json:"serves"`
+	Status       string         `json:"status"`
+	StatusReason *string        `json:"status_reason"`
+	Summary      string         `json:"summary"`
 }
 
 // PursuitFigures One pursuit's share, cost, usage and factor over one window.
@@ -7346,7 +7399,7 @@ type PursuitListedResource struct {
 	Name          string                             `json:"name"`
 	SchemaVersion PursuitListedResourceSchemaVersion `json:"schema_version"`
 
-	// Spec What a pursuit's author set. `title` is its default answer's `name`.
+	// Spec What a pursuit's author set. `title` is its default answer's `name`, and `serves` the key of the big idea it serves.
 	Spec   PursuitSpec         `json:"spec"`
 	Status PursuitListedStatus `json:"status"`
 }
@@ -7364,8 +7417,18 @@ type PursuitListedStatus struct {
 	ID          string          `json:"id"`
 	Ideas       []RecordSummary `json:"ideas"`
 	Initiatives []RecordSummary `json:"initiatives"`
-	State       string          `json:"state"`
-	StateReason *string         `json:"state_reason"`
+	Issues      []RecordSummary `json:"issues"`
+
+	// Roadmap A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.
+	//
+	// `current_phase` is the position of the lowest phase holding an open record, and null where
+	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
+	Roadmap     PursuitRoadmap `json:"roadmap"`
+	State       string         `json:"state"`
+	StateReason *string        `json:"state_reason"`
 }
 
 // PursuitRecord defines model for PursuitRecord.
@@ -7389,7 +7452,7 @@ type PursuitResource struct {
 	Name          string                       `json:"name"`
 	SchemaVersion PursuitResourceSchemaVersion `json:"schema_version"`
 
-	// Spec What a pursuit's author set. `title` is its default answer's `name`.
+	// Spec What a pursuit's author set. `title` is its default answer's `name`, and `serves` the key of the big idea it serves.
 	Spec PursuitSpec `json:"spec"`
 
 	// Status A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number.
@@ -7414,10 +7477,35 @@ type PursuitResourceWritten struct {
 	Warnings    []WriteEffect         `json:"warnings"`
 }
 
-// PursuitSpec What a pursuit's author set. `title` is its default answer's `name`.
+// PursuitRoadmap A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.
+//
+// `current_phase` is the position of the lowest phase holding an open record, and null where
+// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+// while a measure names it and it has not completed, and null where nothing measures it. slate
+// stores no reading of the measure itself, so the pursuit's status is that reading.
+type PursuitRoadmap struct {
+	CurrentPhase *int           `json:"current_phase"`
+	MeasureHolds *bool          `json:"measure_holds"`
+	Phases       []RoadmapPhase `json:"phases"`
+	Pursuit      int            `json:"pursuit"`
+	Version      int            `json:"version"`
+}
+
+// PursuitRoadmapWrite A pursuit's whole roadmap, applied in place of the one at `version`. The phases run in the order listed.
+//
+// An empty `phases` clears the roadmap. Every record it leaves out stays in the pursuit, outside
+// the roadmap.
+type PursuitRoadmapWrite struct {
+	Phases  []RoadmapPhaseWrite `json:"phases"`
+	Version int                 `json:"version"`
+}
+
+// PursuitSpec What a pursuit's author set. `title` is its default answer's `name`, and `serves` the key of the big idea it serves.
 type PursuitSpec struct {
 	Description *string `json:"description"`
 	Measure     *string `json:"measure"`
+	Serves      *string `json:"serves"`
 	Summary     string  `json:"summary"`
 	Title       string  `json:"title"`
 }
@@ -7451,9 +7539,19 @@ type PursuitStatus struct {
 	ID             string                     `json:"id"`
 	Ideas          []RecordSummary            `json:"ideas"`
 	Initiatives    []InitiativeListedResource `json:"initiatives"`
+	Issues         []RecordSummary            `json:"issues"`
 	RedirectedFrom []RedirectedFrom           `json:"redirected_from"`
-	State          string                     `json:"state"`
-	StateReason    *string                    `json:"state_reason"`
+
+	// Roadmap A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.
+	//
+	// `current_phase` is the position of the lowest phase holding an open record, and null where
+	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
+	Roadmap     PursuitRoadmap `json:"roadmap"`
+	State       string         `json:"state"`
+	StateReason *string        `json:"state_reason"`
 }
 
 // PursuitSummary A pursuit as a record in it reads it: the number a write sets, and the name a person knows.
@@ -7462,11 +7560,12 @@ type PursuitSummary struct {
 	Number int    `json:"number"`
 }
 
-// PursuitUpdate `closed_ts` is stamped on the move into a terminal status and cleared on reopen. A null `measure` clears it.
+// PursuitUpdate `closed_ts` is stamped on the move into a terminal status and cleared on reopen. A null `measure` or `serves` clears it.
 type PursuitUpdate struct {
 	Description  *string `json:"description"`
 	Measure      *string `json:"measure"`
 	Name         *string `json:"name"`
+	Serves       *string `json:"serves"`
 	Status       *string `json:"status"`
 	StatusReason *string `json:"status_reason"`
 	Summary      *string `json:"summary"`
@@ -7491,9 +7590,10 @@ type PursuitUsageOnDay struct {
 
 // PursuitWritten defines model for PursuitWritten.
 type PursuitWritten struct {
-	// Pursuit A pursuit and every idea and initiative in it, each by number and in number order, whatever its status.
+	// Pursuit A pursuit and every idea, initiative and free issue in it, each by number and in number order, whatever its status.
 	//
-	// `measure` is null where nothing measures the pursuit yet.
+	// `measure` is null where nothing measures the pursuit yet, and `serves` where it names no big
+	// idea yet. `roadmap` orders some of its members in phases.
 	Pursuit     Pursuit       `json:"pursuit"`
 	SideEffects []WriteEffect `json:"side_effects"`
 	Warnings    []WriteEffect `json:"warnings"`
@@ -8094,6 +8194,38 @@ type ResourceMetadata struct {
 	Relations   []Relation          `json:"relations"`
 	Updated     *time.Time          `json:"updated,omitempty"`
 }
+
+// RoadmapPhase One phase of a roadmap, in the order the phases run. `is_closed` holds once every record in it closes.
+type RoadmapPhase struct {
+	EndsWhen string          `json:"ends_when"`
+	IsClosed bool            `json:"is_closed"`
+	Position int             `json:"position"`
+	Records  []RoadmapRecord `json:"records"`
+}
+
+// RoadmapPhaseWrite One phase of a roadmap set: the condition that ends it, in words, and each record in it by number.
+type RoadmapPhaseWrite struct {
+	EndsWhen string `json:"ends_when"`
+	Records  []int  `json:"records"`
+}
+
+// RoadmapRecord A record in a roadmap phase, with where it stands.
+//
+// `is_open` is the rule every read across kinds asks. `stage` is the furthest planning step
+// checked on it, null before any. `held_by` is the holder of its live claim, null where none
+// holds it.
+type RoadmapRecord struct {
+	HeldBy *string             `json:"held_by"`
+	IsOpen bool                `json:"is_open"`
+	Kind   string              `json:"kind"`
+	Number int                 `json:"number"`
+	Stage  *RoadmapRecordStage `json:"stage"`
+	Status *string             `json:"status"`
+	Title  string              `json:"title"`
+}
+
+// RoadmapRecordStage defines model for RoadmapRecord.Stage.
+type RoadmapRecordStage string
 
 // RuleInForce The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.
 type RuleInForce struct {
@@ -9717,6 +9849,12 @@ type PursuitsUpdateParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// PursuitsWriteRoadmapParams defines parameters for PursuitsWriteRoadmap.
+type PursuitsWriteRoadmapParams struct {
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
 // QueueReadParams defines parameters for QueueRead.
 type QueueReadParams struct {
 	// Tag A tag's name: only records carrying it, an issue also through its initiative's
@@ -10175,6 +10313,9 @@ type PursuitsCreateJSONRequestBody = PursuitCreate
 
 // PursuitsUpdateJSONRequestBody defines body for PursuitsUpdate for application/json ContentType.
 type PursuitsUpdateJSONRequestBody = PursuitUpdate
+
+// PursuitsWriteRoadmapJSONRequestBody defines body for PursuitsWriteRoadmap for application/json ContentType.
+type PursuitsWriteRoadmapJSONRequestBody = PursuitRoadmapWrite
 
 // RecordsJudgeBenefitJSONRequestBody defines body for RecordsJudgeBenefit for application/json ContentType.
 type RecordsJudgeBenefitJSONRequestBody = BenefitJudgment

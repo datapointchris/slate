@@ -156,15 +156,18 @@ func pursuitNumbersOrNone(numbers []int) string {
 func newPursuitsCommand() *cobra.Command {
 	cmd := goclikit.AsNamespace(&cobra.Command{
 		Use:   "pursuits",
-		Short: "Name the conditions the work should bring about and hold, and the work serving each",
-		Long: "A pursuit is a condition the work should bring about and hold, read from what\n" +
-			"is measured rather than from time spent. --measure names the command that reads\n" +
-			"where it stands. Ideas, initiatives and issues in no initiative join pursuits\n" +
-			"with --pursuit, and an issue in an initiative reads its initiative's. A pursuit\n" +
-			"holds no work, so `slate next` never lists one and no claim holds one. Effort\n" +
-			"spread thin moves none of them, so `slate pursuits list` counts the active ones.",
+		Short: "Name the finite conditions the work brings about, and the work serving each",
+		Long: "A pursuit is a finite condition that one stretch of work brings about, toward one\n" +
+			"of the fleet vision's big ideas, read from what is measured rather than from time\n" +
+			"spent. --serves names that idea by its key, and --measure names the command that\n" +
+			"reads where the pursuit stands. It completes once the measure holds. Ideas,\n" +
+			"initiatives and issues in no initiative join pursuits with --pursuit, and an issue\n" +
+			"in an initiative reads its initiative's. `slate pursuits roadmap` orders a\n" +
+			"pursuit's members in phases. A pursuit holds no work, so `slate next` never lists\n" +
+			"one and no claim holds one. Effort spread thin moves none of them, so `slate\n" +
+			"pursuits list` counts the active ones.",
 		Example: "  slate pursuits list                                         the active ones, with what is in each\n" +
-			"  slate pursuits create --name \"Data Warehouse\" --summary \"All data flows through the warehouse\" --measure \"warehouse-coverage --json\"\n" +
+			"  slate pursuits create --name \"Data Warehouse\" --summary \"All data flows through the warehouse\" --serves fleet-data --measure \"warehouse-coverage --json\"\n" +
 			"  slate initiatives edit 2653 --pursuit \"Data Warehouse\"\n" +
 			"  slate issues list --pursuit \"Data Warehouse\"",
 	})
@@ -181,6 +184,7 @@ func newPursuitsCommand() *cobra.Command {
 		newPursuitsDropCommand(),
 		newPursuitsShelveCommand(),
 		newPursuitsReopenCommand(),
+		newPursuitsRoadmapCommand(),
 	)...)
 	return cmd
 }
@@ -195,8 +199,9 @@ func newPursuitsListCommand() *cobra.Command {
 		Use:   "list",
 		Short: "List the pursuits with the ideas and initiatives in each, active first",
 		Long: "The header counts the active pursuits. INITIATIVES and IDEAS count every one\n" +
-			"in the pursuit, whatever its status. MEASURE is the command that reads where\n" +
-			"it stands, and - where nothing measures it yet.",
+			"in the pursuit, whatever its status. SERVES is the key of the big idea it\n" +
+			"serves, and MEASURE the command that reads where it stands, each - where none\n" +
+			"is named yet.",
 		Example:     "  slate pursuits list\n  slate pursuits list --status all --json",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeRecordsRead),
@@ -275,11 +280,12 @@ func newPursuitsShowCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "show <pursuit>",
-		Short: "Show a pursuit, each idea and initiative in it, and its changes",
-		Long: "A pursuit is named by its number or its exact name. Its measure prints, or none\n" +
-			"where nothing measures it yet. Each initiative in it, whatever its status, prints\n" +
-			"with its open, done and canceled issues and the steps checked on it. Each idea\n" +
-			"prints by number and name.",
+		Short: "Show a pursuit, its roadmap, each idea, initiative and free issue in it, and its changes",
+		Long: "A pursuit is named by its number or its exact name. The big idea it serves and\n" +
+			"its measure print, or none where neither is named yet. Its roadmap prints with its\n" +
+			"version, each phase in order with each record in it. Each initiative in it,\n" +
+			"whatever its status, prints with its open, done and canceled issues and the steps\n" +
+			"checked on it. Each idea and free issue prints by number and title.",
 		Example:     "  slate pursuits show \"Data Warehouse\"\n  slate pursuits show 2950 --json",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
@@ -315,13 +321,14 @@ func newPursuitsShowCommand() *cobra.Command {
 
 func newPursuitsCreateCommand() *cobra.Command {
 	var (
-		name, summary, description, measure, pursuitStatus string
-		asJSON                                             bool
+		name, summary, description, measure, serves, pursuitStatus string
+		asJSON                                                     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "create --name <name> --summary <what it means> [flags]",
-		Short: "Name a condition the work should bring about and hold",
+		Short: "Name a finite condition the work brings about, toward one of the vision's big ideas",
 		Long: "--summary says what the condition means, on one line, and is required.\n" +
+			"--serves names the big idea it serves by its key in the fleet vision's table.\n" +
 			"--measure names the command that reads where it stands, on one line. An\n" +
 			"active pursuit's name is its own, so a second active one by that name is\n" +
 			"refused. --status someday names it without taking it up, and `slate pursuits\n" +
@@ -342,7 +349,7 @@ func newPursuitsCreateCommand() *cobra.Command {
 			}
 			in := api.PursuitCreateInput{
 				Name: name, Summary: summary, Description: valuedStrFlag(f, "description", &description),
-				Measure: valuedStrFlag(f, "measure", &measure), Status: nonEmpty(pursuitStatus),
+				Measure: valuedStrFlag(f, "measure", &measure), Serves: valuedStrFlag(f, "serves", &serves), Status: nonEmpty(pursuitStatus),
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -365,6 +372,7 @@ func newPursuitsCreateCommand() *cobra.Command {
 	cmd.Flags().StringVar(&summary, "summary", "", "What the condition means, on one line (required)")
 	cmd.Flags().StringVar(&description, "description", "", "The pursuit in full")
 	cmd.Flags().StringVar(&measure, "measure", "", "The command that reads where it stands, on one line")
+	cmd.Flags().StringVar(&serves, "serves", "", "The key of the big idea it serves, from the fleet vision's table, as fleet-data")
 	cmd.Flags().StringVar(&pursuitStatus, "status", "", "One of: "+strings.Join(pursuitCreateStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", pursuitCreateStatuses...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
@@ -373,17 +381,19 @@ func newPursuitsCreateCommand() *cobra.Command {
 
 func newPursuitsEditCommand() *cobra.Command {
 	var (
-		name, summary, description, measure string
-		asJSON                              bool
+		name, summary, description, measure, serves string
+		asJSON                                      bool
 	)
 	cmd := &cobra.Command{
 		Use:   "edit <pursuit> [flags]",
-		Short: "Rename a pursuit, or change its summary, description or measure",
-		Long: "Update only the fields whose flags you pass. --description \"\" and --measure \"\"\n" +
-			"each clear their field. Status moves through complete, drop, shelve and reopen.",
+		Short: "Rename a pursuit, or change its summary, description, measure or the big idea it serves",
+		Long: "Update only the fields whose flags you pass. --description \"\", --measure \"\"\n" +
+			"and --serves \"\" each clear their field. Status moves through complete, drop,\n" +
+			"shelve and reopen, and the roadmap through `slate pursuits roadmap set`.",
 		Example: "  slate pursuits edit \"Data Warehouse\" --name \"Warehouse\"\n" +
 			"  slate pursuits edit 2950 --summary \"Every tool reads the warehouse\"\n" +
-			"  slate pursuits edit 2950 --measure \"warehouse-coverage --json\"",
+			"  slate pursuits edit 2950 --measure \"warehouse-coverage --json\"\n" +
+			"  slate pursuits edit 2950 --serves fleet-data",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
@@ -394,15 +404,16 @@ func newPursuitsEditCommand() *cobra.Command {
 				Summary:     valuedStrFlag(f, "summary", &summary),
 				Description: valuedStrFlag(f, "description", &description),
 				Measure:     valuedStrFlag(f, "measure", &measure),
+				Serves:      valuedStrFlag(f, "serves", &serves),
 			}
 			var clear []string
-			for _, field := range []string{"description", "measure"} {
+			for _, field := range []string{"description", "measure", "serves"} {
 				if readFlagIntent(f, field) == flagClears {
 					clear = append(clear, field)
 				}
 			}
 			if in == (api.PursuitUpdateInput{}) && len(clear) == 0 {
-				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --name/--summary/--description/--measure"))
+				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --name/--summary/--description/--measure/--serves"))
 			}
 			return runPursuitUpdate(cmd, args[0], in, clear, asJSON, "Updated")
 		},
@@ -411,6 +422,7 @@ func newPursuitsEditCommand() *cobra.Command {
 	cmd.Flags().StringVar(&summary, "summary", "", "What the condition means, on one line")
 	cmd.Flags().StringVar(&description, "description", "", "New description (empty clears)")
 	cmd.Flags().StringVar(&measure, "measure", "", "The command that reads where it stands, on one line (empty clears)")
+	cmd.Flags().StringVar(&serves, "serves", "", "The key of the big idea it serves, from the fleet vision's table (empty clears)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
@@ -531,14 +543,11 @@ func printPursuits(out io.Writer, pursuits []api.Pursuit) {
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "NUMBER\tSTATUS\tINITIATIVES\tIDEAS\tNAME\tSUMMARY\tMEASURE")
+	_, _ = fmt.Fprintln(tw, "NUMBER\tSTATUS\tINITIATIVES\tIDEAS\tSERVES\tNAME\tSUMMARY\tMEASURE")
 	for _, pursuit := range pursuits {
-		measure := strValue(pursuit.Measure)
-		if measure == "" {
-			measure = "-"
-		}
-		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%d\t%s\t%s\t%s\n",
-			pursuit.Number, pursuit.Status, len(pursuit.Initiatives), len(pursuit.Ideas), pursuit.Name, pursuit.Summary, measure)
+		_, _ = fmt.Fprintf(tw, "#%d\t%s\t%d\t%d\t%s\t%s\t%s\t%s\n",
+			pursuit.Number, pursuit.Status, len(pursuit.Initiatives), len(pursuit.Ideas), valueOrDash(pursuit.Serves), pursuit.Name, pursuit.Summary,
+			valueOrDash(pursuit.Measure))
 	}
 	_ = tw.Flush()
 }
@@ -554,9 +563,14 @@ func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initia
 	p := gotermstyle.PaletteFor(out)
 	_, _ = fmt.Fprintf(out, "%s  %s\n", p.Cyan("#"+strconv.Itoa(pursuit.Number)), p.Bold(pursuit.Name))
 	_, _ = fmt.Fprintf(out, "  summary:      %s\n", pursuit.Summary)
+	serves := strValue(pursuit.Serves)
+	if serves == "" {
+		serves = "none — `slate pursuits edit " + strconv.Itoa(pursuit.Number) + " --serves <key>` names the big idea it serves"
+	}
+	_, _ = fmt.Fprintf(out, "  serves:       %s\n", serves)
 	measure := strValue(pursuit.Measure)
 	if measure == "" {
-		measure = "none"
+		measure = "none — `slate pursuits edit " + strconv.Itoa(pursuit.Number) + " --measure <command>` names one"
 	}
 	_, _ = fmt.Fprintf(out, "  measure:      %s\n", measure)
 	status := pursuit.Status
@@ -570,8 +584,10 @@ func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initia
 	if len(conditions) > 0 {
 		_, _ = fmt.Fprintf(out, "  conditions:   %s\n", conditionsLine(p, conditions))
 	}
+	printRoadmap(out, pursuit)
 	printMembers(out, "initiatives:", pursuit.Initiatives, initiativeCountsLines(p, counted))
 	printMembers(out, "ideas:", pursuit.Ideas, nil)
+	printMembers(out, "issues:", pursuit.Issues, nil)
 	_, _ = fmt.Fprintf(out, "  %-13s %s\n", "documents:", documentsField(documents))
 	if description := strValue(pursuit.Description); description != "" {
 		_, _ = fmt.Fprintf(out, "\nDescription:\n%s\n", indent(description, "  "))
@@ -616,4 +632,12 @@ func initiativeCountsLines(p gotermstyle.Palette, initiatives []api.Initiative) 
 		lines[initiative.Number] = line
 	}
 	return lines
+}
+
+// valueOrDash is a column's value, and - where it is null or empty.
+func valueOrDash(value *string) string {
+	if shown := strValue(value); shown != "" {
+		return shown
+	}
+	return "-"
 }

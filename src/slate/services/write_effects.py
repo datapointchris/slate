@@ -87,6 +87,16 @@ class WriteEffectCode(enum.StrEnum):
     # A warning on dropping an issue's own pursuits as it joins an initiative, or as an idea lands in an issue in one.
     PURSUITS_DROPPED = 'pursuits_dropped'
 
+    # Side effects of a roadmap set: a record it placed in the pursuit, one it left out that stays in
+    # the pursuit outside the roadmap, and one it marked to be checked next.
+    PURSUIT_JOINED = 'pursuit_joined'
+    ROADMAP_ENTRY_LEFT = 'roadmap_entry_left'
+    CHECK_REQUESTED = 'check_requested'
+    # A warning on a write that took a record's place in a roadmap, as leaving the pursuit or a fold
+    # into a record already in a roadmap does, and a fold's target taking the folded record's place.
+    ROADMAP_ENTRY_DROPPED = 'roadmap_entry_dropped'
+    ROADMAP_ENTRY_MOVED = 'roadmap_entry_moved'
+
     # Side effects of folding an idea into the record that covers it: each row moved there, the
     # holder's claim moving with them, each redirect that led to the idea now leading there, and
     # the idea's number leading there. A warning that the idea's pin went with its record.

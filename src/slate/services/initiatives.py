@@ -25,6 +25,7 @@ from slate.services.record_pursuits import set_record_pursuits
 from slate.services.record_tags import resolve_tags
 from slate.services.record_tags import set_record_tags
 from slate.services.steps_not_planned import set_steps_not_planned
+from slate.services.write_effects import WriteEffects
 
 
 def refuse_number_shaped_name(name: str) -> None:
@@ -69,7 +70,9 @@ def refuse_routed_name(name: str) -> None:
         )
 
 
-def new_initiative(session: Session, initiative: schemas.InitiativeCreate, from_idea: PromotedIdea | None = None) -> models.Initiative:
+def new_initiative(
+    session: Session, initiative: schemas.InitiativeCreate, effects: WriteEffects, from_idea: PromotedIdea | None = None
+) -> models.Initiative:
     """Add an initiative after every check a create makes.
 
     Its record goes last and takes its writer's flow, as every new one does. In place of an idea, it
@@ -101,6 +104,6 @@ def new_initiative(session: Session, initiative: schemas.InitiativeCreate, from_
     if 'tags' in initiative.model_fields_set:
         set_record_tags(session, db_obj.number, tags)
     if 'pursuits' in initiative.model_fields_set:
-        set_record_pursuits(session, db_obj.number, pursuits)
+        set_record_pursuits(session, db_obj.number, pursuits, effects)
     set_steps_not_planned(session, db_obj.id, initiative.not_planned_steps)
     return db_obj

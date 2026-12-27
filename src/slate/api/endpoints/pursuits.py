@@ -1,4 +1,7 @@
-"""Pursuits: the conditions the work should bring about and hold, each read by its measure. `docs/records.md` says why they hold no work."""
+"""Pursuits: finite conditions the work brings about, each read by its measure, and the roadmap ordering each one's work.
+
+`docs/records.md` says why a pursuit holds no work, and why its roadmap lives on its memberships.
+"""
 
 from typing import Annotated
 
@@ -11,7 +14,9 @@ from sqlalchemy import select
 
 from slate import models
 from slate import schemas
+from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
+from slate.api.callers import caller_actor
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -19,6 +24,8 @@ from slate.api.resource_answers import serves_resource
 from slate.schemas.resource import PursuitResource
 from slate.schemas.resource import PursuitResourceList
 from slate.schemas.resource import PursuitResourceWritten
+from slate.services.pursuit_roadmaps import roadmap_of
+from slate.services.pursuit_roadmaps import set_roadmap
 from slate.services.pursuits import edit_pursuit
 from slate.services.pursuits import new_pursuit
 from slate.services.pursuits import pursuit_detail
@@ -76,6 +83,37 @@ def create(pursuit: schemas.PursuitCreate, session: DbSession, effects: Effects,
     return shape.answer(effects.answer(schemas.PursuitWritten, pursuit=pursuit_view(session, db_obj)))
 
 
+# Ahead of `read_one`, whose `{ref:path}` would otherwise read this path as a name. `refuse_routed_name` keeps it from being one.
+@router.get('/{ref:path}/roadmap', response_model=schemas.PursuitRoadmap, status_code=status.HTTP_200_OK)
+def read_roadmap(pursuit: PursuitFromPath, session: DbSession):
+    """The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it."""
+    return roadmap_of(session, pursuit)
+
+
+@router.put('/{ref:path}/roadmap', response_model=schemas.PursuitWritten, status_code=status.HTTP_200_OK)
+@serves_resource(PursuitResourceWritten)
+def write_roadmap(
+    pursuit: PursuitFromPath,
+    request: schemas.PursuitRoadmapWrite,
+    session: DbSession,
+    caller: CurrentCaller,
+    effects: Effects,
+    shape: Shape,
+):
+    """Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+
+    A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+    naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+    or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+    initiative newly in the roadmap is marked to be checked next.
+    """
+    set_roadmap(session, pursuit, request, caller_actor(caller), effects)
+    session.commit()
+    session.refresh(pursuit)
+    logger.info('pursuit_roadmap_set', number=pursuit.number, version=pursuit.roadmap_version, phases=len(request.phases))
+    return shape.answer(effects.answer(schemas.PursuitWritten, pursuit=pursuit_view(session, pursuit)))
+
+
 @router.get('/{ref:path}', response_model=schemas.PursuitDetail, status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResource)
 def read_one(pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
@@ -88,7 +126,10 @@ def read_one(pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, sh
 @router.patch('/{ref:path}', response_model=schemas.PursuitWritten, status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResourceWritten)
 def update(pursuit: PursuitFromPath, update: schemas.PursuitUpdate, session: DbSession, effects: Effects, shape: Shape):
-    """Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it."""
+    """Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+
+    Every record in it stays in it, and its roadmap stays as it is.
+    """
     edit_pursuit(session, pursuit, update)
     session.commit()
     session.refresh(pursuit)

@@ -122,7 +122,7 @@ def new_issue(
     if from_idea is not None and db_issue.initiative_id is not None:
         drop_issue_pursuits(session, db_issue.number, effects)
     elif 'pursuits' in issue.model_fields_set:
-        set_record_pursuits(session, db_issue.number, resolve_pursuits(session, issue.pursuits))
+        set_record_pursuits(session, db_issue.number, resolve_pursuits(session, issue.pursuits), effects)
     link_refs(session, db_issue.number, issue.refs, None, linked_by, effects)
     # Each edge that the new issue adds touches it, so any loop closed by them runs through it.
     graph = read_wait_graph(session)

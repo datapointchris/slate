@@ -98,6 +98,7 @@ type (
 	Pursuit                       = slateclient.Pursuit
 	PursuitDetail                 = slateclient.PursuitDetail
 	PursuitFigures                = slateclient.PursuitFigures
+	PursuitRoadmap                = slateclient.PursuitRoadmap
 	PursuitStanding               = slateclient.PursuitStanding
 	PursuitSummary                = slateclient.PursuitSummary
 	PursuitUsageOnDay             = slateclient.PursuitUsageOnDay
@@ -124,6 +125,8 @@ type (
 	RepoBoard                     = slateclient.RepoBoard
 	RepoRollup                    = slateclient.RepoRollup
 	ResourceMetadata              = slateclient.ResourceMetadata
+	RoadmapPhase                  = slateclient.RoadmapPhase
+	RoadmapRecord                 = slateclient.RoadmapRecord
 	RuleInForce                   = slateclient.RuleInForce
 	ScoreFactor                   = slateclient.ScoreFactor
 	ScoreStanding                 = slateclient.ScoreStanding

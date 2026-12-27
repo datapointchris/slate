@@ -433,6 +433,9 @@
                 },
                 "record_number": {
                   "new": 6
+                },
+                "roadmap_phase": {
+                  "new": null
                 }
               },
               "actor": null,
@@ -997,7 +1000,8 @@
         "title": "Pursuit 0",
         "summary": "Gathers the unit.",
         "description": null,
-        "measure": null
+        "measure": null,
+        "serves": null
       },
       "status": {
         "claims": [],
@@ -1017,6 +1021,14 @@
             "status": null
           }
         ],
+        "issues": [],
+        "roadmap": {
+          "pursuit": 13,
+          "version": 0,
+          "current_phase": null,
+          "measure_holds": null,
+          "phases": []
+        },
         "initiatives": [
           {
             "schema_version": 1,
@@ -4041,7 +4053,8 @@
             "title": "Pursuit 0",
             "summary": "Gathers the unit.",
             "description": null,
-            "measure": null
+            "measure": null,
+            "serves": null
           },
           "status": {
             "state": "active",
@@ -4057,6 +4070,14 @@
                 "status": null
               }
             ],
+            "issues": [],
+            "roadmap": {
+              "pursuit": 13,
+              "version": 0,
+              "current_phase": null,
+              "measure_holds": null,
+              "phases": []
+            },
             "initiatives": [
               {
                 "number": 6,
@@ -8046,7 +8067,8 @@
           "title": "Pursuit 0",
           "summary": "Gathers it again.",
           "description": null,
-          "measure": null
+          "measure": null,
+          "serves": null
         },
         "status": {
           "state": "active",
@@ -8062,6 +8084,14 @@
               "status": null
             }
           ],
+          "issues": [],
+          "roadmap": {
+            "pursuit": 13,
+            "version": 0,
+            "current_phase": null,
+            "measure_holds": null,
+            "phases": []
+          },
           "initiatives": [
             {
               "number": 6,

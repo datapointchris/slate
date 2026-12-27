@@ -1,0 +1,165 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:pursuit-roadmap:v1",
+  "$defs": {
+    "RoadmapPhase": {
+      "description": "One phase of a roadmap, in the order the phases run. `is_closed` holds once every record in it closes.",
+      "properties": {
+        "position": {
+          "title": "Position",
+          "type": "integer"
+        },
+        "ends_when": {
+          "title": "Ends When",
+          "type": "string"
+        },
+        "is_closed": {
+          "title": "Is Closed",
+          "type": "boolean"
+        },
+        "records": {
+          "items": {
+            "$ref": "#/$defs/RoadmapRecord"
+          },
+          "title": "Records",
+          "type": "array"
+        }
+      },
+      "required": [
+        "position",
+        "ends_when",
+        "is_closed",
+        "records"
+      ],
+      "title": "RoadmapPhase",
+      "type": "object"
+    },
+    "RoadmapRecord": {
+      "description": "A record in a roadmap phase, with where it stands.\n\n`is_open` is the rule every read across kinds asks. `stage` is the furthest planning step\nchecked on it, null before any. `held_by` is the holder of its live claim, null where none\nholds it.",
+      "properties": {
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "kind": {
+          "title": "Kind",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "is_open": {
+          "title": "Is Open",
+          "type": "boolean"
+        },
+        "stage": {
+          "anyOf": [
+            {
+              "enum": [
+                "shape",
+                "design",
+                "preflight",
+                "build",
+                "retro"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Stage"
+        },
+        "held_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Held By"
+        }
+      },
+      "required": [
+        "number",
+        "kind",
+        "title",
+        "status",
+        "is_open",
+        "stage",
+        "held_by"
+      ],
+      "title": "RoadmapRecord",
+      "type": "object"
+    }
+  },
+  "description": "A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.\n\n`current_phase` is the position of the lowest phase holding an open record, and null where\nthe roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.\n`measure_holds` is true once the pursuit completed, which it does once its measure holds, false\nwhile a measure names it and it has not completed, and null where nothing measures it. slate\nstores no reading of the measure itself, so the pursuit's status is that reading.",
+  "properties": {
+    "pursuit": {
+      "title": "Pursuit",
+      "type": "integer"
+    },
+    "version": {
+      "title": "Version",
+      "type": "integer"
+    },
+    "current_phase": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Phase"
+    },
+    "measure_holds": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Measure Holds"
+    },
+    "phases": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RoadmapPhase"
+      },
+      "title": "Phases",
+      "type": "array"
+    }
+  },
+  "required": [
+    "pursuit",
+    "version",
+    "current_phase",
+    "measure_holds",
+    "phases"
+  ],
+  "title": "PursuitRoadmap",
+  "type": "object"
+}

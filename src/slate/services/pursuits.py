@@ -1,4 +1,4 @@
-"""Create and edit pursuits, the checks each write makes, and the read shape with each idea and initiative in it."""
+"""Create and edit pursuits, the checks each write makes, and the read shape with each member and the roadmap ordering them."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from slate import schemas
 from slate.models.pursuit import TERMINAL_PURSUIT_STATUSES
 from slate.models.record import Kind
 from slate.models.record_lifecycle import ACTIVE
+from slate.services.pursuit_roadmaps import roadmaps_of
 from slate.services.record_lifecycle import PURSUIT_LIFECYCLE
 from slate.services.record_lookup import record_number
 from slate.services.record_parts import record_parts
@@ -29,9 +30,24 @@ def refuse_number_shaped_name(name: str) -> None:
         )
 
 
+# Each ends a route under /pursuits/{ref} whose method the bare /pursuits/{ref} also answers, so a
+# name ending in one reaches that route: GET .../roadmap rather than the read.
+ROUTED_SUFFIXES = ('/roadmap',)
+
+
+def refuse_routed_name(name: str) -> None:
+    """A name a route under /pursuits takes could never be read back by name."""
+    if suffix := next((suffix for suffix in ROUTED_SUFFIXES if name.endswith(suffix)), None):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=f'{name!r} ends in {suffix!r}, which routes /pursuits/{name} to another read or write. Name it in other words.',
+        )
+
+
 def new_pursuit(session: Session, pursuit: schemas.PursuitCreate) -> models.Pursuit:
     """Add a pursuit after every check a create makes."""
     refuse_number_shaped_name(pursuit.name)
+    refuse_routed_name(pursuit.name)
     PURSUIT_LIFECYCLE.validate_status(pursuit.status, session)
     PURSUIT_LIFECYCLE.require_reason_when_dropped(pursuit.status, pursuit.status_reason)
     if pursuit.status == ACTIVE:
@@ -41,6 +57,7 @@ def new_pursuit(session: Session, pursuit: schemas.PursuitCreate) -> models.Purs
         summary=pursuit.summary,
         description=pursuit.description,
         measure=pursuit.measure,
+        serves=pursuit.serves,
         status=pursuit.status,
         status_reason=pursuit.status_reason,
     )
@@ -56,6 +73,7 @@ def edit_pursuit(session: Session, pursuit: models.Pursuit, update: schemas.Purs
     update_data = update.model_dump(exclude_unset=True)
     if 'name' in update_data:
         refuse_number_shaped_name(update_data['name'])
+        refuse_routed_name(update_data['name'])
     resulting_status = update_data.get('status', pursuit.status)
     resulting_name = update_data.get('name', pursuit.name)
     PURSUIT_LIFECYCLE.ensure_edit_name_available(session, pursuit, resulting_status, resulting_name)
@@ -75,8 +93,9 @@ def edit_pursuit(session: Session, pursuit: models.Pursuit, update: schemas.Purs
 
 
 def pursuit_views(session: Session, pursuits: Sequence[models.Pursuit]) -> list[schemas.Pursuit]:
-    """Each pursuit with every idea and initiative in it, split by kind."""
+    """Each pursuit with every idea, initiative and free issue in it, split by kind, and its roadmap."""
     members = members_of(session, [pursuit.id for pursuit in pursuits])
+    roadmaps = roadmaps_of(session, pursuits, dt.datetime.now(dt.UTC))
     views = []
     for pursuit in pursuits:
         held = members.get(pursuit.id, [])
@@ -88,6 +107,7 @@ def pursuit_views(session: Session, pursuits: Sequence[models.Pursuit]) -> list[
                 summary=pursuit.summary,
                 description=pursuit.description,
                 measure=pursuit.measure,
+                serves=pursuit.serves,
                 status=pursuit.status,
                 status_reason=pursuit.status_reason,
                 created_ts=pursuit.created_ts,
@@ -95,6 +115,8 @@ def pursuit_views(session: Session, pursuits: Sequence[models.Pursuit]) -> list[
                 flow_id=pursuit.flow_id,
                 ideas=[member for member in held if member.kind == Kind.IDEA],
                 initiatives=[member for member in held if member.kind == Kind.INITIATIVE],
+                issues=[member for member in held if member.kind == Kind.ISSUE],
+                roadmap=roadmaps[pursuit.id],
             )
         )
     return views

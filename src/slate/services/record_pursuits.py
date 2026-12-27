@@ -5,6 +5,11 @@ in no initiative. An issue in an initiative reads its initiative's, derived on e
 an initiative in a pursuit or moving an issue between initiatives changes what the issue reads with
 nothing stored on the issue. Such an issue holds no rows of its own: joining an initiative drops
 them, because they would go stale on the next move.
+
+A row holding a `roadmap_phase` is the record's place in that pursuit's roadmap, so a write
+removing the row removes the place, and names the place it removed. The trigger
+`move_roadmap_version` on the table moves that roadmap's version for every such row, so a roadmap
+set that read the version before fails rather than putting the record back.
 """
 
 from __future__ import annotations
@@ -13,6 +18,7 @@ from collections import defaultdict
 from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Sequence
+from dataclasses import dataclass
 from itertools import chain
 from uuid import UUID
 
@@ -71,22 +77,72 @@ def resolve_pursuits(session: Session, numbers: Iterable[int]) -> list[models.Pu
     return [found[number] for number in wanted]
 
 
-def set_record_pursuits(session: Session, number: int, pursuits: Iterable[models.Pursuit]) -> None:
+@dataclass(frozen=True)
+class RoadmapPlace:
+    """A record's place in a pursuit's roadmap: the pursuit, by id, number and name, and the phase's position."""
+
+    pursuit_id: UUID
+    pursuit_number: int
+    pursuit_name: str
+    phase: int
+
+    def named(self) -> str:
+        return f'phase {self.phase} of the roadmap of pursuit #{self.pursuit_number} {self.pursuit_name}'
+
+
+def roadmap_places(session: Session, numbers: Collection[int]) -> dict[int, RoadmapPlace]:
+    """Each record's place in a roadmap, by its number. A record in no roadmap is left out, and none sits in two."""
+    if not numbers:
+        return {}
+    rows = session.execute(
+        select(
+            models.RecordPursuit.record_number,
+            models.RecordPursuit.roadmap_phase,
+            models.Pursuit.id,
+            models.Pursuit.number,
+            models.Pursuit.name,
+        )
+        .join(models.Pursuit, models.Pursuit.id == models.RecordPursuit.pursuit_id)
+        .where(models.RecordPursuit.record_number.in_(list(numbers)), models.RecordPursuit.roadmap_phase.is_not(None))
+    )
+    return {
+        record: RoadmapPlace(pursuit_id=pursuit_id, pursuit_number=pursuit, pursuit_name=name, phase=phase)
+        for record, phase, pursuit_id, pursuit, name in rows
+        if phase is not None
+    }
+
+
+def refuse_closed_pursuit(pursuit: models.Pursuit) -> None:
+    """A completed or dropped pursuit takes no new member and no new roadmap entry."""
+    if pursuit.status in TERMINAL_PURSUIT_STATUSES:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f'Pursuit {pursuit.name!r} is {pursuit.status}. Reopen it before placing work in it.',
+        )
+
+
+def set_record_pursuits(session: Session, number: int, pursuits: Iterable[models.Pursuit], effects: WriteEffects) -> None:
     """Make the record's pursuits exactly `pursuits`, leaving each row that stays, so its history holds.
 
     A completed or dropped pursuit is refused with 409 where the write would newly place the record in
     it. One the record is already in stays, so editing a record in a finished pursuit still works.
+    Leaving a pursuit whose roadmap holds the record takes its place there, which the answer warns
+    `roadmap_entry_dropped`.
     """
     placed = list(pursuits)
     wanted = {pursuit.id for pursuit in placed}
     held = set(session.scalars(select(models.RecordPursuit.pursuit_id).where(models.RecordPursuit.record_number == number)))
     for pursuit in placed:
-        if pursuit.id not in held and pursuit.status in TERMINAL_PURSUIT_STATUSES:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail=f'Pursuit {pursuit.name!r} is {pursuit.status}. Reopen it before placing work in it.',
-            )
+        if pursuit.id not in held:
+            refuse_closed_pursuit(pursuit)
     if gone := held - wanted:
+        place = roadmap_places(session, [number]).get(number)
+        if place is not None and place.pursuit_id in gone:
+            effects.warn(
+                WriteEffectCode.ROADMAP_ENTRY_DROPPED,
+                f'#{number} left {place.named()}, because it left the pursuit.',
+                place.pursuit_number,
+            )
         session.execute(
             delete(models.RecordPursuit).where(
                 models.RecordPursuit.record_number == number, models.RecordPursuit.pursuit_id.in_(sorted(gone))
@@ -127,14 +183,20 @@ def holds_own_pursuits(session: Session, number: int) -> bool:
 
 
 def drop_issue_pursuits(session: Session, number: int, effects: WriteEffects) -> None:
-    """Drop an issue's own pursuits as it joins an initiative, warning `pursuits_dropped` for each."""
+    """Drop an issue's own pursuits as it joins an initiative, warning `pursuits_dropped` for each, its roadmap place included."""
+    place = roadmap_places(session, [number]).get(number)
     for pursuit in pursuits_of(session, [number]).get(number, []):
+        left = (
+            f', and its place in phase {place.phase} of that roadmap'
+            if place is not None and place.pursuit_number == pursuit.number
+            else ''
+        )
         effects.warn(
             WriteEffectCode.PURSUITS_DROPPED,
-            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue in an initiative takes its initiative's pursuits.",
+            f"Dropped pursuit #{pursuit.number} {pursuit.name}{left}, because an issue in an initiative takes its initiative's pursuits.",
             pursuit.number,
         )
-    set_record_pursuits(session, number, [])
+    session.execute(delete(models.RecordPursuit).where(models.RecordPursuit.record_number == number))
 
 
 def filtered_pursuit(session: Session, ref: int | str) -> models.Pursuit:

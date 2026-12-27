@@ -112,9 +112,14 @@ from slate.schemas.placed_score_days import RecordPlacedScores
 from slate.schemas.pursuit import Pursuit
 from slate.schemas.pursuit import PursuitCreate
 from slate.schemas.pursuit import PursuitDetail
+from slate.schemas.pursuit import PursuitRoadmap
+from slate.schemas.pursuit import PursuitRoadmapWrite
 from slate.schemas.pursuit import PursuitSummary
 from slate.schemas.pursuit import PursuitUpdate
 from slate.schemas.pursuit import PursuitWritten
+from slate.schemas.pursuit import RoadmapPhase
+from slate.schemas.pursuit import RoadmapPhaseWrite
+from slate.schemas.pursuit import RoadmapRecord
 from slate.schemas.queue import PathOverlap
 from slate.schemas.queue import PlacedBy
 from slate.schemas.queue import Queue
@@ -278,12 +283,17 @@ __all__ = [
     'Pursuit',
     'PursuitCreate',
     'PursuitDetail',
+    'PursuitRoadmap',
+    'PursuitRoadmapWrite',
     'PursuitFigures',
     'PursuitStanding',
     'PursuitUsageOnDay',
     'PursuitSummary',
     'PursuitUpdate',
     'PursuitWritten',
+    'RoadmapPhase',
+    'RoadmapPhaseWrite',
+    'RoadmapRecord',
     'Document',
     'DocumentSummary',
     'DocumentVersion',

@@ -564,7 +564,7 @@ def update(
     if joined is not None:
         drop_issue_pursuits(session, issue.number, effects)
     elif pursuits is not None:
-        set_record_pursuits(session, issue.number, resolve_pursuits(session, pursuits))
+        set_record_pursuits(session, issue.number, resolve_pursuits(session, pursuits), effects)
     if 'parent' in update_data:
         ref = update_data.pop('parent')
         # The relationship, not the column, so a reopen in this same update walks
