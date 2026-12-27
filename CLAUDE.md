@@ -132,6 +132,8 @@ A new command takes a noun unless no one noun owns what it reads.
   `HELD_FOR`. `UNRECORDED_WRITES` in that file names the audited row that each
   opted-out table is written beside, or says that no score reads it.
   `test_score_memo.py` fails until a new opt-out is listed there.
+  `TAKEN_ONCE_HELD_FOR_PASSES` names each audited table whose writes end no
+  derivation, because they arrive in streams: a session's reports.
   `docs/weights.md` says what else ends a derivation.
 - **Every committed title and summary is scored for hard-to-read sentences
   after the write**, by a session listener in

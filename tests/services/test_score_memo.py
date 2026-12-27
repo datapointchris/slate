@@ -1,4 +1,7 @@
-"""Every scored read takes one held derivation until a write commits, a late commit with an earlier trail id included."""
+"""Every scored read takes one held derivation until a write commits, a late commit with an earlier trail id included.
+
+A session's report commits too, and the derivation outlasts it.
+"""
 
 import datetime as dt
 import threading
@@ -16,6 +19,7 @@ from slate.services.record_scores import score_all
 from slate.services.trail_marks import UNRECORDED_WRITES
 
 LABEL = 'INSERT INTO issue_labels (slug, description) VALUES (:slug, :slug)'
+SESSION_REPORTED = 'INSERT INTO agent_sessions (id, usage_reported_ts) VALUES (:id, now())'
 
 
 def test_reads_share_one_derivation_until_any_write_commits(committed_api):
@@ -47,6 +51,10 @@ def test_reads_share_one_derivation_until_any_write_commits(committed_api):
         session.execute(text(LABEL), {'slug': 'own'})
         assert score_all(session, now, 'UTC') is not held
     assert SCORES.held['UTC'].scores is held
+
+    with committed_api.engine.begin() as reporting:
+        reporting.execute(text(SESSION_REPORTED), {'id': 'reported'})
+    assert read() is held
 
 
 def test_readers_holding_every_pooled_connection_still_get_their_scores(committed_api):

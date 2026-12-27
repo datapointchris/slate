@@ -15,6 +15,9 @@ transaction began, so it scans a short range of the `(xact_id, id)` index.
 
 A transaction that has written sees its own uncommitted rows, so its count says nothing about
 what has committed.
+
+The count leaves out the trail rows of each table in `TAKEN_ONCE_HELD_FOR_PASSES`. Those writes
+arrive in streams, and a score takes them at its next derivation, at most `HELD_FOR` later.
 """
 
 from __future__ import annotations
@@ -43,13 +46,22 @@ ESTIMATE_WRITTEN_BESIDE = (
 UNRECORDED_WRITES = {
     'audit_trail': 'it is the trail',
     'audit_trail_tables': 'no score reads it',
-    'cost_amounts': "it is written beside its session's audited usage_reported_ts",
-    'cost_moments': "it is written beside its session's audited usage_reported_ts",
+    'cost_amounts': "it is written beside its session's audited usage_reported_ts, which a score takes within HELD_FOR",
+    'cost_moments': "it is written beside its session's audited usage_reported_ts, which a score takes within HELD_FOR",
     'feed_epochs': 'no score reads it',
     'record_estimates': ESTIMATE_WRITTEN_BESIDE,
     'record_estimate_kinds': ESTIMATE_WRITTEN_BESIDE,
     'upkeep_findings': 'no score reads it',
     'upkeep_passes.lease_until_ts': 'no score reads it',
+}
+
+# Each audited table whose committed writes end no held derivation, and why a score may take them up to HELD_FOR late.
+TAKEN_ONCE_HELD_FOR_PASSES = {
+    'agent_sessions': (
+        "a session's row moves only when slate first sees it and when a report changes its amounts. Amounts reach a"
+        ' score only as spend. A reporter sends many reports a minute, so each would end the derivation that every'
+        ' scored read waits on'
+    ),
 }
 
 
@@ -68,7 +80,12 @@ def database_identity() -> ColumnElement[str]:
 
 
 def rows_from(lowest: ColumnElement) -> ScalarSelect[int]:
-    return select(func.count()).select_from(models.RecordChange).where(models.RecordChange.xact_id >= lowest).scalar_subquery()
+    return (
+        select(func.count())
+        .select_from(models.RecordChange)
+        .where(models.RecordChange.xact_id >= lowest, models.RecordChange.table_name.not_in(TAKEN_ONCE_HELD_FOR_PASSES))
+        .scalar_subquery()
+    )
 
 
 def mark_trail(session: Session) -> TrailMark:

@@ -308,7 +308,13 @@ one derivation per zone, until one of these happens:
   counts the trail rows at or above it. The count grows even when the
   committing transaction drew an earlier id than the last commit's. Its
   `UNRECORDED_WRITES` lists each table that opts out of the trail, with why a
-  write to it leaves no held score stale.
+  write to it leaves no held score stale. A session's report ends no
+  derivation. `TAKEN_ONCE_HELD_FOR_PASSES` leaves `agent_sessions` out of the
+  count, so a report's spend reaches a score within `HELD_FOR`. On 2026-12-26,
+  a warehouse backfill sent two to three reports a second. Each ended the held
+  derivation, so derivations rose from about 8 a minute to 25–30. The median
+  `GET /records/{number}` then rose from 0.3–0.6 s to 7.5 s, measured from
+  slate's spans in the warehouse.
 - **The day changes in the reader's zone.** The day can change the focus in
   force.
 - **`HELD_FOR` passes.** A score drifts with its age and its usage window.
