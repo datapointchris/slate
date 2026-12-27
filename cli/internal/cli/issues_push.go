@@ -20,24 +20,31 @@ import (
 
 func newIssuesPushCommand() *cobra.Command {
 	var draft bool
+	var bodyFile string
 	cmd := &cobra.Command{
 		Use:   "push <issue>",
 		Short: "Push each member of an issue's workforest and open or update its pull request",
 		Long: "Runs `worktree forest push`, which pins and pushes each member as\n" +
 			"`worktree forest push --help` says, libraries first. Then each member holding\n" +
 			"commits gets one pull request on the forest's branch, opened through gh where\n" +
-			"the issue links none. Its body is the issue's description, then a line for\n" +
-			"each member's pull request where more than one member holds commits, then a\n" +
-			"line naming each Claude Code session that pushed it. A later run rewrites only\n" +
-			"the member lines, and adds this session's line where the body lacks it, so\n" +
-			"what a session wrote in the body stays. A member whose linked pull request\n" +
-			"has merged opens no other. Each pull request is linked to the issue's worklog.\n" +
+			"the issue links none. Its body opens with the file --body-file names, else\n" +
+			"with the issue's description. Then come a line for each member's pull request\n" +
+			"where more than one member holds commits, and a line naming each Claude Code\n" +
+			"session that pushed it. A later run rewrites only the member lines, and adds\n" +
+			"this session's line where the body lacks it, so what a session wrote in the\n" +
+			"body stays. A member whose linked pull request has merged opens no other.\n" +
+			"Each pull request is linked to the issue's worklog.\n" +
 			"--draft opens each new pull request as a draft. `gh pr ready` marks it ready.\n" +
+			"\n" +
+			"A body becomes the merge commit, so it cites only what the repo carries.\n" +
+			"Without --body-file, push refuses to open a pull request whose body would be\n" +
+			"a description holding a record's number, and names each number it found.\n" +
+			"The branches are pushed by then, so a run with --body-file does the rest.\n" +
 			"\n" +
 			"A second run changes nothing. A run that stops partway leaves what it did\n" +
 			"linked, and the next run does the rest. A forest with no commits prints\n" +
 			"`nothing to push`.",
-		Example:     "  slate issues push 5288\n  slate issues push 5288 --draft",
+		Example:     "  slate issues push 5288\n  slate issues push 5288 --draft --body-file body.md",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeRecordsRead, scopeWorklogsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -60,11 +67,51 @@ func newIssuesPushCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return push(cmd, client, issue, change, draft)
+			opening, err := readOpeningBody(bodyFile)
+			if err != nil {
+				return err
+			}
+			return push(cmd, client, issue, change, draft, opening)
 		},
 	}
 	cmd.Flags().BoolVar(&draft, "draft", false, "open each new pull request as a draft")
+	cmd.Flags().StringVar(&bodyFile, "body-file", "", "open each new pull request's body with this file, in place of the issue's description")
 	return cmd
+}
+
+// readOpeningBody is the text that --body-file names, or empty where it names none.
+func readOpeningBody(path string) (string, error) {
+	if path == "" {
+		return "", nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("--body-file: %w", err)
+	}
+	opening := strings.TrimSpace(string(data))
+	if opening == "" {
+		return "", fmt.Errorf("--body-file %s is empty; write the body each new pull request opens with", path)
+	}
+	return opening, nil
+}
+
+// recordNumbersInDescription is each number in the issue's description that
+// reads as a record's, in the order it appears. A body becomes the merge
+// commit, and a record's number resolves for nobody who clones the repo.
+func recordNumbersInDescription(issue api.IssueDetail) []string {
+	if issue.Description == nil {
+		return nil
+	}
+	text := *issue.Description
+	var found []string
+	for _, match := range numberInProse.FindAllStringIndex(text, -1) {
+		number := text[match[0]:match[1]]
+		if insideALargerValue(text, match[0], match[1]) || slices.Contains(found, number) {
+			continue
+		}
+		found = append(found, number)
+	}
+	return found
 }
 
 // memberChange is one member of the change, and the pull request carrying its part.
@@ -80,7 +127,7 @@ type memberChange struct {
 
 func (m memberChange) name() string { return m.member + "#" + strconv.Itoa(m.number) }
 
-func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange, draft bool) error {
+func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange, draft bool, opening string) error {
 	ctx := cmd.Context()
 	root, members := change.root, change.order.Members
 	var all []*memberChange
@@ -131,13 +178,19 @@ func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change 
 			carried = append(carried, c)
 		}
 	}
+	if numbers := recordNumbersInDescription(issue); opening == "" && len(numbers) > 0 &&
+		slices.ContainsFunc(carried, func(c *memberChange) bool { return c.url == "" }) {
+		return fmt.Errorf("the issue's description cites %s, and a pull request body becomes the merge commit, "+
+			"which cites only what the repo carries; the branches are pushed, so write the body to a file "+
+			"and run again with --body-file <file>", strings.Join(numbers, ", "))
+	}
 	session := os.Getenv(claudeCodeSessionEnv)
 	linked := 0
 	for _, c := range carried {
 		if c.url != "" {
 			continue
 		}
-		body := pullRequestBody(issue, memberBlock(c, carried), session)
+		body := pullRequestBody(issue, opening, memberBlock(c, carried), session)
 		url, err := c.repo.Create(ctx, c.branch, pullRequestTitle(issue, c.subjects), body, draft)
 		if err != nil {
 			return fmt.Errorf("%s: %w", c.member, err)
@@ -260,13 +313,16 @@ func memberBlock(change *memberChange, carried []*memberChange) string {
 	return block.String()
 }
 
-// pullRequestBody is the body a member's pull request opens with: the issue's
-// description, the member block, and the line naming this session.
-func pullRequestBody(issue api.IssueDetail, block, session string) string {
+// pullRequestBody is the body a member's pull request opens with: opening, else
+// the issue's description, then the member block, and the line naming this session.
+func pullRequestBody(issue api.IssueDetail, opening, block, session string) string {
 	var body strings.Builder
-	if issue.Description != nil && strings.TrimSpace(*issue.Description) != "" {
+	switch {
+	case opening != "":
+		body.WriteString(opening)
+	case issue.Description != nil && strings.TrimSpace(*issue.Description) != "":
 		body.WriteString(strings.TrimSpace(*issue.Description))
-	} else {
+	default:
 		body.WriteString(issue.Title)
 	}
 	body.WriteString("\n")

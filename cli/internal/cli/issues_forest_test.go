@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
@@ -109,10 +110,14 @@ func (f *forestAnswers) links(kind string) []string {
 	return refs
 }
 
-// issues push --draft opens each new pull request as a draft.
-func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
+// A description that cites a record's number opens no pull request, since the
+// body becomes the merge commit. push --draft --body-file then opens a draft
+// whose body opens with the file, and links it.
+func TestIssuesPushOpensADraftWithABodyFromAFileWhereTheDescriptionCitesARecord(t *testing.T) {
 	newForestFixture(t, "alpha")
 	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha")
+	cites := "Carry one change, after 6236 lands."
+	answers.issue.Description = &cites
 	handToken(t, slatefake.Serve(t, answers).URL, "handed-access-token")
 	out, _, err := runCapturing(t, "issues", "start", "412")
 	if err != nil {
@@ -120,11 +125,23 @@ func TestIssuesPushDraftOpensEachPullRequestAsADraft(t *testing.T) {
 	}
 	commit(t, filepath.Join(strings.TrimSpace(out), "alpha"), "a.txt", "feat: add a")
 
-	if out, _, err = runCapturing(t, "issues", "push", "412", "--draft"); err != nil {
-		t.Fatalf("issues push --draft: %v\n%s", err, out)
+	_, _, err = runCapturing(t, "issues", "push", "412", "--draft")
+	if err == nil || len(readGHState(t).PullRequests) != 0 || len(answers.links("pull_request")) != 0 {
+		t.Fatalf("issues push --draft = %v; want a refusal, and nothing opened or linked", err)
 	}
-	if opened := readGHState(t).PullRequests; len(opened) != 1 || !opened[0].IsDraft {
-		t.Errorf("issues push --draft opened %+v; want one draft", opened)
+	body := filepath.Join(t.TempDir(), "body.md")
+	if err := os.WriteFile(body, []byte("Carry one change across repos.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, _, err = runCapturing(t, "issues", "push", "412", "--draft", "--body-file", body); err != nil {
+		t.Fatalf("issues push --draft --body-file: %v\n%s", err, out)
+	}
+	opened := readGHState(t).PullRequests
+	if len(opened) != 1 || !opened[0].IsDraft || !strings.HasPrefix(opened[0].Body, "Carry one change across repos.\n") || strings.Contains(opened[0].Body, "6236") {
+		t.Errorf("issues push --draft --body-file opened %+v; want one draft whose body opens with the file", opened)
+	}
+	if linked := answers.links("pull_request"); len(linked) != 1 {
+		t.Errorf("issues push --body-file linked %v, want its pull request", linked)
 	}
 }
 
