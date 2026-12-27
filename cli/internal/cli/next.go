@@ -265,6 +265,9 @@ func queueRowNotes(row api.QueueRow, now time.Time) []string {
 		if row.HeldThrough != nil {
 			notes = append(notes, "in the plan of #"+strconv.Itoa(*row.HeldThrough))
 		}
+		if len(row.AlsoInClaimedPlans) > 0 {
+			notes = append(notes, alsoInClaimedPlansNote(row.AlsoInClaimedPlans))
+		}
 	case row.Initiative != nil:
 		if row.Initiative.Claim != nil {
 			notes = append(notes, claimNote(*row.Initiative.Claim, now))
@@ -467,6 +470,11 @@ func planRounds(read api.Queue) []planRound {
 	return rounds
 }
 
+// alsoInClaimedPlansNote names each other claimed initiative whose plan holds a row that a --for read queues.
+func alsoInClaimedPlansNote(plans []int) string {
+	return "also in the claimed " + plural(len(plans), "plan", "plans") + " of " + numbered(plans)
+}
+
 func numbered(numbers []int) string {
 	written := make([]string, len(numbers))
 	for at, number := range numbers {
@@ -495,6 +503,9 @@ func printPlanRounds(out io.Writer, read api.Queue) {
 			}
 			if item.Holder != nil {
 				waits += "  held by " + *item.Holder
+			}
+			if plans := item.row.AlsoInClaimedPlans; len(plans) > 0 {
+				waits += "  " + alsoInClaimedPlansNote(plans)
 			}
 			_, _ = fmt.Fprintf(out, "  #%d  %s  %s%s\n", item.Number, orDash(strings.Join(item.Repos, ",")), item.Title, waits)
 		}

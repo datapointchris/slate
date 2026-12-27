@@ -21,6 +21,7 @@ func TestNextForAPlanShowsEveryRowAndWhatEachUnblocks(t *testing.T) {
 		rows[i] = fmt.Sprintf(`{"kind": "issue", "number": %d, "title": "Stage %d", "step": "build", "unblocks": [2242], "placed_by": "waiter", "raised_by": 1544,
 		  "record": {"number": %d, "title": "Stage %d", "status": "open"}}`, 3000+i, i, 3000+i, i)
 	}
+	rows[0] = strings.Replace(rows[0], `"unblocks"`, `"also_in_claimed_plans": [4587], "unblocks"`, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/queue" || r.URL.Query().Get("for_record") != "1544" {
 			t.Errorf("asked %s, want the queue for 1544", r.URL)
@@ -35,7 +36,8 @@ func TestNextForAPlanShowsEveryRowAndWhatEachUnblocks(t *testing.T) {
 	if err != nil {
 		t.Fatalf("slate next --for '#1544': %v", err)
 	}
-	if !strings.Contains(out, fmt.Sprintf("Stage %d", len(rows)-1)) || !strings.Contains(out, "unblocks #2242") {
+	if !strings.Contains(out, fmt.Sprintf("Stage %d", len(rows)-1)) || !strings.Contains(out, "unblocks #2242") ||
+		!strings.Contains(out, "also in the claimed plan of #4587") {
 		t.Errorf("the plan printed:\n%s", out)
 	}
 

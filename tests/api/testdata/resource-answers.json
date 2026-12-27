@@ -5265,6 +5265,7 @@
               "ready_overlaps": [],
               "unblocks": [],
               "round": null,
+              "also_in_claimed_plans": [],
               "kind": "issue",
               "resource": {
                 "schema_version": 1,
@@ -5422,6 +5423,7 @@
               "ready_overlaps": [],
               "unblocks": [],
               "round": null,
+              "also_in_claimed_plans": [],
               "kind": "initiative",
               "resource": {
                 "schema_version": 1,
@@ -5527,6 +5529,7 @@
               "ready_overlaps": [],
               "unblocks": [],
               "round": null,
+              "also_in_claimed_plans": [],
               "kind": "issue",
               "resource": {
                 "schema_version": 1,
@@ -6080,6 +6083,7 @@
               "ready_overlaps": [],
               "unblocks": [],
               "round": null,
+              "also_in_claimed_plans": [],
               "kind": "initiative",
               "resource": {
                 "schema_version": 1,
@@ -6233,6 +6237,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -6390,6 +6395,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "initiative",
           "resource": {
             "schema_version": 1,
@@ -6495,6 +6501,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -6633,6 +6640,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "initiative",
           "resource": {
             "schema_version": 1,
@@ -6733,6 +6741,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "idea",
           "resource": {
             "schema_version": 1,
@@ -6811,6 +6820,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -6953,6 +6963,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -7097,6 +7108,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -7243,6 +7255,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -7387,6 +7400,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "idea",
           "resource": {
             "schema_version": 1,
@@ -7475,6 +7489,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,
@@ -7618,6 +7633,7 @@
           "ready_overlaps": [],
           "unblocks": [],
           "round": null,
+          "also_in_claimed_plans": [],
           "kind": "issue",
           "resource": {
             "schema_version": 1,

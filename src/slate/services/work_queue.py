@@ -24,8 +24,10 @@ A live claim on an initiative says someone is running its plan, so each ready is
 build is listed under that holder too, naming the initiative as `held_through`. A decision stays
 queued, because it waits on a person whoever coordinates. Readiness ignores the initiative's claim,
 so a worker's own claim and every other reader of readiness see the issue as ready. A read of one
-plan keeps that plan queued under its own initiative's claim, and still lists an issue another held
-plan keeps under that holder, so two coordinators never both take it.
+plan keeps that plan queued under its own initiative's claim. It keeps each unclaimed issue of that
+initiative queued too, though a waiting initiative's earlier claim holds it for every other reader,
+and names each such claimed plan on the row. It still lists an issue of another initiative that
+another held plan keeps under that holder, so two coordinators never both take it.
 
 `queued_issues`, `open_initiative_rows`, `initiative_row_step` and `open_ideas` say which records
 are rows. `issue_spot` and `record_spot` say where each sits and what put it there, and
@@ -73,6 +75,7 @@ from slate.services.held_plans import held_plans
 from slate.services.held_plans import holding_claim
 from slate.services.held_plans import issue_step
 from slate.services.held_plans import issues_at_step
+from slate.services.held_plans import plan_claims
 from slate.services.idea_views import idea_views
 from slate.services.initiative_views import IssueCounts
 from slate.services.initiative_views import initiative_views
@@ -335,16 +338,42 @@ def candidates_to_hold(session: Session, readiness: IssueReadiness, filters: Rea
     return HoldCandidates(issues=[issue for issue in ready if issue.number not in passed_over], passed_over=passed_over)
 
 
-def plans_held_by_others(session: Session, held: Mapping[int, models.Claim], work: RecordWork | None) -> dict[int, models.Claim]:
-    """Each issue a held initiative's plan keeps, with that claim, less those the claim on `work`'s own record keeps.
+@dataclass(frozen=True)
+class ReaderPlans:
+    """What the claimed plans keep from one queue read.
 
-    `work` is the plan `for_record` reads. Its coordinator reads it whole, so its own claim moves none of it. An issue
+    `holding` is the claim that lists each issue under its holder. `also_in` names, for an issue the read queues,
+    each other claimed initiative whose plan holds it too.
+    """
+
+    holding: dict[int, models.Claim]
+    also_in: dict[int, list[int]] = field(default_factory=dict)
+
+
+def plans_for_reader(plans: Mapping[int, Sequence[models.Claim]], work: RecordWork | None, own: Collection[int]) -> ReaderPlans:
+    """The claim keeping each issue of a claimed plan from this read, from `plan_claims`'s claims, earliest first.
+
+    `work` is the plan `for_record` reads, and `own` the issues of its initiative. Its coordinator reads that plan
+    whole, so neither its own claim nor a waiting initiative's moves an issue in `own`. An issue of another initiative
     that another plan's earlier claim keeps still lists under that holder, so two coordinators never both take it.
     """
-    plans = held_plans(session, held)
     if work is None:
-        return plans
-    return {number: claim for number, claim in plans.items() if claim.record_number != work.number}
+        return ReaderPlans({number: claims[0] for number, claims in plans.items()})
+    holding: dict[int, models.Claim] = {}
+    also_in: dict[int, list[int]] = {}
+    for number, claims in plans.items():
+        if number not in own and claims[0].record_number != work.number:
+            holding[number] = claims[0]
+        elif others := [claim.record_number for claim in claims if claim.record_number != work.number]:
+            also_in[number] = others
+    return ReaderPlans(holding, also_in)
+
+
+def own_issues(issues: Iterable[models.Issue], work: RecordWork | None) -> set[int]:
+    """Each of `issues` whose initiative is the one `work` reads."""
+    if work is None or work.kind != Kind.INITIATIVE:
+        return set()
+    return {issue.number for issue in issues if issue.initiative is not None and issue.initiative.number == work.number}
 
 
 def read_queue(
@@ -381,14 +410,17 @@ def queue_page_as_measured(
 ) -> tuple[schemas.Queue, Page]:
     """The queue from readiness already measured at `now`, so a read that needs readiness for more shares its pass and its order.
 
-    `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, so its own claim
-    moves none of it, and another held initiative's plan still moves under that holder.
+    `plans_hold` lists a held initiative's plan under its holder. `for_record` reads one plan whole, as `plans_for_reader`
+    says, so neither its own claim nor a waiting one moves its initiative's issues.
     A read that scored already passes its `scores`, so the tracker is scored once. The page cuts `queue`, and `claimed`
     comes whole. An issue row's record is built only once its row is on the page or claimed.
     """
     held = live_claims_on_every_record(session, now)
     work = record_work(session, filters.for_record) if filters.for_record is not None else None
-    placement: QueuePlacement[Row] = QueuePlacement(held, plans_held_by_others(session, held, work) if plans_hold else {})
+    reads_issues = filters.step in (None, DECIDE, BUILD)
+    issues = queued_issues(session, readiness, filters, filters.step, held, None if work is None else work.unblocks) if reads_issues else []
+    plans = plans_for_reader(plan_claims(session, held), work, own_issues(issues, work)) if plans_hold else ReaderPlans({})
+    placement: QueuePlacement[Row] = QueuePlacement(held, plans.holding)
     scores = scores if scores is not None else score_all(session, now, zone)
 
     reads_other_kinds = not reads_only_issues(filters)
@@ -399,8 +431,7 @@ def queue_page_as_measured(
             initiative = resolve_initiative(session, work.number)
 
     unviewed: dict[int, models.Issue] = {}
-    if filters.step in (None, DECIDE, BUILD):
-        issues = queued_issues(session, readiness, filters, filters.step, held, None if work is None else work.unblocks)
+    if reads_issues:
         merge_held_by = {
             number: readiness.merge_held_by.get(issue_id, ()) for number, issue_id in readiness.unclosed_issue_by_number.items()
         }
@@ -415,7 +446,8 @@ def queue_page_as_measured(
                 round=rounds.get(issue.number),
             )
             unviewed[issue.number] = issue
-            placement.place(spot, issue_row)
+            if placement.place(spot, issue_row) is None:
+                issue_row.also_in_claimed_plans = plans.also_in.get(issue.number, [])
 
     if reads_other_kinds and filters.step not in (DISCUSS, DECIDE) and (work is None or work.kind == Kind.INITIATIVE):
         for initiative_view in open_initiatives(session, initiative, filters, scores):

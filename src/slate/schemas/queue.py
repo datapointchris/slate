@@ -109,16 +109,20 @@ class QueueRowBase(WireModel):
 
 
 class RecordQueueRow(QueueRowBase):
-    """`unblocks` and `round` are filled only under `for_record`.
+    """`unblocks`, `round` and `also_in_claimed_plans` are filled only under `for_record`.
 
     `unblocks` is each issue in that record's work waiting on this one directly. `round` is an
     issue's place among that work's rounds: round 1 waits on nothing open, and each later round
     waits only on rounds before it, so a round's issues can start at once. A merge edge holds no
     start, so it never moves a round, and `merge_held_by` names it.
+    `also_in_claimed_plans` names, on a queued issue, each other initiative under a live claim
+    whose plan holds it too, earliest claim first. A read of the issue's own initiative queues it
+    whichever claim came first, so its coordinator sees the plan whole.
     """
 
     unblocks: list[int] = []
     round: int | None = None
+    also_in_claimed_plans: list[int] = []
 
 
 class IssueRow(RecordQueueRow):

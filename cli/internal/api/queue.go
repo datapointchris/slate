@@ -39,27 +39,30 @@ type QueueScore struct {
 // spells the API's placed_by, and is nil where an API older than this CLI
 // answered none. RaisedBy is the record that raised it, where one did.
 // Holder is set on a claimed row, and HeldThrough is the initiative
-// whose claim holds it where the row's own claim does not. Record holds
-// whichever of Issue, Initiative and Idea Kind names, and the other two are nil.
+// whose claim holds it where the row's own claim does not. AlsoInClaimedPlans
+// names, on a row a For read queues, each other claimed initiative whose plan
+// holds it too. Record holds whichever of Issue, Initiative and Idea Kind
+// names, and the other two are nil.
 type QueueRow struct {
 	Kind   string `json:"kind"`
 	Number int    `json:"number"`
 	Title  string `json:"title"`
 	Step   string `json:"step"`
 	QueueScore
-	Pinned        bool           `json:"pinned"`
-	PlacedBy      *string        `json:"placed_by"`
-	RaisedBy      *int           `json:"raised_by"`
-	Holder        *string        `json:"holder"`
-	HeldThrough   *int           `json:"held_through"`
-	Overlaps      []PathOverlap  `json:"overlaps"`
-	ReadyOverlaps []ReadyOverlap `json:"ready_overlaps"`
-	Unblocks      []int          `json:"unblocks"`
-	Round         *int           `json:"round,omitempty"`
-	Record        any            `json:"record"`
-	Issue         *Issue         `json:"-"`
-	Initiative    *Initiative    `json:"-"`
-	Idea          *Idea          `json:"-"`
+	Pinned             bool           `json:"pinned"`
+	PlacedBy           *string        `json:"placed_by"`
+	RaisedBy           *int           `json:"raised_by"`
+	Holder             *string        `json:"holder"`
+	HeldThrough        *int           `json:"held_through"`
+	Overlaps           []PathOverlap  `json:"overlaps"`
+	ReadyOverlaps      []ReadyOverlap `json:"ready_overlaps"`
+	Unblocks           []int          `json:"unblocks"`
+	Round              *int           `json:"round,omitempty"`
+	AlsoInClaimedPlans []int          `json:"also_in_claimed_plans"`
+	Record             any            `json:"record"`
+	Issue              *Issue         `json:"-"`
+	Initiative         *Initiative    `json:"-"`
+	Idea               *Idea          `json:"-"`
 }
 
 // UnmarshalJSON decodes `record` into the read its `kind` names.

@@ -37,8 +37,8 @@ def issues_at_step(step: Step | None) -> ColumnElement[bool] | None:
     return None
 
 
-def held_plans(session: Session, held: Mapping[int, models.Claim]) -> dict[int, models.Claim]:
-    """Each issue in the plan of an initiative under a live claim, with that claim. The earlier claim keeps an issue two plans share.
+def plan_claims(session: Session, held: Mapping[int, models.Claim]) -> dict[int, list[models.Claim]]:
+    """Each issue in the plan of an initiative under a live claim, with every such claim, earliest first.
 
     Its queries stay the same however many initiatives are held, because a board polls it.
     """
@@ -48,11 +48,16 @@ def held_plans(session: Session, held: Mapping[int, models.Claim]) -> dict[int, 
     if not initiatives:
         return {}
     graph = read_work_graph(session)
-    plans: dict[int, models.Claim] = {}
+    plans: dict[int, list[models.Claim]] = {}
     for claim in sorted((held[number] for number in initiatives), key=lambda claim: claim.started_ts):
         for number in initiative_work(graph, claim.record_number, initiatives[claim.record_number]).unblocks:
-            plans.setdefault(number, claim)
+            plans.setdefault(number, []).append(claim)
     return plans
+
+
+def held_plans(session: Session, held: Mapping[int, models.Claim]) -> dict[int, models.Claim]:
+    """Each issue in the plan of an initiative under a live claim, with that claim. The earlier claim keeps an issue two plans share."""
+    return {number: claims[0] for number, claims in plan_claims(session, held).items()}
 
 
 def holding_claim(

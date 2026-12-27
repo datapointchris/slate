@@ -272,10 +272,16 @@ intention lock over the issue claims, except that it refuses nothing:
   stage is not held by its coordinator's claim.
 - **`for_record` keeps the plan in `queue` under its own initiative's claim,**
   because a coordinator reads its own plan there, and `GET /initiatives/progress`
-  names the next issues of the plan. An issue that another held plan keeps, by
-  the earlier-claim rule above, still lists under `claimed` with that initiative
-  as `held_through`. Otherwise two coordinators whose plans share it would both
-  dispatch it.
+  names the next issues of the plan. An issue of another initiative that another
+  held plan keeps, by the earlier-claim rule above, still lists under `claimed`
+  with that initiative as `held_through`. Otherwise two coordinators whose plans
+  share it would both dispatch it.
+- **An initiative's own issue stays in its `for_record` read** while it has no
+  claim of its own, though a waiting initiative's earlier claim holds it for
+  every other reader. The issue belongs to the plan being read, and the waiting
+  plan only waits on it. A queued row names each other claimed plan that holds
+  it too in `also_in_claimed_plans`, so the coordinator sees the overlap. Once a
+  worker holds the issue itself, any other holder's hold answers 409.
 - **A decision stays in `queue`,** because it waits on a person whoever
   coordinates.
 

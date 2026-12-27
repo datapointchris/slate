@@ -5510,6 +5510,7 @@ type IdeaPromoteStatus string
 
 // IdeaQueueRowResource defines model for IdeaQueueRowResource.
 type IdeaQueueRowResource struct {
+	AlsoInClaimedPlans []int                        `json:"also_in_claimed_plans"`
 	Band               IdeaQueueRowResourceBand     `json:"band"`
 	HeldThrough        *int                         `json:"held_through"`
 	Holder             *string                      `json:"holder"`
@@ -5591,16 +5592,17 @@ type IdeaResourceWritten struct {
 
 // IdeaRow defines model for IdeaRow.
 type IdeaRow struct {
-	Band          IdeaRowBand     `json:"band"`
-	HeldThrough   *int            `json:"held_through"`
-	Holder        *string         `json:"holder"`
-	Kind          IdeaRowKind     `json:"kind"`
-	Number        int             `json:"number"`
-	Overlaps      []PathOverlap   `json:"overlaps"`
-	Pinned        bool            `json:"pinned"`
-	PlacedBy      IdeaRowPlacedBy `json:"placed_by"`
-	RaisedBy      *int            `json:"raised_by"`
-	ReadyOverlaps []ReadyOverlap  `json:"ready_overlaps"`
+	AlsoInClaimedPlans []int           `json:"also_in_claimed_plans"`
+	Band               IdeaRowBand     `json:"band"`
+	HeldThrough        *int            `json:"held_through"`
+	Holder             *string         `json:"holder"`
+	Kind               IdeaRowKind     `json:"kind"`
+	Number             int             `json:"number"`
+	Overlaps           []PathOverlap   `json:"overlaps"`
+	Pinned             bool            `json:"pinned"`
+	PlacedBy           IdeaRowPlacedBy `json:"placed_by"`
+	RaisedBy           *int            `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap  `json:"ready_overlaps"`
 
 	// Record A number that is or was an idea: an open idea, or what it became under `became`.
 	//
@@ -6107,6 +6109,7 @@ type InitiativeProgressResourceList struct {
 
 // InitiativeQueueRowResource defines model for InitiativeQueueRowResource.
 type InitiativeQueueRowResource struct {
+	AlsoInClaimedPlans []int                              `json:"also_in_claimed_plans"`
 	Band               InitiativeQueueRowResourceBand     `json:"band"`
 	HeldThrough        *int                               `json:"held_through"`
 	Holder             *string                            `json:"holder"`
@@ -6188,16 +6191,17 @@ type InitiativeResourceWritten struct {
 
 // InitiativeRow defines model for InitiativeRow.
 type InitiativeRow struct {
-	Band          InitiativeRowBand     `json:"band"`
-	HeldThrough   *int                  `json:"held_through"`
-	Holder        *string               `json:"holder"`
-	Kind          InitiativeRowKind     `json:"kind"`
-	Number        int                   `json:"number"`
-	Overlaps      []PathOverlap         `json:"overlaps"`
-	Pinned        bool                  `json:"pinned"`
-	PlacedBy      InitiativeRowPlacedBy `json:"placed_by"`
-	RaisedBy      *int                  `json:"raised_by"`
-	ReadyOverlaps []ReadyOverlap        `json:"ready_overlaps"`
+	AlsoInClaimedPlans []int                 `json:"also_in_claimed_plans"`
+	Band               InitiativeRowBand     `json:"band"`
+	HeldThrough        *int                  `json:"held_through"`
+	Holder             *string               `json:"holder"`
+	Kind               InitiativeRowKind     `json:"kind"`
+	Number             int                   `json:"number"`
+	Overlaps           []PathOverlap         `json:"overlaps"`
+	Pinned             bool                  `json:"pinned"`
+	PlacedBy           InitiativeRowPlacedBy `json:"placed_by"`
+	RaisedBy           *int                  `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap        `json:"ready_overlaps"`
 
 	// Record An initiative and the counts that say whether work is left in it.
 	//
@@ -6782,6 +6786,7 @@ type IssueListedStatusEffectiveBand string
 
 // IssueQueueRowResource defines model for IssueQueueRowResource.
 type IssueQueueRowResource struct {
+	AlsoInClaimedPlans []int                         `json:"also_in_claimed_plans"`
 	Band               IssueQueueRowResourceBand     `json:"band"`
 	HeldThrough        *int                          `json:"held_through"`
 	Holder             *string                       `json:"holder"`
@@ -6866,16 +6871,17 @@ type IssueResourceWritten struct {
 
 // IssueRow defines model for IssueRow.
 type IssueRow struct {
-	Band          IssueRowBand     `json:"band"`
-	HeldThrough   *int             `json:"held_through"`
-	Holder        *string          `json:"holder"`
-	Kind          IssueRowKind     `json:"kind"`
-	Number        int              `json:"number"`
-	Overlaps      []PathOverlap    `json:"overlaps"`
-	Pinned        bool             `json:"pinned"`
-	PlacedBy      IssueRowPlacedBy `json:"placed_by"`
-	RaisedBy      *int             `json:"raised_by"`
-	ReadyOverlaps []ReadyOverlap   `json:"ready_overlaps"`
+	AlsoInClaimedPlans []int            `json:"also_in_claimed_plans"`
+	Band               IssueRowBand     `json:"band"`
+	HeldThrough        *int             `json:"held_through"`
+	Holder             *string          `json:"holder"`
+	Kind               IssueRowKind     `json:"kind"`
+	Number             int              `json:"number"`
+	Overlaps           []PathOverlap    `json:"overlaps"`
+	Pinned             bool             `json:"pinned"`
+	PlacedBy           IssueRowPlacedBy `json:"placed_by"`
+	RaisedBy           *int             `json:"raised_by"`
+	ReadyOverlaps      []ReadyOverlap   `json:"ready_overlaps"`
 
 	// Record An issue travels with everything a list row needs, so no client fans out.
 	//

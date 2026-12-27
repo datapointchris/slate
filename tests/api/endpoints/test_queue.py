@@ -194,6 +194,33 @@ def test_a_claim_on_an_initiative_takes_its_whole_plan_out_of_the_queue_for_ever
     assert ok(client.post('/claims/next', json={'holder': 'coordinator'}))['claim']['record_number'] in {ready, dependency}
 
 
+def test_a_read_of_one_plan_queues_its_own_issues_that_a_waiting_plans_earlier_claim_holds(client):
+    """Every other reader lists them under the waiting plan's holder, and each plan's read names the other claimed plan."""
+    plan = initiative(client, 'Ship the importer')
+    waiting = initiative(client, 'Ship the syncer')
+    shared = issue(client, 'Shared parser')
+    ready = issue(client, 'Document the importer', initiative=plan)
+    blocked = issue(client, 'Write the importer', initiative=plan, depends_on=[shared])
+    sync = issue(client, 'Write the syncer', initiative=waiting)
+    ok(client.post(f'/records/{waiting}/dependencies', json={'depends_on': plan}), status.HTTP_201_CREATED)
+    hold(client, waiting, 'waiting-coordinator')
+    hold(client, plan, 'coordinator')
+
+    claimed = ok(client.get(QUEUE))['claimed']
+    assert {row['number']: (row['holder'], row['held_through']) for row in claimed if row['kind'] == 'issue'} == {
+        ready: ('waiting-coordinator', waiting),
+        shared: ('waiting-coordinator', waiting),
+    }
+
+    def plan_read(record: int) -> tuple[dict[int, list[int]], list[tuple[int, int]]]:
+        read = ok(client.get(QUEUE, params={'for_record': record, 'step': 'build'}))
+        queued = {row['number']: row['also_in_claimed_plans'] for row in read['queue']}
+        return queued, [(row['number'], row['held_through']) for row in read['claimed']]
+
+    assert plan_read(plan) == ({ready: [waiting], blocked: [waiting]}, [(shared, waiting)])
+    assert plan_read(waiting) == ({sync: [], ready: [plan], blocked: [plan], shared: [plan]}, [])
+
+
 def test_the_board_lists_the_queues_rows_in_its_order_in_the_same_queries_however_many(client, txn_api_logged_in):
     """A poll every 15 seconds pays each query four times a minute, so a query per row is the failure this pins."""
     _, session = txn_api_logged_in

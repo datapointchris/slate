@@ -13880,6 +13880,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "idea",
@@ -13907,6 +13915,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "record"
         ],
@@ -15407,6 +15416,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "initiative",
@@ -15434,6 +15451,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "record"
         ],
@@ -17486,6 +17504,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "issue",
@@ -17513,6 +17539,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "record"
         ],
@@ -24936,6 +24963,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "idea",
@@ -24963,6 +24998,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "resource"
         ],
@@ -26033,6 +26069,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "initiative",
@@ -26060,6 +26104,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "resource"
         ],
@@ -27198,6 +27243,14 @@
             ],
             "title": "Round"
           },
+          "also_in_claimed_plans": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Also In Claimed Plans",
+            "default": []
+          },
           "kind": {
             "type": "string",
             "const": "issue",
@@ -27225,6 +27278,7 @@
           "ready_overlaps",
           "unblocks",
           "round",
+          "also_in_claimed_plans",
           "kind",
           "resource"
         ],
