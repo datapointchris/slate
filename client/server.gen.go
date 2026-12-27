@@ -228,6 +228,12 @@ type ServerInterface interface {
 	// PursuitsUpdate Update
 	// (PATCH /api/v1/pursuits/{ref})
 	PursuitsUpdate(w http.ResponseWriter, r *http.Request, ref string, params PursuitsUpdateParams)
+	// PursuitsReadRoadmap Read Roadmap
+	// (GET /api/v1/pursuits/{ref}/roadmap)
+	PursuitsReadRoadmap(w http.ResponseWriter, r *http.Request, ref string)
+	// PursuitsWriteRoadmap Write Roadmap
+	// (PUT /api/v1/pursuits/{ref}/roadmap)
+	PursuitsWriteRoadmap(w http.ResponseWriter, r *http.Request, ref string, params PursuitsWriteRoadmapParams)
 	// QueueRead Read
 	// (GET /api/v1/queue)
 	QueueRead(w http.ResponseWriter, r *http.Request, params QueueReadParams)
@@ -3673,6 +3679,74 @@ func (siw *ServerInterfaceWrapper) PursuitsUpdate(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// PursuitsReadRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) PursuitsReadRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ref" -------------
+	var ref string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ref", r.PathValue("ref"), &ref, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PursuitsReadRoadmap(w, r, ref)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PursuitsWriteRoadmap operation middleware
+func (siw *ServerInterfaceWrapper) PursuitsWriteRoadmap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "ref" -------------
+	var ref string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "ref", r.PathValue("ref"), &ref, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ref", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PursuitsWriteRoadmapParams
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PursuitsWriteRoadmap(w, r, ref, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // QueueRead operation middleware
 func (siw *ServerInterfaceWrapper) QueueRead(w http.ResponseWriter, r *http.Request) {
 
@@ -5725,6 +5799,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/comments/{id}", wrapper.CommentsDelete)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/pursuits", wrapper.PursuitsReadMany)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/pursuits", wrapper.PursuitsCreate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/pursuits/{ref}/roadmap", wrapper.PursuitsReadRoadmap)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/pursuits/{ref}/roadmap", wrapper.PursuitsWriteRoadmap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/pursuits/{ref}", wrapper.PursuitsReadOne)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/pursuits/{ref}", wrapper.PursuitsUpdate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/documents", wrapper.DocumentsReadMany)
@@ -9048,6 +9124,94 @@ func (response PursuitsUpdate422JSONResponse) VisitPursuitsUpdateResponse(w http
 	return err
 }
 
+type PursuitsReadRoadmapRequestObject struct {
+	Ref string `json:"ref"`
+}
+
+type PursuitsReadRoadmapResponseObject interface {
+	VisitPursuitsReadRoadmapResponse(w http.ResponseWriter) error
+}
+
+type PursuitsReadRoadmap200JSONResponse PursuitRoadmap
+
+func (response PursuitsReadRoadmap200JSONResponse) VisitPursuitsReadRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PursuitsReadRoadmap422JSONResponse HTTPValidationError
+
+func (response PursuitsReadRoadmap422JSONResponse) VisitPursuitsReadRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PursuitsWriteRoadmapRequestObject struct {
+	Ref    string `json:"ref"`
+	Params PursuitsWriteRoadmapParams
+	Body   *PursuitsWriteRoadmapJSONRequestBody
+}
+
+type PursuitsWriteRoadmapResponseObject interface {
+	VisitPursuitsWriteRoadmapResponse(w http.ResponseWriter) error
+}
+
+type PursuitsWriteRoadmap200JSONResponse PursuitWritten
+
+func (response PursuitsWriteRoadmap200JSONResponse) VisitPursuitsWriteRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PursuitsWriteRoadmap200ApplicationVndFleetResourcePlusJSONResponse PursuitResourceWritten
+
+func (response PursuitsWriteRoadmap200ApplicationVndFleetResourcePlusJSONResponse) VisitPursuitsWriteRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PursuitsWriteRoadmap422JSONResponse HTTPValidationError
+
+func (response PursuitsWriteRoadmap422JSONResponse) VisitPursuitsWriteRoadmapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type QueueReadRequestObject struct {
 	Params QueueReadParams
 }
@@ -11236,6 +11400,12 @@ type StrictServerInterface interface {
 	// PursuitsUpdate Update
 	// (PATCH /api/v1/pursuits/{ref})
 	PursuitsUpdate(ctx context.Context, request PursuitsUpdateRequestObject) (PursuitsUpdateResponseObject, error)
+	// PursuitsReadRoadmap Read Roadmap
+	// (GET /api/v1/pursuits/{ref}/roadmap)
+	PursuitsReadRoadmap(ctx context.Context, request PursuitsReadRoadmapRequestObject) (PursuitsReadRoadmapResponseObject, error)
+	// PursuitsWriteRoadmap Write Roadmap
+	// (PUT /api/v1/pursuits/{ref}/roadmap)
+	PursuitsWriteRoadmap(ctx context.Context, request PursuitsWriteRoadmapRequestObject) (PursuitsWriteRoadmapResponseObject, error)
 	// QueueRead Read
 	// (GET /api/v1/queue)
 	QueueRead(ctx context.Context, request QueueReadRequestObject) (QueueReadResponseObject, error)
@@ -13505,6 +13675,66 @@ func (sh *strictHandler) PursuitsUpdate(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PursuitsUpdateResponseObject); ok {
 		if err := validResponse.VisitPursuitsUpdateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PursuitsReadRoadmap operation middleware
+func (sh *strictHandler) PursuitsReadRoadmap(w http.ResponseWriter, r *http.Request, ref string) {
+	var request PursuitsReadRoadmapRequestObject
+
+	request.Ref = ref
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PursuitsReadRoadmap(ctx, request.(PursuitsReadRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PursuitsReadRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PursuitsReadRoadmapResponseObject); ok {
+		if err := validResponse.VisitPursuitsReadRoadmapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PursuitsWriteRoadmap operation middleware
+func (sh *strictHandler) PursuitsWriteRoadmap(w http.ResponseWriter, r *http.Request, ref string, params PursuitsWriteRoadmapParams) {
+	var request PursuitsWriteRoadmapRequestObject
+
+	request.Ref = ref
+	request.Params = params
+
+	var body PursuitsWriteRoadmapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PursuitsWriteRoadmap(ctx, request.(PursuitsWriteRoadmapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PursuitsWriteRoadmap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PursuitsWriteRoadmapResponseObject); ok {
+		if err := validResponse.VisitPursuitsWriteRoadmapResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

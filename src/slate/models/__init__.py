@@ -28,6 +28,7 @@ from slate.models.issue import IssueLabelAssignment
 from slate.models.issue import IssueStatus
 from slate.models.issue import IssueType
 from slate.models.pursuit import Pursuit
+from slate.models.pursuit import PursuitPhase
 from slate.models.pursuit import PursuitStatus
 from slate.models.pursuit import RecordPursuit
 from slate.models.record import Kind
@@ -91,6 +92,7 @@ __all__ = [
     'CostAmount',
     'CostMoment',
     'Pursuit',
+    'PursuitPhase',
     'PursuitStatus',
     'Record',
     'RecordChange',

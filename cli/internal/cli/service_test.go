@@ -688,6 +688,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			pursuit,
 			map[string]string{"/api/v1/records/2950/changes": `[]`},
 		},
+		{[]string{"pursuits", "roadmap", "show", "Data Warehouse", "--json"}, `{"pursuit":2950,"version":0,"current_phase":null,"phases":[]}`, nil},
 		{[]string{"focus", "show", "--json"}, `{}`, nil},
 		{[]string{"focus", "list", "--json"}, `[]`, nil},
 		{[]string{"focus", "usage", "--focus", "3", "--json"}, `{}`, nil},
@@ -862,6 +863,10 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 
 	completedIssue := strings.Replace(openIssue, `"open"`, `"completed"`, 1)
 	idea := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5d","number":1860,"title":"t","status":"open"}`
+	roadmapFile := filepath.Join(t.TempDir(), "roadmap.yaml")
+	if err := os.WriteFile(roadmapFile, []byte("phases:\n  - ends_when: the events land\n    records: [2653]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	personOnlyCalls := []struct {
 		args []string
 		body string
@@ -879,6 +884,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"pursuits", "reopen", "Data Warehouse"}, `{}`},
 		{[]string{"pursuits", "complete", "Data Warehouse"}, `{}`},
 		{[]string{"pursuits", "drop", "Data Warehouse", "--reason", "Folded into another"}, `{}`},
+		{[]string{"pursuits", "roadmap", "set", "Data Warehouse", "--file", roadmapFile, "--version", "0"}, `{}`},
 		{[]string{"ideas", "edit", "1860", "--title", "Run review rounds weekly"}, idea},
 		{[]string{"ideas", "promote", "1860", "--summary", "Review rounds run on a schedule"}, idea},
 		{[]string{"ideas", "fold", "1860", "--into", "1501"}, idea},

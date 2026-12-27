@@ -42,6 +42,7 @@ from slate.schemas.issue import Blocker
 from slate.schemas.issue import IssueDependencySummary
 from slate.schemas.issue import IssueSummary
 from slate.schemas.issue import Landing
+from slate.schemas.pursuit import PursuitRoadmap
 from slate.schemas.pursuit import PursuitSummary
 from slate.schemas.queue import RecordQueueRow
 from slate.schemas.record import RecordSummary
@@ -380,12 +381,13 @@ class IdeaResource(ResourceEnvelope):
 
 
 class PursuitSpec(WireModel):
-    """What a pursuit's author set. `title` is its default answer's `name`."""
+    """What a pursuit's author set. `title` is its default answer's `name`, and `serves` the key of the big idea it serves."""
 
     title: str
     summary: str
     description: str | None
     measure: str | None
+    serves: str | None
 
 
 class PursuitStatusCommon(WireModel):
@@ -395,6 +397,8 @@ class PursuitStatusCommon(WireModel):
     id: UUID
     closed_ts: dt.datetime | None
     ideas: list[RecordSummary]
+    issues: list[RecordSummary]
+    roadmap: PursuitRoadmap
 
 
 class PursuitListedStatus(PursuitStatusCommon):

@@ -47,8 +47,11 @@ from slate.services.idea_promotion import idea_number
 from slate.services.idea_promotion import resolved_again
 from slate.services.record_lookup import resolve_idea
 from slate.services.record_lookup import resolve_record
+from slate.services.record_pursuits import RoadmapPlace
 from slate.services.record_pursuits import holds_own_pursuits
 from slate.services.record_pursuits import pursuits_of
+from slate.services.record_pursuits import roadmap_moved
+from slate.services.record_pursuits import roadmap_places
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -63,7 +66,7 @@ CARRIED_BY_FOLD = {
     models.Document.__tablename__: 'moved, renamed where the target holds the name, each old address kept',
     models.RecordRef.__tablename__: 'moved where the target lacks them',
     models.RecordTag.__tablename__: 'moved where the target lacks them',
-    models.RecordPursuit.__tablename__: 'moved where the target holds pursuits and lacks them',
+    models.RecordPursuit.__tablename__: 'moved where the target holds pursuits and lacks them, the roadmap place where it holds none',
     models.RecordRedirect.__tablename__: 'retargeted at the target',
     models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
     models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
@@ -105,6 +108,10 @@ class FoldedRows:
     tags: int = 0
     pursuits: int = 0
     pursuits_dropped: list[PursuitSummary] = field(default_factory=list)
+    # The folded record's roadmap place, carried to the target or dropped, and where the target sat.
+    roadmap_carried: RoadmapPlace | None = None
+    roadmap_dropped: RoadmapPlace | None = None
+    target_roadmap: RoadmapPlace | None = None
     step_outcomes: list[str] = field(default_factory=list)
     redirects_retargeted: list[int] = field(default_factory=list)
     pinned: bool = False
@@ -195,7 +202,8 @@ def fold_rows_into(
     waits follow them; comments on the record, and checks; documents, each renamed
     `<name>-from-<idea>` where the target already holds its name and each old address kept, their
     line comments following through `ON UPDATE CASCADE`; refs, tags and pursuits as a union, or
-    pursuits dropped where the target is an issue in an initiative. Each redirect that led to the idea then leads to
+    pursuits dropped where the target is an issue in an initiative. The idea's roadmap place goes to a
+    target in no roadmap, and drops where the target sits in one. Each redirect that led to the idea then leads to
     the target, so none forms a chain. Last, the `ideas` and `records` rows go, which takes the
     duplicates the unions left, and the redirect is inserted.
 
@@ -245,10 +253,7 @@ def fold_rows_into(
     folded.refs = union_into(session, models.RecordRef, models.RecordRef.ref, idea, target)
     folded.tags = union_into(session, models.RecordTag, models.RecordTag.tag_id, idea, target)
     folded.step_outcomes = carry_step_outcomes(session, idea, target)
-    if holds_own_pursuits(session, target):
-        folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
-    else:
-        folded.pursuits_dropped = pursuits_of(session, [idea]).get(idea, [])
+    carry_pursuits(session, folded)
 
     retargeted = update(models.RecordRedirect).where(models.RecordRedirect.to_number == idea).values(to_number=target)
     folded.redirects_retargeted = sorted(returned(session, retargeted.returning(models.RecordRedirect.number)))
@@ -281,6 +286,36 @@ def fold_rows_into(
     session.expire_all()
     logger.info('record_folded', kind=kind, folded=idea, target=target, reason=reason, worklogs=len(folded.worklogs), claims=folded.claims)
     return folded
+
+
+def carry_pursuits(session: Session, folded: FoldedRows) -> None:
+    """Carry the idea's pursuits to the target, and its roadmap place where the target sits in no roadmap.
+
+    Where the target sits in one, the idea's place is cleared before the union moves its row, so
+    the target never holds two. Where the target is an issue in an initiative, every pursuit drops
+    and the place with them. Either way the roadmap that held the idea moves its version.
+    """
+    idea, target = folded.idea_number, folded.target_number
+    places = roadmap_places(session, [idea, target])
+    place, folded.target_roadmap = places.get(idea), places.get(target)
+    if not holds_own_pursuits(session, target):
+        folded.pursuits_dropped = pursuits_of(session, [idea]).get(idea, [])
+        folded.roadmap_dropped = place
+    elif place is None:
+        folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
+    elif folded.target_roadmap is not None:
+        run(session, update(models.RecordPursuit).where(models.RecordPursuit.record_number == idea).values(roadmap_phase=None))
+        folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
+        folded.roadmap_dropped = place
+    else:
+        folded.pursuits = union_into(session, models.RecordPursuit, models.RecordPursuit.pursuit_id, idea, target)
+        held = update(models.RecordPursuit).where(
+            models.RecordPursuit.record_number == target, models.RecordPursuit.pursuit_id == place.pursuit_id
+        )
+        run(session, held.values(roadmap_phase=place.phase))
+        folded.roadmap_carried = place
+    if place is not None:
+        roadmap_moved(session, [place.pursuit_id])
 
 
 def carry_benefit(session: Session, idea: int, target: int) -> bool:
@@ -373,11 +408,23 @@ def name_folded_rows(folded: FoldedRows, effects: WriteEffects) -> None:
     for number in folded.redirects_retargeted:
         effects.did(WriteEffectCode.REDIRECT_RETARGETED, f'#{number} now leads to #{target}, as #{idea} does.', target)
     effects.did(WriteEffectCode.RECORD_REDIRECTED, f'#{idea} now leads to #{target}.', target)
+    dropped_place = folded.roadmap_dropped
     for pursuit in folded.pursuits_dropped:
+        left = ''
+        if dropped_place is not None and dropped_place.pursuit_number == pursuit.number:
+            left, dropped_place = f', and its place in phase {dropped_place.phase} of that roadmap', None
         effects.warn(
             WriteEffectCode.PURSUITS_DROPPED,
-            f"Dropped pursuit #{pursuit.number} {pursuit.name}, because an issue in an initiative takes its initiative's pursuits.",
+            f"Dropped pursuit #{pursuit.number} {pursuit.name}{left}, because an issue in an initiative takes its initiative's pursuits.",
             pursuit.number,
+        )
+    if (place := folded.roadmap_carried) is not None:
+        effects.did(WriteEffectCode.ROADMAP_ENTRY_MOVED, f"#{target} takes #{idea}'s place in {place.named()}.", place.pursuit_number)
+    if dropped_place is not None and (held := folded.target_roadmap) is not None:
+        effects.warn(
+            WriteEffectCode.ROADMAP_ENTRY_DROPPED,
+            f"Dropped #{idea}'s place in {dropped_place.named()}, because #{target} already sits in {held.named()}.",
+            dropped_place.pursuit_number,
         )
     if folded.benefit_carried:
         effects.did(WriteEffectCode.BENEFIT_CARRIED, f"#{target} takes #{idea}'s judged benefit, as it held none.", target)

@@ -71,6 +71,7 @@ SCOPED_URLS = {
     f'{API_PREFIX}/comments': '/comments?record={issue}',
     f'{API_PREFIX}/pursuits': '/pursuits',
     f'{API_PREFIX}/pursuits/{{ref:path}}': '/pursuits/{pursuit}',
+    f'{API_PREFIX}/pursuits/{{ref:path}}/roadmap': '/pursuits/{pursuit}/roadmap',
     f'{API_PREFIX}/documents': '/documents?record={issue}',
     f'{API_PREFIX}/documents/{{record}}/{{name}}': '/documents/{issue}/plan',
     f'{API_PREFIX}/focus': '/focus',

@@ -166,7 +166,7 @@ def read_many(
 @serves_resource(InitiativeResourceWritten)
 def create(initiative: schemas.InitiativeCreate, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Create an initiative last in the queue with its refs, warning about each open record whose title reads like its name."""
-    db_obj = new_initiative(session, initiative)
+    db_obj = new_initiative(session, initiative, effects)
     name_record(db_obj.number)
     link_refs(session, db_obj.number, initiative.refs, None, caller_actor(caller), effects)
     warn_likely_duplicates(session, db_obj.number, db_obj.name, (), effects)
@@ -382,7 +382,7 @@ def update(
     if 'tags' in update_data:
         set_record_tags(session, initiative.number, resolve_tags(session, update_data.pop('tags')))
     if 'pursuits' in update_data:
-        set_record_pursuits(session, initiative.number, resolve_pursuits(session, update_data.pop('pursuits')))
+        set_record_pursuits(session, initiative.number, resolve_pursuits(session, update_data.pop('pursuits')), effects)
     if 'not_planned_steps' in update_data:
         set_steps_not_planned(session, initiative.id, update_data.pop('not_planned_steps'))
     apply_status_transition(initiative, update_data, session, effects, signed_in=caller_actor(caller))

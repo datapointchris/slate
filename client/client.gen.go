@@ -1164,7 +1164,9 @@ type ClientInterface interface {
 
 	// PursuitsUpdateWithBody Update
 	//
-	// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+	// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+	//
+	// Every record in it stays in it, and its roadmap stays as it is.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -1173,12 +1175,49 @@ type ClientInterface interface {
 
 	// PursuitsUpdate Update
 	//
-	// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+	// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+	//
+	// Every record in it stays in it, and its roadmap stays as it is.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /api/v1/pursuits/{ref} (the `PursuitsUpdate` operationId).
 	PursuitsUpdate(ctx context.Context, ref string, params *PursuitsUpdateParams, body PursuitsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PursuitsReadRoadmap Read Roadmap
+	//
+	// The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it.
+	//
+	// Corresponds with GET /api/v1/pursuits/{ref}/roadmap (the `PursuitsReadRoadmap` operationId).
+	PursuitsReadRoadmap(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PursuitsWriteRoadmapWithBody Write Roadmap
+	//
+	// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+	//
+	// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+	// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+	// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+	// initiative newly in the roadmap is marked to be checked next.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+	PursuitsWriteRoadmapWithBody(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PursuitsWriteRoadmap Write Roadmap
+	//
+	// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+	//
+	// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+	// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+	// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+	// initiative newly in the roadmap is marked to be checked next.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+	PursuitsWriteRoadmap(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, body PursuitsWriteRoadmapJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// QueueRead Read
 	//
@@ -3886,7 +3925,9 @@ func (c *Client) PursuitsReadOne(ctx context.Context, ref string, params *Pursui
 
 // PursuitsUpdateWithBody Update
 //
-// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+//
+// Every record in it stays in it, and its roadmap stays as it is.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3905,13 +3946,80 @@ func (c *Client) PursuitsUpdateWithBody(ctx context.Context, ref string, params 
 
 // PursuitsUpdate Update
 //
-// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+//
+// Every record in it stays in it, and its roadmap stays as it is.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /api/v1/pursuits/{ref} (the `PursuitsUpdate` operationId).
 func (c *Client) PursuitsUpdate(ctx context.Context, ref string, params *PursuitsUpdateParams, body PursuitsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPursuitsUpdateRequest(c.Server, ref, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PursuitsReadRoadmap Read Roadmap
+//
+// The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it.
+//
+// Corresponds with GET /api/v1/pursuits/{ref}/roadmap (the `PursuitsReadRoadmap` operationId).
+func (c *Client) PursuitsReadRoadmap(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPursuitsReadRoadmapRequest(c.Server, ref)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PursuitsWriteRoadmapWithBody Write Roadmap
+//
+// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+//
+// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+// initiative newly in the roadmap is marked to be checked next.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+func (c *Client) PursuitsWriteRoadmapWithBody(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPursuitsWriteRoadmapRequestWithBody(c.Server, ref, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PursuitsWriteRoadmap Write Roadmap
+//
+// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+//
+// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+// initiative newly in the roadmap is marked to be checked next.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+func (c *Client) PursuitsWriteRoadmap(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, body PursuitsWriteRoadmapJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPursuitsWriteRoadmapRequest(c.Server, ref, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10136,6 +10244,114 @@ func NewPursuitsUpdateRequestWithBody(server string, ref string, params *Pursuit
 	return req, nil
 }
 
+// NewPursuitsReadRoadmapRequest constructs an http.Request for the PursuitsReadRoadmap method
+func NewPursuitsReadRoadmapRequest(server string, ref string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "ref", ref, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/pursuits/" + pathParam0 + "/roadmap"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPursuitsWriteRoadmapRequest calls the generic PursuitsWriteRoadmap builder with application/json body
+func NewPursuitsWriteRoadmapRequest(server string, ref string, params *PursuitsWriteRoadmapParams, body PursuitsWriteRoadmapJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPursuitsWriteRoadmapRequestWithBody(server, ref, params, "application/json", bodyReader)
+}
+
+// NewPursuitsWriteRoadmapRequestWithBody constructs an http.Request for the PursuitsWriteRoadmap method, with any body, and a specified content type
+func NewPursuitsWriteRoadmapRequestWithBody(server string, ref string, params *PursuitsWriteRoadmapParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "ref", ref, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/pursuits/" + pathParam0 + "/roadmap"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewQueueReadRequest constructs an http.Request for the QueueRead method
 func NewQueueReadRequest(server string, params *QueueReadParams) (*http.Request, error) {
 	var err error
@@ -14195,7 +14411,9 @@ type ClientWithResponsesInterface interface {
 
 	// PursuitsUpdateWithBodyWithResponse Update
 	//
-	// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+	// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+	//
+	// Every record in it stays in it, and its roadmap stays as it is.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14204,12 +14422,51 @@ type ClientWithResponsesInterface interface {
 
 	// PursuitsUpdateWithResponse Update
 	//
-	// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+	// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+	//
+	// Every record in it stays in it, and its roadmap stays as it is.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/pursuits/{ref} (the `PursuitsUpdate` operationId).
 	PursuitsUpdateWithResponse(ctx context.Context, ref string, params *PursuitsUpdateParams, body PursuitsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*PursuitsUpdateResponse, error)
+
+	// PursuitsReadRoadmapWithResponse Read Roadmap
+	//
+	// The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/pursuits/{ref}/roadmap (the `PursuitsReadRoadmap` operationId).
+	PursuitsReadRoadmapWithResponse(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*PursuitsReadRoadmapResponse, error)
+
+	// PursuitsWriteRoadmapWithBodyWithResponse Write Roadmap
+	//
+	// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+	//
+	// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+	// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+	// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+	// initiative newly in the roadmap is marked to be checked next.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+	PursuitsWriteRoadmapWithBodyWithResponse(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PursuitsWriteRoadmapResponse, error)
+
+	// PursuitsWriteRoadmapWithResponse Write Roadmap
+	//
+	// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+	//
+	// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+	// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+	// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+	// initiative newly in the roadmap is marked to be checked next.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+	PursuitsWriteRoadmapWithResponse(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, body PursuitsWriteRoadmapJSONRequestBody, reqEditors ...RequestEditorFn) (*PursuitsWriteRoadmapResponse, error)
 
 	// QueueReadWithResponse Read
 	//
@@ -18852,6 +19109,119 @@ func (r PursuitsUpdateResponse) ContentType() string {
 	return ""
 }
 
+type PursuitsReadRoadmapResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PursuitRoadmap
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PursuitsReadRoadmapResponse) GetJSON200() *PursuitRoadmap {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PursuitsReadRoadmapResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PursuitsReadRoadmapResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PursuitsReadRoadmapResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PursuitsReadRoadmapResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r PursuitsReadRoadmapResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PursuitsReadRoadmapResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PursuitsWriteRoadmapResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PursuitWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *PursuitResourceWritten
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PursuitsWriteRoadmapResponse) GetJSON200() *PursuitWritten {
+	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r PursuitsWriteRoadmapResponse) GetApplicationVndFleetResourceJSON200() *PursuitResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r PursuitsWriteRoadmapResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r PursuitsWriteRoadmapResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PursuitsWriteRoadmapResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PursuitsWriteRoadmapResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r PursuitsWriteRoadmapResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PursuitsWriteRoadmapResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // QueueReadResponse200Headers the declared response headers of an HTTP 200 response for QueueRead
 type QueueReadResponse200Headers struct {
 	Link        *string
@@ -23031,7 +23401,9 @@ func (c *ClientWithResponses) PursuitsReadOneWithResponse(ctx context.Context, r
 
 // PursuitsUpdateWithBodyWithResponse Update
 //
-// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+//
+// Every record in it stays in it, and its roadmap stays as it is.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23046,7 +23418,9 @@ func (c *ClientWithResponses) PursuitsUpdateWithBodyWithResponse(ctx context.Con
 
 // PursuitsUpdateWithResponse Update
 //
-// Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.
+// Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.
+//
+// Every record in it stays in it, and its roadmap stays as it is.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23057,6 +23431,61 @@ func (c *ClientWithResponses) PursuitsUpdateWithResponse(ctx context.Context, re
 		return nil, err
 	}
 	return ParsePursuitsUpdateResponse(rsp)
+}
+
+// PursuitsReadRoadmapWithResponse Read Roadmap
+//
+// The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/pursuits/{ref}/roadmap (the `PursuitsReadRoadmap` operationId).
+func (c *ClientWithResponses) PursuitsReadRoadmapWithResponse(ctx context.Context, ref string, reqEditors ...RequestEditorFn) (*PursuitsReadRoadmapResponse, error) {
+	rsp, err := c.PursuitsReadRoadmap(ctx, ref, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePursuitsReadRoadmapResponse(rsp)
+}
+
+// PursuitsWriteRoadmapWithBodyWithResponse Write Roadmap
+//
+// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+//
+// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+// initiative newly in the roadmap is marked to be checked next.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+func (c *ClientWithResponses) PursuitsWriteRoadmapWithBodyWithResponse(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PursuitsWriteRoadmapResponse, error) {
+	rsp, err := c.PursuitsWriteRoadmapWithBody(ctx, ref, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePursuitsWriteRoadmapResponse(rsp)
+}
+
+// PursuitsWriteRoadmapWithResponse Write Roadmap
+//
+// Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.
+//
+// A stale `version` answers 409, and so does a record that another pursuit's roadmap holds,
+// naming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed
+// or dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and
+// initiative newly in the roadmap is marked to be checked next.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/pursuits/{ref}/roadmap (the `PursuitsWriteRoadmap` operationId).
+func (c *ClientWithResponses) PursuitsWriteRoadmapWithResponse(ctx context.Context, ref string, params *PursuitsWriteRoadmapParams, body PursuitsWriteRoadmapJSONRequestBody, reqEditors ...RequestEditorFn) (*PursuitsWriteRoadmapResponse, error) {
+	rsp, err := c.PursuitsWriteRoadmap(ctx, ref, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePursuitsWriteRoadmapResponse(rsp)
 }
 
 // QueueReadWithResponse Read
@@ -26652,6 +27081,79 @@ func ParsePursuitsUpdateResponse(rsp *http.Response) (*PursuitsUpdateResponse, e
 	}
 
 	response := &PursuitsUpdateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
+		var dest PursuitWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest PursuitResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePursuitsReadRoadmapResponse parses an HTTP response from a PursuitsReadRoadmapWithResponse call
+func ParsePursuitsReadRoadmapResponse(rsp *http.Response) (*PursuitsReadRoadmapResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PursuitsReadRoadmapResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PursuitRoadmap
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePursuitsWriteRoadmapResponse parses an HTTP response from a PursuitsWriteRoadmapWithResponse call
+func ParsePursuitsWriteRoadmapResponse(rsp *http.Response) (*PursuitsWriteRoadmapResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PursuitsWriteRoadmapResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

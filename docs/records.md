@@ -3,8 +3,9 @@
 slate's planning records are ideas, initiatives, issues and pursuits. An
 idea is work that may happen. An initiative is a committed outcome that groups
 and orders issues. An issue is one change with its acceptance. A pursuit is a
-condition that the work should bring about and hold, read from what is measured,
-which ideas and initiatives join.
+finite condition that one stretch of work brings about, toward one of the fleet
+vision's big ideas, read from what is measured. Ideas, initiatives and issues in
+no initiative join it, and its roadmap orders them in phases.
 
 ## Every kind is one record, numbered from one sequence
 
@@ -302,9 +303,10 @@ whether any record already names its key would read every record as naming it.
 
 ## A pursuit is a measured condition ideas and initiatives join, and an issue reads its initiative's
 
-A pursuit is a condition that the work should bring about and hold, read from
-what is measured rather than from time spent. It closes when it is met or
-dropped. Linear draws the same layer, where an Initiative groups Projects toward
+A pursuit is a finite condition that one stretch of work brings about, toward
+one of the fleet vision's big ideas, read from what is measured rather than from
+time spent. It completes once its measure holds, or it is dropped, and a new
+pursuit then takes the next step toward the same idea. Linear draws the same layer, where an Initiative groups Projects toward
 a company objective. An OKR pairs an objective with the key results that measure
 it, as a pursuit pairs its summary with its measure, and differs by being
 time-boxed.
@@ -312,7 +314,7 @@ time-boxed.
 `pursuits` is a fourth kind's table, so a pursuit takes its number from the
 same sequence, and `slate show`, `slate search`, comments and documents reach
 it. It holds a `name`, a one-line `summary` of what the condition means, a
-`description`, a `measure`, and a `status` from `pursuit_statuses`, which
+`description`, a `measure`, a `serves`, and a `status` from `pursuit_statuses`, which
 `slate vocabulary` prints. A drop needs a `status_reason`, and completing or
 dropping one stamps `closed_ts`. An active pursuit's name is its own, through a
 partial unique index. A name shaped like a number is refused, because
@@ -322,7 +324,15 @@ partial unique index. A name shaped like a number is refused, because
 and null where nothing measures it yet. `--measure` sets it on `slate pursuits
 create` and `edit`, and an empty value clears it. `slate pursuits list` prints
 it under `MEASURE`, `-` where it is null, and `slate pursuits show` prints it
-on a `measure:` line, `none` where it is null.
+on a `measure:` line, `none — the next check-in flags it` where it is null.
+
+`serves` is the key of the big idea the pursuit serves, from the fleet vision's
+table, such as `workstations-and-homelab`, and null where it names none yet.
+slate refuses a value that is not lowercase words joined by hyphens, and checks
+no key against the vision, whose table it never reads. fleet's readiness read
+flags a key the table lacks. `--serves` sets it on `slate pursuits create` and
+`edit`, and an empty value clears it. `slate pursuits list` prints it under
+`SERVES`, and `slate pursuits show` on a `serves:` line.
 
 `record_pursuits` holds one row per member and pursuit, keyed on
 `(record_number, pursuit_id)`. Each half is an `ON DELETE CASCADE` key, one
@@ -388,7 +398,8 @@ work. `slate totals` on a pursuit sums each idea and initiative in it, as
 
 `GET|POST /pursuits` and `GET|PATCH /pursuits/{ref}` serve it, with
 `slate pursuits create|edit|list|show|complete|drop|shelve|reopen`, the
-initiatives' verbs. The list reads the
+initiatives' verbs. Every read of a pursuit carries its free issues as
+`issues`, beside `ideas` and `initiatives`, and its `roadmap`. The list reads the
 active ones unless `status` asks for another or `all`, and its header counts the
 active ones, so spreading thin shows. Nothing deletes a pursuit. A drop keeps
 it, with why.
@@ -426,6 +437,112 @@ placement under the pursuit's name.
   moves with its initiative, so its own membership would go stale on a move.
   An issue in no initiative has nothing to read, and every one scored −1 on
   the focus factor (`docs/weights.md`) until it could hold its own.
+
+## A pursuit's roadmap is its memberships in phases, set whole under the version it read
+
+A roadmap orders some of a pursuit's members in phases, so the work in one phase
+finishes together before the next starts. slate orders `slate next`, so slate
+owns the order as typed data. `pursuit_phases` holds one row per phase, keyed on
+`(pursuit_id, position)`, with `ends_when`, the condition that ends it in words.
+`position` runs 1, 2, … in the order the phases run. A member's
+`record_pursuits` row names its phase in `roadmap_phase`, a key onto that table,
+and null for a member outside the roadmap.
+
+A roadmap entry is a membership with a phase, so every refusal of a membership
+covers it:
+
+- **A roadmap takes the members a pursuit takes**: an idea, an initiative or an
+  issue in no initiative. An issue inside an initiative moves with its
+  initiative, so a set naming one answers 422 naming the initiative. An idea
+  sits in a roadmap as the record a check-in shapes.
+- **A completed or dropped pursuit takes no new entry**, as it takes no new
+  member. The set answers the membership's 409.
+- **A record sits in at most one roadmap**, through the partial unique index
+  `uq_record_pursuits_one_roadmap`, while it may join several pursuits. A set
+  naming a record another roadmap holds answers 409 naming that pursuit.
+- **An issue joining an initiative leaves its roadmap.** Its pursuits drop as
+  they do today, and its phase goes with the row. The join's `pursuits_dropped`
+  warning names the place.
+- **A write removing a membership takes its place**, and warns
+  `roadmap_entry_dropped`.
+- **A fold carries the place** where the kept record sits in no roadmap, and
+  answers `roadmap_entry_moved`. Where the kept record sits in one, the folded
+  record's place drops, with a `roadmap_entry_dropped` warning naming both.
+
+`PUT /pursuits/{ref}/roadmap` applies the roadmap whole in one transaction, as
+Kubernetes applies a manifest, and `slate pursuits roadmap set <pursuit> --file
+<yaml> --version <v>` sends it. The file holds the phases in the order they run:
+
+```yaml
+phases:
+  - ends_when: every CI job runs on one identical node shape
+    records: [6066, 6150]
+  - ends_when: every app deploys one way, through Flux
+    records: [3354, 6071]
+```
+
+The body names the `version` it read. `pursuits.roadmap_version` counts each
+change to the roadmap, and a set naming another answers 409. No claim guards a
+pursuit, so the version keeps a sweep session and a check-in from dropping each
+other's phases. A membership edit, an issue's join and a fold each move the
+version too, so a set that read the version before them fails rather than
+putting the record back. The pursuit's row is locked for the set, and each named
+record's `records` row, so two sets take turns, and so do a set and a fold.
+
+A record the set names that is not yet in the pursuit joins it, with a
+`pursuit_joined` side effect. One it leaves out stays in the pursuit outside the
+roadmap, with `roadmap_entry_left`. Each issue and initiative newly in the
+roadmap is marked to be checked next through the checks' request, with
+`check_requested`, so the recheck job checks it against the fleet and rewrites
+its description to today. An idea is not marked, because only issues and
+initiatives are checked. An empty `phases` clears the roadmap, and every phase
+names at least one record.
+
+`GET /pursuits/{ref}/roadmap` reads the roadmap alone, and every pursuit read
+carries it as `roadmap`. `slate pursuits roadmap show --json` prints it, as
+`cli/internal/cli/pursuit-roadmap.schema.json` describes it:
+
+```json
+{
+  "pursuit": 2985,
+  "version": 3,
+  "current_phase": 1,
+  "phases": [
+    {
+      "position": 1,
+      "ends_when": "every CI job runs on one identical node shape",
+      "is_closed": false,
+      "records": [
+        {"number": 6066, "kind": "initiative", "title": "…", "status": "active",
+         "is_open": true, "stage": "build", "held_by": "claude-code/6bd772aa-…"}
+      ]
+    }
+  ]
+}
+```
+
+Each phase lists its records in number order. A phase closes once every record
+in it closes, by the rule every read across kinds asks, so a phase holding an
+idea stays open until the idea becomes an initiative or an issue. The current
+phase is the lowest one holding an open record, and `current_phase` is null
+where every phase is closed or none exists. `stage` is a record's furthest
+checked step, and `held_by` the holder of its live claim. `slate pursuits show`
+prints the roadmap with its version and the current phase, each record with its
+kind, its status and its step. A pursuit with no roadmap names the set command,
+and one whose phases have all closed says whether its measure holds. A pursuit
+completes once its measure holds, so its status is slate's reading of that.
+`slate tui`'s pursuits tab draws each pursuit's phases in its panel.
+
+Dependencies stay `slate dependencies` edges, between issues in different
+initiatives too. The roadmap says what to finish together, and an edge says what
+cannot start first.
+
+- *Rejected:* the roadmap as fields of the pursuit's `plan` document. slate reads
+  nothing in a document's fields, so `slate next` would parse a document that two
+  programs read, and no key would hold each number to a real record.
+- *Rejected:* a separate `pursuit_roadmap_entries` table. Nothing would tie an
+  entry to a membership, so a finished pursuit's refusal and an issue's join
+  would each miss it.
 
 ## Every write answers what it wrote and what else it did
 

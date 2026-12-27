@@ -22,6 +22,7 @@ type PursuitCreateInput struct {
 	Summary      string  `json:"summary"`
 	Description  *string `json:"description,omitempty"`
 	Measure      *string `json:"measure,omitempty"`
+	Serves       *string `json:"serves,omitempty"`
 	Status       *string `json:"status,omitempty"`
 	StatusReason *string `json:"status_reason,omitempty"`
 }
@@ -33,8 +34,22 @@ type PursuitUpdateInput struct {
 	Summary      *string `json:"summary,omitempty"`
 	Description  *string `json:"description,omitempty"`
 	Measure      *string `json:"measure,omitempty"`
+	Serves       *string `json:"serves,omitempty"`
 	Status       *string `json:"status,omitempty"`
 	StatusReason *string `json:"status_reason,omitempty"`
+}
+
+// RoadmapPhaseInput is one phase of a roadmap set, in the order the phases run.
+type RoadmapPhaseInput struct {
+	EndsWhen string `json:"ends_when" yaml:"ends_when"`
+	Records  []int  `json:"records" yaml:"records"`
+}
+
+// PursuitRoadmapInput is the body for PUT /pursuits/{ref}/roadmap: the whole
+// roadmap, and the version it replaces.
+type PursuitRoadmapInput struct {
+	Version int                 `json:"version"`
+	Phases  []RoadmapPhaseInput `json:"phases"`
 }
 
 func pursuitPath(ref string) string {
@@ -83,6 +98,24 @@ func (c *Client) UpdatePursuit(ctx context.Context, ref string, in PursuitUpdate
 	}
 	var written PursuitWritten
 	if err := c.Send(ctx, http.MethodPatch, pursuitPath(ref), body, &written); err != nil {
+		return PursuitWritten{}, err
+	}
+	return written, nil
+}
+
+// GetPursuitRoadmap returns a pursuit's roadmap alone, with its version.
+func (c *Client) GetPursuitRoadmap(ctx context.Context, ref string) (PursuitRoadmap, error) {
+	var roadmap PursuitRoadmap
+	if err := c.Get(ctx, pursuitPath(ref)+"/roadmap", &roadmap); err != nil {
+		return PursuitRoadmap{}, err
+	}
+	return roadmap, nil
+}
+
+// SetPursuitRoadmap applies a whole roadmap in place of the one at in.Version.
+func (c *Client) SetPursuitRoadmap(ctx context.Context, ref string, in PursuitRoadmapInput) (PursuitWritten, error) {
+	var written PursuitWritten
+	if err := c.Send(ctx, http.MethodPut, pursuitPath(ref)+"/roadmap", in, &written); err != nil {
 		return PursuitWritten{}, err
 	}
 	return written, nil

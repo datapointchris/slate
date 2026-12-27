@@ -1186,6 +1186,117 @@
         }
       }
     },
+    "/api/v1/pursuits/{ref}/roadmap": {
+      "get": {
+        "summary": "Read Roadmap",
+        "description": "The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it.",
+        "operationId": "pursuits_read_roadmap",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitRoadmap"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Write Roadmap",
+        "description": "Apply the roadmap whole in one transaction, in place of the one at `version`, and move the version on.\n\nA stale `version` answers 409, and so does a record that another pursuit's roadmap holds,\nnaming that pursuit. An issue in an initiative answers 422 naming the initiative. A completed\nor dropped pursuit refuses a new entry with 409, as it refuses a new member. Each issue and\ninitiative newly in the roadmap is marked to be checked next.",
+        "operationId": "pursuits_write_roadmap",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PursuitRoadmapWrite"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PursuitResourceWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pursuits/{ref}": {
       "get": {
         "summary": "Read One",
@@ -1269,7 +1380,7 @@
       },
       "patch": {
         "summary": "Update",
-        "description": "Rename, describe, measure, complete, drop with a reason, shelve or reopen the pursuit. Every record in it stays in it.",
+        "description": "Rename, describe, measure, name the big idea it serves, complete, drop with a reason, shelve or reopen it.\n\nEvery record in it stays in it, and its roadmap stays as it is.",
         "operationId": "pursuits_update",
         "parameters": [
           {
@@ -18438,6 +18549,17 @@
             ],
             "title": "Measure"
           },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -18496,6 +18618,17 @@
             "type": "array",
             "title": "Initiatives",
             "default": []
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Issues",
+            "default": []
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/PursuitRoadmap"
           }
         },
         "type": "object",
@@ -18506,16 +18639,19 @@
           "summary",
           "description",
           "measure",
+          "serves",
           "status",
           "status_reason",
           "created_ts",
           "closed_ts",
           "flow_id",
           "ideas",
-          "initiatives"
+          "initiatives",
+          "issues",
+          "roadmap"
         ],
         "title": "Pursuit",
-        "description": "A pursuit and every idea and initiative in it, each by number and in number order, whatever its status.\n\n`measure` is null where nothing measures the pursuit yet."
+        "description": "A pursuit and every idea, initiative and free issue in it, each by number and in number order, whatever its status.\n\n`measure` is null where nothing measures the pursuit yet, and `serves` where it names no big\nidea yet. `roadmap` orders some of its members in phases."
       },
       "PursuitCreate": {
         "properties": {
@@ -18556,6 +18692,18 @@
             ],
             "title": "Measure"
           },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -18579,7 +18727,7 @@
           "summary"
         ],
         "title": "PursuitCreate",
-        "description": "`summary` says what the condition means, on one line. `measure` names the command that reads where it stands."
+        "description": "`summary` says what the condition means, on one line. `measure` names the command that reads where it stands.\n\n`serves` is the key of the big idea it serves, from the fleet vision's table."
       },
       "PursuitDetail": {
         "properties": {
@@ -18654,6 +18802,17 @@
             ],
             "title": "Measure"
           },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
+          },
           "status": {
             "type": "string",
             "title": "Status"
@@ -18712,6 +18871,17 @@
             "type": "array",
             "title": "Initiatives",
             "default": []
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Issues",
+            "default": []
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/PursuitRoadmap"
           }
         },
         "type": "object",
@@ -18726,13 +18896,16 @@
           "summary",
           "description",
           "measure",
+          "serves",
           "status",
           "status_reason",
           "created_ts",
           "closed_ts",
           "flow_id",
           "ideas",
-          "initiatives"
+          "initiatives",
+          "issues",
+          "roadmap"
         ],
         "title": "PursuitDetail",
         "description": "A pursuit with its claims, comments and documents."
@@ -18760,6 +18933,70 @@
           "record"
         ],
         "title": "PursuitRecord"
+      },
+      "PursuitRoadmap": {
+        "properties": {
+          "pursuit": {
+            "type": "integer",
+            "title": "Pursuit"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "current_phase": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Phase"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapPhase"
+            },
+            "type": "array",
+            "title": "Phases",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "pursuit",
+          "version",
+          "current_phase",
+          "phases"
+        ],
+        "title": "PursuitRoadmap",
+        "description": "A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.\n\n`current_phase` is the position of the lowest phase holding an open record, and null where\nthe roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases."
+      },
+      "PursuitRoadmapWrite": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Version"
+          },
+          "phases": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapPhaseWrite"
+            },
+            "type": "array",
+            "title": "Phases"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "version",
+          "phases"
+        ],
+        "title": "PursuitRoadmapWrite",
+        "description": "A pursuit's whole roadmap, applied in place of the one at `version`. The phases run in the order listed.\n\nAn empty `phases` clears the roadmap. Every record it leaves out stays in the pursuit, outside\nthe roadmap."
       },
       "PursuitStanding": {
         "properties": {
@@ -18919,6 +19156,18 @@
             ],
             "title": "Measure"
           },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
+          },
           "status": {
             "anyOf": [
               {
@@ -18944,7 +19193,7 @@
         },
         "type": "object",
         "title": "PursuitUpdate",
-        "description": "`closed_ts` is stamped on the move into a terminal status and cleared on reopen. A null `measure` clears it."
+        "description": "`closed_ts` is stamped on the move into a terminal status and cleared on reopen. A null `measure` or `serves` clears it."
       },
       "PursuitUsageOnDay": {
         "properties": {
@@ -20526,6 +20775,136 @@
         ],
         "title": "RepoRollup",
         "description": "A set of issues' counts and closes, with `closes_by_week` holding one count per `RepoBoard.weeks`, in that order."
+      },
+      "RoadmapPhase": {
+        "properties": {
+          "position": {
+            "type": "integer",
+            "title": "Position"
+          },
+          "ends_when": {
+            "type": "string",
+            "title": "Ends When"
+          },
+          "is_closed": {
+            "type": "boolean",
+            "title": "Is Closed"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RoadmapRecord"
+            },
+            "type": "array",
+            "title": "Records"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position",
+          "ends_when",
+          "is_closed",
+          "records"
+        ],
+        "title": "RoadmapPhase",
+        "description": "One phase of a roadmap, in the order the phases run. `is_closed` holds once every record in it closes."
+      },
+      "RoadmapPhaseWrite": {
+        "properties": {
+          "ends_when": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$",
+            "title": "Ends When"
+          },
+          "records": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Records"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ends_when",
+          "records"
+        ],
+        "title": "RoadmapPhaseWrite",
+        "description": "One phase of a roadmap set: the condition that ends it, in words, and each record in it by number."
+      },
+      "RoadmapRecord": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "is_open": {
+            "type": "boolean",
+            "title": "Is Open"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "shape",
+                  "design",
+                  "preflight",
+                  "build",
+                  "retro"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "held_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Held By"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "status",
+          "is_open",
+          "stage",
+          "held_by"
+        ],
+        "title": "RoadmapRecord",
+        "description": "A record in a roadmap phase, with where it stands.\n\n`is_open` is the rule every read across kinds asks. `stage` is the furthest planning step\nchecked on it, null before any. `held_by` is the holder of its live claim, null where none\nholds it."
       },
       "RuleInForce": {
         "properties": {
@@ -27561,6 +27940,16 @@
             "type": "array",
             "title": "Ideas"
           },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/PursuitRoadmap"
+          },
           "initiatives": {
             "items": {
               "$ref": "#/components/schemas/RecordSummary"
@@ -27577,6 +27966,8 @@
           "id",
           "closed_ts",
           "ideas",
+          "issues",
+          "roadmap",
           "initiatives"
         ],
         "title": "PursuitListedStatus"
@@ -27698,6 +28089,17 @@
               }
             ],
             "title": "Measure"
+          },
+          "serves": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Serves"
           }
         },
         "type": "object",
@@ -27705,10 +28107,11 @@
           "title",
           "summary",
           "description",
-          "measure"
+          "measure",
+          "serves"
         ],
         "title": "PursuitSpec",
-        "description": "What a pursuit's author set. `title` is its default answer's `name`."
+        "description": "What a pursuit's author set. `title` is its default answer's `name`, and `serves` the key of the big idea it serves."
       },
       "PursuitStatus": {
         "properties": {
@@ -27786,6 +28189,16 @@
             "type": "array",
             "title": "Ideas"
           },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/RecordSummary"
+            },
+            "type": "array",
+            "title": "Issues"
+          },
+          "roadmap": {
+            "$ref": "#/components/schemas/PursuitRoadmap"
+          },
           "initiatives": {
             "items": {
               "$ref": "#/components/schemas/InitiativeListedResource"
@@ -27816,6 +28229,8 @@
           "id",
           "closed_ts",
           "ideas",
+          "issues",
+          "roadmap",
           "initiatives",
           "changes"
         ],

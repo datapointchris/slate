@@ -558,9 +558,45 @@ func (b *pursuitsBoard) pursuitPanel(view pursuitsView, line standingRow, pursui
 			if measure := strValue(pursuit.Measure); measure != "" {
 				lines = append(lines, dimLine("measured by "+measure))
 			}
+			if serves := strValue(pursuit.Serves); serves != "" {
+				lines = append(lines, dimLine("serves "+serves))
+			}
+			lines = append(lines, gotermboard.Line{})
+			lines = append(lines, roadmapLines(pursuit)...)
 		}
 		return lines
 	}
+}
+
+// roadmapLines draws a pursuit's roadmap: its headline, then each phase with how many of its
+// records closed, the current one marked.
+func roadmapLines(pursuit api.Pursuit) []gotermboard.Line {
+	roadmap := pursuit.Roadmap
+	if len(roadmap.Phases) == 0 {
+		return []gotermboard.Line{heading("roadmap"), dimLine("No roadmap yet.")}
+	}
+	lines := []gotermboard.Line{heading(fmt.Sprintf("roadmap, version %d", roadmap.Version))}
+	for _, phase := range roadmap.Phases {
+		closed := 0
+		for _, record := range phase.Records {
+			if !record.IsOpen {
+				closed++
+			}
+		}
+		said := fmt.Sprintf("phase %d · %d of %d closed · %s", phase.Position, closed, len(phase.Records), phase.EndsWhen)
+		switch {
+		case roadmap.CurrentPhase != nil && *roadmap.CurrentPhase == phase.Position:
+			lines = append(lines, gotermboard.Line{gotermboard.C(said, gotermboard.Cyan)})
+		case phase.IsClosed:
+			lines = append(lines, dimLine(said))
+		default:
+			lines = append(lines, plainLine(said))
+		}
+	}
+	if roadmap.CurrentPhase == nil {
+		lines = append(lines, gotermboard.Line{gotermboard.C("every phase closed — "+measureHolds(pursuit), gotermboard.Magenta)})
+	}
+	return lines
 }
 
 // usageHeading is the chart's heading, naming its focus and any cut to its last days.

@@ -6,9 +6,10 @@ makes each an initiative or an issue under the same number. Issues carry their d
 initiative they ship toward. Ideas, initiatives and issues carry tags from a
 short closed list, and an issue reads its initiative's tags as its own. Each
 also carries refs, the keys or URLs that it came from, and each list narrows
-to the records carrying a ref with a given prefix. Ideas and initiatives join pursuits, the few
-conditions that the work should bring about and hold, each able to name the
-command that measures it, and an issue reads its initiative's.
+to the records carrying a ref with a given prefix. Ideas, initiatives and issues in no initiative
+join pursuits, the few finite conditions that a stretch of work brings about, each toward one of
+the fleet vision's big ideas and able to name the command that measures it. A pursuit's roadmap
+orders its members in phases, and an issue in an initiative reads its initiative's pursuits.
 Any record keeps versioned documents, such as its design and plan, and comments
 on the record or on one line of a document.
 `slate next` lists every kind of open work in the order to take it, each with
@@ -179,7 +180,7 @@ have waited. Its ideas tab lists every open idea, newest first, narrowed
 by pursuit or tag. Its documents tab groups every document under its record, the
 newest written first, and opens a document's latest version with its line comments.
 Its pursuits tab is each pursuit's standing against the focus, and charts each
-pursuit's usage by day beside its share. Its worklogs tab lists the live, the expired
+pursuit's usage by day beside its share, with its roadmap's phases. Its worklogs tab lists the live, the expired
 and the newest ended worklogs, and unfolds each into its sessions and links beside its
 amounts by kind and its record's total. From the board you pin work, move an issue within its initiative, open a Claude session
 on a row, and open a pull request an issue's worklogs hold in `prs`.
@@ -196,7 +197,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits and each pursuit's roadmap, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
