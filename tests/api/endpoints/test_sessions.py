@@ -100,9 +100,24 @@ def test_a_session_report_keeps_the_first_holder_and_never_shrinks(client):
     mid_write = {**own, 'amounts': {**own['amounts'], 'output': 3}}
     shrunk = ok(client.put('/sessions/child/amounts', json={'moments': [mid_write, subagent]}))
     assert (warned(shrunk), shrunk['session']) == (['usage_unchanged'], held)
-    for short in ([], [own], [subagent]):
+    for short in ([], [own]):
         answer = ok(client.put('/sessions/child/amounts', json={'moments': short}))
         assert (warned(answer), answer['session']) == (['usage_stale'], held)
+
+
+def test_a_report_through_the_newest_real_moment_replaces_a_moved_request_and_a_synthetic_notice(client):
+    """A warehouse report names a subagent's request on the session's own thread until its transcript line merges.
+
+    A transcript reader also reported Claude Code's `<synthetic>` lines, which the warehouse drops.
+    """
+    now = dt.datetime.now(dt.UTC)
+    turn = moment('msg_turn', now - dt.timedelta(minutes=2), 1, 10, 100, 5)
+    unmerged = moment('req_subagent', now - dt.timedelta(minutes=1), 1, 20, 200, 6)
+    notice = {**moment('msg_notice', now, 0, 0, 0, 0), 'model': '<synthetic>'}
+    ok(client.put('/sessions/s1/amounts', json={'moments': [turn, unmerged, notice]}))
+    merged = {**unmerged, 'key': 'msg_subagent', 'subagent': 'a1'}
+    answer = ok(client.put('/sessions/s1/amounts', json={'moments': [turn, merged]}))
+    assert (warned(answer), answer['session']['message_count']) == ([], 2)
 
 
 def test_a_kind_no_weights_declare_is_kept_at_weight_0_and_weights_show_lists_it(client):

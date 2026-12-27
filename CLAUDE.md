@@ -19,8 +19,6 @@ it and its settings. `docs/index.md` lists the design pages, and
   - `internal/transport` sends each request and reads an error answer.
   - `internal/api` holds one method for each route that the CLI sends.
   - `internal/cli` holds the commands.
-  - `internal/transcript` reads a Claude Code session's tokens from its
-    transcripts.
   - `go.mod` reaches `client/` through a `replace`.
 - `openapi.json` — the API's OpenAPI document, written from its code
 - `client/` — the Go module `github.com/datapointchris/slate/client`.
@@ -125,7 +123,7 @@ A new command takes a noun unless no one noun owns what it reads.
   runs every test as `slate_app`. A test that seeds the trail takes the
   `app_writes_the_trail` fixture. The actor is the person's `actor` or the client
   id, set per transaction by `bind_actor`. `cost_moments` and `cost_amounts` opt
-  out, because their rows mirror a transcript, and each report that changes them
+  out, because their rows mirror the warehouse's requests, and each report that changes them
   is audited on `agent_sessions`.
 - **An opt-out from the trail says why it leaves no held score stale.**
   `score_all` holds one derivation of every score until the trail shows a

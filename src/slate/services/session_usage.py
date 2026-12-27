@@ -11,12 +11,16 @@ holds is the session's alone. A session's spans never overlap, so each moment la
 A report names every moment the session has spent at. Each one it names is upserted, and a row is
 written only when something the report carries for it differs from what slate holds. Each moment it
 leaves out is deleted, and so is each kind a moment it names no longer carries. So reporting the
-same transcript again writes nothing.
+same moments again writes nothing.
 
-A report replaces only a report it read at least as far as, transcript by transcript. It changes
-nothing when its newest moment from the session's own transcript, or from any subagent's slate
-holds, is older than the newest slate holds there, or missing. No amount shrinks either. A
-transcript only grows, so a smaller read is an earlier one, or one that failed partway.
+A report replaces only a report it read at least as far as. It changes nothing when its newest
+moment is older than the newest slate holds for the session, or when it names none. No amount
+shrinks either. A reporter reads a session's moments oldest first, so a report that stops short of
+slate's newest is an earlier read, or one that failed partway. The comparison spans every thread,
+because a warehouse reporter names a subagent's request on the session's own thread until the
+request's transcript line merges. A moment whose model is `<synthetic>` counts in no comparison.
+Claude Code writes one for an error or a limit notice, with no tokens, and only a transcript
+reader ever reported one.
 """
 
 from __future__ import annotations
@@ -58,6 +62,9 @@ from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
 
+# The model Claude Code names on a transcript line it wrote itself, such as an API error, with no tokens.
+SYNTHETIC_MODEL = '<synthetic>'
+
 # What an amounts report sets on a moment's row, so an upsert writes the row only when one of these changed.
 MOMENT_COLUMNS = ('spent_ts', 'model', 'subagent', 'span_id')
 
@@ -92,17 +99,10 @@ def unchanged_message(agent: models.AgentSession, count: int, noun: str, effects
     return f'Session {agent.id} reported the same {count} {noun} it reported at {reported}. Nothing changed.'
 
 
-def stale_message(
-    session_id: str, short: dict[str | None, dt.datetime], read_through: dict[str | None, dt.datetime], effects: WriteEffects
-) -> str:
-    """Name each transcript the report read less of than slate holds: the session's own, then each subagent's."""
-    parts = []
-    for transcript in sorted(short, key=lambda subagent: (subagent is not None, subagent or '')):
-        name = 'its own transcript' if transcript is None else f"subagent {transcript}'s"
-        read = read_through.get(transcript)
-        reached = 'none of it' if read is None else f'through {effects.moment(read)}'
-        parts.append(f'{name} {reached}, where slate holds it through {effects.moment(short[transcript])}')
-    return f'Session {session_id} reported less than an earlier report read, so nothing changed: {"; ".join(parts)}.'
+def stale_message(session_id: str, held_through: dt.datetime, read_through: dt.datetime | None, effects: WriteEffects) -> str:
+    reached = 'no moment' if read_through is None else f'moments through {effects.moment(read_through)}'
+    held = effects.moment(held_through)
+    return f'Session {session_id} reported {reached}, where slate holds them through {held}, so nothing changed.'
 
 
 def replace_amounts(
@@ -119,20 +119,14 @@ def replace_amounts(
     """
     record_session(session, session_id, report.host)
     agent = session.scalars(select(models.AgentSession).where(models.AgentSession.id == session_id).with_for_update()).one()
-    newest_held = (
-        select(models.CostMoment.subagent, func.max(models.CostMoment.spent_ts))
-        .where(models.CostMoment.session_id == session_id)
-        .group_by(models.CostMoment.subagent)
+    held_through = session.scalar(
+        select(func.max(models.CostMoment.spent_ts)).where(
+            models.CostMoment.session_id == session_id, models.CostMoment.model.is_distinct_from(SYNTHETIC_MODEL)
+        )
     )
-    held_through: dict[str | None, dt.datetime] = {subagent: newest for subagent, newest in session.execute(newest_held)}
-    read_through: dict[str | None, dt.datetime] = {}
-    for moment in report.moments:
-        read_through[moment.subagent] = max(moment.spent_ts, read_through.get(moment.subagent, moment.spent_ts))
-    short = {
-        transcript: held for transcript, held in held_through.items() if transcript not in read_through or read_through[transcript] < held
-    }
-    if short:
-        effects.warn(WriteEffectCode.USAGE_STALE, stale_message(agent.id, short, read_through, effects))
+    read_through = max((moment.spent_ts for moment in report.moments), default=None)
+    if held_through is not None and (read_through is None or read_through < held_through):
+        effects.warn(WriteEffectCode.USAGE_STALE, stale_message(agent.id, held_through, read_through, effects))
         return agent
     warn_undeclared(session, set(chain.from_iterable(moment.amounts for moment in report.moments)), effects)
     span_holding = span_placer(session_spans(session, session_id), now)

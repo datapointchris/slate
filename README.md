@@ -37,7 +37,7 @@ These parts share this repository:
 `docs/issues.md` explains the model: what makes an issue ready, how the queue
 is ordered and why some things are not built. `docs/claims.md` explains
 claims, `docs/worklogs.md` worklogs, `docs/sessions.md` the tokens each
-agent session spent and the Claude Code hook that reports them,
+agent session spent and fleet's job that reports them from the warehouse,
 `docs/totals.md` the totals of the work over any record, repo or window,
 `docs/forecasts.md` when each lane's open work finishes and what each planning
 step's review caught, `docs/ideas.md` ideas, `docs/tracing.md` the trace that each request joins, and
