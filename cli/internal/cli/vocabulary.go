@@ -59,7 +59,7 @@ func printVocabulary(out io.Writer, v api.Vocabulary) {
 	_ = tw.Flush()
 	_, _ = fmt.Fprintln(out, "\nworklogs --step and claims hold --step, in the order a record goes through them:")
 	printWorklogSteps(out, v.WorklogSteps)
-	_, _ = fmt.Fprintln(out, "\nclaims wait --for:")
+	_, _ = fmt.Fprintln(out, "\nclaims wait --kind:")
 	printClaimWaitKinds(out, v.ClaimWaitKinds)
 	_, _ = fmt.Fprintln(out, "\nissues --label:")
 	printIssueLabels(out, v.Labels)

@@ -52,7 +52,7 @@ func newClaimsCommand() *cobra.Command {
 			"write, and `adopt` takes over the claim of a session that died.",
 		Example: "  slate claims hold 412                                       take a record before the first edit on it\n" +
 			"  slate claims hold --next                                    take the head of the queue\n" +
-			"  slate claims wait 412 --on \"slate#3 to merge\" --for merge   say what the work is parked on\n" +
+			"  slate claims wait 412 --on \"slate#3 to merge\" --kind merge  say what the work is parked on\n" +
 			"  slate claims advance 2804 --step build                      end preflight and start the build\n" +
 			"  slate claims release 412                                    hand the work back unfinished\n" +
 			"  slate claims list                                           every claim held now",
@@ -259,7 +259,7 @@ func newClaimsWaitCommand() *cobra.Command {
 		kind      string
 	)
 	cmd := &cobra.Command{
-		Use:   "wait <record> --on <what> [--for <kind>]",
+		Use:   "wait <record> --on <what> [--kind <kind>]",
 		Short: "Mark your claim as waiting on something, such as a merge",
 		Long: "The claim still holds its record, so nobody else takes it, and every read of\n" +
 			"it shows what it waits on until `resume`. That is how a session starting\n" +
@@ -267,14 +267,14 @@ func newClaimsWaitCommand() *cobra.Command {
 			"wait before it, printed under the line. Refused unless --holder holds the\n" +
 			"record's claim and it has not run out.\n" +
 			"\n" +
-			"--for names what answers the wait, so a reader counts the waits on a person\n" +
+			"--kind names what answers the wait, so a reader counts the waits on a person\n" +
 			"apart from the rest. `slate vocabulary` lists each kind under `claims wait\n" +
-			"--for`, and an unknown one is refused with the known ones named. A wait with\n" +
-			"no --for stores as unstated, which counts beside person, and warns.\n" +
+			"--kind`, and an unknown one is refused with the known ones named. A wait with\n" +
+			"no --kind stores as unstated, which counts beside person, and warns.\n" +
 			"\n" +
 			"--holder " + narrowedActorHelp,
-		Example: "  slate claims wait 412 --on \"slate#3 to merge\" --for merge\n" +
-			"  slate claims wait 412 --on \"decision issue 398\" --for person",
+		Example: "  slate claims wait 412 --on \"slate#3 to merge\" --kind merge\n" +
+			"  slate claims wait 412 --on \"decision issue 398\" --kind person",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeClaimsHold),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -297,13 +297,13 @@ func newClaimsWaitCommand() *cobra.Command {
 				return err
 			}
 			if strings.TrimSpace(kind) == "" {
-				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: no --for names the wait's kind, so it stores as unstated. Pass --for, such as --for person; `slate vocabulary` lists each kind.")
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: no --kind names the wait's kind, so it stores as unstated. Pass --kind, such as --kind person; `slate vocabulary` lists each kind.")
 			}
 			return reportWrite(cmd, asJSON, written, api.Effects(written.SideEffects, written.Warnings), claimWaitSummary(written.Claim, time.Now()))
 		},
 	}
 	cmd.Flags().StringVar(&waitingOn, "on", "", "What the claim waits on (required)")
-	cmd.Flags().StringVar(&kind, "for", "", "What `kind` of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them")
+	cmd.Flags().StringVar(&kind, "kind", "", "What kind of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
@@ -675,7 +675,7 @@ func claimWaitSummary(claim *api.ClaimOnRecord, now time.Time) string {
 }
 
 // honoredWaitKind refuses a wait whose answer carries another kind than the
-// --for it was sent, as an API from before wait kinds drops it and answers as
+// --kind it was sent, as an API from before wait kinds drops it and answers as
 // though it stored it. An empty want sent none, so there is nothing to check.
 func honoredWaitKind(want string, claim *api.ClaimOnRecord) error {
 	if want == "" || claim == nil || claim.Waiting == nil || claim.Waiting.Kind == want {
@@ -685,7 +685,7 @@ func honoredWaitKind(want string, claim *api.ClaimOnRecord) error {
 	if carried == "" {
 		carried = "no kind"
 	}
-	return fmt.Errorf("the API ignored --for: #%d was written waiting on %s with %s rather than %s, so it predates wait kinds",
+	return fmt.Errorf("the API ignored --kind: #%d was written waiting on %s with %s rather than %s, so it predates wait kinds",
 		claim.Record.Number, claim.Waiting.WaitingOn, carried, want)
 }
 
