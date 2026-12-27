@@ -621,7 +621,7 @@ def forecast(
     """Each lane's finishes, read from the score's held derivation and the order readiness gives."""
     today = now.astimezone(ZoneInfo(zone)).date()
     scores = score_all(session, now, zone)
-    readiness = measure_readiness(session, today, now)
+    readiness = measure_readiness(session, now, zone)
     starts = week_starts(now, zone, weeks_of_history)
     moving = issues_moving(session, starts[0])
     kinds = scores.inputs.weights.kinds

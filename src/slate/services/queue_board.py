@@ -70,8 +70,8 @@ IDEA_COLUMNS = load_only(models.Idea.number, models.Idea.title, models.Idea.rank
 
 def queue_board(session: Session, zone: str) -> schemas.QueueBoard:
     """The queue as of now, every row slim, its deferral days read in `zone`."""
-    today, now = calendar_now(zone)
-    readiness = measure_readiness(session, today, now)
+    now = calendar_now(zone)[1]
+    readiness = measure_readiness(session, now, zone)
     scores = score_all(session, now, zone)
     held = live_claims_on_every_record(session, now)
     placement: QueuePlacement[schemas.QueueBoardRow] = QueuePlacement(held, held_plans(session, held))

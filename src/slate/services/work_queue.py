@@ -350,8 +350,8 @@ def plans_held_by_others(session: Session, held: Mapping[int, models.Claim], wor
 def read_queue(
     session: Session, zone: str, filters: schemas.QueueFilter, limit: int | None, page_token: str | None
 ) -> tuple[schemas.Queue, Page]:
-    today, now = calendar_now(zone)
-    return queue_page_as_measured(session, zone, now, measure_readiness(session, today, now), filters, limit, page_token=page_token)
+    now = calendar_now(zone)[1]
+    return queue_page_as_measured(session, zone, now, measure_readiness(session, now, zone), filters, limit, page_token=page_token)
 
 
 def queue_as_measured(

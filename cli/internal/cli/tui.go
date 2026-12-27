@@ -275,7 +275,7 @@ func newTUICommand() *cobra.Command {
 			"at a grouping, as v leaves it. With no terminal and neither flag it refuses.",
 		Example: "  slate tui\n" +
 			"  slate tui --view repos\n" +
-			"  slate tui --view plans --pursuit Standardization --once\n" +
+			"  slate tui --view plans --pursuit 2990 --once\n" +
 			"  slate tui --view rounds --for 42 --once\n" +
 			"  slate tui --view forecast --json | jq '.forecast.lanes[] | {lane, undated: [.slots[] | select(.undated) | .number]}'\n" +
 			"  slate tui --view plans --json | jq '.shared_paths.pairs[] | {initiatives, paths}'\n" +

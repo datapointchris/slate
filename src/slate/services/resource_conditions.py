@@ -220,11 +220,11 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     listed row. An issue's Ready and FitsOneSession read what a read of the issue would.
     """
     numbers = [row.number for row in rows]
-    today, now = calendar_now(zone)
+    now = calendar_now(zone)[1]
     claims = unended_claim_views(session, numbers, now)
     checks = latest_checks(session, numbers)
     issue_numbers = [row.number for row in rows if row.kind == 'issue']
-    readiness: IssueReadiness | None = measure_readiness(session, today, now) if issue_numbers else None
+    readiness: IssueReadiness | None = measure_readiness(session, now, zone) if issue_numbers else None
     estimates = latest_estimates(session, issue_numbers) if issue_numbers else {}
     issues = {
         row.number: row

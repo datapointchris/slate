@@ -580,9 +580,12 @@ func recordName(read api.QueueBoard, number int) string {
 // queueScoreSentence is the placed score the row sorts at, and whose score its band reads where
 // that is another record's.
 func queueScoreSentence(read api.QueueBoard, row api.QueueBoardRow) string {
-	score := "unscored, after every scored slot, oldest first"
-	if row.Score != nil {
+	score := "unscored, after every scored slot outside a roadmap's current phase, oldest first"
+	switch {
+	case row.Score != nil:
 		score = "placed at " + strconv.FormatFloat(*row.Score, 'f', 2, 64)
+	case row.PlacedBy == api.PlacedByRoadmap:
+		score = "unscored, in its pursuit roadmap's current phase, ahead of every placed score"
 	}
 	if row.ScoreInheritedFrom != nil {
 		score += " · its band reads the score of " + recordName(read, *row.ScoreInheritedFrom)
@@ -603,6 +606,8 @@ func placedBySentence(read api.QueueBoard, row api.QueueBoardRow) string {
 		return "its parent " + recordName(read, *row.RaisedBy)
 	case row.PlacedBy == api.PlacedByWaiter && row.RaisedBy != nil:
 		return recordName(read, *row.RaisedBy) + ", which waits on it"
+	case row.PlacedBy == api.PlacedByRoadmap:
+		return "the current phase of its pursuit's roadmap, ahead of every placed score"
 	}
 	return orDash(string(row.PlacedBy))
 }

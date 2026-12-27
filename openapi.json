@@ -4012,7 +4012,7 @@
     "/api/v1/issues": {
       "get": {
         "summary": "Read Many",
-        "description": "List issues, unclosed work first in queue order, closed work after it, a page at a time.\n\nQueue order sorts by placed score, so an unscored issue lists after every\nscored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.\n\nThe order and every filter read only light columns, so only the page's issues load whole.\n`X-Total-Count` counts every match, and `Link` rel=\"next\" reads the next page.",
+        "description": "List issues, unclosed work first in queue order, closed work after it, a page at a time.\n\nQueue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an\nunscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.\n\nThe order and every filter read only light columns, so only the page's issues load whole.\n`X-Total-Count` counts every match, and `Link` rel=\"next\" reads the next page.",
         "operationId": "issues_read_many",
         "parameters": [
           {
@@ -5401,7 +5401,7 @@
     "/api/v1/queue": {
       "get": {
         "summary": "Read",
-        "description": "Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.\n\nEach initiative's issues run together in its slot, in the order their ranks set. Held work\nis listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`\ncomes whole on every page. `for_record` reads one record's work and everything it\ntransitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`\nrel=\"next\" reads its next page.",
+        "description": "Ideas, initiatives and issues in queue order, each with its step; the first row of `queue` is next.\n\nA pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's\nfocus factor and then by the roadmap's records waiting on each, then the placed score. A record\nstanding as its own slot in a current phase reads `placed_by` `roadmap`. Each initiative's\nissues run together in its slot, in the order their ranks set. Held work\nis listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`\ncomes whole on every page. `for_record` reads one record's work and everything it\ntransitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`\nrel=\"next\" reads its next page.",
         "operationId": "queue_read",
         "parameters": [
           {
@@ -13807,7 +13807,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -14363,6 +14364,11 @@
             "type": "array",
             "title": "Waiting Initiatives",
             "default": []
+          },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready",
+            "default": false
           }
         },
         "type": "object",
@@ -14406,10 +14412,11 @@
           "last_check",
           "check_request",
           "depends_on",
-          "waiting_initiatives"
+          "waiting_initiatives",
+          "is_ready"
         ],
         "title": "Initiative",
-        "description": "An initiative and the counts that say whether work is left in it.\n\nThe three counts partition `issue_count`. `repos` is derived from every issue\nnot canceled, never stored, so it cannot drift from what the work touches.\n`claim` is the initiative's unended claim, live or expired. Its placed score places it, with its\nissues, in the queue. `depends_on` is each initiative or\nissue it waits on, and `waiting_initiatives` each initiative waiting on it,\nopen or closed, by number. `tags` is the\ninitiative's own, and each of its issues reads them as its own too. `pursuits` is each\npursuit it is in, in number order, and each of its issues reads them as its own. `flow_id` is\nthe flow of the work that created it, or of the idea promoted into it. `last_check` is its\nlatest check, and `check_request` someone asking that it be checked next, each null where there\nis none. `refs` is each key or URL that the initiative names as what it came from, oldest first."
+        "description": "An initiative and the counts that say whether work is left in it.\n\nThe three counts partition `issue_count`. `repos` is derived from every issue\nnot canceled, never stored, so it cannot drift from what the work touches.\n`claim` is the initiative's unended claim, live or expired. Its placed score places it, with its\nissues, in the queue. `depends_on` is each initiative or\nissue it waits on, and `waiting_initiatives` each initiative waiting on it,\nopen or closed, by number. `tags` is the\ninitiative's own, and each of its issues reads them as its own too. `pursuits` is each\npursuit it is in, in number order, and each of its issues reads them as its own. `flow_id` is\nthe flow of the work that created it, or of the idea promoted into it. `last_check` is its\nlatest check, and `check_request` someone asking that it be checked next, each null where there\nis none. `refs` is each key or URL that the initiative names as what it came from, oldest first.\n`is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open\nrecord it waits on holds its start, as `services/issue_readiness.py` derives it."
       },
       "InitiativeBoard": {
         "properties": {
@@ -15002,6 +15009,11 @@
             "type": "array",
             "title": "Waiting Initiatives",
             "default": []
+          },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready",
+            "default": false
           }
         },
         "type": "object",
@@ -15049,7 +15061,8 @@
           "last_check",
           "check_request",
           "depends_on",
-          "waiting_initiatives"
+          "waiting_initiatives",
+          "is_ready"
         ],
         "title": "InitiativeDetail",
         "description": "An initiative with its claims, comments and documents."
@@ -15321,7 +15334,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -17399,7 +17413,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -19504,7 +19519,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -24847,7 +24863,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -25678,6 +25695,10 @@
             "type": "array",
             "title": "Waiting Initiatives"
           },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/CheckedStep"
@@ -25734,6 +25755,7 @@
           "last_check",
           "check_request",
           "waiting_initiatives",
+          "is_ready",
           "steps",
           "stage"
         ],
@@ -25938,7 +25960,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },
@@ -26531,6 +26554,10 @@
             "type": "array",
             "title": "Waiting Initiatives"
           },
+          "is_ready": {
+            "type": "boolean",
+            "title": "Is Ready"
+          },
           "steps": {
             "items": {
               "$ref": "#/components/schemas/CheckedStep"
@@ -26609,6 +26636,7 @@
           "last_check",
           "check_request",
           "waiting_initiatives",
+          "is_ready",
           "steps",
           "stage",
           "issues"
@@ -27097,7 +27125,8 @@
               "pin",
               "initiative",
               "parent",
-              "waiter"
+              "waiter",
+              "roadmap"
             ],
             "title": "Placed By"
           },

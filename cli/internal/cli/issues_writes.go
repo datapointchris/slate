@@ -600,7 +600,7 @@ func newIssuesEditCommand() *cobra.Command {
 			"  slate issues edit 412 --label agent-friction --tag security\n" +
 			"  slate issues edit 412 --path cli/internal/cli --path docs/issues.md\n" +
 			"  slate issues edit 412 --repo slate --repo fleet --path slate:cli/internal/cli --path fleet:cmd/fleet\n" +
-			"  slate issues edit 412 --pursuit \"Fleet Security\"\n" +
+			"  slate issues edit 412 --pursuit 2984\n" +
 			"  slate issues edit 412 --initiative \"\" --deferred-until 2026-11-01\n" +
 			"  slate issues edit 412 --benefit-per-week 2000000 --benefit-reason \"Every sync after it starts clean\"",
 		SuggestFor:  editMistakenFor,

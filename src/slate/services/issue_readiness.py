@@ -29,11 +29,16 @@ may take the issue now, which `ready` answers.
 The queue is ordered in slots. A slot is an active initiative with the issues
 it holds, or a record standing alone: an idea, an initiative with no issues, an
 issue outside any active initiative, a pinned issue, or an issue that an upkeep
-finish placed above its initiative. Slots sort by pin, then
-by `placed_score`, highest first. Every unscored slot sorts after the scored
-ones, oldest first. An upkeep finish is the one writer of `placed_score`, so a
-slot moves only when an upkeep pass places it again. Inside an initiative its
-issues sort by rank. A pinned initiative brings all its issues with it.
+finish placed above its initiative. Slots sort by pin, then by whether the
+slot's record is in the current phase of an active pursuit's roadmap, then by
+that pursuit's focus factor and the roadmap records waiting on it, as
+`roadmap_queue_places.py` says, then by `placed_score`, highest first. Off the
+roadmap, every unscored slot sorts after the scored ones, oldest first. An upkeep
+finish is the one writer of `placed_score`, so a slot moves when an upkeep pass
+places it again. A slot in a roadmap's current phase also moves as its phase
+advances, as focus usage shifts between pursuits, and as the roadmap's waits
+change. Inside an initiative its issues sort by rank. A
+pinned initiative brings all its issues with it.
 
 An issue something waits on, a dependent or its parent, sorts just ahead of the
 earliest of them when that is earlier than its own place, at any depth. That
@@ -43,7 +48,12 @@ hidden because it is blocked.
 
 `placed_by` names what set each unclosed issue's place, one hop back: the
 waiter or parent that raised it, else its initiative's slot, else its own pin,
-else its own placed score.
+else its roadmap's current phase, else its own placed score.
+
+An initiative is ready when it is active, no live claim holds it, and no open
+record it waits on holds its start. Every wait holds an initiative's start, as a
+`start` edge holds an issue's. `initiative_is_ready` answers it beside the issue
+answer, from what an initiative's read already holds.
 """
 
 from __future__ import annotations
@@ -56,20 +66,30 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import NamedTuple
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
+from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import HOLDS_MERGE
 from slate.models.record import Kind
+from slate.models.record_lifecycle import ACTIVE
 from slate.schemas.queue import PlacedBy
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.services.claim_views import live_claim_numbers
 from slate.services.initiative_waits import HoldingWait
 from slate.services.initiative_waits import holding_waits
 from slate.services.open_records import is_open
+from slate.services.open_records import status_is_open
+from slate.services.queue_slots import holding_slot
+from slate.services.queue_slots import issue_waiters
+from slate.services.roadmap_queue_places import OFF_THE_ROADMAP
+from slate.services.roadmap_queue_places import ON_ROADMAP
+from slate.services.roadmap_queue_places import RoadmapPlace
+from slate.services.roadmap_queue_places import current_phase_places
 
 # A slot's own record sorts ahead of whatever the slot holds.
 AHEAD_OF_ITS_ISSUES = float('-inf')
@@ -90,13 +110,18 @@ def pin_term(pinned_ts: dt.datetime | None) -> int:
 class QueueKey(NamedTuple):
     """Where a record sorts. The slot comes first, then the place inside it.
 
-    `slot_score` is the slot's placed score negated, so the highest sorts first, and 0 while
-    `unscored`. `slot_number` breaks a tie, so an unscored slot sorts oldest first. `ahead` counts
-    how many steps before `inner` a waited-on issue sorts, and `tie_rank` and `tie_number` order the
-    issues sorting at the same step.
+    `off_roadmap`, `roadmap_focus` and `roadmap_waiters` are the slot's place in its pursuit's
+    roadmap, as `roadmap_queue_places.py` derives them, and `OFF_THE_ROADMAP` for a slot in no
+    current phase. `slot_score` is the slot's placed score negated, so the highest sorts first, and
+    0 while `unscored`. `slot_number` breaks a tie, so an unscored slot sorts oldest first. `ahead`
+    counts how many steps before `inner` a waited-on issue sorts, and `tie_rank` and `tie_number`
+    order the issues sorting at the same step.
     """
 
     pin: int
+    off_roadmap: int
+    roadmap_focus: float
+    roadmap_waiters: int
     unscored: int
     slot_score: float
     slot_number: int
@@ -109,7 +134,12 @@ class QueueKey(NamedTuple):
     @property
     def place_before_ties(self) -> tuple:
         """The key up to the tie, which every issue sorting at one step ahead of a waiter shares."""
-        return self[:7]
+        return self[: self._fields.index('tie_rank')]
+
+    @property
+    def place_in_slot(self) -> tuple:
+        """The key up to an issue's own place in its slot, which every row sorting just ahead of it shares."""
+        return self[: self._fields.index('ahead')]
 
     @property
     def score(self) -> float | None:
@@ -117,10 +147,10 @@ class QueueKey(NamedTuple):
         return None if self.unscored == UNSCORED else -self.slot_score
 
 
-def slot_key(placed_score: float | None, number: int, pin: int = UNPINNED) -> QueueKey:
+def slot_key(placed_score: float | None, number: int, pin: int = UNPINNED, roadmap: RoadmapPlace = OFF_THE_ROADMAP) -> QueueKey:
     """The key of a record standing as its own slot: an idea, an initiative, or an issue outside one."""
     unscored, slot_score = (UNSCORED, 0.0) if placed_score is None else (SCORED, -placed_score)
-    return QueueKey(pin, unscored, slot_score, number, AHEAD_OF_ITS_ISSUES, 0, 0, 0.0, 0)
+    return QueueKey(pin, *roadmap, unscored, slot_score, number, AHEAD_OF_ITS_ISSUES, 0, 0, 0.0, 0)
 
 
 def inside_key(slot: QueueKey, rank: float, number: int) -> QueueKey:
@@ -129,8 +159,10 @@ def inside_key(slot: QueueKey, rank: float, number: int) -> QueueKey:
 
 
 def slot_placed_by(key: QueueKey) -> PlacedBy:
-    """What placed a record standing as its own slot at `key`: its own pin, else its own placed score."""
-    return 'pin' if key.pin == PINNED else 'own'
+    """What placed a record standing as its own slot at `key`: its own pin, else its roadmap's current phase, else its own placed score."""
+    if key.pin == PINNED:
+        return 'pin'
+    return 'roadmap' if key.off_roadmap == ON_ROADMAP else 'own'
 
 
 def just_ahead_of(waiter: QueueKey, rank: float, number: int) -> QueueKey:
@@ -186,6 +218,17 @@ def first_ready_reason(
     if number in held:
         return 'Claimed'
     return 'NothingBlocks'
+
+
+def initiative_is_ready(status: str, claim: schemas.Claim | None, depends_on: Iterable[schemas.RecordSummary]) -> bool:
+    """Whether an initiative can be taken now: active, no live claim holds it, and no open record it waits on holds its start.
+
+    `claim` is its unended claim, live or expired, and `depends_on` each record it waits on, open or
+    closed, as an initiative's read carries both.
+    """
+    if status != ACTIVE or (claim is not None and claim.state == 'live'):
+        return False
+    return not any(status_is_open(Kind(waited.kind), waited.status) for waited in depends_on)
 
 
 @dataclass(frozen=True)
@@ -250,52 +293,20 @@ class IssueReadiness:
         return self.slot_key_by_number.get(number) or slot_key(placed_score, number)
 
 
-def issue_waiters(
-    parent_of: Mapping[UUID, UUID | None], edges: Iterable[tuple[UUID, UUID]], unclosed: Collection[UUID]
-) -> dict[UUID, list[UUID]]:
-    """Each unclosed issue's unclosed waiters: each issue that depends on it, then its parent.
-
-    A parent waits on its children, because it is done only once they are. A waiter raises what it
-    waits on: `measure_readiness` raises a queue place along these edges, and `record_scores` a score.
-    """
-    waiters: dict[UUID, list[UUID]] = defaultdict(list)
-    for issue_id, depends_on_id in edges:
-        if issue_id in unclosed and depends_on_id in unclosed:
-            waiters[depends_on_id].append(issue_id)
-    for issue_id in unclosed:
-        parent_id = parent_of.get(issue_id)
-        if parent_id is not None and parent_id in unclosed:
-            waiters[issue_id].append(parent_id)
-    return dict(waiters)
-
-
-def holding_slot(number: int, active_initiative: int | None, pinned: bool, own_score: float | None, initiative_score: float | None) -> int:
-    """The slot that holds an issue: its active initiative's, else its own.
-
-    A pinned issue takes its own slot. So does one whose own score is higher than the initiative's
-    placed score, and any score is higher than an unscored initiative's. `score_all` passes the
-    issue's own score now. `measure_readiness` passes its placed score, which an upkeep finish
-    writes as that slot's placed score while the initiative holds it. So the queue sorts the issue
-    in the slot that the last finish chose, and `record_scores` gives it that slot's score.
-    """
-    if active_initiative is None or pinned:
-        return number
-    if own_score is not None and (initiative_score is None or own_score > initiative_score):
-        return number
-    return active_initiative
-
-
-def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> IssueReadiness:
-    """Read every issue's light columns once and derive the readiness of all of them.
+def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueReadiness:
+    """Read every issue's light columns once and derive the readiness of all of them, each day read in `zone`.
 
     One pass over the whole table is cheaper than asking per issue, and the
     inheritance walks the graph anyway, so no subset of rows would be enough.
+    `zone` also decides the focus in force, which orders two roadmaps' current phases.
     """
+    today = now.astimezone(ZoneInfo(zone)).date()
     columns = (
         models.Issue.id,
         models.Issue.number,
         models.Issue.status,
         models.Issue.initiative_id,
+        models.Initiative.number.label('initiative_number'),
         models.Issue.parent_id,
         models.Issue.deferred_until_date,
         models.Issue.waits_on_event,
@@ -304,10 +315,30 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         models.Record.pinned_ts,
         models.Record.placed_score,
     )
-    query = select(*columns).join(models.Record, models.Record.number == models.Issue.number)
+    query = (
+        select(*columns)
+        .join(models.Record, models.Record.number == models.Issue.number)
+        .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
+    )
     rows = {row.id: row for row in session.execute(query).all()}
+    edges = session.execute(
+        select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id, models.IssueDependency.holds)
+    ).all()
+    unclosed = {issue_id for issue_id, row in rows.items() if row.status not in CLOSED_ISSUE_STATUSES}
+    waits_holding = holding_waits(session)
+    waiting_on = issue_waiters({issue_id: row.parent_id for issue_id, row in rows.items()}, [edge[:2] for edge in edges], unclosed)
+
+    initiative_of = {row.number: row.initiative_number for row in rows.values() if row.initiative_number is not None}
+    waits = [(rows[waiter_id].number, rows[issue_id].number) for issue_id, waiters in waiting_on.items() for waiter_id in waiters]
+    waits += [(wait.initiative_number, wait.depends_on_number) for wait in waits_holding]
+    roadmap = current_phase_places(session, now, zone, waits, initiative_of)
+
+    def roadmap_place(number: int) -> RoadmapPlace:
+        """A record's place in its roadmap's current phase. An issue in an initiative takes its initiative's."""
+        return roadmap.get(number) or roadmap.get(initiative_of.get(number, number), OFF_THE_ROADMAP)
+
     active_initiatives = {
-        row.id: ActiveInitiative(row.number, slot_key(row.placed_score, row.number, pin_term(row.pinned_ts)))
+        row.id: ActiveInitiative(row.number, slot_key(row.placed_score, row.number, pin_term(row.pinned_ts), roadmap_place(row.number)))
         for row in session.execute(
             select(
                 models.Initiative.id,
@@ -316,7 +347,7 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
                 models.Record.placed_score,
             )
             .join(models.Record, models.Record.number == models.Initiative.number)
-            .where(models.Initiative.status == 'active')
+            .where(models.Initiative.status == ACTIVE)
         ).all()
     }
     slot_key_by_number = {initiative.number: initiative.key for initiative in active_initiatives.values()}
@@ -325,14 +356,9 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         .join(models.Record, models.Record.number == models.Idea.number)
         .where(is_open(Kind.IDEA))
     ).all():
-        slot_key_by_number[number] = slot_key(placed_score, number, pin_term(pinned_ts))
+        slot_key_by_number[number] = slot_key(placed_score, number, pin_term(pinned_ts), roadmap_place(number))
     someday_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.status == 'someday')).all())
     no_autofix_initiatives = set(session.scalars(select(models.Initiative.id).where(models.Initiative.autofix.is_(False))).all())
-    edges = session.execute(
-        select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id, models.IssueDependency.holds)
-    ).all()
-
-    unclosed = {issue_id for issue_id, row in rows.items() if row.status not in CLOSED_ISSUE_STATUSES}
 
     dependents: dict[UUID, list[UUID]] = {}
     open_dependencies: dict[UUID, set[int]] = defaultdict(set)
@@ -343,14 +369,16 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
             (open_merge_holds if holds == HOLDS_MERGE else open_dependencies)[issue_id].add(rows[depends_on_id].number)
     merge_held_by = {issue_id: tuple(sorted(numbers)) for issue_id, numbers in open_merge_holds.items()}
     held_waits: dict[UUID, list[HoldingWait]] = defaultdict(list)
-    for wait in holding_waits(session):
+    for wait in waits_holding:
         held_waits[wait.initiative_id].append(wait)
     blocked_by: dict[UUID, tuple[Blocking, ...]] = {}
     for issue_id in unclosed:
         direct = open_dependencies.get(issue_id, set())
-        waits = sorted(held_waits.get(rows[issue_id].initiative_id, []), key=lambda wait: wait.depends_on_number)
+        initiative_waits = sorted(held_waits.get(rows[issue_id].initiative_id, []), key=lambda wait: wait.depends_on_number)
         blocking = [Blocking(number, None) for number in sorted(direct)]
-        blocking += [Blocking(wait.depends_on_number, wait.initiative_number) for wait in waits if wait.depends_on_number not in direct]
+        blocking += [
+            Blocking(wait.depends_on_number, wait.initiative_number) for wait in initiative_waits if wait.depends_on_number not in direct
+        ]
         if blocking:
             blocked_by[issue_id] = tuple(blocking)
     blocked = set(blocked_by)
@@ -376,13 +404,12 @@ def measure_readiness(session: Session, today: dt.date, now: dt.datetime) -> Iss
         if initiative is not None and slot_of[issue_id] == initiative.number:
             home_key[issue_id] = inside_key(initiative.key, row.rank, row.number)
         else:
-            home_key[issue_id] = slot_key(row.placed_score, row.number, pin_term(row.pinned_ts))
+            home_key[issue_id] = slot_key(row.placed_score, row.number, pin_term(row.pinned_ts), roadmap_place(row.number))
 
     queue_key: dict[UUID, QueueKey] = {}
     raised_by: dict[UUID, int] = {}
     raised_as: dict[UUID, PlacedBy] = {}
     walking: set[UUID] = set()
-    waiting_on = issue_waiters({issue_id: row.parent_id for issue_id, row in rows.items()}, [edge[:2] for edge in edges], unclosed)
 
     def place(issue_id: UUID) -> QueueKey | None:
         if issue_id in queue_key:

@@ -694,8 +694,8 @@ def due_findings(session: Session, zone: str, settings: Settings, read_due: bool
 class TodayOrder:
     """Where today's order places each open record, measured once, and only where a backlog sorts by it."""
 
-    def __init__(self, session: Session, now: dt.datetime) -> None:
-        self.session, self.now = session, now
+    def __init__(self, session: Session, now: dt.datetime, zone: str) -> None:
+        self.session, self.now, self.zone = session, now, zone
 
     @cached_property
     def records(self) -> dict[int, OpenRecord]:
@@ -703,7 +703,7 @@ class TodayOrder:
 
     @cached_property
     def readiness(self) -> IssueReadiness:
-        return measure_readiness(self.session, self.now.date(), self.now)
+        return measure_readiness(self.session, self.now, self.zone)
 
     def __call__(self, number: int) -> tuple:
         record = self.records.get(number)
@@ -968,7 +968,7 @@ def assemble_brief(
     changed = set().union(*reached.values()) if reached else set()
     touched = changed | open_record_numbers(session) if upkeep.restored else changed
     issues = open_issues_naming_paths(session)
-    order = TodayOrder(session, now)
+    order = TodayOrder(session, now, zone)
     due = due_findings(session, zone, settings, upkeep.read_due)
     rechecked = {number for finding in due for number in finding.numbers}
     computed = [

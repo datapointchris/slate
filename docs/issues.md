@@ -32,6 +32,15 @@ for every issue in one pass on each read. The API returns it as `is_ready`
 and `is_blocked`, and every client filters on those rather than re-deriving
 them.
 
+**An initiative is ready when it is active, nobody holds a live claim on it, and
+no open record it waits on holds its start.** Every wait holds an initiative's
+start, as a `start` edge holds an issue's. An initiative has no `merge` wait. Its
+read carries `is_ready` beside its claim and its `depends_on`, which the answer
+derives from, on the default answer and under `status` in the resource answer
+that `slate show --json` prints. `initiative_is_ready` in the same file derives
+it, so a reader gating work on an initiative reads one answer, as it does for
+an issue.
+
 `GET /queue` lists the ready issues among every other kind of open work, in
 the order to take it. `slate next` prints it.
 
@@ -75,7 +84,7 @@ past `preflight` with unclosed issues. It is listed only when held, in
 gathers. `repo`, `type`, `label`, `autofixable` and `free` read only issues, so
 each leaves the ideas and initiatives out. `free=true` keeps the issues in no
 initiative, and `free=false` those in one, so `slate next --free --autofixable`
-lists the free work an unattended fix may take, in score order. `tag` keeps the ideas and initiatives
+lists the free work an unattended fix may take, in queue order. `tag` keeps the ideas and initiatives
 carrying the tag, and the issues carrying it or in an initiative that does.
 `pursuit` keeps the ideas and initiatives in the pursuit, and the issues of
 those initiatives. A pursuit is never a row, because it holds no work.
@@ -87,8 +96,10 @@ as `record`. Its score fields say where it sorts:
 - `score`, the placed score by which the row sorts: its slot's, or that of the
   slot of the issue that raised it. It is null for an unscored slot.
 - `band`, the band of the record's effective score now, which views name and
-  color the row by. A band moves as scores move, and the row moves only when an
-  upkeep pass places its slot again.
+  color the row by. A band moves as scores move. The row moves when an upkeep
+  pass places its slot again. A row in a roadmap's current phase also moves as
+  its phase advances, as focus usage shifts between pursuits, and as the
+  roadmap's waits change.
 - `score_inherited_from`, the record whose score the band reads, where that is
   not the record's own: its initiative, its parent, or the work waiting on it.
 
@@ -101,6 +112,7 @@ as `record`. Its score fields say where it sorts:
 | `initiative` | its initiative's slot, among that initiative's issues |
 | `parent` | just ahead of its open parent, which `raised_by` names |
 | `waiter` | just ahead of an issue depending on it, which `raised_by` names |
+| `roadmap` | the current phase of its active pursuit's roadmap, ahead of every placed score |
 
 An issue raised by a waiter names the waiter, and the waiter's own row names
 what placed it. So in a pinned initiative, an issue names `waiter` where a
@@ -406,10 +418,11 @@ never due. A scheduled job holding `slate.records.recheck` reads each incoming
 issue as it comes due, then accepts or cancels it. That scope accepts only an
 issue still incoming, so a second accept is refused.
 
-## Order is a person's pin, then the placed score, then each initiative's work together, then rank
+## Order is a person's pin, then a roadmap's current phase, then the placed score, then each initiative's work together, then rank
 
 A pin puts a record ahead of every score. [Its own section](#a-pin-holds-a-record-above-every-score-until-it-is-lifted-or-the-record-closes)
-says what it reaches. Below the pins, the placed score decides.
+says what it reaches. Below the pins, the current phase of each active
+pursuit's roadmap comes first, then the placed score decides.
 
 The queue is a list of slots, and `services/issue_readiness.py` derives each
 issue's place in it on every read. A slot is one of:
@@ -422,8 +435,9 @@ issue's place in it on every read. A slot is one of:
 Slots sort by the score an upkeep pass last placed on them, highest first.
 [weights.md](weights.md) says how a score is reached, and that a pass places a
 slot again only once its score moves past `replace_threshold`. So a band moves
-as scores move, and the order moves only when a pass places a slot. A slot that
-no pass has scored sorts after every scored one, oldest first, by number.
+as scores move, and the score's order moves only when a pass places a slot. Outside
+a roadmap's current phase, a slot that no pass has scored sorts after every scored
+one, oldest first, by number.
 
 Inside an initiative, its issues sort by their own rank. So an initiative's
 work runs together, and the initiative's placed score decides where all of it
@@ -439,10 +453,33 @@ score, whatever the threshold. So `slate next` reads the call from the two
 placed scores. The issue leaves or returns only when a pass places it. Its
 `placed_by` reads `own`, and a hand move answers 409, as any slot's does.
 
-So a record's place is its pin, then whether its slot is scored, then the
-slot's placed score, then the slot's number, then its rank inside its
-initiative, then a blocker's place ahead of what waits on it. `QueueKey` in
-`services/issue_readiness.py` holds the order.
+**A slot whose record is in the current phase of an active pursuit's roadmap
+sorts ahead of every other unpinned slot.** The current phase is the lowest
+one holding an open record, so once its records close, the next phase's come
+up. A record in a later phase, or in a `someday`, completed or dropped
+pursuit's roadmap, sorts by its placed score as any other does. An issue in an
+initiative never sits in a roadmap, so it takes its initiative's place. Its row
+reads `placed_by` `initiative`, and the initiative's own row and a free
+issue's read `roadmap`. Among the current phases, two terms order the slots
+before the placed score:
+
+- the focus factor of the roadmap's pursuit, highest first, as `slate focus`
+  reads it, so the focus shares order two pursuits' current phases
+- the open records of the same roadmap waiting on the slot's record, at any
+  depth, most first, so the record unblocking the most later work comes first
+
+The terms sort in order, as a tuple, never as a weighted sum. The waiter count
+follows list scheduling's most-successors-first rule.
+`services/roadmap_queue_places.py` derives the three terms on every read. With
+no roadmap set every slot reads off the roadmap, so the order is the placed
+score's alone.
+
+So a record's place is its pin, then whether its slot is in a roadmap's
+current phase, then that pursuit's focus factor, then the roadmap's records
+waiting on it, then whether its slot is scored, then the slot's placed score,
+then the slot's number, then its rank inside its initiative, then a blocker's
+place ahead of what waits on it. `QueueKey` in `services/issue_readiness.py`
+holds the order.
 
 An issue something waits on sorts just ahead of the earliest issue waiting on
 it, at any depth. A blocker is waited on by its dependents, and a child by its

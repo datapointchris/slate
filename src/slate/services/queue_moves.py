@@ -126,7 +126,7 @@ def move_in_queue(session: Session, zone: str, record: models.Record, move: sche
     anchor = resolve_record(session, anchor_ref)
     if anchor.number == record.number:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail='A record cannot be placed beside itself')
-    readiness = measure_readiness(session, *calendar_now(zone))
+    readiness = measure_readiness(session, calendar_now(zone)[1], zone)
     number = placement(standing(session, readiness, record), standing(session, readiness, anchor))
     target = session.scalars(select(models.Record).where(models.Record.number == number)).one()
     if before:
@@ -185,7 +185,7 @@ def carries(record: Standing, row: Standing) -> bool:
         return row.number == record.number
     if record.slot == record.number:
         return row.key.slot_number == record.number
-    return row.key[:6] == record.key[:6]
+    return row.key.place_in_slot == record.key.place_in_slot
 
 
 def lands_beside(number: int, beside: Standing, row: Standing) -> bool:

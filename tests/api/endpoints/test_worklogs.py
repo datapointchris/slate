@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy import update
 
 from slate import models
+from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from slate.services.changed_since import MOVED_WITH
 from slate.services.changed_since import claim_parts
 from slate.services.changed_since import worklog_parts
@@ -224,7 +225,9 @@ def test_changed_since_answers_a_late_token_report_and_a_lapsed_claim_and_leaves
 
     def changed() -> tuple[set[str], set[int]]:
         listed = client.get(WORKLOGS, params=since)
-        assert dt.datetime.fromisoformat(listed.headers['Slate-Changed-Since']) == dt.datetime.fromisoformat(since['changed_since'])
+        as_resource = client.get(WORKLOGS, params=since, headers={'Accept': RESOURCE_MEDIA_TYPE})
+        for answered in (listed, as_resource):
+            assert dt.datetime.fromisoformat(answered.headers['Slate-Changed-Since']) == dt.datetime.fromisoformat(since['changed_since'])
         worklogs = {worklog['name'] for worklog in ok(listed)}
         return worklogs, {claim['record_number'] for claim in ok(client.get('/claims', params=since))}
 

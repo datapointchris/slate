@@ -981,6 +981,7 @@ const (
 	IdeaQueueRowResourcePlacedByOwn        IdeaQueueRowResourcePlacedBy = "own"
 	IdeaQueueRowResourcePlacedByParent     IdeaQueueRowResourcePlacedBy = "parent"
 	IdeaQueueRowResourcePlacedByPin        IdeaQueueRowResourcePlacedBy = "pin"
+	IdeaQueueRowResourcePlacedByRoadmap    IdeaQueueRowResourcePlacedBy = "roadmap"
 	IdeaQueueRowResourcePlacedByWaiter     IdeaQueueRowResourcePlacedBy = "waiter"
 )
 
@@ -994,6 +995,8 @@ func (e IdeaQueueRowResourcePlacedBy) Valid() bool {
 	case IdeaQueueRowResourcePlacedByParent:
 		return true
 	case IdeaQueueRowResourcePlacedByPin:
+		return true
+	case IdeaQueueRowResourcePlacedByRoadmap:
 		return true
 	case IdeaQueueRowResourcePlacedByWaiter:
 		return true
@@ -1131,6 +1134,7 @@ const (
 	IdeaRowPlacedByOwn        IdeaRowPlacedBy = "own"
 	IdeaRowPlacedByParent     IdeaRowPlacedBy = "parent"
 	IdeaRowPlacedByPin        IdeaRowPlacedBy = "pin"
+	IdeaRowPlacedByRoadmap    IdeaRowPlacedBy = "roadmap"
 	IdeaRowPlacedByWaiter     IdeaRowPlacedBy = "waiter"
 )
 
@@ -1144,6 +1148,8 @@ func (e IdeaRowPlacedBy) Valid() bool {
 	case IdeaRowPlacedByParent:
 		return true
 	case IdeaRowPlacedByPin:
+		return true
+	case IdeaRowPlacedByRoadmap:
 		return true
 	case IdeaRowPlacedByWaiter:
 		return true
@@ -1701,6 +1707,7 @@ const (
 	InitiativeQueueRowResourcePlacedByOwn        InitiativeQueueRowResourcePlacedBy = "own"
 	InitiativeQueueRowResourcePlacedByParent     InitiativeQueueRowResourcePlacedBy = "parent"
 	InitiativeQueueRowResourcePlacedByPin        InitiativeQueueRowResourcePlacedBy = "pin"
+	InitiativeQueueRowResourcePlacedByRoadmap    InitiativeQueueRowResourcePlacedBy = "roadmap"
 	InitiativeQueueRowResourcePlacedByWaiter     InitiativeQueueRowResourcePlacedBy = "waiter"
 )
 
@@ -1714,6 +1721,8 @@ func (e InitiativeQueueRowResourcePlacedBy) Valid() bool {
 	case InitiativeQueueRowResourcePlacedByParent:
 		return true
 	case InitiativeQueueRowResourcePlacedByPin:
+		return true
+	case InitiativeQueueRowResourcePlacedByRoadmap:
 		return true
 	case InitiativeQueueRowResourcePlacedByWaiter:
 		return true
@@ -1851,6 +1860,7 @@ const (
 	InitiativeRowPlacedByOwn        InitiativeRowPlacedBy = "own"
 	InitiativeRowPlacedByParent     InitiativeRowPlacedBy = "parent"
 	InitiativeRowPlacedByPin        InitiativeRowPlacedBy = "pin"
+	InitiativeRowPlacedByRoadmap    InitiativeRowPlacedBy = "roadmap"
 	InitiativeRowPlacedByWaiter     InitiativeRowPlacedBy = "waiter"
 )
 
@@ -1864,6 +1874,8 @@ func (e InitiativeRowPlacedBy) Valid() bool {
 	case InitiativeRowPlacedByParent:
 		return true
 	case InitiativeRowPlacedByPin:
+		return true
+	case InitiativeRowPlacedByRoadmap:
 		return true
 	case InitiativeRowPlacedByWaiter:
 		return true
@@ -2343,6 +2355,7 @@ const (
 	IssueQueueRowResourcePlacedByOwn        IssueQueueRowResourcePlacedBy = "own"
 	IssueQueueRowResourcePlacedByParent     IssueQueueRowResourcePlacedBy = "parent"
 	IssueQueueRowResourcePlacedByPin        IssueQueueRowResourcePlacedBy = "pin"
+	IssueQueueRowResourcePlacedByRoadmap    IssueQueueRowResourcePlacedBy = "roadmap"
 	IssueQueueRowResourcePlacedByWaiter     IssueQueueRowResourcePlacedBy = "waiter"
 )
 
@@ -2356,6 +2369,8 @@ func (e IssueQueueRowResourcePlacedBy) Valid() bool {
 	case IssueQueueRowResourcePlacedByParent:
 		return true
 	case IssueQueueRowResourcePlacedByPin:
+		return true
+	case IssueQueueRowResourcePlacedByRoadmap:
 		return true
 	case IssueQueueRowResourcePlacedByWaiter:
 		return true
@@ -2493,6 +2508,7 @@ const (
 	IssueRowPlacedByOwn        IssueRowPlacedBy = "own"
 	IssueRowPlacedByParent     IssueRowPlacedBy = "parent"
 	IssueRowPlacedByPin        IssueRowPlacedBy = "pin"
+	IssueRowPlacedByRoadmap    IssueRowPlacedBy = "roadmap"
 	IssueRowPlacedByWaiter     IssueRowPlacedBy = "waiter"
 )
 
@@ -2506,6 +2522,8 @@ func (e IssueRowPlacedBy) Valid() bool {
 	case IssueRowPlacedByParent:
 		return true
 	case IssueRowPlacedByPin:
+		return true
+	case IssueRowPlacedByRoadmap:
 		return true
 	case IssueRowPlacedByWaiter:
 		return true
@@ -2880,6 +2898,7 @@ const (
 	QueueBoardRowPlacedByOwn        QueueBoardRowPlacedBy = "own"
 	QueueBoardRowPlacedByParent     QueueBoardRowPlacedBy = "parent"
 	QueueBoardRowPlacedByPin        QueueBoardRowPlacedBy = "pin"
+	QueueBoardRowPlacedByRoadmap    QueueBoardRowPlacedBy = "roadmap"
 	QueueBoardRowPlacedByWaiter     QueueBoardRowPlacedBy = "waiter"
 )
 
@@ -2893,6 +2912,8 @@ func (e QueueBoardRowPlacedBy) Valid() bool {
 	case QueueBoardRowPlacedByParent:
 		return true
 	case QueueBoardRowPlacedByPin:
+		return true
+	case QueueBoardRowPlacedByRoadmap:
 		return true
 	case QueueBoardRowPlacedByWaiter:
 		return true
@@ -5699,6 +5720,8 @@ type IdeaWritten struct {
 // the flow of the work that created it, or of the idea promoted into it. `last_check` is its
 // latest check, and `check_request` someone asking that it be checked next, each null where there
 // is none. `refs` is each key or URL that the initiative names as what it came from, oldest first.
+// `is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open
+// record it waits on holds its start, as `services/issue_readiness.py` derives it.
 type Initiative struct {
 	Autofix            bool                        `json:"autofix"`
 	BenefitPerWeek     *float64                    `json:"benefit_per_week"`
@@ -5718,6 +5741,7 @@ type Initiative struct {
 	EffectiveScore     *float64                    `json:"effective_score"`
 	FlowID             *string                     `json:"flow_id"`
 	ID                 string                      `json:"id"`
+	IsReady            bool                        `json:"is_ready"`
 	IssueCount         int                         `json:"issue_count"`
 	LastCheck          *LastCheck                  `json:"last_check"`
 	Name               string                      `json:"name"`
@@ -5834,6 +5858,7 @@ type InitiativeDetail struct {
 	EffectiveScore     *float64                          `json:"effective_score"`
 	FlowID             *string                           `json:"flow_id"`
 	ID                 string                            `json:"id"`
+	IsReady            bool                              `json:"is_ready"`
 	IssueCount         int                               `json:"issue_count"`
 	LastCheck          *LastCheck                        `json:"last_check"`
 	Name               string                            `json:"name"`
@@ -5938,6 +5963,7 @@ type InitiativeListedStatus struct {
 	EffectiveBand      InitiativeListedStatusEffectiveBand `json:"effective_band"`
 	EffectiveScore     *float64                            `json:"effective_score"`
 	ID                 string                              `json:"id"`
+	IsReady            bool                                `json:"is_ready"`
 	IssueCount         int                                 `json:"issue_count"`
 	LastCheck          *LastCheck                          `json:"last_check"`
 	OpenCount          int                                 `json:"open_count"`
@@ -5999,6 +6025,8 @@ type InitiativeProgress struct {
 	// the flow of the work that created it, or of the idea promoted into it. `last_check` is its
 	// latest check, and `check_request` someone asking that it be checked next, each null where there
 	// is none. `refs` is each key or URL that the initiative names as what it came from, oldest first.
+	// `is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open
+	// record it waits on holds its start, as `services/issue_readiness.py` derives it.
 	Initiative Initiative                     `json:"initiative"`
 	Next       []InitiativeProgress_Next_Item `json:"next"`
 	Running    []Issue                        `json:"running"`
@@ -6184,6 +6212,8 @@ type InitiativeRow struct {
 	// the flow of the work that created it, or of the idea promoted into it. `last_check` is its
 	// latest check, and `check_request` someone asking that it be checked next, each null where there
 	// is none. `refs` is each key or URL that the initiative names as what it came from, oldest first.
+	// `is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open
+	// record it waits on holds its start, as `services/issue_readiness.py` derives it.
 	Record             Initiative        `json:"record"`
 	Round              *int              `json:"round"`
 	Score              *float64          `json:"score"`
@@ -6243,6 +6273,7 @@ type InitiativeStatus struct {
 	EffectiveScore     *float64                      `json:"effective_score"`
 	Estimate           *RecordEstimates              `json:"estimate"`
 	ID                 string                        `json:"id"`
+	IsReady            bool                          `json:"is_ready"`
 	IssueCount         int                           `json:"issue_count"`
 	Issues             *[]IssueListedResource        `json:"issues"`
 	LastCheck          *LastCheck                    `json:"last_check"`
@@ -6350,6 +6381,8 @@ type InitiativeWritten struct {
 	// the flow of the work that created it, or of the idea promoted into it. `last_check` is its
 	// latest check, and `check_request` someone asking that it be checked next, each null where there
 	// is none. `refs` is each key or URL that the initiative names as what it came from, oldest first.
+	// `is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open
+	// record it waits on holds its start, as `services/issue_readiness.py` derives it.
 	Initiative  Initiative    `json:"initiative"`
 	SideEffects []WriteEffect `json:"side_effects"`
 	Warnings    []WriteEffect `json:"warnings"`
