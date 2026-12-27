@@ -490,7 +490,7 @@ func queueRowNote(row api.QueueBoardRow) gotermboard.Cell {
 	case row.Holder != nil:
 		note := "held by " + shortHolder(*row.Holder)
 		if row.Waiting != nil {
-			note += " · waiting on " + row.Waiting.WaitingOn
+			note += " · waiting on " + waitedOn(*row.Waiting)
 		}
 		notes, code = append(notes, note), gotermboard.Yellow
 	case row.Pinned:
@@ -540,7 +540,7 @@ func (b *queueBoard) queuePanel(read api.QueueBoard, row api.QueueBoardRow, widt
 		}
 		if wait := row.Waiting; wait != nil {
 			lines = append(lines, gotermboard.Line{
-				gotermboard.C("waits on "+wait.WaitingOn, gotermboard.Yellow),
+				gotermboard.C("waits on "+waitedOn(*wait), gotermboard.Yellow),
 				gotermboard.C("   "+spanClock(wait.StartedTS, wait.EndedTS, now), dimCode),
 			})
 		}

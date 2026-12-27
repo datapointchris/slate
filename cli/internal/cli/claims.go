@@ -259,7 +259,7 @@ func newClaimsWaitCommand() *cobra.Command {
 		kind      string
 	)
 	cmd := &cobra.Command{
-		Use:   "wait <record> --on <what> --for <kind>",
+		Use:   "wait <record> --on <what> [--for <kind>]",
 		Short: "Mark your claim as waiting on something, such as a merge",
 		Long: "The claim still holds its record, so nobody else takes it, and every read of\n" +
 			"it shows what it waits on until `resume`. That is how a session starting\n" +
@@ -293,6 +293,9 @@ func newClaimsWaitCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
+			if err := honoredWaitKind(strings.TrimSpace(kind), written.Claim); err != nil {
+				return err
+			}
 			if strings.TrimSpace(kind) == "" {
 				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: no --for names the wait's kind, so it stores as unstated. Pass --for, such as --for person; `slate vocabulary` lists each kind.")
 			}
@@ -300,7 +303,7 @@ func newClaimsWaitCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&waitingOn, "on", "", "What the claim waits on (required)")
-	cmd.Flags().StringVar(&kind, "for", "", "What kind of thing answers the wait, such as person, panel or merge, as `slate vocabulary` lists them")
+	cmd.Flags().StringVar(&kind, "for", "", "What `kind` of thing answers the wait, such as person, panel or merge, as slate vocabulary lists them")
 	cmd.Flags().StringVar(&holder, "holder", actorIdentity(), "Who holds the claim")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
@@ -669,6 +672,21 @@ func claimWaitSummary(claim *api.ClaimOnRecord, now time.Time) string {
 	}
 	return fmt.Sprintf("#%d %s waits on %s, held by %s until %s",
 		claim.Record.Number, claim.Record.Title, waitedOn(*claim.Waiting), claim.Holder, localClock(claim.ExpiresTS, now))
+}
+
+// honoredWaitKind refuses a wait whose answer carries another kind than the
+// --for it was sent, as an API from before wait kinds drops it and answers as
+// though it stored it. An empty want sent none, so there is nothing to check.
+func honoredWaitKind(want string, claim *api.ClaimOnRecord) error {
+	if want == "" || claim == nil || claim.Waiting == nil || claim.Waiting.Kind == want {
+		return nil
+	}
+	carried := claim.Waiting.Kind
+	if carried == "" {
+		carried = "no kind"
+	}
+	return fmt.Errorf("the API ignored --for: #%d was written waiting on %s with %s rather than %s, so it predates wait kinds",
+		claim.Record.Number, claim.Waiting.WaitingOn, carried, want)
 }
 
 // waitedOn is what a wait waits on, with its kind beside it where the API
