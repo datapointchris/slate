@@ -1,8 +1,7 @@
 """Agent sessions: each one's read, and the report that replaces what the session spent.
 
-`slate sessions report` reads a Claude Code transcript and sends each message's tokens here as
-amounts by kind. Any other agent sends its own the same way, in whatever kinds it counts, since
-the write takes amounts and never a transcript.
+`slate sessions report` sends a reporter's JSON report here, as amounts by kind. Any agent sends
+its own the same way, in whatever kinds it counts.
 """
 
 import datetime as dt

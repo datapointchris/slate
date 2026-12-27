@@ -124,13 +124,22 @@ moment no longer names. So a reporter sends the whole session each time and
 counts nothing twice. A report naming exactly what slate holds writes nothing
 and warns `usage_unchanged`.
 
-A report replaces only one it read at least as far as. The session's own
-thread only grows, and so does each subagent's. So when a report read less, it
+A report replaces only one it read at least as far as. A reporter reads a
+session's moments oldest first, so a report that stops short of slate's newest
 is an earlier read, or one that came back empty or cut. slate compares the
-newest moment that the report holds from each thread with the newest that slate
-holds from it. When the report's is older in any thread, the report changes
-nothing and warns `usage_stale` naming each one. An amount never shrinks
-either, so a read that caught a message mid-write keeps the figure slate holds.
+report's newest moment with the newest that it holds for the session. When the
+report's is older, or the report names none, it changes nothing and warns
+`usage_stale` with both times. An amount never shrinks either, so a read that
+caught a message mid-write keeps the figure slate holds.
+
+- **The comparison spans every thread.** A subagent's request reaches the
+  warehouse on the session's own thread, and moves to its subagent once its
+  transcript line merges. A comparison per thread would refuse every report
+  after the move, until the session's own thread spent again.
+- **A `<synthetic>` moment counts in no comparison.** Claude Code writes one for
+  an API error or a limit notice, with no tokens. The transcript hook reported
+  them, and the warehouse drops them, so a hook-written one would hold a session
+  stale for good. The next report deletes it like any moment it omits.
 
 The session's row is locked while a report replaces its moments. Two reports
 of one session then apply one after the other, and whichever read less changes
@@ -183,8 +192,9 @@ For each one, it reads every request and runs `slate sessions report <session>
 
 - **The key moves once a transcript line merges.** Before that, the request
   carries its request id. The job reports the whole session again each minute
-  for 15 minutes after its last request. So every moment ends under its message
-  id, and the replace deletes the request id's moment.
+  for 15 minutes after its last request. So every moment whose transcript line
+  merges in that time ends under its message id, and the replace deletes the
+  request id's moment.
 - **The job reaches every session that the warehouse holds**: a desk's, a
   pod's, and one killed mid-turn. Nothing runs on the session's own box.
 - **A session's amounts trail its requests by about a minute.**
