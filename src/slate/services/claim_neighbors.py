@@ -44,7 +44,7 @@ from slate.services.record_work import record_work
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
-NeighborWarner = Callable[[Session, int, str, dt.datetime, dt.date, WriteEffects], None]
+NeighborWarner = Callable[[Session, int, str, dt.datetime, str, WriteEffects], None]
 
 
 def neighbor_warner(record: models.Record) -> NeighborWarner:
@@ -96,11 +96,11 @@ def warn_about_passed_over(session: Session, passed_over: Mapping[int, models.Cl
         )
 
 
-def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetime, today: dt.date, effects: WriteEffects) -> None:
+def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetime, zone: str, effects: WriteEffects) -> None:
     issue = session.scalars(
         select(models.Issue).options(*ISSUE_LOAD_OPTIONS, selectinload(models.Issue.children)).where(models.Issue.number == number)
     ).one()
-    readiness = measure_readiness(session, today, now)
+    readiness = measure_readiness(session, now, zone)
     if issue.is_closed:
         effects.warn(WriteEffectCode.RECORD_CLOSED, f'#{number} is {issue.status}, so a claim on it holds no open work.', number)
     elif issue.status == 'incoming':
@@ -192,7 +192,7 @@ def warn_about_issue(session: Session, number: int, holder: str, now: dt.datetim
     warn_overlapping_paths(session, mine, plans, issues, holder, now, effects)
 
 
-def warn_about_initiative(session: Session, number: int, holder: str, now: dt.datetime, today: dt.date, effects: WriteEffects) -> None:
+def warn_about_initiative(session: Session, number: int, holder: str, now: dt.datetime, zone: str, effects: WriteEffects) -> None:
     initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == number)).one()
     if initiative.status in TERMINAL_INITIATIVE_STATUSES:
         effects.warn(WriteEffectCode.RECORD_CLOSED, f'#{number} is {initiative.status}, so a claim on it holds no open work.', number)
@@ -225,5 +225,5 @@ def warn_overlapping_paths(
         )
 
 
-def warn_about_idea(session: Session, number: int, holder: str, now: dt.datetime, today: dt.date, effects: WriteEffects) -> None:
+def warn_about_idea(session: Session, number: int, holder: str, now: dt.datetime, zone: str, effects: WriteEffects) -> None:
     """An idea sits in no plan and holds none, so a hold on one names no neighbor."""

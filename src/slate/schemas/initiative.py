@@ -125,6 +125,8 @@ class Initiative(InPursuits, InitiativeSteps, ScoreStanding):
     the flow of the work that created it, or of the idea promoted into it. `last_check` is its
     latest check, and `check_request` someone asking that it be checked next, each null where there
     is none. `refs` is each key or URL that the initiative names as what it came from, oldest first.
+    `is_ready` says whether it can be taken now: it is active, no live claim holds it, and no open
+    record it waits on holds its start, as `services/issue_readiness.py` derives it.
     """
 
     id: UUID
@@ -154,6 +156,7 @@ class Initiative(InPursuits, InitiativeSteps, ScoreStanding):
     check_request: CheckRequest | None = None
     depends_on: list[RecordSummary] = []
     waiting_initiatives: list[RecordSummary] = []
+    is_ready: bool = False
 
 
 class InitiativeDetail(Initiative, RecordParts):

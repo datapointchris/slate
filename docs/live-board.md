@@ -175,7 +175,9 @@ as the initiatives tab's do. The claimed work sits apart under `claimed`, each r
 holder's session and what its claim waits on.
 
 **`placed by` reads the row's `placed_by`, one hop back, and names the record behind it.** That
-record is the row's initiative, or the parent or waiter that `raised_by` names. `score` is the
+record is the row's initiative, or the parent or waiter that `raised_by` names. A row that
+`roadmap` placed names the current phase of its pursuit's roadmap, because a record sits in one
+roadmap. `score` is the
 placed score the row sorts at, and a `*` beside a band marks one read from the record that
 `score_inherited_from` names. `pin`, `rank`
 and the description come from the cursor's record, read by number with `GET /records/{number}`

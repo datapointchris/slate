@@ -133,8 +133,8 @@ def hold_claim(request: schemas.ClaimHold, session: DbSession, zone: RequestZone
     record = resolve_record(session, request.record)
     name_record(record.number)
     name_agent_session(request.session)
-    today, now = calendar_now(zone)
-    return written(session, hold(session, record, request, now, today, effects), now, effects)
+    now = calendar_now(zone)[1]
+    return written(session, hold(session, record, request, now, zone, effects), now, effects)
 
 
 @router.post('/next', response_model=schemas.ClaimWritten, status_code=status.HTTP_200_OK)
@@ -148,9 +148,9 @@ def hold_next_claim(request: schemas.ClaimHoldNext, session: DbSession, zone: Re
     """
     refuse_claiming_for_another(caller, request.holder)
     name_agent_session(request.session)
-    today, now = calendar_now(zone)
-    candidates = candidates_to_hold(session, measure_readiness(session, today, now), request, request.holder, now)
-    return written(session, hold_next(session, candidates.issues, candidates.passed_over, request, now, today, effects), now, effects)
+    now = calendar_now(zone)[1]
+    candidates = candidates_to_hold(session, measure_readiness(session, now, zone), request, request.holder, now)
+    return written(session, hold_next(session, candidates.issues, candidates.passed_over, request, now, zone, effects), now, effects)
 
 
 @router.post('/{record}/extend', response_model=schemas.ClaimWritten, status_code=status.HTTP_200_OK)

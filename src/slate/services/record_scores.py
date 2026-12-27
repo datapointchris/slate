@@ -70,8 +70,8 @@ from slate.services.focus_standing import pursuits_listed
 from slate.services.focus_standing import pursuits_reached
 from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
-from slate.services.issue_readiness import holding_slot
-from slate.services.issue_readiness import issue_waiters
+from slate.services.queue_slots import holding_slot
+from slate.services.queue_slots import issue_waiters
 from slate.services.trail_marks import TrailMark
 from slate.services.trail_marks import committed_since
 from slate.services.trail_marks import mark_trail
@@ -622,6 +622,13 @@ SCORES = ScoresMemo()
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     """Every open record's scoring at `now`, held from an earlier read where no write has committed since, as `ScoresMemo` says."""
     return SCORES.scores(session, now, zone)
+
+
+def pursuit_focus_factor(factors: Mapping[int, float] | None, pursuit: int) -> float:
+    """One pursuit's factor among `factors`, as `record_focus_factor` reads a record reaching only that pursuit."""
+    if factors is None:
+        return NO_FOCUS_FACTOR
+    return factors.get(pursuit, NO_PURSUIT_FACTOR)
 
 
 # --- reading one record's score, and placing every slot

@@ -1,4 +1,4 @@
-"""Build the initiative read shape: the initiative, its issues' counts, its claim, its steps, tags, pursuits and refs."""
+"""Build the initiative read shape: the initiative, its issues' counts, its claim, its readiness, its steps, tags, pursuits and refs."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ from slate.services.claim_views import unended_claim_views
 from slate.services.footprint import repos_of_grouped_issues
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
+from slate.services.issue_readiness import initiative_is_ready
 from slate.services.record_checks import check_requests
 from slate.services.record_checks import latest_checks
 from slate.services.record_parts import record_parts
@@ -102,6 +103,7 @@ def initiative_view(
         check_request=check_request,
         depends_on=depends_on,
         waiting_initiatives=waiting,
+        is_ready=initiative_is_ready(initiative.status, claim, depends_on),
         **dict(steps),
     )
 

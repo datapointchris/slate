@@ -300,8 +300,8 @@ def read_many(
 ):
     """List issues, unclosed work first in queue order, closed work after it, a page at a time.
 
-    Queue order sorts by placed score, so an unscored issue lists after every
-    scored one. Completed and canceled issues accumulate without bound, so the
+    Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
+    unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
     default leaves them out. The window narrows on `closed_ts`, the one date that
     records an issue finishing rather than being edited. Blocked and the band are
     derived on every read, so each narrows after the query and before the limit.
@@ -341,8 +341,8 @@ def read_many(
     query = narrowed_to_groupings(query, Kind.ISSUE, groupings, session)
     query = apply_time_window(query, models.Issue.closed_ts, window, zone=None)
 
-    today, now = calendar_now(zone)
-    readiness = measure_readiness(session, today, now)
+    now = calendar_now(zone)[1]
+    readiness = measure_readiness(session, now, zone)
     scores = score_all(session, now, zone)
     listed = sorted(session.execute(query).all(), key=list_order(readiness))
     if blocked is not None:

@@ -440,8 +440,8 @@ def scored_read(session: Session, record: models.Record, scores: Scores, changes
 
 def unclosed_issue_resources(session: Session, initiative: models.Initiative, zone: str, scores: Scores) -> list[shape.IssueListedResource]:
     """Each unclosed issue in the initiative, in queue order, as `GET /issues?initiative=` lists them."""
-    today, now = calendar_now(zone)
-    readiness = measure_readiness(session, today, now)
+    now = calendar_now(zone)[1]
+    readiness = measure_readiness(session, now, zone)
     query = (
         select(models.Issue)
         .options(*ISSUE_LOAD_OPTIONS)

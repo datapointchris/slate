@@ -228,9 +228,9 @@ def list_order(readiness: IssueReadiness):
 def issue_views(
     session: Session, issues: list[models.Issue], zone: str, readiness: IssueReadiness | None = None, scores: Scores | None = None
 ) -> list[schemas.Issue]:
-    today, now = calendar_now(zone)
+    now = calendar_now(zone)[1]
     if readiness is None:
-        readiness = measure_readiness(session, today, now)
+        readiness = measure_readiness(session, now, zone)
     if scores is None:
         scores = score_all(session, now, zone)
     counts = comment_counts(session, [issue.number for issue in issues])

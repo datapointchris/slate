@@ -91,8 +91,8 @@ def initiatives_progress(
     Only `totals` is read per initiative, because its reach is the initiative's own. Everything else
     is read once for all of them, so the queries do not grow with the rows those reads hold.
     """
-    today, now = calendar_now(zone)
-    readiness = measure_readiness(session, today, now)
+    now = calendar_now(zone)[1]
+    readiness = measure_readiness(session, now, zone)
     in_any = models.Issue.initiative_id.in_([initiative.id for initiative in initiatives])
     issues = session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(in_any)).all()
     claims = live_claims(session, [issue.number for issue in issues], now)

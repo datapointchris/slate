@@ -24,7 +24,8 @@ type QueueFilter struct {
 }
 
 // QueueScore is the placed score a queue row sorts at, nil for an unscored
-// slot, which sorts after every scored one, oldest first. Band is the band of
+// slot, which sorts after every scored slot outside a roadmap's current
+// phase, oldest first. Band is the band of
 // the record's effective score now, which moves before the row's place does.
 // ScoreInheritedFrom names the record whose score it took, where that is not
 // its own.
@@ -105,10 +106,11 @@ const (
 	PlacedByInitiative = "initiative"
 	PlacedByParent     = "parent"
 	PlacedByWaiter     = "waiter"
+	PlacedByRoadmap    = "roadmap"
 )
 
 // PlacedByNames is every value of placed_by, in the API's order.
-var PlacedByNames = []string{PlacedByOwn, PlacedByPin, PlacedByInitiative, PlacedByParent, PlacedByWaiter}
+var PlacedByNames = []string{PlacedByOwn, PlacedByPin, PlacedByInitiative, PlacedByParent, PlacedByWaiter, PlacedByRoadmap}
 
 // BoardRows is every row the board answers: the unheld in order, then the held.
 func BoardRows(q QueueBoard) []QueueBoardRow { return slices.Concat(q.Queue, q.Claimed) }
