@@ -171,13 +171,15 @@ def read_many(
         query = query.where(models.Worklog.is_ended)
     if changed_since is not None:
         query = query.where(models.Worklog.id.in_(worklogs_changed_since(changed_since, now)))
-        response.headers[CHANGED_SINCE_HEADER] = changed_since.isoformat()
     ids = list(session.scalars(query).all())
     page = page_of(ids, limit, page_token)
     shown = ids[page.start : page.end]
     loaded = session.scalars(with_worklog_claim(select(models.Worklog)).options(*WORKLOG_LOAD_OPTIONS).where(models.Worklog.id.in_(shown)))
     worklogs = worklog_views(session, in_key_order(shown, loaded if shown else [], key=lambda worklog: worklog.id), now)
     answer = with_feed_cursor(shape.answer(worklogs, feed_cursor=str(cursor)), response, cursor)
+    if changed_since is not None:
+        # A resource answer is a response of its own, so the header goes on whichever one is sent.
+        (answer if isinstance(answer, Response) else response).headers[CHANGED_SINCE_HEADER] = changed_since.isoformat()
     return with_page(answer, request, response, page)
 
 
