@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.config import get_settings
-from slate.models.claim import WAIT_KINDS_ON_A_PERSON
+from slate.models.claim import A_PERSON_ANSWERS
 from slate.schemas.resource import Condition
 from slate.schemas.resource_condition_types import CONDITION_KINDS
 from slate.schemas.resource_condition_types import ReadyReason
@@ -130,7 +130,7 @@ def still_holds(last_check: schemas.LastCheck | None) -> list[Condition]:
 def needs_person(claim: schemas.Claim | None) -> Condition:
     """True while the live claim waits on a kind that a person answers. A wait on anything else asks nobody, and its message names it."""
     waiting = claim.waiting if claim is not None and claim.state == 'live' else None
-    if waiting is not None and waiting.kind in WAIT_KINDS_ON_A_PERSON:
+    if waiting is not None and A_PERSON_ANSWERS.get(waiting.kind, True):
         return Condition(type='NeedsPerson', status='True', reason='ClaimWaitsOnPerson', message=f'waits on {waiting.waiting_on}')
     if waiting is not None:
         return Condition(

@@ -78,8 +78,20 @@ class ClaimEnding(Base):
 ClaimWaitKindName = Literal['person', 'panel', 'advisor', 'review', 'merge', 'window', 'unstated']
 CLAIM_WAIT_KINDS: list[str] = list(get_args(ClaimWaitKindName))
 UNSTATED_WAIT_KIND: ClaimWaitKindName = 'unstated'
-# The kinds that a person answers, so `NeedsPerson` reads true while a claim waits on one.
-WAIT_KINDS_ON_A_PERSON: frozenset[str] = frozenset({'person', UNSTATED_WAIT_KIND})
+# Whether a person answers each kind, so `NeedsPerson` reads true while a claim waits on one. A kind
+# missing here refuses the import, so adding a kind means choosing its answer. A kind that a newer
+# release wrote reads as asking a person, as `unstated` does.
+A_PERSON_ANSWERS: dict[str, bool] = {
+    'person': True,
+    'panel': False,
+    'advisor': False,
+    'review': False,
+    'merge': False,
+    'window': False,
+    UNSTATED_WAIT_KIND: True,
+}
+if set(A_PERSON_ANSWERS) != set(CLAIM_WAIT_KINDS):
+    raise RuntimeError(f'A_PERSON_ANSWERS names {sorted(A_PERSON_ANSWERS)}, and the wait kinds are {sorted(CLAIM_WAIT_KINDS)}')
 
 
 class ClaimWaitKind(Base):
