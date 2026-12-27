@@ -18,6 +18,7 @@ from slate import models
 from slate import schemas
 from slate.config import get_settings
 from slate.models.claim import A_PERSON_ANSWERS
+from slate.models.record import Kind
 from slate.schemas.resource import Condition
 from slate.schemas.resource_condition_types import CONDITION_KINDS
 from slate.schemas.resource_condition_types import ReadyReason
@@ -25,9 +26,12 @@ from slate.schemas.resource_condition_types import StillHoldsReason
 from slate.services.claim_views import unended_claim_views
 from slate.services.estimates import estimate_view
 from slate.services.estimates import latest_estimates
+from slate.services.initiative_waits import waited_on_by_number
 from slate.services.issue_readiness import IssueReadiness
+from slate.services.issue_readiness import first_initiative_ready_reason
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import calendar_now
+from slate.services.open_records import status_is_open
 from slate.services.record_checks import latest_checks
 
 ConditionStatus = Literal['True', 'False', 'Unknown']
@@ -106,6 +110,33 @@ def ready(issue: schemas.Issue) -> Condition:
     return ready_condition(reason, message)
 
 
+def initiative_ready_message(
+    reason: ReadyReason, status: str, depends_on: Sequence[schemas.RecordSummary], holder: str | None
+) -> str | None:
+    """The reason's detail for an initiative: its status, the open records it waits on by number, or its claim's holder."""
+    match reason:
+        case 'Closed' | 'InitiativeShelved':
+            return status
+        case 'DependencyOpen':
+            return f'waits on {joined(waited.number for waited in depends_on if status_is_open(Kind(waited.kind), waited.status))}'
+        case 'Claimed':
+            return f'held by {holder}' if holder else None
+        case 'NothingBlocks':
+            return None
+        case _:
+            raise ValueError(f'an initiative carries no Ready reason {reason}, which only an issue derives')
+
+
+def initiative_ready_of(status: str, claim: schemas.Claim | None, depends_on: Sequence[schemas.RecordSummary]) -> Condition:
+    reason = first_initiative_ready_reason(status, claim, depends_on)
+    live_holder = claim.holder if claim is not None and claim.state == 'live' else None
+    return ready_condition(reason, initiative_ready_message(reason, status, depends_on, live_holder))
+
+
+def initiative_ready(initiative: schemas.Initiative) -> Condition:
+    return initiative_ready_of(initiative.status, initiative.claim, initiative.depends_on)
+
+
 def held(claim: schemas.Claim | None) -> Condition:
     if claim is not None and claim.state == 'live':
         return Condition(
@@ -175,7 +206,7 @@ def record_conditions(
     """Each condition type that `CONDITION_KINDS` names for the kind, in the library's order of types.
 
     A kind that carries `Ready` or `FitsOneSession` passes its condition, because only an issue's
-    read measures readiness and reads its latest estimate.
+    or an initiative's read measures readiness, and only an issue's reads its latest estimate.
     """
     conditions: list[Condition] = []
     for condition_type, kinds in CONDITION_KINDS.items():
@@ -206,7 +237,7 @@ def issue_conditions(issue: schemas.Issue) -> list[Condition]:
 
 
 def initiative_conditions(initiative: schemas.Initiative) -> list[Condition]:
-    return record_conditions('initiative', initiative.claim, initiative.last_check)
+    return record_conditions('initiative', initiative.claim, initiative.last_check, initiative_ready(initiative))
 
 
 def idea_conditions(idea: schemas.Idea) -> list[Condition]:
@@ -217,12 +248,14 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     """Each listed record's conditions, read in a few queries for the whole list rather than a read per record.
 
     A list across kinds carries no claim, check, readiness or estimate, so this reads them for every
-    listed row. An issue's Ready and FitsOneSession read what a read of the issue would.
+    listed row. An issue's Ready and FitsOneSession, and an initiative's Ready, read what a read of
+    the record would.
     """
     numbers = [row.number for row in rows]
     now = calendar_now(zone)[1]
     claims = unended_claim_views(session, numbers, now)
     checks = latest_checks(session, numbers)
+    waits = waited_on_by_number(session, [row.number for row in rows if row.kind == 'initiative'])
     issue_numbers = [row.number for row in rows if row.kind == 'issue']
     readiness: IssueReadiness | None = measure_readiness(session, now, zone) if issue_numbers else None
     estimates = latest_estimates(session, issue_numbers) if issue_numbers else {}
@@ -263,5 +296,9 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
             )
             ready_of = ready_condition(reason, message)
             fits_of = fits_one_session(estimate_view(estimates[row.number]) if row.number in estimates else None)
+        elif row.kind == 'initiative':
+            if row.status is None:
+                raise ValueError(f'initiative {row.number} listed with no status, so its Ready condition has no reason')
+            ready_of = initiative_ready_of(row.status, claim, waits.get(row.number, []))
         conditions[row.number] = record_conditions(row.kind, claim, checks.get(row.number), ready_of, fits_of)
     return conditions

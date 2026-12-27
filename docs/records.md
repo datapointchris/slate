@@ -687,18 +687,30 @@ as when a dependency closes or a deferral day arrives.
 
 | Type | Kinds | Reasons |
 | --- | --- | --- |
-| `Ready` | issue | `Closed`, `Incoming`, `InitiativeShelved`, `DependencyOpen`, `InitiativeWaits`, `ChildrenOpen`, `Deferred`, `WaitsOnEvent`, `Claimed`, `NothingBlocks`: the first that holds |
+| `Ready` | issue, initiative | `Closed`, `Incoming`, `InitiativeShelved`, `DependencyOpen`, `InitiativeWaits`, `ChildrenOpen`, `Deferred`, `WaitsOnEvent`, `Claimed`, `NothingBlocks`: the first that holds. An initiative carries `Closed`, `InitiativeShelved`, `DependencyOpen`, `Claimed` and `NothingBlocks` alone |
 | `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
 | `FitsOneSession` | issue | `NoEstimate`, `EstimateOverGate`, `EstimateUnderGate`, by the latest estimate's p50 cache read against `SLATE_ISSUE_SIZE_GATE_CACHE_READ` |
 
-`first_ready_reason` in `services/issue_readiness.py` is the one readiness
-predicate. `measure_readiness` puts an issue in `ready` when that function
-answers `NothingBlocks`. `IssueReadiness.ready_reason` calls the same function.
+`first_ready_reason` in `services/issue_readiness.py` is the readiness
+predicate of an issue. `first_initiative_ready_reason` beside it is that of an
+initiative. `measure_readiness` puts an issue in `ready` when
+`first_ready_reason` answers `NothingBlocks`. `IssueReadiness.ready_reason` calls the same function.
 So `NothingBlocks` names exactly the issues that `is_ready` marks ready. A
 merge-only edge names no reason. A blocked issue's message names each record
 from `blocked_by`.
+
+`initiative_is_ready` answers an initiative's `is_ready` from
+`first_initiative_ready_reason`. That predicate answers `Closed` for a
+completed or dropped initiative, and `InitiativeShelved` for one that is not
+active. It answers `DependencyOpen` while any record in `depends_on` is open,
+by that record's own kind. It answers `Claimed` where only a live claim holds
+the initiative. So a reader that admits the claim's own holder reads `Claimed`,
+and needs none of slate's rule. A `DependencyOpen`
+message names each open record that the initiative waits on, and `Claimed`
+names the claim's holder. A list across kinds reads every listed initiative's
+waits in one query.
 
 `FitsOneSession` moves whenever slate writes an issue a later estimate, and so
 does the issue's `status.estimate_id`. An upkeep finish and a summed step on

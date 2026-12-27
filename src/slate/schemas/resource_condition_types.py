@@ -46,7 +46,7 @@ FitsOneSessionReason = Literal['NoEstimate', 'EstimateOverGate', 'EstimateUnderG
 
 # The kinds that carry each type, and the status a view reads as unremarkable.
 CONDITION_KINDS: dict[str, tuple[str, ...]] = {
-    'Ready': ('issue',),
+    'Ready': ('issue', 'initiative'),
     'Held': ('idea', 'initiative', 'issue'),
     'StillHolds': ('initiative', 'issue'),
     'NeedsPerson': ('idea', 'initiative', 'issue', 'run', 'inbox-row', 'item'),

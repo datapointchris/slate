@@ -34,23 +34,23 @@
   ],
   "$defs": {
     "Ready": {
-      "description": "Whether the issue can start now, as slate's readiness decides. Its reasons are an order, and the first that holds is the condition's reason.",
+      "description": "Whether the record can start now, as slate's readiness decides. Its reasons are an order, and the first that holds is the condition's reason.",
       "x-normal": "True",
-      "x-kinds": ["issue"],
+      "x-kinds": ["issue", "initiative"],
       "properties": {
         "type": {"const": "Ready"},
         "reason": {
           "oneOf": [
-            {"const": "Closed", "description": "The issue is completed or canceled."},
-            {"const": "Incoming", "description": "The issue is still in triage."},
-            {"const": "InitiativeShelved", "description": "Its initiative is someday."},
-            {"const": "DependencyOpen", "description": "An issue it depends on is open."},
-            {"const": "InitiativeWaits", "description": "Its initiative waits on an open record."},
-            {"const": "ChildrenOpen", "description": "A child issue is open."},
-            {"const": "Deferred", "description": "Its deferred-until date is ahead."},
-            {"const": "WaitsOnEvent", "description": "It waits on an outside event that has not happened."},
-            {"const": "Claimed", "description": "A live claim holds it."},
-            {"const": "NothingBlocks", "description": "None of the reasons above holds, so the issue can start."}
+            {"const": "Closed", "description": "The record is closed: an issue completed or canceled, or an initiative completed or dropped."},
+            {"const": "Incoming", "description": "The issue is still in triage.", "x-kinds": ["issue"]},
+            {"const": "InitiativeShelved", "description": "An issue's initiative is someday, or an initiative is itself not active."},
+            {"const": "DependencyOpen", "description": "A record it depends on is open: an issue it waits on through a start edge, or any record an initiative waits on."},
+            {"const": "InitiativeWaits", "description": "Its initiative waits on an open record.", "x-kinds": ["issue"]},
+            {"const": "ChildrenOpen", "description": "A child issue is open.", "x-kinds": ["issue"]},
+            {"const": "Deferred", "description": "Its deferred-until date is ahead.", "x-kinds": ["issue"]},
+            {"const": "WaitsOnEvent", "description": "It waits on an outside event that has not happened.", "x-kinds": ["issue"]},
+            {"const": "Claimed", "description": "A live claim holds the record, and none of the reasons above holds."},
+            {"const": "NothingBlocks", "description": "None of the reasons above holds, so the record can start."}
           ]
         }
       }
