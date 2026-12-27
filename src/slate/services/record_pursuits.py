@@ -7,9 +7,9 @@ nothing stored on the issue. Such an issue holds no rows of its own: joining an 
 them, because they would go stale on the next move.
 
 A row holding a `roadmap_phase` is the record's place in that pursuit's roadmap, so a write
-removing the row removes the place. Each such write names the place it removed and moves that
-roadmap's version, so a roadmap set that read the version before fails rather than putting the
-record back.
+removing the row removes the place, and names the place it removed. The trigger
+`move_roadmap_version` on the table moves that roadmap's version for every such row, so a roadmap
+set that read the version before fails rather than putting the record back.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from sqlalchemy import and_
 from sqlalchemy import delete
 from sqlalchemy import or_
 from sqlalchemy import select
-from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from slate import models
@@ -113,12 +112,6 @@ def roadmap_places(session: Session, numbers: Collection[int]) -> dict[int, Road
     }
 
 
-def roadmap_moved(session: Session, pursuit_ids: Iterable[UUID]) -> None:
-    """Move each pursuit's roadmap version on, because a write other than a set changed its roadmap."""
-    if ids := sorted(set(pursuit_ids)):
-        session.execute(update(models.Pursuit).where(models.Pursuit.id.in_(ids)).values(roadmap_version=models.Pursuit.roadmap_version + 1))
-
-
 def refuse_closed_pursuit(pursuit: models.Pursuit) -> None:
     """A completed or dropped pursuit takes no new member and no new roadmap entry."""
     if pursuit.status in TERMINAL_PURSUIT_STATUSES:
@@ -150,7 +143,6 @@ def set_record_pursuits(session: Session, number: int, pursuits: Iterable[models
                 f'#{number} left {place.named()}, because it left the pursuit.',
                 place.pursuit_number,
             )
-            roadmap_moved(session, [place.pursuit_id])
         session.execute(
             delete(models.RecordPursuit).where(
                 models.RecordPursuit.record_number == number, models.RecordPursuit.pursuit_id.in_(sorted(gone))
@@ -204,8 +196,6 @@ def drop_issue_pursuits(session: Session, number: int, effects: WriteEffects) ->
             f"Dropped pursuit #{pursuit.number} {pursuit.name}{left}, because an issue in an initiative takes its initiative's pursuits.",
             pursuit.number,
         )
-    if place is not None:
-        roadmap_moved(session, [place.pursuit_id])
     session.execute(delete(models.RecordPursuit).where(models.RecordPursuit.record_number == number))
 
 

@@ -570,7 +570,7 @@ func printPursuitDetail(out io.Writer, pursuit api.Pursuit, counted []api.Initia
 	_, _ = fmt.Fprintf(out, "  serves:       %s\n", serves)
 	measure := strValue(pursuit.Measure)
 	if measure == "" {
-		measure = "none — the next check-in flags it"
+		measure = "none — `slate pursuits edit " + strconv.Itoa(pursuit.Number) + " --measure <command>` names one"
 	}
 	_, _ = fmt.Fprintf(out, "  measure:      %s\n", measure)
 	status := pursuit.Status

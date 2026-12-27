@@ -324,13 +324,14 @@ partial unique index. A name shaped like a number is refused, because
 and null where nothing measures it yet. `--measure` sets it on `slate pursuits
 create` and `edit`, and an empty value clears it. `slate pursuits list` prints
 it under `MEASURE`, `-` where it is null, and `slate pursuits show` prints it
-on a `measure:` line, `none — the next check-in flags it` where it is null.
+on a `measure:` line, naming `slate pursuits edit <n> --measure <command>`
+where it is null.
 
 `serves` is the key of the big idea the pursuit serves, from the fleet vision's
 table, such as `workstations-and-homelab`, and null where it names none yet.
 slate refuses a value that is not lowercase words joined by hyphens, and checks
-no key against the vision, whose table it never reads. fleet's readiness read
-flags a key the table lacks. `--serves` sets it on `slate pursuits create` and
+no key against the vision, whose table it never reads. `--serves` sets it on
+`slate pursuits create` and
 `edit`, and an empty value clears it. `slate pursuits list` prints it under
 `SERVES`, and `slate pursuits show` on a `serves:` line.
 
@@ -454,7 +455,7 @@ covers it:
 - **A roadmap takes the members a pursuit takes**: an idea, an initiative or an
   issue in no initiative. An issue inside an initiative moves with its
   initiative, so a set naming one answers 422 naming the initiative. An idea
-  sits in a roadmap as the record a check-in shapes.
+  sits in a roadmap as work not yet shaped into an initiative or an issue.
 - **A completed or dropped pursuit takes no new entry**, as it takes no new
   member. The set answers the membership's 409.
 - **A record sits in at most one roadmap**, through the partial unique index
@@ -464,7 +465,7 @@ covers it:
   they do today, and its phase goes with the row. The join's `pursuits_dropped`
   warning names the place.
 - **A write removing a membership takes its place**, and warns
-  `roadmap_entry_dropped`.
+  `roadmap_entry_dropped`. So does deleting a record that holds a place.
 - **A fold carries the place** where the kept record sits in no roadmap, and
   answers `roadmap_entry_moved`. Where the kept record sits in one, the folded
   record's place drops, with a `roadmap_entry_dropped` warning naming both.
@@ -481,13 +482,21 @@ phases:
     records: [3354, 6071]
 ```
 
-The body names the `version` it read. `pursuits.roadmap_version` counts each
-change to the roadmap, and a set naming another answers 409. No claim guards a
-pursuit, so the version keeps a sweep session and a check-in from dropping each
-other's phases. A membership edit, an issue's join and a fold each move the
-version too, so a set that read the version before them fails rather than
-putting the record back. The pursuit's row is locked for the set, and each named
-record's `records` row, so two sets take turns, and so do a set and a fold.
+The body names the `version` it read, and a set naming another answers 409.
+No claim guards a pursuit, so the version keeps two writers from dropping each
+other's phases. A set moves the version by one. The trigger
+`move_roadmap_version` on `record_pursuits` moves it for every other write that
+adds, moves or removes a place: a membership edit, an issue's join, a fold and a
+record's delete among them. So a set that read the version before them fails,
+rather than putting the record back. One such write can move the version more
+than once, because the trigger moves it for each row, and a reader only compares
+versions. The pursuit's row is locked for the set, and each named record's
+`records` row, so two sets take turns, and so do a set and a fold.
+
+A set naming an older version answers as applied, and changes nothing, where
+the roadmap already reads as it asks: the same conditions, in order, each with
+the same records. So a send that the CLI's transport repeats after a lost
+answer reads as the one that applied, rather than as a 409.
 
 A record the set names that is not yet in the pursuit joins it, with a
 `pursuit_joined` side effect. One it leaves out stays in the pursuit outside the
@@ -496,7 +505,9 @@ roadmap is marked to be checked next through the checks' request, with
 `check_requested`, so the recheck job checks it against the fleet and rewrites
 its description to today. An idea is not marked, because only issues and
 initiatives are checked. An empty `phases` clears the roadmap, and every phase
-names at least one record.
+names at least one record. `slate pursuits roadmap set` refuses a file with no
+`phases` key, an empty one included, so a producer that printed nothing clears
+nothing.
 
 `GET /pursuits/{ref}/roadmap` reads the roadmap alone, and every pursuit read
 carries it as `roadmap`. `slate pursuits roadmap show --json` prints it, as
@@ -507,6 +518,7 @@ carries it as `roadmap`. `slate pursuits roadmap show --json` prints it, as
   "pursuit": 2985,
   "version": 3,
   "current_phase": 1,
+  "measure_holds": null,
   "phases": [
     {
       "position": 1,
@@ -529,8 +541,10 @@ where every phase is closed or none exists. `stage` is a record's furthest
 checked step, and `held_by` the holder of its live claim. `slate pursuits show`
 prints the roadmap with its version and the current phase, each record with its
 kind, its status and its step. A pursuit with no roadmap names the set command,
-and one whose phases have all closed says whether its measure holds. A pursuit
-completes once its measure holds, so its status is slate's reading of that.
+and one whose phases have all closed prints `measure_holds`. That field is true
+once the pursuit completed, false while a measure names it and it has not, and
+null where nothing measures it. A pursuit completes once its measure holds, so
+its status is slate's reading of that.
 `slate tui`'s pursuits tab draws each pursuit's phases in its panel.
 
 Dependencies stay `slate dependencies` edges, between issues in different

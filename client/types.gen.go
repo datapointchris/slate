@@ -7312,6 +7312,9 @@ type Pursuit struct {
 	//
 	// `current_phase` is the position of the lowest phase holding an open record, and null where
 	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
 	Roadmap      PursuitRoadmap `json:"roadmap"`
 	Serves       *string        `json:"serves"`
 	Status       string         `json:"status"`
@@ -7354,6 +7357,9 @@ type PursuitDetail struct {
 	//
 	// `current_phase` is the position of the lowest phase holding an open record, and null where
 	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
 	Roadmap      PursuitRoadmap `json:"roadmap"`
 	Serves       *string        `json:"serves"`
 	Status       string         `json:"status"`
@@ -7417,6 +7423,9 @@ type PursuitListedStatus struct {
 	//
 	// `current_phase` is the position of the lowest phase holding an open record, and null where
 	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
 	Roadmap     PursuitRoadmap `json:"roadmap"`
 	State       string         `json:"state"`
 	StateReason *string        `json:"state_reason"`
@@ -7472,8 +7481,12 @@ type PursuitResourceWritten struct {
 //
 // `current_phase` is the position of the lowest phase holding an open record, and null where
 // the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+// while a measure names it and it has not completed, and null where nothing measures it. slate
+// stores no reading of the measure itself, so the pursuit's status is that reading.
 type PursuitRoadmap struct {
 	CurrentPhase *int           `json:"current_phase"`
+	MeasureHolds *bool          `json:"measure_holds"`
 	Phases       []RoadmapPhase `json:"phases"`
 	Pursuit      int            `json:"pursuit"`
 	Version      int            `json:"version"`
@@ -7533,6 +7546,9 @@ type PursuitStatus struct {
 	//
 	// `current_phase` is the position of the lowest phase holding an open record, and null where
 	// the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+	// `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+	// while a measure names it and it has not completed, and null where nothing measures it. slate
+	// stores no reading of the measure itself, so the pursuit's status is that reading.
 	Roadmap     PursuitRoadmap `json:"roadmap"`
 	State       string         `json:"state"`
 	StateReason *string        `json:"state_reason"`

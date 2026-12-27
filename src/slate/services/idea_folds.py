@@ -50,7 +50,6 @@ from slate.services.record_lookup import resolve_record
 from slate.services.record_pursuits import RoadmapPlace
 from slate.services.record_pursuits import holds_own_pursuits
 from slate.services.record_pursuits import pursuits_of
-from slate.services.record_pursuits import roadmap_moved
 from slate.services.record_pursuits import roadmap_places
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
@@ -293,7 +292,8 @@ def carry_pursuits(session: Session, folded: FoldedRows) -> None:
 
     Where the target sits in one, the idea's place is cleared before the union moves its row, so
     the target never holds two. Where the target is an issue in an initiative, every pursuit drops
-    and the place with them. Either way the roadmap that held the idea moves its version.
+    and the place with them. Either way the trigger on `record_pursuits` moves the version of the
+    roadmap that held the idea.
     """
     idea, target = folded.idea_number, folded.target_number
     places = roadmap_places(session, [idea, target])
@@ -314,8 +314,6 @@ def carry_pursuits(session: Session, folded: FoldedRows) -> None:
         )
         run(session, held.values(roadmap_phase=place.phase))
         folded.roadmap_carried = place
-    if place is not None:
-        roadmap_moved(session, [place.pursuit_id])
 
 
 def carry_benefit(session: Session, idea: int, target: int) -> bool:

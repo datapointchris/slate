@@ -1026,6 +1026,7 @@
           "pursuit": 13,
           "version": 0,
           "current_phase": null,
+          "measure_holds": null,
           "phases": []
         },
         "initiatives": [
@@ -4074,6 +4075,7 @@
               "pursuit": 13,
               "version": 0,
               "current_phase": null,
+              "measure_holds": null,
               "phases": []
             },
             "initiatives": [
@@ -8087,6 +8089,7 @@
             "pursuit": 13,
             "version": 0,
             "current_phase": null,
+            "measure_holds": null,
             "phases": []
           },
           "initiatives": [

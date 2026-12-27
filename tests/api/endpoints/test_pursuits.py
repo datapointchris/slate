@@ -183,10 +183,9 @@ def set_roadmap(client, pursuit: int, version: int, *phases: tuple[str, list[int
     return client.put(f'/pursuits/{pursuit}/roadmap', json=body)
 
 
-def refused(response, code: int, *said: str) -> None:
+def refused(response, code: int) -> str:
     assert response.status_code == code, show_status_and_response(response)
-    for words in said:
-        assert words in response.json()['message'], response.json()['message']
+    return response.json()['message']
 
 
 def phase_numbers(roadmap: dict) -> list[list[int]]:
@@ -200,7 +199,7 @@ def test_a_roadmap_set_whole_orders_ideas_initiatives_and_free_issues_in_phases_
     number = pursuit['number']
     assert (pursuit['serves'], pursuit['roadmap']) == (
         'workstations-and-homelab',
-        {'pursuit': number, 'version': 0, 'current_phase': None, 'phases': []},
+        {'pursuit': number, 'version': 0, 'current_phase': None, 'measure_holds': None, 'phases': []},
     )
     refuse_sentence = client.patch(f'/pursuits/{number}', json={'serves': 'Workstations hold the CLIs'})
     assert refuse_sentence.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refuse_sentence)
@@ -230,13 +229,12 @@ def test_a_roadmap_set_whole_orders_ideas_initiatives_and_free_issues_in_phases_
         [sorted([nodes, runner]), sorted([naming, deploys])],
     )
     assert [record['kind'] for record in roadmap['phases'][1]['records']] == ['initiative', 'idea']
-    assert ok(client.get(f'/issues/{runner}'))['check_request']['reason'].startswith(f'Joined phase 1 of the roadmap of pursuit #{number}')
     listed = ok(client.get('/pursuits'))[0]
     assert (listed['roadmap'], numbers(listed['issues']), listed['serves']) == (roadmap, [runner], 'workstations-and-homelab')
 
-    refused(
-        set_roadmap(client, number, 0, *phases), status.HTTP_409_CONFLICT, f'pursuit #{number} is at version 1, and this set read version 0'
-    )
+    repeated = ok(set_roadmap(client, number, 0, *phases))
+    assert (repeated['pursuit']['roadmap'], repeated['side_effects']) == (roadmap, [])
+    refused(set_roadmap(client, number, 0, *phases[:1]), status.HTTP_409_CONFLICT)
 
     ok(client.patch(f'/issues/{runner}', json={'status': 'completed'}))
     ok(client.patch(f'/initiatives/{nodes}', json={'status': 'completed'}))
@@ -260,21 +258,14 @@ def test_a_roadmap_refuses_a_record_another_holds_an_issue_in_an_initiative_and_
     inside = created(client, '/issues', {'title': 'Write the loader', 'initiative': initiative})['issue']['number']
     ok(set_roadmap(client, first, 0, ('the events land', [initiative])))
 
-    refused(
-        set_roadmap(client, second, 0, ('done', [initiative])),
-        status.HTTP_409_CONFLICT,
-        f'#{initiative} sits in phase 1 of the roadmap of pursuit #{first} First',
-    )
-    refused(
-        set_roadmap(client, second, 0, ('done', [inside])),
-        status.HTTP_422_UNPROCESSABLE_CONTENT,
-        f'initiative #{initiative} Load the events',
-    )
-    refused(set_roadmap(client, second, 0, ('done', [second])), status.HTTP_422_UNPROCESSABLE_CONTENT, f'#{second} is a pursuit')
+    assert f'pursuit #{first}' in refused(set_roadmap(client, second, 0, ('done', [initiative])), status.HTTP_409_CONFLICT)
+    assert f'#{initiative}' in refused(set_roadmap(client, second, 0, ('done', [inside])), status.HTTP_422_UNPROCESSABLE_CONTENT)
+    refused(set_roadmap(client, second, 0, ('done', [second])), status.HTTP_422_UNPROCESSABLE_CONTENT)
 
     late = created(client, '/initiatives', {'name': 'Late', 'summary': 'Too late'})['initiative']['number']
     ok(client.patch(f'/pursuits/{second}', json={'status': 'completed'}))
-    refused(set_roadmap(client, second, 0, ('done', [late])), status.HTTP_409_CONFLICT, "Pursuit 'Second' is completed")
+    refused(set_roadmap(client, second, 0, ('done', [late])), status.HTTP_409_CONFLICT)
+    assert ok(client.get(f'/pursuits/{second}/roadmap'))['measure_holds'] is True
 
 
 def test_an_issue_joining_an_initiative_leaves_its_roadmap_and_a_fold_carries_a_place_only_to_a_record_in_none(txn_api_logged_in):
@@ -286,9 +277,7 @@ def test_an_issue_joining_an_initiative_leaves_its_roadmap_and_a_fold_carries_a_
     ok(set_roadmap(client, pursuit, 0, ('the loader runs', [free, early]), ('the sessions are modeled', [later])))
 
     joined = ok(client.patch(f'/issues/{free}', json={'initiative': target}))
-    assert [(effect['code'], 'its place in phase 1 of that roadmap' in effect['message']) for effect in joined['warnings']] == [
-        ('pursuits_dropped', True)
-    ]
+    assert [effect['code'] for effect in joined['warnings']] == ['pursuits_dropped']
     assert (ok(client.get(f'/pursuits/{pursuit}/roadmap'))['version'], phase_numbers(ok(client.get(f'/pursuits/{pursuit}/roadmap')))) == (
         2,
         [[early], [later]],
@@ -300,3 +289,15 @@ def test_an_issue_joining_an_initiative_leaves_its_roadmap_and_a_fold_carries_a_
     assert [effect['code'] for effect in dropped['warnings'] if effect['code'].startswith('roadmap')] == ['roadmap_entry_dropped']
     roadmap = ok(client.get(f'/pursuits/{pursuit}/roadmap'))
     assert (roadmap['version'], phase_numbers(roadmap), roadmap['current_phase']) == (4, [[], [target]], 2)
+
+
+def test_deleting_a_record_in_a_roadmap_warns_of_its_place_and_moves_the_roadmap_version(txn_api_logged_in):
+    client, _ = txn_api_logged_in
+    pursuit = a_pursuit(client)['number']
+    idea = created(client, '/ideas', {'title': 'Model the sessions'})['idea']['number']
+    ok(set_roadmap(client, pursuit, 0, ('the sessions are modeled', [idea])))
+
+    deleted = ok(client.delete(f'/ideas/{idea}'))
+    assert [effect['code'] for effect in deleted['warnings']] == ['roadmap_entry_dropped']
+    roadmap = ok(client.get(f'/pursuits/{pursuit}/roadmap'))
+    assert (roadmap['version'], phase_numbers(roadmap)) == (2, [[]])

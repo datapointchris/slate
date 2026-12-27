@@ -18955,6 +18955,17 @@
             ],
             "title": "Current Phase"
           },
+          "measure_holds": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Measure Holds"
+          },
           "phases": {
             "items": {
               "$ref": "#/components/schemas/RoadmapPhase"
@@ -18969,10 +18980,11 @@
           "pursuit",
           "version",
           "current_phase",
+          "measure_holds",
           "phases"
         ],
         "title": "PursuitRoadmap",
-        "description": "A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.\n\n`current_phase` is the position of the lowest phase holding an open record, and null where\nthe roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases."
+        "description": "A pursuit's roadmap: its members ordered in phases, and the version a set names to replace it.\n\n`current_phase` is the position of the lowest phase holding an open record, and null where\nthe roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.\n`measure_holds` is true once the pursuit completed, which it does once its measure holds, false\nwhile a measure names it and it has not completed, and null where nothing measures it. slate\nstores no reading of the measure itself, so the pursuit's status is that reading."
       },
       "PursuitRoadmapWrite": {
         "properties": {

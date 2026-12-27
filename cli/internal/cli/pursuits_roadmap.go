@@ -19,8 +19,9 @@ import (
 )
 
 // roadmapFile is what `slate pursuits roadmap set --file` reads: the phases in the order they run.
+// Phases is a pointer, so a file with no phases key reads apart from one that clears the roadmap.
 type roadmapFile struct {
-	Phases []api.RoadmapPhaseInput `yaml:"phases"`
+	Phases *[]api.RoadmapPhaseInput `yaml:"phases"`
 }
 
 func newPursuitsRoadmapCommand() *cobra.Command {
@@ -91,12 +92,13 @@ func newPursuitsRoadmapSetCommand() *cobra.Command {
 		Short: "Apply a pursuit's whole roadmap in place of the version read",
 		Long: "The file holds phases: a list of {ends_when, records}, in the order the phases\n" +
 			"run, each record by number. The set replaces the whole roadmap, as Kubernetes\n" +
-			"applies a manifest, and an empty list clears it. --version names the version\n" +
-			"read with `slate pursuits roadmap show`, and a roadmap that moved since answers\n" +
-			"409. A record another roadmap holds answers 409 naming that pursuit. A record\n" +
-			"not yet in the pursuit joins it, a record left out stays in it outside the\n" +
-			"roadmap, and each issue and initiative newly in the roadmap is marked to be\n" +
-			"checked next. --file - reads the file from stdin.",
+			"applies a manifest, and phases: [] clears it. A file with no phases key, an\n" +
+			"empty one included, is refused. --version names the version read with\n" +
+			"`slate pursuits roadmap show`, and a roadmap that moved since answers 409, unless\n" +
+			"it already reads as the file asks. A record another roadmap holds answers 409\n" +
+			"naming that pursuit. A record not yet in the pursuit joins it, a record left out\n" +
+			"stays in it outside the roadmap, and each issue and initiative newly in the\n" +
+			"roadmap is marked to be checked next. --file - reads the file from stdin.",
 		Example: "  slate pursuits roadmap set 2985 --file roadmap-2985.yaml --version 3\n" +
 			"  # roadmap-2985.yaml\n" +
 			"  phases:\n" +
@@ -145,13 +147,14 @@ func newPursuitsRoadmapSetCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&path, "file", "", "The roadmap file, YAML or JSON, or - for stdin (required)")
-	cmd.Flags().IntVar(&version, "version", 0, "The roadmap version this set replaces, as `roadmap show` printed it (required)")
+	cmd.Flags().IntVar(&version, "version", 0, "The roadmap `version` this set replaces, as roadmap show printed it (required)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
 
-// readRoadmapFile reads a roadmap file's phases, refusing a key it does not know, so a misspelled
-// key fails here rather than reaching the API as a phase with no records.
+// readRoadmapFile reads a roadmap file's phases, refusing a key it does not know and a file with no
+// phases key. A misspelled key or a producer that printed nothing then fails here, rather than
+// reaching the API as a set that clears the roadmap.
 func readRoadmapFile(body string) ([]api.RoadmapPhaseInput, error) {
 	decoder := yaml.NewDecoder(bytes.NewBufferString(body))
 	decoder.KnownFields(true)
@@ -160,9 +163,9 @@ func readRoadmapFile(body string) ([]api.RoadmapPhaseInput, error) {
 		return nil, err
 	}
 	if file.Phases == nil {
-		return []api.RoadmapPhaseInput{}, nil
+		return nil, errors.New("the file holds no phases key; phases: [] clears the roadmap")
 	}
-	return file.Phases, nil
+	return *file.Phases, nil
 }
 
 func roadmapRecordCount(roadmap api.PursuitRoadmap) int {
@@ -213,18 +216,17 @@ func roadmapHeadline(pursuit api.Pursuit) string {
 	return fmt.Sprintf("version %d, every phase closed — %s", roadmap.Version, measureHolds(pursuit))
 }
 
-// measureHolds says whether a pursuit whose phases have all closed holds its measure. A pursuit
-// completes once its measure holds, so its status is slate's reading of it.
+// measureHolds says whether a pursuit whose phases have all closed holds its measure, as the
+// roadmap's measure_holds reads it.
 func measureHolds(pursuit api.Pursuit) string {
+	holds := pursuit.Roadmap.MeasureHolds
 	switch {
-	case pursuit.Status == "completed":
+	case holds == nil:
+		return "nothing measures it"
+	case *holds:
 		return "measure holds: yes, so the pursuit completed"
-	case pursuit.Status == "dropped":
-		return "the pursuit was dropped"
-	case strValue(pursuit.Measure) == "":
-		return "nothing measures it, so the next check-in names it"
 	}
-	return "measure holds: no, the pursuit is still " + pursuit.Status + ", so the next check-in names it"
+	return "measure holds: no, the pursuit is " + pursuit.Status
 }
 
 func phaseMark(roadmap api.PursuitRoadmap, phase api.RoadmapPhase) string {

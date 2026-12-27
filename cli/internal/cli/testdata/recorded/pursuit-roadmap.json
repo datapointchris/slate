@@ -1,5 +1,6 @@
 {
   "current_phase": 1,
+  "measure_holds": null,
   "phases": [
     {
       "ends_when": "every CI job runs on one identical node shape",

@@ -2,9 +2,9 @@
 
 A roadmap entry is a membership with a phase, so a completed or dropped pursuit refuses a new
 entry as it refuses a new member, and an issue joining an initiative takes its place with its
-pursuits. A record sits in at most one roadmap. A set names the version it read, so a sweep and a
-check-in writing the same roadmap never drop each other's phases. `docs/records.md` says why the
-roadmap lives on the membership rather than in a document or a table of its own.
+pursuits. A record sits in at most one roadmap. A set names the version it read, so two writers
+setting the same roadmap never drop each other's phases. `docs/records.md` says why the roadmap
+lives on the membership rather than in a document or a table of its own.
 """
 
 from __future__ import annotations
@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.models.record import Kind
+from slate.models.record_lifecycle import COMPLETED
 from slate.models.worklog import WORKLOG_STEPS
 from slate.models.worklog import StepName
 from slate.services.claim_views import live_claims
@@ -102,11 +103,30 @@ def refuse_held_elsewhere(session: Session, pursuit: models.Pursuit, numbers: Co
         )
 
 
+def held_roadmap(session: Session, pursuit_id: UUID) -> list[tuple[str, frozenset[int]]]:
+    """The roadmap as it stands: each phase's condition and the records in it, in the order the phases run."""
+    phases = session.execute(
+        select(models.PursuitPhase.position, models.PursuitPhase.ends_when)
+        .where(models.PursuitPhase.pursuit_id == pursuit_id)
+        .order_by(models.PursuitPhase.position)
+    ).all()
+    entries: dict[int, set[int]] = defaultdict(set)
+    query = select(models.RecordPursuit.roadmap_phase, models.RecordPursuit.record_number).where(
+        models.RecordPursuit.pursuit_id == pursuit_id, models.RecordPursuit.roadmap_phase.is_not(None)
+    )
+    for position, number in session.execute(query):
+        if position is not None:
+            entries[position].add(number)
+    return [(ends_when, frozenset(entries[position])) for position, ends_when in phases]
+
+
 def set_roadmap(session: Session, pursuit: models.Pursuit, request: schemas.PursuitRoadmapWrite, actor: str, effects: WriteEffects) -> None:
     """Apply the roadmap whole in place of the one at `request.version`, then move the version on.
 
     The pursuit's row is locked first, so two sets naming one version take turns and the second
-    answers 409. Each phase that stays keeps its row and history, as does each membership. A record
+    answers 409. A set naming an older version changes nothing and answers as applied where the
+    roadmap already reads as it asks, so a send repeated after its answer was lost reads as the one
+    that applied. Each phase that stays keeps its row and history, as does each membership. A record
     the set newly places in the roadmap is marked to be checked next where it is an issue or an
     initiative, because an idea holds no work yet to check.
     """
@@ -115,6 +135,8 @@ def set_roadmap(session: Session, pursuit: models.Pursuit, request: schemas.Purs
     )
     assert locked is not None
     if locked.roadmap_version != request.version:
+        if held_roadmap(session, locked.id) == [(phase.ends_when, frozenset(phase.records)) for phase in request.phases]:
+            return
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=(
@@ -165,7 +187,8 @@ def set_roadmap(session: Session, pursuit: models.Pursuit, request: schemas.Purs
     session.execute(
         delete(models.PursuitPhase).where(models.PursuitPhase.pursuit_id == locked.id, models.PursuitPhase.position > len(request.phases))
     )
-    locked.roadmap_version += 1
+    # The trigger on record_pursuits moved the version once for each row changed above, so the set writes the one it means.
+    locked.roadmap_version = request.version + 1
 
     for number in joining:
         record = records[number]
@@ -186,6 +209,13 @@ def furthest_steps(session: Session, numbers: Collection[int]) -> dict[int, Step
 def current_phase(phases: Sequence[schemas.RoadmapPhase]) -> int | None:
     """The position of the lowest phase holding an open record, or None where every phase is closed or none exists."""
     return next((phase.position for phase in phases if not phase.is_closed), None)
+
+
+def measure_holds(pursuit: models.Pursuit) -> bool | None:
+    """Whether the pursuit's measure holds, read from its status, because a pursuit completes once its measure holds."""
+    if pursuit.status == COMPLETED:
+        return True
+    return None if pursuit.measure is None else False
 
 
 def roadmaps_of(session: Session, pursuits: Sequence[models.Pursuit], now: dt.datetime) -> dict[UUID, schemas.PursuitRoadmap]:
@@ -232,7 +262,11 @@ def roadmaps_of(session: Session, pursuits: Sequence[models.Pursuit], now: dt.da
                 )
             )
         roadmaps[pursuit.id] = schemas.PursuitRoadmap(
-            pursuit=pursuit.number, version=pursuit.roadmap_version, current_phase=current_phase(read), phases=read
+            pursuit=pursuit.number,
+            version=pursuit.roadmap_version,
+            current_phase=current_phase(read),
+            measure_holds=measure_holds(pursuit),
+            phases=read,
         )
     return roadmaps
 

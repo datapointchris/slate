@@ -108,11 +108,15 @@ class PursuitRoadmap(RecordModel):
 
     `current_phase` is the position of the lowest phase holding an open record, and null where
     the roadmap holds no phase or every phase is closed. A pursuit with no roadmap has no phases.
+    `measure_holds` is true once the pursuit completed, which it does once its measure holds, false
+    while a measure names it and it has not completed, and null where nothing measures it. slate
+    stores no reading of the measure itself, so the pursuit's status is that reading.
     """
 
     pursuit: int
     version: int
     current_phase: int | None = None
+    measure_holds: bool | None = None
     phases: list[RoadmapPhase] = []
 
 

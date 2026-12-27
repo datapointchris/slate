@@ -1,7 +1,7 @@
 """Name everything a record's delete takes or changes, read before the delete runs.
 
-Deleting a record cascades to its claims, worklogs, documents, comments, checks and edges, and clears every
-other record's link to it.
+Deleting a record cascades to its claims, worklogs, documents, comments, checks, edges and roadmap place,
+and clears every other record's link to it.
 None of that is in the request, so each is named in the answer.
 """
 
@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate.services.claim_views import held_by
 from slate.services.initiative_waits import waiting_initiatives
+from slate.services.record_pursuits import roadmap_places
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -77,6 +78,15 @@ def name_record_parts_deleted(session: Session, number: int, deleted_by: str, no
     name_documents_and_comments_deleted(session, number, effects)
     name_checks_deleted(session, number, effects)
     name_redirects_deleted(session, number, effects)
+    name_roadmap_place_deleted(session, number, effects)
+
+
+def name_roadmap_place_deleted(session: Session, number: int, effects: WriteEffects) -> None:
+    """Warn of the record's roadmap place, which goes with its membership and moves that roadmap's version."""
+    if (place := roadmap_places(session, [number]).get(number)) is not None:
+        effects.warn(
+            WriteEffectCode.ROADMAP_ENTRY_DROPPED, f'#{number} left {place.named()}, because it was deleted.', place.pursuit_number
+        )
 
 
 def name_redirects_deleted(session: Session, number: int, effects: WriteEffects) -> None:
