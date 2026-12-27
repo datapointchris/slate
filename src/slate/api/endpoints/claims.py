@@ -1,7 +1,7 @@
 """Claims, the leases on records of any kind: held, extended, waited on, resumed, advanced, adopted and released here, and listed.
 
 Every write answers the claim beside its side effects and warnings. A scoped client acts only
-under its own client id, and releases only a claim that id holds.
+under its own client id. It releases a claim that id holds, or another holder's that waits on a window.
 """
 
 import datetime as dt
@@ -28,10 +28,11 @@ from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.request_zone import RequestZone
+from slate.models.claim import WINDOW_WAIT_KIND
 from slate.services.changed_since import CHANGED_SINCE_HEADER
 from slate.services.changed_since import claims_changed_since
 from slate.services.claim_views import claims_on_records
-from slate.services.claim_views import unended_claims
+from slate.services.claim_views import locked_unended_claim
 from slate.services.claims import adopt
 from slate.services.claims import advance
 from slate.services.claims import extend
@@ -69,6 +70,21 @@ RecordFromPath = Annotated[models.Record, Depends(path_record)]
 
 def refuse_claiming_for_another(caller: OIDCIdentity | ScopedClient, named: str) -> None:
     refuse_acting_for_another(caller, named, Refusal.SCOPED_CLIENT_CLAIMS_AS_ITSELF)
+
+
+def refuse_releasing_anothers_claim(session: Session, number: int, client_id: str, step_finished: bool) -> None:
+    """Refuse a scoped client's release of another holder's claim, unless the claim waits on a window and the release is bare.
+
+    The read locks the claim's row, as a resume does, so a resume that lands first leaves the refusal in place.
+    """
+    current = locked_unended_claim(session, number)
+    if current is None or current.holder == client_id:
+        return
+    waiting = current.open_wait
+    if waiting is None or waiting.kind != WINDOW_WAIT_KIND:
+        raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_RELEASES_ITS_OWN}; #{number} is claimed by {current.holder}', logger)
+    if step_finished:
+        raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_RELEASES_A_WINDOW_WAIT_BARE}; #{number} is claimed by {current.holder}', logger)
 
 
 def written(session: Session, claim: models.Claim | None, now: dt.datetime, effects: WriteEffects) -> schemas.ClaimWritten:
@@ -228,13 +244,13 @@ def release_claim(record: RecordFromPath, request: schemas.ClaimRelease, session
     `step_finished` says the holder finished the step, and ends the worklog
     `finished`, even where the claim ran out. A person may release another
     holder's claim, and the answer warns that it did. A scoped client releases
-    only a claim its own client id holds.
+    a claim its own client id holds. It may release another holder's claim
+    bare while that claim waits on a `window`, because a holder that parks a
+    claim on a window hands its release to the queue.
     """
     refuse_claiming_for_another(caller, request.released_by)
     if isinstance(caller, ScopedClient):
-        current = unended_claims(session, [record.number]).get(record.number)
-        if current is not None and current.holder != caller.client_id:
-            raise ForbiddenException(f'{Refusal.SCOPED_CLIENT_RELEASES_ITS_OWN}; #{record.number} is claimed by {current.holder}', logger)
+        refuse_releasing_anothers_claim(session, record.number, caller.client_id, request.step_finished)
     now = dt.datetime.now(dt.UTC)
     released = release(session, record.number, request.released_by, request.step_finished, now, effects)
     return written(session, released, now, effects)
