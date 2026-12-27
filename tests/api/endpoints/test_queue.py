@@ -157,21 +157,36 @@ def test_a_records_work_holds_everything_it_transitively_waits_on_with_what_each
 
 
 def test_a_claim_on_an_initiative_takes_its_whole_plan_out_of_the_queue_for_everyone_but_its_holder(client):
+    """Its own coordinator reads the plan whole under `for_record`, less what an earlier claim on another plan keeps."""
     plan = initiative(client, 'Ship the importer')
+    other = initiative(client, 'Ship the exporter')
+    unheld = initiative(client, 'Ship the parser')
     blocked = issue(client, 'Write the importer', initiative=plan)
     ready = issue(client, 'Document the importer', initiative=plan)
     question = issue(client, 'Pick the format', initiative=plan, type='decision')
     dependency = issue(client, 'Shared parser')
+    outside = issue(client, 'Write the shared format', initiative=other)
+    grammar = issue(client, 'Write the grammar', initiative=unheld)
     free = issue(client, 'Patch the outage')
-    ok(client.post(f'/issues/{blocked}/dependencies', json={'depends_on': dependency}), status.HTTP_201_CREATED)
+    for depends_on in (dependency, outside, grammar):
+        ok(client.post(f'/issues/{blocked}/dependencies', json={'depends_on': depends_on}), status.HTTP_201_CREATED)
+    hold(client, other, 'other-coordinator')
     hold(client, plan, 'coordinator')
 
     read = ok(client.get(QUEUE))
-    assert {row['number'] for row in read['queue']} == {question, free}
+    assert {row['number'] for row in read['queue'] if row['kind'] == 'issue'} == {question, free}
     plan_rows = {row['number']: (row['holder'], row['held_through']) for row in read['claimed'] if row['kind'] == 'issue'}
-    assert plan_rows == {ready: ('coordinator', plan), dependency: ('coordinator', plan)}
+    assert plan_rows == {
+        ready: ('coordinator', plan),
+        dependency: ('coordinator', plan),
+        grammar: ('coordinator', plan),
+        outside: ('other-coordinator', other),
+    }
 
-    assert {ready, dependency, blocked} <= {row['number'] for row in ok(client.get(QUEUE, params={'for_record': plan}))['queue']}
+    own = ok(client.get(QUEUE, params={'for_record': plan, 'step': 'build'}))
+    assert {row['number']: row['held_through'] for row in own['queue']} == {blocked: None, ready: None, dependency: None, grammar: None}
+    assert [(row['number'], row['held_through'], row['holder']) for row in own['claimed']] == [(outside, other, 'other-coordinator')]
+    assert [row['number'] for row in ok(client.get(QUEUE, params={'for_record': other, 'step': 'build'}))['queue']] == [outside]
     (progress,) = ok(client.get('/initiatives/progress', params={'initiative': plan}))
     assert ready in {row['number'] for row in progress['next']}
 

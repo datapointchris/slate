@@ -233,8 +233,12 @@ intention lock over the issue claims, except that it refuses nothing:
   holder claims that.
 - **Readiness ignores the claim,** so the issue reads ready and a worker's queued
   stage is not held by its coordinator's claim.
-- **`for_record` keeps the plan in `queue`,** because a coordinator reads its own
-  plan there, and `GET /initiatives/progress` names the next issues of the plan.
+- **`for_record` keeps the plan in `queue` under its own initiative's claim,**
+  because a coordinator reads its own plan there, and `GET /initiatives/progress`
+  names the next issues of the plan. An issue that another held plan keeps, by
+  the earlier-claim rule above, still lists under `claimed` with that initiative
+  as `held_through`. Otherwise two coordinators whose plans share it would both
+  dispatch it.
 - **A decision stays in `queue`,** because it waits on a person whoever
   coordinates.
 
