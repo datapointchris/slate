@@ -70,14 +70,15 @@ def read_work_graph(session: Session) -> WorkGraph:
 
 
 def record_work(session: Session, number: int, graph: WorkGraph | None = None) -> RecordWork:
+    """The work of the record `number` names, under the number it leads to where a fold retired it."""
     record = resolve_record(session, number)
     kind = Kind(record.kind)
     work_graph = graph or read_work_graph(session)
     if kind == Kind.INITIATIVE:
-        initiative_id = session.scalars(select(models.Initiative.id).where(models.Initiative.number == number)).one()
-        return initiative_work(work_graph, number, initiative_id)
-    roots = [row.id for row in work_graph.by_id.values() if row.number == number]
-    return RecordWork(number=number, kind=kind, unblocks=closure_from(work_graph, roots))
+        initiative_id = session.scalars(select(models.Initiative.id).where(models.Initiative.number == record.number)).one()
+        return initiative_work(work_graph, record.number, initiative_id)
+    roots = [row.id for row in work_graph.by_id.values() if row.number == record.number]
+    return RecordWork(number=record.number, kind=kind, unblocks=closure_from(work_graph, roots))
 
 
 def initiative_work(graph: WorkGraph, number: int, initiative_id: UUID) -> RecordWork:
