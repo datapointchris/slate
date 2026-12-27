@@ -300,7 +300,7 @@ def read_many(
 ):
     """List issues, unclosed work first in queue order, closed work after it, a page at a time.
 
-    Queue order sorts a roadmap's current phase first, then by placed score, so an
+    Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
     unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
     default leaves them out. The window narrows on `closed_ts`, the one date that
     records an issue finishing rather than being edited. Blocked and the band are

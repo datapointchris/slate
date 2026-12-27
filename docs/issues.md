@@ -96,8 +96,10 @@ as `record`. Its score fields say where it sorts:
 - `score`, the placed score by which the row sorts: its slot's, or that of the
   slot of the issue that raised it. It is null for an unscored slot.
 - `band`, the band of the record's effective score now, which views name and
-  color the row by. A band moves as scores move, and the row moves only when an
-  upkeep pass places its slot again or its pursuit's roadmap moves.
+  color the row by. A band moves as scores move. The row moves when an upkeep
+  pass places its slot again. A row in a roadmap's current phase also moves as
+  its phase advances, as focus usage shifts between pursuits, and as the
+  roadmap's waits change.
 - `score_inherited_from`, the record whose score the band reads, where that is
   not the record's own: its initiative, its parent, or the work waiting on it.
 
@@ -433,8 +435,9 @@ issue's place in it on every read. A slot is one of:
 Slots sort by the score an upkeep pass last placed on them, highest first.
 [weights.md](weights.md) says how a score is reached, and that a pass places a
 slot again only once its score moves past `replace_threshold`. So a band moves
-as scores move, and the score's order moves only when a pass places a slot. A slot that
-no pass has scored sorts after every scored one, oldest first, by number.
+as scores move, and the score's order moves only when a pass places a slot. Outside
+a roadmap's current phase, a slot that no pass has scored sorts after every scored
+one, oldest first, by number.
 
 Inside an initiative, its issues sort by their own rank. So an initiative's
 work runs together, and the initiative's placed score decides where all of it
@@ -465,8 +468,8 @@ before the placed score:
 - the open records of the same roadmap waiting on the slot's record, at any
   depth, most first, so the record unblocking the most later work comes first
 
-The pattern is Slurm's multifactor priority, which weighs fair share ahead of
-age, and the waiter count is list scheduling's most-successors-first rule.
+The terms sort in order, as a tuple, never as a weighted sum. The waiter count
+follows list scheduling's most-successors-first rule.
 `services/roadmap_queue_places.py` derives the three terms on every read. With
 no roadmap set every slot reads off the roadmap, so the order is the placed
 score's alone.

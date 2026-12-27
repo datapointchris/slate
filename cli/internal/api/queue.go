@@ -24,7 +24,8 @@ type QueueFilter struct {
 }
 
 // QueueScore is the placed score a queue row sorts at, nil for an unscored
-// slot, which sorts after every scored one, oldest first. Band is the band of
+// slot, which sorts after every scored slot outside a roadmap's current
+// phase, oldest first. Band is the band of
 // the record's effective score now, which moves before the row's place does.
 // ScoreInheritedFrom names the record whose score it took, where that is not
 // its own.

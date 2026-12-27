@@ -32,10 +32,12 @@ issue outside any active initiative, a pinned issue, or an issue that an upkeep
 finish placed above its initiative. Slots sort by pin, then by whether the
 slot's record is in the current phase of an active pursuit's roadmap, then by
 that pursuit's focus factor and the roadmap records waiting on it, as
-`roadmap_queue_places.py` says, then by `placed_score`, highest first. Every
-unscored slot sorts after the scored ones, oldest first. An upkeep finish is the
-one writer of `placed_score`, so a slot moves only when an upkeep pass places it
-again or its roadmap moves. Inside an initiative its issues sort by rank. A
+`roadmap_queue_places.py` says, then by `placed_score`, highest first. Off the
+roadmap, every unscored slot sorts after the scored ones, oldest first. An upkeep
+finish is the one writer of `placed_score`, so a slot moves when an upkeep pass
+places it again. A slot in a roadmap's current phase also moves as its phase
+advances, as focus usage shifts between pursuits, and as the roadmap's waits
+change. Inside an initiative its issues sort by rank. A
 pinned initiative brings all its issues with it.
 
 An issue something waits on, a dependent or its parent, sorts just ahead of the

@@ -153,7 +153,7 @@
         "number": {"type": "integer"},
         "title": {"type": "string"},
         "step": {"enum": ["discuss", "shape", "design", "preflight", "decide", "build", "retro"]},
-        "score": {"description": "The placed score the row sorts at: its slot's, or that of the slot of the issue that raised it. Null for an unscored slot, which sorts after every scored one, oldest first.", "type": ["number", "null"]},
+        "score": {"description": "The placed score the row sorts at: its slot's, or that of the slot of the issue that raised it. Null for an unscored slot, which sorts after every scored slot outside a roadmap's current phase, oldest first.", "type": ["number", "null"]},
         "band": {"description": "The band of the record's effective score now, which moves before the row's place does.", "enum": ["week", "month", "quarter", "longer", "no_benefit", "unscored"]},
         "score_inherited_from": {"description": "The record whose score the row's took, where that is not its own.", "type": ["integer", "null"]},
         "pinned": {"description": "A pin holds the row's place at some hop: its own, its initiative's, or that of what waits on it.", "type": "boolean"},

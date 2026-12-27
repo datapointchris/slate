@@ -71,11 +71,12 @@ class ReadyOverlap(WireModel):
 class QueueRowBase(WireModel):
     """`score` is the placed score the row sorts at: its slot's, or that of the slot of the issue that raised it.
 
-    It is null for an unscored slot, which sorts after every scored one, oldest first. `band` is the
-    band of the record's effective score now, as `GET /records/{number}` reads it, and
-    `score_inherited_from` names the record whose score it took, where that is not its own. A band
-    moves as scores move, and the row's place moves only when an upkeep pass places its slot again
-    or its pursuit's roadmap moves.
+    It is null for an unscored slot, which sorts after every scored slot outside a roadmap's current
+    phase, oldest first. `band` is the band of the record's effective score now, as
+    `GET /records/{number}` reads it, and `score_inherited_from` names the record whose score it
+    took, where that is not its own. A band moves as scores move. The row's place moves when an
+    upkeep pass places its slot again. A row in a roadmap's current phase also moves as its phase
+    advances, as focus usage shifts between pursuits, and as the roadmap's waits change.
 
     `holder` is who holds a claimed row, and null in the queue. `held_through` is the initiative
     whose live claim holds it, and null where the row's own claim does or nothing does. A row with

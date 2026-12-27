@@ -244,8 +244,8 @@ func setZone(query url.Values, zone DayZone) {
 	}
 }
 
-// ListIssues returns issues in queue order: unclosed first by placed score
-// and rank, then closed ones latest first. An empty Status takes the
+// ListIssues returns issues in queue order: unclosed first, then closed ones
+// latest first. An empty Status takes the
 // API's default, every issue not yet completed or canceled. The window
 // narrows on when an issue closed.
 func (c *Client) ListIssues(ctx context.Context, filter IssueFilter, window Window, zone DayZone, limit *int) ([]Issue, error) {

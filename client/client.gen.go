@@ -922,7 +922,7 @@ type ClientInterface interface {
 	//
 	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
-	// Queue order sorts a roadmap's current phase first, then by placed score, so an
+	// Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
 	// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 	// default leaves them out. The window narrows on `closed_ts`, the one date that
 	// records an issue finishing rather than being edited. Blocked and the band are
@@ -1221,11 +1221,12 @@ type ClientInterface interface {
 
 	// QueueRead Read
 	//
-	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
+	// Ideas, initiatives and issues in queue order, each with its step; the first row of `queue` is next.
 	//
 	// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
-	// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
-	// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
+	// focus factor and then by the roadmap's records waiting on each, then the placed score. A record
+	// standing as its own slot in a current phase reads `placed_by` `roadmap`. Each initiative's
+	// issues run together in its slot, in the order their ranks set. Held work
 	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 	// comes whole on every page. `for_record` reads one record's work and everything it
 	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -3395,7 +3396,7 @@ func (c *Client) InitiativesWriteStepOutcome(ctx context.Context, id string, ste
 //
 // List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
-// Queue order sorts a roadmap's current phase first, then by placed score, so an
+// Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
 // unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 // default leaves them out. The window narrows on `closed_ts`, the one date that
 // records an issue finishing rather than being edited. Blocked and the band are
@@ -4034,11 +4035,12 @@ func (c *Client) PursuitsWriteRoadmap(ctx context.Context, ref string, params *P
 
 // QueueRead Read
 //
-// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
+// Ideas, initiatives and issues in queue order, each with its step; the first row of `queue` is next.
 //
 // A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
-// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
-// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
+// focus factor and then by the roadmap's records waiting on each, then the placed score. A record
+// standing as its own slot in a current phase reads `placed_by` `roadmap`. Each initiative's
+// issues run together in its slot, in the order their ranks set. Held work
 // is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 // comes whole on every page. `for_record` reads one record's work and everything it
 // transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -14151,7 +14153,7 @@ type ClientWithResponsesInterface interface {
 	//
 	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
-	// Queue order sorts a roadmap's current phase first, then by placed score, so an
+	// Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
 	// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 	// default leaves them out. The window narrows on `closed_ts`, the one date that
 	// records an issue finishing rather than being edited. Blocked and the band are
@@ -14474,11 +14476,12 @@ type ClientWithResponsesInterface interface {
 
 	// QueueReadWithResponse Read
 	//
-	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
+	// Ideas, initiatives and issues in queue order, each with its step; the first row of `queue` is next.
 	//
 	// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
-	// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
-	// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
+	// focus factor and then by the roadmap's records waiting on each, then the placed score. A record
+	// standing as its own slot in a current phase reads `placed_by` `roadmap`. Each initiative's
+	// issues run together in its slot, in the order their ranks set. Held work
 	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 	// comes whole on every page. `for_record` reads one record's work and everything it
 	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -22969,7 +22972,7 @@ func (c *ClientWithResponses) InitiativesWriteStepOutcomeWithResponse(ctx contex
 //
 // List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
-// Queue order sorts a roadmap's current phase first, then by placed score, so an
+// Queue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an
 // unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 // default leaves them out. The window narrows on `closed_ts`, the one date that
 // records an issue finishing rather than being edited. Blocked and the band are
@@ -23496,11 +23499,12 @@ func (c *ClientWithResponses) PursuitsWriteRoadmapWithResponse(ctx context.Conte
 
 // QueueReadWithResponse Read
 //
-// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
+// Ideas, initiatives and issues in queue order, each with its step; the first row of `queue` is next.
 //
 // A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
-// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
-// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
+// focus factor and then by the roadmap's records waiting on each, then the placed score. A record
+// standing as its own slot in a current phase reads `placed_by` `roadmap`. Each initiative's
+// issues run together in its slot, in the order their ranks set. Held work
 // is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 // comes whole on every page. `for_record` reads one record's work and everything it
 // transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`

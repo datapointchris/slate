@@ -1,7 +1,7 @@
 """Where a pursuit's roadmap places each record of its current phase in the queue, ahead of the placed score.
 
-`QueueKey` in `issue_readiness.py` carries three terms from here, after the pin, as Slurm's
-multifactor priority weighs fair share ahead of age:
+`QueueKey` in `issue_readiness.py` carries three terms from here, after the pin. They sort in
+order, as a tuple, never as a weighted sum:
 
 - `off_roadmap` is 0 for an open record in the current phase of an active pursuit's roadmap, the
   lowest phase holding an open record, and 1 for every other. So a later phase, and a someday,
@@ -32,8 +32,8 @@ from slate import models
 from slate.models.record import Kind
 from slate.models.record_lifecycle import ACTIVE
 from slate.services.open_records import is_open
+from slate.services.record_scores import focus_factors
 from slate.services.record_scores import pursuit_focus_factor
-from slate.services.record_scores import pursuit_focus_factors
 
 ON_ROADMAP = 0
 OFF_ROADMAP = 1
@@ -127,7 +127,7 @@ def current_phase_places(
     on_roadmap = [number for number, entry in entries.items() if entry.is_open and entry.phase == current[entry.pursuit]]
     if not on_roadmap:
         return {}
-    factors = pursuit_focus_factors(session, now, zone)
+    factors = focus_factors(session, now, zone)
     waiters = waiters_in_roadmap(entries, waits, initiative_of)
     return {
         number: RoadmapPlace(ON_ROADMAP, -pursuit_focus_factor(factors, entries[number].pursuit), -waiting_at_any_depth(number, waiters))

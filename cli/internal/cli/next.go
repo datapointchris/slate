@@ -62,12 +62,13 @@ func newNextCommand() *cobra.Command {
 			"\n" +
 			"Rows sort by the score an upkeep pass last placed, highest first, then the\n" +
 			"unscored, oldest first. A record in the current phase of an active pursuit's\n" +
-			"roadmap sorts ahead of every score: by its pursuit's focus factor, then by\n" +
-			"the roadmap's records waiting on it, most first. The BAND column is how soon\n" +
-			"the work pays back its cost at its score now: " + strings.Join(api.Bands, ", ") + ".\n" +
+			"roadmap sorts ahead of both, scored or not: by its pursuit's focus factor,\n" +
+			"then by the roadmap's records waiting on it, most first. The BAND column is\n" +
+			"how soon the work pays back its cost at its score now: " + strings.Join(api.Bands, ", ") + ".\n" +
 			"A * marks the score of its initiative, its parent, or the work waiting on it.\n" +
-			"A band moves as scores move, and a row moves only when a pass places it\n" +
-			"again or its roadmap moves.\n" +
+			"A band moves as scores move. A row moves when a pass places it again, and a\n" +
+			"roadmap row also moves as its phase advances, as focus usage shifts between\n" +
+			"pursuits, and as the roadmap's waits change.\n" +
 			"--json carries each row's placed score in score. A pin sorts ahead of\n" +
 			"every score, and a row it put there says `pinned`: the pinned record, its\n" +
 			"initiative's issues, and what they wait on. --json names what set each row's\n" +
