@@ -381,8 +381,7 @@ def test_each_board_row_says_where_the_rank_write_moves_it_and_the_write_lands_i
 def test_an_issue_filed_and_claimed_after_readiness_was_measured_lists_under_its_holder_alone(client, txn_api_logged_in, monkeypatch):
     """Each statement after the readiness pass sees what committed since, so a claim landing between them reaches the read unmeasured."""
     _, session = txn_api_logged_in
-    today, now = calendar_now('UTC')
-    measured_before = measure_readiness(session, today, now)
+    measured_before = measure_readiness(session, calendar_now('UTC')[1], 'UTC')
     late = issue(client, 'Filed mid-read')
     hold(client, late, 'agent-a')
     for module in (work_queue, queue_board):

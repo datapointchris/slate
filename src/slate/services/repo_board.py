@@ -62,7 +62,7 @@ def repo_board(session: Session, zone: str) -> schemas.RepoBoard:
     """The board of every repo as of now, its calendar read in `zone`."""
     calendar = CloseCalendar.as_of(zone)
     weeks = week_starts(calendar.today, CLOSES_BY_WEEK)
-    readiness = measure_readiness(session, calendar.today, calendar.now)
+    readiness = measure_readiness(session, calendar.now, zone)
     scores = score_all(session, calendar.now, zone)
     claims = live_claims_on_every_record(session, calendar.now)
     columns = (

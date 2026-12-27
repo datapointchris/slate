@@ -184,7 +184,7 @@ def lost_the_race(exc: IntegrityError) -> bool:
 
 
 def hold(
-    session: Session, record: models.Record, lease: schemas.ClaimLease, now: dt.datetime, today: dt.date, effects: WriteEffects
+    session: Session, record: models.Record, lease: schemas.ClaimLease, now: dt.datetime, zone: str, effects: WriteEffects
 ) -> models.Claim:
     """Take a claim on the record, refused by another holder's live claim, and on a pursuit, which holds no work.
 
@@ -204,7 +204,7 @@ def hold(
         held = f'is claimed by {held_by(current, effects)}' if current is not None else 'was taken by a hold that landed first'
         raise ClaimRefused(f'#{record.number} {held}.') from None
     effects.merge(attempt)
-    warn_about_neighbors(session, record.number, lease.holder, now, today, effects)
+    warn_about_neighbors(session, record.number, lease.holder, now, zone, effects)
     return claim
 
 
@@ -214,13 +214,13 @@ def hold_next(
     passed_over: Mapping[int, models.Claim],
     lease: schemas.ClaimLease,
     now: dt.datetime,
-    today: dt.date,
+    zone: str,
     effects: WriteEffects,
 ) -> models.Claim | None:
     """Hold the first candidate no other hold takes first, so two callers never hold the same one."""
     for issue in candidates:
         try:
-            return hold(session, issue.record, lease, now, today, effects)
+            return hold(session, issue.record, lease, now, zone, effects)
         except ClaimRefused:
             continue
     if passed_over:

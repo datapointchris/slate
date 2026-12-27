@@ -172,7 +172,15 @@ def wait(client, waiter: int | str, depends_on: int):
     return client.post(f'/records/{waiter}/dependencies', json={'depends_on': depends_on})
 
 
+def is_ready(client, initiative: int) -> bool:
+    """The initiative's `is_ready`, read from its resource as `slate show --json` prints it, once checked equal to its default answer's."""
+    resource = ok(client.get(f'/records/{initiative}', headers={'Accept': 'application/vnd.fleet.resource+json'}))['status']['is_ready']
+    assert ok(client.get(f'{INITIATIVES}/{initiative}'))['is_ready'] is resource
+    return resource
+
+
 def test_an_initiatives_issues_are_blocked_while_the_record_it_waits_on_is_open(client):
+    """The initiative itself reads ready while it is active, unclaimed, and waits on nothing open."""
     first = filed_initiative(client, 'Build the warehouse')['number']
     filed_later = filed_initiative(client, 'Read through the warehouse')
     later = filed_later['number']
@@ -182,6 +190,11 @@ def test_an_initiatives_issues_are_blocked_while_the_record_it_waits_on_is_open(
     work = filed_issue(client, 'Read the tables', initiative=later)
 
     assert numbers(wrote(wait(client, later, first), 'initiative', status.HTTP_201_CREATED)['depends_on']) == [first]
+    assert (is_ready(client, first), is_ready(client, later)) == (True, False)
+    ok(client.post('/claims', json={'record': first, 'holder': 'claude-code/lead'}))
+    assert is_ready(client, first) is False
+    ok(client.post(f'/claims/{first}/release', json={'released_by': 'claude-code/lead'}))
+    assert is_ready(client, first) is True
     read = ok(client.get(f'/issues/{work}'))
     assert (read['is_blocked'], numbers(read['initiative_waits_on'])) == (True, [first])
     assert [(row['number'], row['through_initiative']) for row in read['blocked_by']] == [(first, later)]
@@ -193,12 +206,13 @@ def test_an_initiatives_issues_are_blocked_while_the_record_it_waits_on_is_open(
 
     ok(client.patch(f'{INITIATIVES}/{first}', json={'status': 'completed'}))
     assert ok(client.get(f'/issues/{work}'))['is_blocked'] is False
+    assert (is_ready(client, first), is_ready(client, later)) == (False, True)
 
     loose = filed_issue(client, 'Pick the warehouse engine')
     ok(wait(client, filed_later['id'], loose), status.HTTP_201_CREATED)
-    assert ok(client.get(f'/issues/{work}'))['is_blocked'] is True
+    assert (ok(client.get(f'/issues/{work}'))['is_blocked'], is_ready(client, later)) == (True, False)
     assert numbers(wrote(client.delete(f'/records/{later}/dependencies/{loose}'), 'initiative')['depends_on']) == [first]
-    assert ok(client.get(f'/issues/{work}'))['is_blocked'] is False
+    assert (ok(client.get(f'/issues/{work}'))['is_blocked'], is_ready(client, later)) == (False, True)
     assert numbers(wrote(wait(client, work, loose), 'issue', status.HTTP_201_CREATED)['depends_on']) == [loose]
 
 

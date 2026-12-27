@@ -132,8 +132,8 @@ def open_candidates(session: Session, readiness: IssueReadiness) -> list[Candida
 
 
 def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int | None) -> list[schemas.DueCheck]:
-    today, now = calendar_now(zone)
-    readiness = measure_readiness(session, today, now)
+    now = calendar_now(zone)[1]
+    readiness = measure_readiness(session, now, zone)
     held = live_claims_on_every_record(session, now)
     plans = held_plans(session, held)
     candidates = [

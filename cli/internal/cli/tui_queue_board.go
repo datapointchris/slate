@@ -603,6 +603,8 @@ func placedBySentence(read api.QueueBoard, row api.QueueBoardRow) string {
 		return "its parent " + recordName(read, *row.RaisedBy)
 	case row.PlacedBy == api.PlacedByWaiter && row.RaisedBy != nil:
 		return recordName(read, *row.RaisedBy) + ", which waits on it"
+	case row.PlacedBy == api.PlacedByRoadmap:
+		return "the current phase of its pursuit's roadmap, ahead of every placed score"
 	}
 	return orDash(string(row.PlacedBy))
 }

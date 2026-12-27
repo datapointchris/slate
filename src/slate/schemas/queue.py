@@ -28,8 +28,9 @@ DECIDE: Step = 'decide'
 
 # What set a row's place, one hop back. `own` is its own placed score, `pin` its own pin, and
 # `initiative` the slot of the initiative holding it. `parent` and `waiter` raised it just ahead of
-# its open parent or of an issue depending on it, which the row's `raised_by` names.
-PlacedBy = Literal['own', 'pin', 'initiative', 'parent', 'waiter']
+# its open parent or of an issue depending on it, which the row's `raised_by` names. `roadmap` is
+# the current phase of an active pursuit's roadmap, which sorts ahead of every placed score.
+PlacedBy = Literal['own', 'pin', 'initiative', 'parent', 'waiter', 'roadmap']
 
 
 class QueueFilter(ReadyFilter):
@@ -73,7 +74,8 @@ class QueueRowBase(WireModel):
     It is null for an unscored slot, which sorts after every scored one, oldest first. `band` is the
     band of the record's effective score now, as `GET /records/{number}` reads it, and
     `score_inherited_from` names the record whose score it took, where that is not its own. A band
-    moves as scores move, and the row's place moves only when an upkeep pass places its slot again.
+    moves as scores move, and the row's place moves only when an upkeep pass places its slot again
+    or its pursuit's roadmap moves.
 
     `holder` is who holds a claimed row, and null in the queue. `held_through` is the initiative
     whose live claim holds it, and null where the row's own claim does or nothing does. A row with

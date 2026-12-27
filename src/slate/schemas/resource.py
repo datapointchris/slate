@@ -314,6 +314,7 @@ class InitiativeListedStatus(ScoreStanding):
     last_check: LastCheck | None
     check_request: CheckRequest | None
     waiting_initiatives: list[RecordSummary]
+    is_ready: bool
     steps: list[CheckedStep]
     stage: RecordStage
 

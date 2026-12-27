@@ -573,6 +573,7 @@
         },
         "check_request": null,
         "waiting_initiatives": [],
+        "is_ready": true,
         "steps": [],
         "stage": "idea",
         "issues": [
@@ -1112,6 +1113,7 @@
               },
               "check_request": null,
               "waiting_initiatives": [],
+              "is_ready": true,
               "steps": [],
               "stage": "idea"
             }
@@ -3731,6 +3733,7 @@
             },
             "check_request": null,
             "waiting_initiatives": [],
+            "is_ready": true,
             "steps": [],
             "stage": "idea"
           }
@@ -3812,6 +3815,7 @@
             "last_check": null,
             "check_request": null,
             "waiting_initiatives": [],
+            "is_ready": false,
             "steps": [],
             "stage": "idea"
           }
@@ -3881,6 +3885,7 @@
             "last_check": null,
             "check_request": null,
             "waiting_initiatives": [],
+            "is_ready": false,
             "steps": [],
             "stage": "idea"
           }
@@ -5216,6 +5221,7 @@
               },
               "check_request": null,
               "waiting_initiatives": [],
+              "is_ready": true,
               "steps": [],
               "stage": "idea"
             }
@@ -5493,6 +5499,7 @@
                   },
                   "check_request": null,
                   "waiting_initiatives": [],
+                  "is_ready": true,
                   "steps": [],
                   "stage": "idea"
                 }
@@ -5897,6 +5904,7 @@
               "last_check": null,
               "check_request": null,
               "waiting_initiatives": [],
+              "is_ready": false,
               "steps": [],
               "stage": "idea"
             }
@@ -6144,6 +6152,7 @@
                   "last_check": null,
                   "check_request": null,
                   "waiting_initiatives": [],
+                  "is_ready": false,
                   "steps": [],
                   "stage": "idea"
                 }
@@ -6458,6 +6467,7 @@
               },
               "check_request": null,
               "waiting_initiatives": [],
+              "is_ready": true,
               "steps": [],
               "stage": "idea"
             }
@@ -6695,6 +6705,7 @@
               "last_check": null,
               "check_request": null,
               "waiting_initiatives": [],
+              "is_ready": false,
               "steps": [],
               "stage": "idea"
             }
@@ -7966,6 +7977,7 @@
           },
           "check_request": null,
           "waiting_initiatives": [],
+          "is_ready": true,
           "steps": [],
           "stage": "idea"
         }

@@ -105,10 +105,11 @@ const (
 	PlacedByInitiative = "initiative"
 	PlacedByParent     = "parent"
 	PlacedByWaiter     = "waiter"
+	PlacedByRoadmap    = "roadmap"
 )
 
 // PlacedByNames is every value of placed_by, in the API's order.
-var PlacedByNames = []string{PlacedByOwn, PlacedByPin, PlacedByInitiative, PlacedByParent, PlacedByWaiter}
+var PlacedByNames = []string{PlacedByOwn, PlacedByPin, PlacedByInitiative, PlacedByParent, PlacedByWaiter, PlacedByRoadmap}
 
 // BoardRows is every row the board answers: the unheld in order, then the held.
 func BoardRows(q QueueBoard) []QueueBoardRow { return slices.Concat(q.Queue, q.Claimed) }

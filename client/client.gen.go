@@ -922,8 +922,8 @@ type ClientInterface interface {
 	//
 	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
-	// Queue order sorts by placed score, so an unscored issue lists after every
-	// scored one. Completed and canceled issues accumulate without bound, so the
+	// Queue order sorts a roadmap's current phase first, then by placed score, so an
+	// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 	// default leaves them out. The window narrows on `closed_ts`, the one date that
 	// records an issue finishing rather than being edited. Blocked and the band are
 	// derived on every read, so each narrows after the query and before the limit.
@@ -1223,7 +1223,9 @@ type ClientInterface interface {
 	//
 	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 	//
-	// Each initiative's issues run together in its slot, in the order their ranks set. Held work
+	// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
+	// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
+	// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
 	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 	// comes whole on every page. `for_record` reads one record's work and everything it
 	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -3393,8 +3395,8 @@ func (c *Client) InitiativesWriteStepOutcome(ctx context.Context, id string, ste
 //
 // List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
-// Queue order sorts by placed score, so an unscored issue lists after every
-// scored one. Completed and canceled issues accumulate without bound, so the
+// Queue order sorts a roadmap's current phase first, then by placed score, so an
+// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 // default leaves them out. The window narrows on `closed_ts`, the one date that
 // records an issue finishing rather than being edited. Blocked and the band are
 // derived on every read, so each narrows after the query and before the limit.
@@ -4034,7 +4036,9 @@ func (c *Client) PursuitsWriteRoadmap(ctx context.Context, ref string, params *P
 //
 // Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 //
-// Each initiative's issues run together in its slot, in the order their ranks set. Held work
+// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
+// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
+// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
 // is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 // comes whole on every page. `for_record` reads one record's work and everything it
 // transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -14147,8 +14151,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// List issues, unclosed work first in queue order, closed work after it, a page at a time.
 	//
-	// Queue order sorts by placed score, so an unscored issue lists after every
-	// scored one. Completed and canceled issues accumulate without bound, so the
+	// Queue order sorts a roadmap's current phase first, then by placed score, so an
+	// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 	// default leaves them out. The window narrows on `closed_ts`, the one date that
 	// records an issue finishing rather than being edited. Blocked and the band are
 	// derived on every read, so each narrows after the query and before the limit.
@@ -14472,7 +14476,9 @@ type ClientWithResponsesInterface interface {
 	//
 	// Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 	//
-	// Each initiative's issues run together in its slot, in the order their ranks set. Held work
+	// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
+	// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
+	// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
 	// is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 	// comes whole on every page. `for_record` reads one record's work and everything it
 	// transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`
@@ -22963,8 +22969,8 @@ func (c *ClientWithResponses) InitiativesWriteStepOutcomeWithResponse(ctx contex
 //
 // List issues, unclosed work first in queue order, closed work after it, a page at a time.
 //
-// Queue order sorts by placed score, so an unscored issue lists after every
-// scored one. Completed and canceled issues accumulate without bound, so the
+// Queue order sorts a roadmap's current phase first, then by placed score, so an
+// unscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the
 // default leaves them out. The window narrows on `closed_ts`, the one date that
 // records an issue finishing rather than being edited. Blocked and the band are
 // derived on every read, so each narrows after the query and before the limit.
@@ -23492,7 +23498,9 @@ func (c *ClientWithResponses) PursuitsWriteRoadmapWithResponse(ctx context.Conte
 //
 // Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 //
-// Each initiative's issues run together in its slot, in the order their ranks set. Held work
+// A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
+// focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
+// `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
 // is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
 // comes whole on every page. `for_record` reads one record's work and everything it
 // transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`

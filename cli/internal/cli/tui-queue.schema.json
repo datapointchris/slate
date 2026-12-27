@@ -158,8 +158,8 @@
         "score_inherited_from": {"description": "The record whose score the row's took, where that is not its own.", "type": ["integer", "null"]},
         "pinned": {"description": "A pin holds the row's place at some hop: its own, its initiative's, or that of what waits on it.", "type": "boolean"},
         "placed_by": {
-          "description": "What set the row's place, one hop back. raised_by names the parent or waiter, and initiative the initiative.",
-          "enum": ["own", "pin", "initiative", "parent", "waiter"]
+          "description": "What set the row's place, one hop back. raised_by names the parent or waiter, and initiative the initiative. roadmap is the current phase of an active pursuit's roadmap, which sorts ahead of every placed score.",
+          "enum": ["own", "pin", "initiative", "parent", "waiter", "roadmap"]
         },
         "raised_by": {"type": ["integer", "null"]},
         "holder": {"description": "Who holds a claimed row. Null in the queue.", "type": ["string", "null"]},

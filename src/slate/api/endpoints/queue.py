@@ -40,7 +40,9 @@ def read(
 ):
     """Ideas, initiatives and issues by placed score, each with its step; the first row of `queue` is next.
 
-    Each initiative's issues run together in its slot, in the order their ranks set. Held work
+    A pin sorts first, then the current phase of each active pursuit's roadmap, by the pursuit's
+    focus factor and then by the roadmap's records waiting on each, and its rows read `placed_by`
+    `roadmap`. Each initiative's issues run together in its slot, in the order their ranks set. Held work
     is listed apart in `claimed`, by holder. `limit` and `page_token` page `queue`, and `claimed`
     comes whole on every page. `for_record` reads one record's work and everything it
     transitively waits on, ready or not. `X-Total-Count` counts every row of `queue`, and `Link`

@@ -136,7 +136,8 @@
     "pin",
     "initiative",
     "parent",
-    "waiter"
+    "waiter",
+    "roadmap"
   ],
   "promote_kinds": [
     "initiative",

@@ -95,17 +95,25 @@ def mark_trail(session: Session) -> TrailMark:
     return TrailMark(row.database, int(row.watermark), row.rows)
 
 
+def writing():
+    """True in a transaction that has written, which Postgres has then given an id."""
+    return func.pg_current_xact_id_if_assigned().is_not(None)
+
+
+def transaction_has_written(session: Session) -> bool:
+    return bool(session.scalar(select(writing())))
+
+
 def committed_since(session: Session, mark: TrailMark | None) -> bool | None:
     """Whether any write has committed since `mark`, and True where nothing was marked.
 
     None where this transaction has written, because it counts its own rows as well.
     """
     if mark is None:
-        writing = session.scalar(select(func.pg_current_xact_id_if_assigned().is_not(None)))
-        return None if writing else True
+        return None if transaction_has_written(session) else True
     row = session.execute(
         select(
-            func.pg_current_xact_id_if_assigned().is_not(None).label('writing'),
+            writing().label('writing'),
             database_identity().label('database'),
             rows_from(as_xid8(mark.watermark)).label('rows'),
         )

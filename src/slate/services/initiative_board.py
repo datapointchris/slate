@@ -191,11 +191,11 @@ def board_issue(issue: models.Issue, claim: models.Claim | None, readiness: Issu
 def initiative_board(session: Session, initiative_status: str, zone: str) -> schemas.InitiativeBoard:
     """The board of the initiatives at `initiative_status`, as of now, its calendar read in `zone`."""
     calendar = CloseCalendar.as_of(zone)
-    today, now, days = calendar.today, calendar.now, calendar.days
+    now, days = calendar.now, calendar.days
 
     query = listed_initiatives(select(models.Initiative).options(defer(models.Initiative.description)), initiative_status, session)
     initiatives = session.scalars(query).all()
-    readiness = measure_readiness(session, today, now)
+    readiness = measure_readiness(session, now, zone)
     scores = score_all(session, now, zone)
     claims = live_claims_on_every_record(session, now)
     issues = session.scalars(

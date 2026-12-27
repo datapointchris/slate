@@ -70,11 +70,12 @@ from slate.services.focus_standing import pursuits_listed
 from slate.services.focus_standing import pursuits_reached
 from slate.services.focus_standing import usage_window
 from slate.services.focuses import focus_in_force
-from slate.services.issue_readiness import holding_slot
-from slate.services.issue_readiness import issue_waiters
+from slate.services.queue_slots import holding_slot
+from slate.services.queue_slots import issue_waiters
 from slate.services.trail_marks import TrailMark
 from slate.services.trail_marks import committed_since
 from slate.services.trail_marks import mark_trail
+from slate.services.trail_marks import transaction_has_written
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -622,6 +623,24 @@ SCORES = ScoresMemo()
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     """Every open record's scoring at `now`, held from an earlier read where no write has committed since, as `ScoresMemo` says."""
     return SCORES.scores(session, now, zone)
+
+
+def pursuit_focus_factors(session: Session, now: dt.datetime, zone: str) -> dict[int, float] | None:
+    """Each pursuit's factor against the focus in force, as the scores read it, or None where no focus is in force.
+
+    A transaction that has written would derive every score in its own session, so it reads only
+    the factors. A hold measures the queue after its insert, and scores nothing else.
+    """
+    if transaction_has_written(session):
+        return focus_factors(session, now, zone)
+    return score_all(session, now, zone).inputs.pursuit_factors
+
+
+def pursuit_focus_factor(factors: Mapping[int, float] | None, pursuit: int) -> float:
+    """One pursuit's factor among `factors`, as `record_focus_factor` reads a record reaching only that pursuit."""
+    if factors is None:
+        return NO_FOCUS_FACTOR
+    return factors.get(pursuit, NO_PURSUIT_FACTOR)
 
 
 # --- reading one record's score, and placing every slot
