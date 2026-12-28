@@ -20,7 +20,7 @@ superseded=true follows where a newer push releases this commit instead.
   the run for the tip releases these commits too.
 - The first version is <prefix>0.1.0. After it, svu bumps from the
   conventional commits touching a --path, and keeps a breaking change on 0.x
-  a minor bump.
+  a minor bump. A perf commit touching a --path cuts a patch.
 
 --push pushes a new tag to origin before printing it. Reads GITHUB_SHA and
 GITHUB_REF, and GH_TOKEN and GH_REPO for the release lookup.
@@ -130,11 +130,16 @@ fi
 if [ -z "$previous" ]; then
   next=${prefix}0.1.0
 else
-  directories=()
+  svu_arguments=()
   for path in "${paths[@]}"; do
-    directories+=(--log.directory "$path")
+    svu_arguments+=(--log.directory "$path")
   done
-  next=$(svu next --tag.pattern "$pattern" --tag.prefix "$prefix" "${directories[@]}" --v0)
+  # svu bumps only for fix and feat, so a perf commit, which changes what ships, asks for its patch here.
+  subjects=$(git log --format=%s "$previous..HEAD" -- "${paths[@]}")
+  if grep -qE '^perf(\([^)]*\))?!?:' <<<"$subjects"; then
+    svu_arguments+=(--always)
+  fi
+  next=$(svu next --tag.pattern "$pattern" --tag.prefix "$prefix" "${svu_arguments[@]}" --v0)
   if [ "$next" = "$previous" ]; then
     note "no releasable commits under ${paths[*]} since $previous"
     emit ''
