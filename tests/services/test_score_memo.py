@@ -50,7 +50,7 @@ def test_reads_share_one_derivation_until_any_write_commits(committed_api):
     with sessions() as session:
         session.execute(text(LABEL), {'slug': 'own'})
         assert score_all(session, now, 'UTC') is not held
-    assert SCORES.held['UTC'].scores is held
+    assert SCORES.held['Etc/UTC'].scores is held
 
     with committed_api.engine.begin() as reporting:
         reporting.execute(text(SESSION_REPORTED), {'id': 'reported'})

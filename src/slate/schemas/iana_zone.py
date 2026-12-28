@@ -24,6 +24,23 @@ def iana_zone_names() -> frozenset[str]:
     return frozenset(line.strip() for line in listing.splitlines() if line.strip())
 
 
+@cache
+def zone_link_targets() -> dict[str, str]:
+    """Each link the IANA database publishes, such as `US/Eastern`, mapped to the zone it names, `America/New_York`.
+
+    `tzdata.zi` lists a link as `L <zone> <link>`. A link and its zone answer
+    every calendar question alike.
+    """
+    compiled = resources.files('tzdata').joinpath('zoneinfo', 'tzdata.zi').read_text()
+    links = (line.split() for line in compiled.splitlines() if line.startswith('L '))
+    return {link: zone for _, zone, link in links}
+
+
+def shared_zone_name(name: str) -> str:
+    """The zone `name` links to, or `name` where it is a zone, so a cache keyed by zone holds one entry for every link."""
+    return zone_link_targets().get(name, name)
+
+
 def refuse_unknown_zone(name: str) -> str:
     if name not in iana_zone_names():
         raise ValueError(f'{name!r} is not an IANA timezone name, e.g. America/New_York')

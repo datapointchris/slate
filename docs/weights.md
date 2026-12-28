@@ -300,7 +300,10 @@ score it already answers.
 **The process derives every open record's score once and hands that derivation
 to each read until a write commits.** A derivation reads the reach of every
 record's work, the focus's usage window and each record's pursuits. Its cost
-grows with the records and message rows that slate holds. So `score_all` holds
+grows with the records and message rows that slate holds. Every link to one
+zone shares a derivation, so `US/Eastern` and `America/New_York` derive once
+between them. On 2026-12-28, 87 of 203 derivations in 15 minutes were a second
+name's, counted from slate's `scores_derived` log lines. So `score_all` holds
 one derivation per zone, until one of these happens:
 
 - **A write commits.** Every write leaves a row in `audit_trail`.

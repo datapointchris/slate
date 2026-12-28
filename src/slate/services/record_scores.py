@@ -57,6 +57,7 @@ from slate import schemas
 from slate.database.session import unpooled_engine
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.record import Kind
+from slate.schemas.iana_zone import shared_zone_name
 from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import CostBasis
 from slate.schemas.record_scores import FactorName
@@ -553,7 +554,8 @@ class ScoresMemo:
     A score depends on the committed rows and on `now`. `committed_since` tells whether any write
     has committed since the derivation's mark. `now` reaches a score through its age, through the
     usage window, and through the day in the reader's zone, which decides the focus in force. So a
-    derivation serves reads on its own day, for at most `HELD_FOR`.
+    derivation serves reads on its own day, for at most `HELD_FOR`. Every link to one zone, such as
+    `US/Eastern` and `America/New_York`, shares one derivation under `shared_zone_name`.
 
     Readers that miss board the next derivation for their zone and day, as writers share a group
     commit. The reader that opens it leads it once the zone's last derivation ends. The leader
@@ -573,6 +575,7 @@ class ScoresMemo:
         self.held: dict[str, HeldScores] = {}
 
     def scores(self, session: Session, now: dt.datetime, zone: str) -> Scores:
+        zone = shared_zone_name(zone)
         day = now.astimezone(ZoneInfo(zone)).date()
         held = self.held.get(zone)
         moved = committed_since(session, None if held is None else held.mark)
