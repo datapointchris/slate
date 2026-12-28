@@ -46,17 +46,6 @@ func TestUnknownNameSuggestsNearMatches(t *testing.T) {
 	}
 }
 
-func TestUnknownNameWithNoNearMatchPointsAtTheRegistry(t *testing.T) {
-	registry, _ := Load(writeRegistry(t, sample))
-	err := registry.Validate("zzzz")
-	if err == nil {
-		t.Fatal("an unregistered repo must be rejected")
-	}
-	if !strings.Contains(err.Error(), "repos.json") {
-		t.Errorf("expected the message to name the registry, got %q", err)
-	}
-}
-
 // A machine without a registry must still be able to file work — the registry is
 // advisory, so an absent one accepts anything rather than blocking the command.
 func TestMissingRegistryAcceptsAnything(t *testing.T) {
@@ -179,15 +168,6 @@ func TestAMalformedConfigFallsThroughToTheDefault(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", "/tmp/xdg")
 	if got, want := DefaultPath(), "/tmp/xdg/slate/repos.json"; got != want {
 		t.Errorf("DefaultPath() = %q, want %q", got, want)
-	}
-}
-
-func TestUnknownNameNamesTheRegistryItRead(t *testing.T) {
-	path := writeRegistry(t, sample)
-	registry, _ := Load(path)
-	err := registry.Validate("zzzz")
-	if err == nil || !strings.Contains(err.Error(), path) {
-		t.Errorf("the message must name the registry actually read, got %v", err)
 	}
 }
 

@@ -33,7 +33,6 @@ type registry struct {
 type Registry struct {
 	names     map[string]bool
 	checkouts map[string]string
-	path      string
 }
 
 // DefaultPath is where this machine keeps the registry: $SLATE_REPOS_REGISTRY,
@@ -78,7 +77,7 @@ func Load(path string) (*Registry, error) {
 	}
 	raw, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
-		return &Registry{path: path}, nil
+		return &Registry{}, nil
 	}
 	if err != nil {
 		return nil, fmt.Errorf("reading repo registry %s: %w", path, err)
@@ -95,7 +94,7 @@ func Load(path string) (*Registry, error) {
 			checkouts[repo.Name] = config.ExpandTilde(repo.Path)
 		}
 	}
-	return &Registry{names: names, checkouts: checkouts, path: path}, nil
+	return &Registry{names: names, checkouts: checkouts}, nil
 }
 
 // Checkout is where the registry says name is checked out, and false where it names no path.
@@ -135,7 +134,7 @@ func (r *Registry) Validate(name string) error {
 	if suggestions := r.suggest(name); len(suggestions) > 0 {
 		return fmt.Errorf("unknown repo %q — did you mean %s?", name, strings.Join(suggestions, ", "))
 	}
-	return fmt.Errorf("unknown repo %q — see %s for the registered names", name, r.path)
+	return fmt.Errorf("unknown repo %q — one of: %s", name, strings.Join(r.Names(), ", "))
 }
 
 // Knows reports whether name is a registered repo.
