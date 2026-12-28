@@ -548,6 +548,10 @@ func newUpkeepListCommand() *cobra.Command {
 			if asJSON {
 				return encodeJSON(cmd.OutOrStdout(), passes)
 			}
+			if len(passes) == 0 {
+				_, _ = fmt.Fprintln(cmd.OutOrStdout(), "No upkeep passes. `slate upkeep pending` says whether one has work.")
+				return nil
+			}
 			for _, pass := range passes {
 				ended := "-"
 				if pass.EndedBy != nil {
