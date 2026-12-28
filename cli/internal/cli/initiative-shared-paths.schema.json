@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:slate:initiative-shared-paths:v1",
+  "$defs": {
+    "PursuitSummary": {
+      "description": "A pursuit as a record in it reads it: the number a write sets, and the name a person knows.",
+      "properties": {
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "name"
+      ],
+      "title": "PursuitSummary",
+      "type": "object"
+    },
+    "SharedPathsPair": {
+      "description": "Two initiatives in the cut whose open issues change the same files.",
+      "properties": {
+        "initiatives": {
+          "description": "The two initiatives, the lower number first",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "title": "Initiatives",
+          "type": "array"
+        },
+        "paths": {
+          "description": "Each `<repo>:<path>` that `meeting` finds between their open issues in either direction, sorted",
+          "items": {
+            "type": "string"
+          },
+          "title": "Paths",
+          "type": "array"
+        }
+      },
+      "required": [
+        "initiatives",
+        "paths"
+      ],
+      "title": "SharedPathsPair",
+      "type": "object"
+    },
+    "SharedPathsPlan": {
+      "description": "One initiative in the cut, with who holds it and how much of the tree its open issues name.",
+      "properties": {
+        "number": {
+          "title": "Number",
+          "type": "integer"
+        },
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "holder": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The live claim's holder; null where no claim holds it",
+          "title": "Holder"
+        },
+        "issues_naming_paths": {
+          "description": "Its open issues that name a repo and at least one path",
+          "title": "Issues Naming Paths",
+          "type": "integer"
+        },
+        "paths": {
+          "description": "The distinct `<repo>:<path>` those issues name",
+          "title": "Paths",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "number",
+        "name",
+        "holder",
+        "issues_naming_paths",
+        "paths"
+      ],
+      "title": "SharedPathsPlan",
+      "type": "object"
+    }
+  },
+  "description": "A cut of the active initiatives, and each pair in it that shares a path.\n\nThe default cut is every claimed active initiative, then the unclaimed ones that come next in\nthe queue's order of initiatives. A pursuit's cut is every active initiative in it. Claimed\nplans come first, and each part keeps the queue's order. The read leaves out a pair that\nshares no path.",
+  "properties": {
+    "pursuit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PursuitSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The pursuit the cut is narrowed to; null for the default cut"
+    },
+    "next_in_order": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How many unclaimed initiatives the default cut takes after the claimed; null under a pursuit",
+      "title": "Next In Order"
+    },
+    "plans": {
+      "items": {
+        "$ref": "#/$defs/SharedPathsPlan"
+      },
+      "title": "Plans",
+      "type": "array"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/SharedPathsPair"
+      },
+      "title": "Pairs",
+      "type": "array"
+    }
+  },
+  "required": [
+    "pursuit",
+    "next_in_order",
+    "plans",
+    "pairs"
+  ],
+  "title": "SharedPaths",
+  "type": "object"
+}

@@ -599,6 +599,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"initiatives", "progress", "Practical help guides", "--json"}, `[]`, nil},
 		{[]string{"initiatives", "board", "--json"}, `{}`, nil},
 		{[]string{"initiatives", "steps", "Practical help guides", "--json"}, `{}`, nil},
+		{[]string{"initiatives", "shared-paths", "--pursuit", "Data Warehouse", "--json"}, `{}`, nil},
 		{[]string{"issues", "steps", "412", "--json"}, `{}`, nil},
 		{[]string{"forecast", "--by", "initiative", "--json"}, `{}`, nil},
 		{

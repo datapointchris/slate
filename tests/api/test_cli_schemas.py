@@ -21,6 +21,7 @@ GENERATED: dict[str, tuple[str, type[BaseModel], Literal['validation', 'serializ
     'initiative-steps.schema.json': ('urn:slate:initiative-steps:v1', schemas.InitiativeStepRecommendations, 'serialization'),
     'issue-steps.schema.json': ('urn:slate:issue-steps:v1', schemas.IssueSteps, 'serialization'),
     'pursuit-roadmap.schema.json': ('urn:slate:pursuit-roadmap:v1', schemas.PursuitRoadmap, 'serialization'),
+    'initiative-shared-paths.schema.json': ('urn:slate:initiative-shared-paths:v1', schemas.SharedPaths, 'serialization'),
 }
 
 
