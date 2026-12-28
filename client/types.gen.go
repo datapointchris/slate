@@ -3381,6 +3381,21 @@ func (e ScoreStandingEffectiveBand) Valid() bool {
 	}
 }
 
+// Defines values for SharedPathsSchemaVersion.
+const (
+	SharedPathsSchemaVersionN1 SharedPathsSchemaVersion = 1
+)
+
+// Valid indicates whether the value is a known member of the SharedPathsSchemaVersion enum.
+func (e SharedPathsSchemaVersion) Valid() bool {
+	switch e {
+	case SharedPathsSchemaVersionN1:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SlotForecastCostBasis.
 const (
 	SlotForecastCostBasisDrawnInitiativeEstimate SlotForecastCostBasis = "drawn_initiative_estimate"
@@ -8377,7 +8392,13 @@ type SharedPaths struct {
 
 	// Pursuit The pursuit the cut is narrowed to; null for the default cut
 	Pursuit *PursuitSummary `json:"pursuit"`
+
+	// SchemaVersion The version of this shape. A reader refuses any other, so a reshaped answer never reads as no pair
+	SchemaVersion SharedPathsSchemaVersion `json:"schema_version"`
 }
+
+// SharedPathsSchemaVersion The version of this shape. A reader refuses any other, so a reshaped answer never reads as no pair
+type SharedPathsSchemaVersion int
 
 // SharedPathsPair Two initiatives in the cut whose open issues change the same files.
 type SharedPathsPair struct {

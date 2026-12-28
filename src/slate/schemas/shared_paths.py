@@ -1,6 +1,7 @@
 """Which plans in a cut of the active initiatives change the same files, every open issue of each counted, ready or blocked."""
 
 from typing import Annotated
+from typing import Literal
 
 from pydantic import Field
 
@@ -37,6 +38,10 @@ class SharedPaths(WireModel):
     shares no path.
     """
 
+    schema_version: Annotated[
+        Literal[1],
+        Field(description='The version of this shape. A reader refuses any other, so a reshaped answer never reads as no pair'),
+    ] = 1
     pursuit: Annotated[PursuitSummary | None, Field(description='The pursuit the cut is narrowed to; null for the default cut')]
     next_in_order: Annotated[
         int | None, Field(description='How many unclaimed initiatives the default cut takes after the claimed; null under a pursuit')

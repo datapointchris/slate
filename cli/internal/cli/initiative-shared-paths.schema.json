@@ -102,6 +102,13 @@
   },
   "description": "A cut of the active initiatives, and each pair in it that shares a path.\n\nThe default cut is every claimed active initiative, then the unclaimed ones that come next in\nthe queue's order of initiatives. A pursuit's cut is every active initiative in it. Claimed\nplans come first, and each part keeps the queue's order. The read leaves out a pair that\nshares no path.",
   "properties": {
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "description": "The version of this shape. A reader refuses any other, so a reshaped answer never reads as no pair",
+      "title": "Schema Version",
+      "type": "integer"
+    },
     "pursuit": {
       "anyOf": [
         {
@@ -141,6 +148,7 @@
     }
   },
   "required": [
+    "schema_version",
     "pursuit",
     "next_in_order",
     "plans",

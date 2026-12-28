@@ -18,8 +18,9 @@
       "description": "The cut as `GET /initiatives/shared-paths` answers it, under its names.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["pursuit", "next_in_order", "plans", "pairs"],
+      "required": ["schema_version", "pursuit", "next_in_order", "plans", "pairs"],
       "properties": {
+        "schema_version": {"description": "The version of the route's answer.", "const": 1},
         "pursuit": {
           "description": "The pursuit the cut is narrowed to; null for the default cut.",
           "oneOf": [
