@@ -51,6 +51,7 @@ UNRECORDED_WRITES = {
     'feed_epochs': 'no score reads it',
     'record_estimates': ESTIMATE_WRITTEN_BESIDE,
     'record_estimate_kinds': ESTIMATE_WRITTEN_BESIDE,
+    'span_hour_amounts': 'its triggers write it beside cost_moments and cost_amounts, so a score takes it as it takes them',
     'upkeep_findings': 'no score reads it',
     'upkeep_passes.lease_until_ts': 'no score reads it',
 }

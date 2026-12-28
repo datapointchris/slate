@@ -41,6 +41,7 @@ from slate.models.record_check import CheckVerdict
 from slate.models.record_check import RecordCheck
 from slate.models.record_redirect import RecordRedirect
 from slate.models.record_ref import RecordRef
+from slate.models.span_hour_amount import SpanHourAmount
 from slate.models.step_outcome import StepOutcome
 from slate.models.tag import RecordTag
 from slate.models.tag import Tag
@@ -106,6 +107,7 @@ __all__ = [
     'RecordRedirect',
     'RecordRef',
     'RecordTag',
+    'SpanHourAmount',
     'StepOutcome',
     'Tag',
     'UpkeepFinding',

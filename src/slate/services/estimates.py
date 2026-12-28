@@ -74,8 +74,7 @@ from slate.models.record import Kind
 from slate.models.worklog import PREFLIGHT
 from slate.models.worklog import WORKLOG_STEPS
 from slate.models.worklog import StepName
-from slate.services.cost_amounts import AMOUNT_SUM
-from slate.services.cost_amounts import ITS_AMOUNTS
+from slate.services.cost_amounts import HOURLY_SUM
 from slate.services.cost_amounts import weighted_cost
 from slate.services.issue_landing import HAS_LANDS_LINE
 from slate.services.issue_landing import UNKNOWN
@@ -154,11 +153,11 @@ def distance(target: Likeness, other: Likeness) -> float:
 def per_span_amounts(kinds: Collection[str]) -> Subquery:
     """Each worklog span's amount of each declared kind, as `(span_id, kind, amount)` rows."""
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
+    hourly = models.SpanHourAmount
     return (
-        select(models.CostMoment.span_id, models.CostAmount.kind, AMOUNT_SUM)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.CostMoment.span_id.is_not(None), models.CostAmount.kind == any_(declared))
-        .group_by(models.CostMoment.span_id, models.CostAmount.kind)
+        select(hourly.span_id, hourly.kind, HOURLY_SUM)
+        .where(hourly.span_id.is_not(None), hourly.kind == any_(declared))
+        .group_by(hourly.span_id, hourly.kind)
         .subquery('per_span')
     )
 

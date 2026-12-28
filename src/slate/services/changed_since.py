@@ -57,6 +57,7 @@ DOCUMENT_COLUMNS = ('record_number', 'name', 'kind')
 MOVED_WITH = {
     models.CostAmount.__tablename__: models.AgentSession.__tablename__,
     models.CostMoment.__tablename__: models.AgentSession.__tablename__,
+    models.SpanHourAmount.__tablename__: models.AgentSession.__tablename__,
 }
 
 

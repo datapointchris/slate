@@ -62,8 +62,7 @@ from slate.schemas.forecasts import ForecastGrouping
 from slate.schemas.forecasts import Lane
 from slate.schemas.forecasts import SlotCostBasis
 from slate.schemas.forecasts import Undated
-from slate.services.cost_amounts import AMOUNT_SUM
-from slate.services.cost_amounts import ITS_AMOUNTS
+from slate.services.cost_amounts import HOURLY_SUM
 from slate.services.cost_amounts import weighted_cost
 from slate.services.estimates import draft_estimate
 from slate.services.estimates import likenesses
@@ -114,12 +113,11 @@ def own_amounts(session: Session, numbers: Collection[int], kinds: Collection[st
         return {}
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     rows = session.execute(
-        select(models.Worklog.record_number, models.CostAmount.kind, AMOUNT_SUM)
+        select(models.Worklog.record_number, models.SpanHourAmount.kind, HOURLY_SUM)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
-        .join(models.CostMoment, models.CostMoment.span_id == models.WorklogSpan.id)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.Worklog.record_number.in_(list(numbers)), models.CostAmount.kind == any_(declared))
-        .group_by(models.Worklog.record_number, models.CostAmount.kind)
+        .join(models.SpanHourAmount, models.SpanHourAmount.span_id == models.WorklogSpan.id)
+        .where(models.Worklog.record_number.in_(list(numbers)), models.SpanHourAmount.kind == any_(declared))
+        .group_by(models.Worklog.record_number, models.SpanHourAmount.kind)
     )
     amounts: dict[int, dict[str, float]] = defaultdict(dict)
     for row in rows:
@@ -216,13 +214,12 @@ def initiative_steps_ended(session: Session, since: dt.datetime, kinds: Mapping[
         return []
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     rows = session.execute(
-        select(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.CostAmount.kind, AMOUNT_SUM)
+        select(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.SpanHourAmount.kind, HOURLY_SUM)
         .join(models.Initiative, models.Initiative.number == models.Worklog.record_number)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
-        .join(models.CostMoment, models.CostMoment.span_id == models.WorklogSpan.id)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.Worklog.ended_ts >= since, models.Initiative.status != 'someday', models.CostAmount.kind == any_(declared))
-        .group_by(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.CostAmount.kind)
+        .join(models.SpanHourAmount, models.SpanHourAmount.span_id == models.WorklogSpan.id)
+        .where(models.Worklog.ended_ts >= since, models.Initiative.status != 'someday', models.SpanHourAmount.kind == any_(declared))
+        .group_by(models.Worklog.id, models.Worklog.record_number, models.Worklog.ended_ts, models.SpanHourAmount.kind)
     )
     worklogs: dict[int, tuple[int, dt.datetime, dict[str, float]]] = {}
     for row in rows:

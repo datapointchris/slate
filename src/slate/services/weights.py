@@ -101,10 +101,10 @@ def undeclared_kinds(session: Session, weights: WeightsInForce) -> list[schemas.
     if not undeclared:
         return []
     query = (
-        select(models.CostAmount.kind, func.sum(models.CostAmount.amount))
-        .where(models.CostAmount.kind.in_(undeclared))
-        .group_by(models.CostAmount.kind)
-        .order_by(models.CostAmount.kind)
+        select(models.SpanHourAmount.kind, func.sum(models.SpanHourAmount.amount))
+        .where(models.SpanHourAmount.kind.in_(undeclared))
+        .group_by(models.SpanHourAmount.kind)
+        .order_by(models.SpanHourAmount.kind)
     )
     return [schemas.UndeclaredKind(kind=kind, amount=amount) for kind, amount in session.execute(query)]
 

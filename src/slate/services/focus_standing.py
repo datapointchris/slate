@@ -33,15 +33,9 @@ from dataclasses import replace
 from decimal import Decimal
 from uuid import UUID
 
-from sqlalchemy import ColumnElement
-from sqlalchemy import DateTime
-from sqlalchemy import Integer
 from sqlalchemy import Row
-from sqlalchemy import bindparam
 from sqlalchemy import func
-from sqlalchemy import literal
 from sqlalchemy import select
-from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import defer
 from sqlalchemy.orm import load_only
@@ -49,17 +43,14 @@ from sqlalchemy.orm import selectinload
 
 from slate import models
 from slate import schemas
-from slate.services.cost_amounts import AMOUNT_SUM
-from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import amounts_of
+from slate.services.cost_amounts import spent_in_stretches
 from slate.services.cost_amounts import weighted_cost
 from slate.services.focuses import focus_in_force
 from slate.services.focuses import focus_view
 from slate.services.initiative_touches import last_touched
 from slate.services.record_pursuits import issue_pursuits
 from slate.services.record_pursuits import pursuits_of
-from slate.services.time_window import TimeWindow
-from slate.services.time_window import apply_time_window
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -143,26 +134,17 @@ def amounts_by_stretch(session: Session, breakpoints: Sequence[dt.datetime]) -> 
 
     A row's `stretch` is `width_bucket`'s number. Stretch n is what was spent from
     `breakpoints[n - 1]` up to `breakpoints[n]`. A worklog with nothing spent in a stretch has no
-    row for it. Amounts are summed per span before the join, which then reads one row per span,
-    stretch and kind. Two breakpoints make one stretch, so the read skips `width_bucket`, which
-    costs more per row than the sum.
+    row for it. `spent_in_stretches` reads the hourly sums, and the moments only of each hour that a
+    breakpoint cuts. Amounts are summed per span before the join, which then reads one row per span,
+    stretch and kind.
     """
-    stretch: ColumnElement[int]
-    if len(breakpoints) == 2:
-        stretch = literal(1, Integer)
-    else:
-        stretch = func.width_bucket(
-            models.CostMoment.spent_ts, bindparam('thresholds', list(breakpoints), type_=ARRAY(DateTime(timezone=True)))
-        )
-    per_span = apply_time_window(
-        select(models.CostMoment.span_id, stretch.label('stretch'), models.CostAmount.kind, AMOUNT_SUM)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.CostMoment.span_id.is_not(None))
-        .group_by(models.CostMoment.span_id, 'stretch', models.CostAmount.kind),
-        models.CostMoment.spent_ts,
-        TimeWindow(since=breakpoints[0], until=breakpoints[-1]),
-        zone=None,
-    ).subquery('per_span')
+    spent = spent_in_stretches(breakpoints)
+    per_span = (
+        select(spent.c.span_id, spent.c.stretch, spent.c.kind, func.sum(spent.c.amount).label('amount'))
+        .where(spent.c.span_id.is_not(None))
+        .group_by(spent.c.span_id, spent.c.stretch, spent.c.kind)
+        .subquery('per_span')
+    )
     grouping = (models.WorklogSpan.worklog_id, models.Worklog.record_number, per_span.c.stretch, per_span.c.kind)
     return session.execute(
         select(*grouping, func.sum(per_span.c.amount).label('amount'))
@@ -233,16 +215,9 @@ def drawn_cost(session: Session, window: schemas.FocusWindow, weights: WeightsIn
 
 def spent_outside_worklogs(session: Session, window: schemas.FocusWindow) -> dict[str, float]:
     """What sessions spent in the window while in no worklog, by kind."""
-    query = (
-        select(models.CostAmount.kind, AMOUNT_SUM)
-        .select_from(models.CostMoment)
-        .join(models.CostAmount, ITS_AMOUNTS)
-        .where(models.CostMoment.span_id.is_(None))
-        .group_by(models.CostAmount.kind)
-    )
-    return amounts_of(
-        session.execute(apply_time_window(query, models.CostMoment.spent_ts, TimeWindow(since=window.since, until=window.until), zone=None))
-    )
+    spent = spent_in_stretches([window.since, window.until])
+    query = select(spent.c.kind, func.sum(spent.c.amount).label('amount')).where(spent.c.span_id.is_(None)).group_by(spent.c.kind)
+    return amounts_of(session.execute(query))
 
 
 def listed(pursuit: models.Pursuit, drawing: Collection[int]) -> bool:

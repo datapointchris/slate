@@ -2,6 +2,7 @@ import datetime as dt
 
 import pytest
 from fastapi import status
+from sqlalchemy import text
 
 from tests.session_database import insert_test_data_transactional
 from tests.util import show_status_and_response
@@ -76,6 +77,46 @@ def test_a_session_in_two_worklogs_reports_once_each_worklog_sums_its_span_and_r
     again = ok(client.put('/sessions/s1/amounts', json=report))
     assert warned(again) == ['usage_unchanged']
     assert again['session'] == held
+
+
+HOURLY_SUMS = text('SELECT span_id, spent_hour, kind, amount, amount_rows FROM span_hour_amounts')
+RAW_SUMS = text("""
+SELECT moment.span_id, date_trunc('hour', moment.spent_ts, 'UTC'), amount.kind, sum(amount.amount), count(*)
+FROM cost_amounts AS amount JOIN cost_moments AS moment ON moment.key = amount.key
+GROUP BY 1, 2, 3
+""")
+
+
+def test_the_hourly_sums_equal_the_moments_after_every_kind_of_write(txn_api_logged_in):
+    """Every read over all spans sums span_hour_amounts, so its triggers have to follow each write a report or a span's delete makes."""
+    client, session = txn_api_logged_in
+    insert_test_data_transactional(session, 'issues')
+    start = {'opened_by': 'claude-code/s1', 'session': 's1'}
+    first = ok(client.post('/worklogs', json={'record': number(client, 'Ready bug with high priority'), **start}), status.HTTP_201_CREATED)
+    second = ok(
+        client.post('/worklogs', json={'record': number(client, 'Ready chore with low priority'), **start}), status.HTTP_201_CREATED
+    )
+    entered_first = dt.datetime.fromisoformat(first['worklog']['spans'][0]['started_ts'])
+    entered_second = dt.datetime.fromisoformat(second['worklog']['spans'][0]['started_ts'])
+
+    def matches() -> bool:
+        return set(map(tuple, session.execute(HOURLY_SUMS))) == set(map(tuple, session.execute(RAW_SUMS)))
+
+    earlier = moment('msg_earlier', entered_first - dt.timedelta(hours=2), 3, 30_000, 0, 120)
+    inside = moment('msg_first', entered_first, 2, 400, 31_000, 90)
+    moving = moment('msg_moving', entered_second + dt.timedelta(minutes=1), 1, 600, 32_000, 75)
+    ok(client.put('/sessions/s1/amounts', json={'moments': [earlier, inside, moving]}))
+    assert matches()
+
+    grown = {**inside, 'amounts': {**inside['amounts'], 'output': 500}}
+    dropped_kind = {**moving, 'spent_ts': entered_first.isoformat(), 'amounts': {'output': 75}}
+    latest = moment('msg_latest', entered_second + dt.timedelta(minutes=2), 1, 1, 1, 1)
+    ok(client.put('/sessions/s1/amounts', json={'moments': [grown, dropped_kind, latest]}))
+    assert matches()
+
+    session.execute(text("DELETE FROM worklog_spans WHERE id = (SELECT span_id FROM cost_moments WHERE key = 'msg_latest')"))
+    assert matches()
+    assert session.scalar(text('SELECT count(*) FROM span_hour_amounts WHERE amount_rows = 0')) == 0
 
 
 def test_a_session_report_keeps_the_first_holder_and_never_shrinks(client):

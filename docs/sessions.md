@@ -57,10 +57,43 @@ report naming the key changes neither the moment nor its amounts, and warns
 
 A moment is the grain at which any window can split. A seven-day window, or one
 day in any time zone, may cut through a span. A moment falls on one side of
-every edge. Any sum, over any grouping or window, reads these same rows. A
-count of moments counts `cost_moments` rows, whatever kinds each reported.
-`slate totals` sums them over any record, worklog, repo or window
+every edge. A count of moments counts `cost_moments` rows, whatever kinds each
+reported. `slate totals` sums them over any record, worklog, repo or window
 ([totals.md](totals.md)).
+
+## Reads over every span sum an hourly rollup that triggers keep exact
+
+`span_hour_amounts` holds the amounts already summed by span, UTC hour and kind.
+Five reads cover every span:
+
+- the focus's usage
+- the scores' spend
+- the estimates' history
+- the forecasts
+- the step recommendations
+
+Each of them sums these rows. On 2026-12-28 the rollup held 82,272 rows, and
+`cost_amounts` held 3,936,076. Before the rollup, each 30-day sum joined about
+1.4M amounts by full scans of both tables. Slate ran that sum some 700 times in
+15 minutes, and it held slate's database.
+
+Triggers on `cost_moments` and `cost_amounts` keep the rollup equal to those
+tables in the transaction of each write:
+
+- an amount added, grown or deleted
+- a moment deleted, with its amounts
+- a moment moved to another span or hour, including the move to no span that
+  deleting its span makes
+
+Each bucket counts its amount rows. The trigger deletes a bucket once it holds
+none. So a span with no reported moment still reads as having no sum, never
+zero. When a window's edge cuts an hour, `spent_in_stretches` in
+`services/cost_amounts.py` reads that hour's moments instead, through the
+`spent_ts` index. So a sum over any window stays exact. One session's read
+still sums that session's moments, through the session's index.
+
+- *Rejected:* caching the derived scores and reading the focus factors from
+  them. Each cache miss paid for the whole sum again, and timed out under load.
 
 - *Rejected:* one table, with the moment's columns on each kind's row. Only
   code kept a key with its first session there. A count of moments had to count

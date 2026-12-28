@@ -37,8 +37,7 @@ from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.worklog import REVIEWED_STEPS
 from slate.models.worklog import ReviewedStep
 from slate.schemas.step_recommendations import PlanningDepth
-from slate.services.cost_amounts import AMOUNT_SUM
-from slate.services.cost_amounts import ITS_AMOUNTS
+from slate.services.cost_amounts import HOURLY_SUM
 from slate.services.cost_amounts import weighted_cost
 from slate.services.estimates import likenesses
 from slate.services.estimates import read_history
@@ -85,16 +84,15 @@ def step_costs(session: Session, numbers: Collection[int], kinds: Mapping[str, f
         return {}
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     rows = session.execute(
-        select(models.Worklog.record_number, models.Worklog.step, models.CostAmount.kind, AMOUNT_SUM)
+        select(models.Worklog.record_number, models.Worklog.step, models.SpanHourAmount.kind, HOURLY_SUM)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
-        .join(models.CostMoment, models.CostMoment.span_id == models.WorklogSpan.id)
-        .join(models.CostAmount, ITS_AMOUNTS)
+        .join(models.SpanHourAmount, models.SpanHourAmount.span_id == models.WorklogSpan.id)
         .where(
             models.Worklog.record_number.in_(list(numbers)),
             models.Worklog.step.is_not(None),
-            models.CostAmount.kind == any_(declared),
+            models.SpanHourAmount.kind == any_(declared),
         )
-        .group_by(models.Worklog.record_number, models.Worklog.step, models.CostAmount.kind)
+        .group_by(models.Worklog.record_number, models.Worklog.step, models.SpanHourAmount.kind)
     )
     amounts: dict[tuple[int, str], dict[str, float]] = defaultdict(dict)
     for row in rows:

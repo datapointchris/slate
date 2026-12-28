@@ -15,7 +15,9 @@ Moments come from `cost_moments`, their amounts from `cost_amounts`, links
 from `worklog_links`, and sessions and worklogs from `worklog_spans` and
 `worklogs`. Each read sums those rows over
 its scope. So a report that replaces a session's amounts, or a link added to a
-worklog that ended, shows in the next read with nothing to recompute.
+worklog that ended, shows in the next read with nothing to recompute. The reads
+over every span that score and forecast work sum `span_hour_amounts` instead,
+the hourly rollup that triggers keep exact ([sessions.md](sessions.md)).
 
 This is a rollup over a star schema, the shape from which a data warehouse
 reports. `cost_moments`, `cost_amounts` and `worklog_links` are the fact
