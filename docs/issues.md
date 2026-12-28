@@ -705,7 +705,9 @@ meets several files on the other. Each shared path is written
 `<repo>:<path>`. `services/plan_overlaps.py` is the one place that computes
 shared paths, so every read naming an overlap names the same paths.
 `GET /initiatives/shared-paths` answers each pair in a cut of the active plans
-that shares a path. The plans tab of `slate tui` draws that read as a matrix.
+that shares a path. `slate initiatives shared-paths` prints that read, and
+its `--json` is the route's answer, which a sibling tool reads. The plans tab
+of `slate tui` draws it as a matrix.
 
 `next` marks each row's overlaps, so the collision shows before anyone takes
 the work:

@@ -51,7 +51,8 @@ func servePlanViews(t *testing.T) http.HandlerFunc {
 		case "/api/v1/initiatives/shared-paths":
 			next := 10
 			answer = api.SharedPaths{
-				NextInOrder: &next,
+				SchemaVersion: 1,
+				NextInOrder:   &next,
 				Plans: []api.SharedPathsPlan{
 					{Number: 101, Name: "One turn-end vocabulary defines every closing word", Holder: repo("agent-a"), IssuesNamingPaths: 7, Paths: 12},
 					{Number: 102, Name: "Every rule states why it holds", IssuesNamingPaths: 3, Paths: 4},
@@ -147,7 +148,7 @@ func TestThePlansMatrixKeepsEveryNumberWholeOnANarrowTerminal(t *testing.T) {
 			_, _ = w.Write([]byte(`[]`))
 			return
 		}
-		_ = json.NewEncoder(w).Encode(api.SharedPaths{Plans: plans, Pairs: []api.SharedPathsPair{{Initiatives: []any{1201, 1202}, Paths: []string{"tracker:cmd"}}}})
+		_ = json.NewEncoder(w).Encode(api.SharedPaths{SchemaVersion: 1, Plans: plans, Pairs: []api.SharedPathsPair{{Initiatives: []any{1201, 1202}, Paths: []string{"tracker:cmd"}}}})
 	}))
 	t.Cleanup(server.Close)
 	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)

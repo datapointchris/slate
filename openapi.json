@@ -21196,6 +21196,13 @@
       },
       "SharedPaths": {
         "properties": {
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "description": "The version of this shape. A reader refuses any other, so a reshaped answer never reads as no pair",
+            "default": 1
+          },
           "pursuit": {
             "anyOf": [
               {
@@ -21236,6 +21243,7 @@
         },
         "type": "object",
         "required": [
+          "schema_version",
           "pursuit",
           "next_in_order",
           "plans",
