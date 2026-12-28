@@ -331,7 +331,8 @@ task api-spec-write   # openapi.json and the Go client, from the API's code
 
 A change to a route or a schema commits what `task api-spec-write` writes.
 `task api-spec-check` refuses a stale copy, and so do the pre-commit hook and
-CI. CI also runs `oasdiff breaking` against the base's `openapi.json`. It
+CI. forge's `openapi-breaking` hook runs `oasdiff breaking` against the base's
+`openapi.json`, at each commit and in CI. It
 refuses a change that breaks a client on the wire, such as a removed answer
 field, request field or route, or a renamed operation id. The check passes a
 renamed schema and a request field made optional. Each of those still changes

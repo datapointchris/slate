@@ -25,9 +25,9 @@ it and its settings. `docs/index.md` lists the design pages, and
   oapi-codegen writes `types.gen.go`, `client.gen.go` and `server.gen.go`
   from `openapi.json`.
   `slatefake` serves the API in another repo's test.
-- `tools/` — `write-api-spec` and `check-api-spec-is-current`. Its `go.mod`
-  pins oapi-codegen for `write-api-spec`, and oasdiff for CI's
-  breaking-change step. Each runs as `go -C tools tool <tool>`.
+- `tools/` — `write-api-spec`, `check-api-spec-is-current`, and forge's
+  `openapi-breaking`. Its `go.mod` pins oapi-codegen for `write-api-spec`.
+  That script runs it as `go -C tools tool oapi-codegen`.
 - `tests/` — pytest, against a Postgres it starts itself
 - `deploy/` — the kustomize base each API release publishes, `migrate/`
   applied before `app/`
@@ -179,11 +179,14 @@ A new command takes a noun unless no one noun owns what it reads.
   api-spec-write` writes**: `openapi.json` and every `client/*.gen.go` file.
   The pre-commit hook and CI run `tools/check-api-spec-is-current`. That
   script refuses a stale copy.
-- **CI runs `oasdiff breaking --fail-on ERR` against the base's
-  `openapi.json`.** A published client decodes what it was generated from, so
-  a removed answer field or route fails the pull request. Adding one passes.
-  Where no base is named, as on a hand-run release, the newest `client/v*`
-  tag's document is the base. A base that cannot be fetched fails the step.
+- **forge's `openapi-breaking` hook runs `oasdiff breaking --fail-on ERR`
+  against the base's `openapi.json`**, at each commit and in CI's hooks job.
+  A published client decodes what it was generated from, so a removed answer
+  field or route fails the pull request. Adding one passes. Where no base is
+  named, as on a hand-run release, the newest `client/v*` tag's document is
+  the base. The registry's `openapi_specs` entry names that glob. A base that
+  cannot be fetched fails the hook. When a release breaks a reader on purpose,
+  `.oasdiff.yaml` names each break under `err-ignore`.
 - **Every request body and answer derives from `WireModel`**, directly or
   through `RecordModel`. Each answer's schema then requires every field that
   has a default. The generated client decodes such a field as a value rather
@@ -191,10 +194,9 @@ A new command takes a noun unless no one noun owns what it reads.
 - **A route's operation id is its collection and its handler's name**, as
   `issues_read_many`, set by `operation_id` in `api/main.py`. The generated
   client names each request function after it. oasdiff alone rates a renamed
-  operation id as info. `tools/oasdiff-severity-levels` raises it to an error,
-  so the breaking-change check fails a renamed handler. The levels raise a
-  removed request field too, because the API drops an unknown key without a
-  word.
+  operation id as info. forge's script raises it to an error, so the
+  breaking-change check fails a renamed handler. The script raises a removed
+  request field too, because the API drops an unknown key without a word.
 - **oasdiff passes a renamed schema class, though its Go type is renamed with
   it.** A Go reader in another repo breaks on that rename. The CLI's build
   fails only where `generated_types.go` names the type.
