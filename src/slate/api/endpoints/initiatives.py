@@ -24,6 +24,8 @@ from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -122,6 +124,7 @@ InitiativeFromPath = Annotated[models.Initiative, Depends(path_initiative)]
 
 @router.get('', response_model=list[schemas.Initiative], status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(InitiativeResourceList)
+@versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_many(
     session: DbSession,
     request: Request,
@@ -244,12 +247,14 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
 
 
 @router.get('/board', response_model=schemas.InitiativeBoard, status_code=status.HTTP_200_OK)
+@versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_board(session: DbSession, zone: RequestZone, initiative_status: InitiativeStatusQuery = 'active'):
     """Every initiative's counts, closes and slim issue rows, with their rollups overall and per band, cheap enough to poll."""
     return initiative_board(session, initiative_status, zone)
 
 
 @router.get('/board/text', response_model=schemas.InitiativeBoardText, status_code=status.HTTP_200_OK)
+@versioned()
 def read_board_text(session: DbSession, initiative_status: InitiativeStatusQuery = 'active'):
     """Each board initiative's summary and description, and an excerpt of each of its issues, apart so a board's poll never carries them."""
     return initiative_board_text(session, initiative_status)
@@ -257,6 +262,10 @@ def read_board_text(session: DbSession, initiative_status: InitiativeStatusQuery
 
 @router.get('/progress', response_model=list[schemas.InitiativeProgress], status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeProgressResourceList)
+@versioned(
+    reads={'audit_trail', 'cost_amounts', 'cost_moments', 'record_estimates', 'record_estimate_kinds'},
+    clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS},
+)
 def read_progress(
     session: DbSession,
     zone: RequestZone,
@@ -286,6 +295,7 @@ def read_progress(
 
 
 @router.get('/shared-paths', response_model=schemas.SharedPaths, status_code=status.HTTP_200_OK)
+@versioned()
 def read_shared_paths(
     session: DbSession,
     pursuit: Annotated[
@@ -302,6 +312,7 @@ def read_shared_paths(
 
 
 @router.get('/{id:path}/steps', response_model=schemas.InitiativeStepRecommendations, status_code=status.HTTP_200_OK)
+@versioned(reads={'span_hour_amounts'})
 def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings):
     """What each planning step's review caught on initiatives like this one, beside the rule that decides."""
     return initiative_step_recommendations(session, initiative, settings.steps.rule)
@@ -328,6 +339,7 @@ def write_step_outcome(
 
 @router.get('/{id:path}', response_model=schemas.InitiativeDetail, status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeResource)
+@versioned(reads={'audit_trail', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_one(initiative: InitiativeFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the initiative whole, as `GET /records/{number}` answers it."""
     if shape.asked:

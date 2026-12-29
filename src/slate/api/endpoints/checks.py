@@ -8,6 +8,8 @@ from fastapi import status
 
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.config import Settings
 from slate.config import get_settings
@@ -18,6 +20,7 @@ router = APIRouter()
 
 
 @router.get('/due', response_model=list[schemas.DueCheck], status_code=status.HTTP_200_OK)
+@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_due(
     session: DbSession, zone: RequestZone, settings: Annotated[Settings, Depends(get_settings)], limit: RowLimit = None
 ) -> list[schemas.DueCheck]:

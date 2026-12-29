@@ -24,6 +24,8 @@ from slate.api.callers import caller_actor
 from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
 from slate.api.feed_cursor import FeedCursorNow
 from slate.api.feed_cursor import with_feed_cursor
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -78,6 +80,7 @@ router = APIRouter()
 
 @router.get('', response_model=list[schemas.RecordListed], status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResourceList)
+@versioned(reads={'audit_trail', 'feed_epochs', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.ENDS})
 def read_many(
     cursor: FeedCursorNow,
     session: DbSession,
@@ -107,6 +110,7 @@ def read_many(
 
 
 @router.get('/placed-scores', response_model=schemas.PlacedScoreDays, status_code=status.HTTP_200_OK)
+@versioned(reads={'audit_trail'}, clocks={Clock.DAY})
 def read_placed_scores(session: DbSession, zone: RequestZone, window: TimeWindowQuery) -> schemas.PlacedScoreDays:
     """Each open record's placed score at the end of each calendar day the window touches, replayed from the audit trail.
 
@@ -128,6 +132,9 @@ def scored(session: Session, record: models.Record, scores: Scores) -> dict[str,
 
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResource)
+@versioned(
+    reads={'audit_trail', 'feed_epochs', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS}
+)
 def read_one(
     cursor: FeedCursorNow,
     number: str,
@@ -175,6 +182,7 @@ def record_read(session: Session, record: models.Record, zone: str) -> RecordRea
 
 
 @router.get('/{number}/changes', response_model=list[schemas.RecordChange], status_code=status.HTTP_200_OK)
+@versioned(reads={'audit_trail'})
 def read_changes(number: str, session: DbSession, limit: RowLimit = None) -> list[schemas.RecordChange]:
     """Every write to the record and to each row hanging off it, newest first, so `limit` keeps the latest."""
     record = resolve_record(session, number)
@@ -251,6 +259,7 @@ CheckedFromPath = Annotated[models.Record, Depends(path_checked)]
 
 
 @router.get('/{number}/checks', response_model=list[schemas.RecordCheck], status_code=status.HTTP_200_OK)
+@versioned()
 def read_checks(record: CheckedFromPath, session: DbSession, limit: RowLimit = None) -> list[models.RecordCheck]:
     """Every check on the issue or initiative, latest first, so `limit` keeps the latest."""
     return checks_of(session, record.number, limit)

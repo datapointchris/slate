@@ -10,6 +10,8 @@ from fastapi import status
 
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import Shape
 from slate.api.resource_answers import serves_resource
@@ -28,6 +30,7 @@ router = APIRouter()
 
 @router.get('', response_model=schemas.Queue, status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(QueueOfResources)
+@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read(
     session: DbSession,
     request: Request,
@@ -56,6 +59,7 @@ def read(
 
 
 @router.get('/board', response_model=schemas.QueueBoard, status_code=status.HTTP_200_OK)
+@versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def board(session: DbSession, zone: RequestZone):
     """Every open row of the queue in `GET /queue`'s order, each with only what a board draws, for a view polling it.
 

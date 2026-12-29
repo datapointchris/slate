@@ -11,6 +11,8 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.services.focus_standing import focus_standing
 from slate.services.focus_usage_by_day import focus_usage_by_day
@@ -27,6 +29,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.FocusStanding, status_code=status.HTTP_200_OK)
+@versioned(reads={'cost_amounts', 'cost_moments', 'span_hour_amounts'}, clocks={Clock.DAY})
 def read_standing(session: DbSession, zone: RequestZone):
     """The focus in force, null where none is, and each pursuit's share, usage, factor and last touch against it."""
     _, now = calendar_now(zone)
@@ -34,6 +37,7 @@ def read_standing(session: DbSession, zone: RequestZone):
 
 
 @router.get('/usage', response_model=schemas.FocusUsage, status_code=status.HTTP_200_OK)
+@versioned(reads={'cost_amounts', 'cost_moments', 'span_hour_amounts'}, clocks={Clock.DAY})
 def read_usage(
     session: DbSession,
     zone: RequestZone,
@@ -45,6 +49,7 @@ def read_usage(
 
 
 @router.get('/history', response_model=list[schemas.Focus], status_code=status.HTTP_200_OK)
+@versioned(clocks={Clock.DAY})
 def read_history(session: DbSession, zone: RequestZone, limit: RowLimit = None):
     """Every focus, ended or not, the latest set first."""
     _, now = calendar_now(zone)

@@ -39,6 +39,8 @@ from slate.api.feed_cursor import FeedCursorNow
 from slate.api.feed_cursor import with_feed_cursor
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.resource_answers import Shape
 from slate.api.resource_answers import serves_resource
 from slate.models.worklog import with_worklog_claim
@@ -126,6 +128,7 @@ def refuse_joining_unless_live(worklog: models.Worklog, now: dt.datetime, effect
     '', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK, responses=merged_answers(FEED_CURSOR_ANSWERED, PAGE_ANSWERED)
 )
 @serves_resource(WorklogResourceList)
+@versioned(reads={'audit_trail', 'feed_epochs', 'span_hour_amounts'}, clocks={Clock.ENDS})
 def read_many(
     cursor: FeedCursorNow,
     session: DbSession,
@@ -185,6 +188,7 @@ def read_many(
 
 @router.get('/current', response_model=schemas.Worklog | None, status_code=status.HTTP_200_OK)
 @serves_resource(WorklogResource, nullable=True)
+@versioned(reads={'span_hour_amounts'}, clocks={Clock.ENDS})
 def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='session', min_length=1)], shape: Shape):
     """The live worklog the agent session is in now, or null when it is in none.
 
@@ -203,6 +207,7 @@ def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='
 
 @router.get('/{name}', response_model=schemas.Worklog, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(WorklogResource)
+@versioned(reads={'audit_trail', 'feed_epochs', 'span_hour_amounts'}, clocks={Clock.ENDS})
 def read_one(cursor: FeedCursorNow, worklog: WorklogFromPath, session: DbSession, response: Response, shape: Shape):
     """One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
 

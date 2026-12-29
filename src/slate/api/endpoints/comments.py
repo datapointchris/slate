@@ -20,6 +20,7 @@ from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.exceptions import NotFoundException
+from slate.api.read_declarations import versioned
 from slate.services.comment_views import COMMENT_ORDER
 from slate.services.comment_views import comment_views
 from slate.services.documents import resolve_document
@@ -38,6 +39,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=list[schemas.Comment], status_code=status.HTTP_200_OK)
+@versioned()
 def read_many(
     session: DbSession,
     record: Annotated[str, Query(description='The record whose comments to read, by number')],

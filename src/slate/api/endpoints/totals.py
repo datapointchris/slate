@@ -13,6 +13,7 @@ from fastapi import status
 
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import versioned
 from slate.api.time_window import TimeWindowQuery
 from slate.services.record_lookup import resolve_record
 from slate.services.work_totals import work_totals
@@ -24,6 +25,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.WorkTotals, status_code=status.HTTP_200_OK)
+@versioned(reads={'cost_amounts', 'cost_moments'})
 def read_totals(
     session: DbSession,
     window: TimeWindowQuery,

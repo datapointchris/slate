@@ -17,6 +17,7 @@ from slate.api.cloudevents_answers import cloudevents_answer
 from slate.api.cloudevents_answers import serves_cloudevents
 from slate.api.feed_cursor import FEED_CURSOR_HEADER
 from slate.api.feed_cursor import feed_cursor_answered
+from slate.api.read_declarations import answers_untagged
 from slate.api.resource_changed_log_records import ResourceChangedLogs
 from slate.logger import OTLP_LOG_ENDPOINT_VARIABLES
 from slate.schemas.change_feed import FEED_PAGE
@@ -38,6 +39,7 @@ FEED_RESTORED_ANSWERED: dict[int | str, dict[str, Any]] = {
 
 @router.get('', response_model=schemas.ChangesRead, status_code=status.HTTP_200_OK, responses=NEXT_CURSOR_ANSWERED | FEED_RESTORED_ANSWERED)
 @serves_cloudevents(schemas.ResourceChangedEvent)
+@answers_untagged(because='it answers from a cursor, and reads every trail row, those of agent_sessions among them')
 def read(
     session: DbSession,
     response: Response,

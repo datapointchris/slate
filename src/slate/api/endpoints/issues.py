@@ -29,6 +29,9 @@ from slate.api.client_scopes import RECORDS_RECHECK
 from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import answers_untagged
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -270,6 +273,7 @@ def refuse_a_priority_filter(request: Request) -> None:
     responses=PAGE_ANSWERED,
 )
 @serves_resource(IssueResourceList)
+@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_many(
     session: DbSession,
     request: Request,
@@ -373,6 +377,7 @@ def create(issue: schemas.IssueCreate, session: DbSession, zone: RequestZone, ca
 
 
 @router.get('/ready', status_code=status.HTTP_410_GONE, include_in_schema=False)
+@answers_untagged(because='it answers 410 Gone, naming the route that replaced it')
 def read_ready():
     """Registered ahead of `/{id}`, so a client from before `GET /queue` is told where the ready issues went."""
     raise HTTPException(
@@ -383,6 +388,7 @@ def read_ready():
 
 @router.get('/{id}', response_model=schemas.IssueDetail, status_code=status.HTTP_200_OK)
 @serves_resource(IssueResource)
+@versioned(reads={'audit_trail', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the issue whole, as `GET /records/{number}` answers it."""
     if shape.asked:
@@ -619,6 +625,7 @@ def delete(issue: IssueFromPath, session: DbSession, caller: CurrentCaller, effe
 
 
 @router.get('/{id}/steps', response_model=schemas.IssueSteps, status_code=status.HTTP_200_OK)
+@versioned(reads={'span_hour_amounts'})
 def read_steps(issue: IssueFromPath, session: DbSession, settings: Annotated[Settings, Depends(get_settings)]):
     """This issue's planning depth, read from its documents, and what like issues cost at each depth, beside the rule that decides."""
     return issue_steps(session, issue, settings.steps.rule)

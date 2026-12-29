@@ -27,6 +27,8 @@ from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.models.claim import WINDOW_WAIT_KIND
 from slate.services.changed_since import CHANGED_SINCE_HEADER
@@ -99,6 +101,7 @@ def written(session: Session, claim: models.Claim | None, now: dt.datetime, effe
 
 
 @router.get('', response_model=list[schemas.ClaimOnRecord], status_code=status.HTTP_200_OK)
+@versioned(reads={'audit_trail'}, clocks={Clock.ENDS})
 def read_many(
     session: DbSession,
     response: Response,

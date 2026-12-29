@@ -97,6 +97,8 @@ dev = [
   "jsonschema>=4.23",
   "types-jsonschema>=4.26.0.20261224",
   "types-pyyaml>=6.0.12.20261223",
+  # Freezes the clock, so a test composes one answer at two instants with no write between.
+  "time-machine>=3.6.0",
 ]
 
 [tool.pytest.ini_options]

@@ -8,6 +8,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.read_declarations import versioned
 from slate.services.row_limit import RowLimit
 from slate.services.weights import in_force
 from slate.services.weights import set_weights
@@ -23,6 +24,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.WeightsInForce, status_code=status.HTTP_200_OK)
+@versioned(reads={'cost_amounts'})
 def read_in_force(session: DbSession) -> schemas.WeightsInForce:
     """The newest applied weights, or slate's defaults where none was applied: unit `units`, one kind at weight 1.
 
@@ -32,6 +34,7 @@ def read_in_force(session: DbSession) -> schemas.WeightsInForce:
 
 
 @router.get('/history', response_model=list[schemas.Weights], status_code=status.HTTP_200_OK)
+@versioned()
 def read_history(session: DbSession, limit: RowLimit = None) -> list[schemas.Weights]:
     """Every applied row, the newest first. The defaults are no row, so they are never listed."""
     return [weights_view(in_force(row)) for row in weights_history(session, limit)]

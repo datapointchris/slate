@@ -32,6 +32,10 @@ from starlette.routing import Match
 from slate.api import API_PREFIX
 from slate.api.callers import get_current_caller
 from slate.api.callers import mark_request_on_session
+from slate.api.conditional_reads import AnsweredWithoutComposing
+from slate.api.conditional_reads import ConditionalReadAnswers
+from slate.api.conditional_reads import answer_unchanged_reads
+from slate.api.conditional_reads import answer_without_composing
 from slate.api.endpoints import changes
 from slate.api.endpoints import checks
 from slate.api.endpoints import claims
@@ -303,6 +307,8 @@ def create_api(
         openapi_url=f'{API_PREFIX}/openapi.json',
         generate_unique_id_function=operation_id,
     )
+    # Inside the request log, so an answer held for later readers never carries this request's id.
+    api.add_middleware(ConditionalReadAnswers)
     api.add_middleware(RequestLoggingMiddleware)
 
     every_route = [
@@ -311,6 +317,7 @@ def create_api(
         Depends(stamp_upkeep_pass),
         Depends(watch_text_written),
         Depends(watch_resource_changed),
+        Depends(answer_unchanged_reads),
     ]
     v1 = APIRouter(prefix=API_PREFIX)
     for prefix, router in RESOURCE_ROUTERS:
@@ -323,6 +330,7 @@ def create_api(
     if settings.fastapi.public_url:
         add_protected_resource_route(api, settings.fastapi.public_url, settings.oidc.issuer)
 
+    api.add_exception_handler(AnsweredWithoutComposing, answer_without_composing)
     api.add_exception_handler(HTTPException, http_exception_handler)
     api.add_exception_handler(RequestValidationError, request_validation_exception_handler)
     api.add_exception_handler(DBAPIError, database_error_handler(settings))
