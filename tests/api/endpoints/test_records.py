@@ -82,11 +82,11 @@ def test_the_batch_read_answers_several_records_names_a_missing_number_a_retired
     assert cut['items'][0] == ok(client.get(f'/records/{issue}', params={'fields': 'header'}, headers=RESOURCE))
     assert {key: cut[key] for key in elsewhere} == elsewhere
 
+    # Each refusal carries a code, so the CLI tells it from an API that serves no batch read.
     too_many = client.get('/records/batch', params=[('number', str(number)) for number in range(1, MOST_NUMBERS + 2)])
-    assert ok(too_many, status.HTTP_422_UNPROCESSABLE_CONTENT)['message'].startswith(f'a batch reads at most {MOST_NUMBERS} records')
-    assert ok(client.get('/records/batch', params={'number': 'batch'}), status.HTTP_422_UNPROCESSABLE_CONTENT)['message'] == (
-        "'batch' is not a record number"
-    )
+    assert ok(too_many, status.HTTP_422_UNPROCESSABLE_CONTENT)['code'] == 'too_many_records'
+    not_a_number = client.get('/records/batch', params={'number': 'batch'})
+    assert ok(not_a_number, status.HTTP_422_UNPROCESSABLE_CONTENT)['code'] == 'not_a_record_number'
 
 
 def test_the_changes_read_every_write_to_an_issue_and_its_rows_with_imported_history_beside(

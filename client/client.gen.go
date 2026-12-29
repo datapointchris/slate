@@ -1272,7 +1272,7 @@ type ClientInterface interface {
 	// A retired number answers the record it leads to, whose item names the number as `asked_as`.
 	// `missing` names each number that holds no record, and `failed` each whose record failed to
 	// compose, with the error its read of one would have answered. A number asked twice answers once.
-	// More than the bound answers 422.
+	// More than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.
 	//
 	// Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
 	RecordsReadBatch(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4136,7 +4136,7 @@ func (c *Client) RecordsReadMany(ctx context.Context, params *RecordsReadManyPar
 // A retired number answers the record it leads to, whose item names the number as `asked_as`.
 // `missing` names each number that holds no record, and `failed` each whose record failed to
 // compose, with the error its read of one would have answered. A number asked twice answers once.
-// More than the bound answers 422.
+// More than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.
 //
 // Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
 func (c *Client) RecordsReadBatch(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15069,7 +15069,7 @@ type ClientWithResponsesInterface interface {
 	// A retired number answers the record it leads to, whose item names the number as `asked_as`.
 	// `missing` names each number that holds no record, and `failed` each whose record failed to
 	// compose, with the error its read of one would have answered. A number asked twice answers once.
-	// More than the bound answers 422.
+	// More than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -24291,7 +24291,7 @@ func (c *ClientWithResponses) RecordsReadManyWithResponse(ctx context.Context, p
 // A retired number answers the record it leads to, whose item names the number as `asked_as`.
 // `missing` names each number that holds no record, and `failed` each whose record failed to
 // compose, with the error its read of one would have answered. A number asked twice answers once.
-// More than the bound answers 422.
+// More than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.
 //
 // Returns a wrapper object for the known response body format(s).
 //

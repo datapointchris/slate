@@ -92,11 +92,14 @@ its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A
   traceback as `record_batch_item_failed`. A database error fails the whole
   request, as it fails a read of one. Postgres aborts the transaction on the
   first, so every item after it would fail for the same reason.
-- **One request reads at most 100 numbers.** A 101st answers 422 `a batch
-  reads at most 100 records, and 101 were asked for; send the rest in another
-  batch`, and a number that is not one answers 422 `'x' is not a record
-  number`. The items compose in turn on the request's one connection, so the
-  bound keeps one request from holding it for a whole list of initiatives.
+- **One request reads at most 100 numbers**, and `openapi.json` publishes the
+  bound as the parameter's `maxItems`. A 101st answers 422 with `code`
+  `too_many_records`, and a number that is not one answers 422 with `code`
+  `not_a_record_number`. The items compose in turn on the request's one
+  connection, so the bound caps how long one request holds it. On the
+  scale-600 seed of 2026-12-29, 100 initiatives composed in 4.2-8.4 s as
+  resources and 0.7-1.2 s as default reads, inside the CLI's 30 s request
+  timeout.
 - **The batch derives once for all its items**: one score derivation, one
   readiness measure, each part as one query over every number, and each kind's
   rows as one query. Its statements grow with the kinds among the items more
@@ -132,7 +135,8 @@ the command exits 1. Each line carries no recovery hints, which a read of one
 adds. Against an API older than the batch read, the route answers 404, or 422
 with no `code` because that API reads `batch` as a record number. A
 `slatefake` that leaves the route out answers 501. The CLI then reads each
-number alone and prints the same.
+number alone and prints the same. Each 422 of the batch's own carries its
+`code`, so the CLI prints it rather than reading each number alone.
 
 ## A retired number answers the record it leads to for a client that asks, and refuses a write
 

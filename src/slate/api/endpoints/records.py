@@ -153,7 +153,10 @@ def read_placed_scores(
 def read_batch(
     number: Annotated[
         list[str],
-        Query(description=f'Each record to read, as `N` or `#N`, the parameter repeated once for each, up to {MOST_NUMBERS}'),
+        Query(
+            description=f'Each record to read, as `N` or `#N`, the parameter repeated once for each, up to {MOST_NUMBERS}',
+            json_schema_extra={'maxItems': MOST_NUMBERS},
+        ),
     ],
     session: DbSession,
     zone: RequestZone,
@@ -167,7 +170,7 @@ def read_batch(
     A retired number answers the record it leads to, whose item names the number as `asked_as`.
     `missing` names each number that holds no record, and `failed` each whose record failed to
     compose, with the error its read of one would have answered. A number asked twice answers once.
-    More than the bound answers 422.
+    More than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.
     """
     if shape.asked:
 

@@ -41,8 +41,9 @@ from slate.services.resources import kind_rows
 
 logger = structlog.get_logger()
 
-# The most records one batch reads. Each composes in turn on the request's one connection, so the
-# bound keeps a whole read of initiatives from holding that connection for a minute.
+# The most records one batch reads. Items compose in turn on the request's one connection, so the
+# bound caps how long one request holds it. A chunk the CLI sends must finish inside its request
+# timeout: on the scale-600 seed of 2026-12-29, 100 initiatives composed as resources in 4.2-8.4 s.
 MOST_NUMBERS = 100
 
 
@@ -68,20 +69,22 @@ class ComposedBatch[T]:
 def asked_numbers(refs: Sequence[str]) -> list[int]:
     """Each number `refs` names as `N` or `#N`, once each, in the order first named.
 
-    A ref naming no number answers 422 with the sentence a read of one gives, so the caller fixes its argument.
+    A ref naming no number answers 422 `not_a_record_number`, and more than the bound answers 422
+    `too_many_records`. Each carries its code, so a client tells either from a route that is not served.
     """
     numbers: list[int] = []
     for ref in refs:
         number = record_number(ref)
         if number is None:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=f'{ref!r} is not a record number')
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={'message': f'{ref!r} is not a record number', 'code': 'not_a_record_number'},
+            )
         numbers.append(number)
     distinct = list(dict.fromkeys(numbers))
     if len(distinct) > MOST_NUMBERS:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=f'a batch reads at most {MOST_NUMBERS} records, and {len(distinct)} were asked for; send the rest in another batch',
-        )
+        message = f'a batch reads at most {MOST_NUMBERS} records, and {len(distinct)} were asked for; send the rest in another batch'
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail={'message': message, 'code': 'too_many_records'})
     return distinct
 
 
@@ -133,7 +136,7 @@ def derive_for_batch(session: Session, records: Collection[models.Record], zone:
 def failure_of(error: Exception) -> str:
     """The error that the item's read of one would have answered: a refusal's own sentence, else the 500's."""
     if isinstance(error, HTTPException):
-        return str(error.detail)
+        return str(error.detail.get('message', '')) if isinstance(error.detail, dict) else str(error.detail)
     return f'Internal server error: {type(error).__name__}'
 
 

@@ -6456,7 +6456,7 @@
     "/api/v1/records/batch": {
       "get": {
         "summary": "Read Batch",
-        "description": "Several records in one request, each as `GET /records/{number}` answers it, in the order asked.\n\n`items` holds each record found, under the resource media type as its resource cut to `fields`.\nA retired number answers the record it leads to, whose item names the number as `asked_as`.\n`missing` names each number that holds no record, and `failed` each whose record failed to\ncompose, with the error its read of one would have answered. A number asked twice answers once.\nMore than the bound answers 422.",
+        "description": "Several records in one request, each as `GET /records/{number}` answers it, in the order asked.\n\n`items` holds each record found, under the resource media type as its resource cut to `fields`.\nA retired number answers the record it leads to, whose item names the number as `asked_as`.\n`missing` names each number that holds no record, and `failed` each whose record failed to\ncompose, with the error its read of one would have answered. A number asked twice answers once.\nMore than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.",
         "operationId": "records_read_batch",
         "parameters": [
           {
@@ -6469,6 +6469,7 @@
                 "type": "string"
               },
               "description": "Each record to read, as `N` or `#N`, the parameter repeated once for each, up to 100",
+              "maxItems": 100,
               "title": "Number"
             },
             "description": "Each record to read, as `N` or `#N`, the parameter repeated once for each, up to 100"
