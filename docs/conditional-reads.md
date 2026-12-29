@@ -291,7 +291,7 @@ Each verb does one step:
 | Verb | What it does |
 | --- | --- |
 | `export` | reads the hour's server spans with `fleet warehouse query`, and each idea's, initiative's and pursuit's number from production through `slate auth token` |
-| `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,200 issues |
+| `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,800 issues |
 | `serve` | builds the checkout's image, copies the seeded database, and starts that API beside a stand-in OIDC issuer. Each label starts from the same rows |
 | `send` | sends each request from `--from` to `--to` seconds into the hour at its recorded offset, against the one server `serve` started |
 | `stop` | keeps the API's log, and removes the API and the issuer |

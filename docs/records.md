@@ -814,8 +814,9 @@ selects `status.changes`. `fields=status.changes` alone answers 422 with code
 An item that the route answers nowhere answers 422:
 
 ```json
-{"detail": {"message": "'spec.nonesuch' names no field this route answers. It takes paths metadata.created, …; groups RecordParts, ScoreStanding; sets header, header-and-description",
-            "code": "unknown_field", "field": "spec.nonesuch"}}
+{"error": "Unprocessable Content",
+ "message": "'spec.nonesuch' names no field this route answers. It takes paths metadata.created, …; groups …; sets header, header-and-description",
+ "code": "unknown_field", "field": "spec.nonesuch"}
 ```
 
 A path that one of the route's kinds answers is accepted, and a resource of
