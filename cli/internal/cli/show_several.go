@@ -40,7 +40,7 @@ func showSeveral(cmd *cobra.Command, client *api.Client, targets []shown, asJSON
 			_, _ = fmt.Fprintln(cmd.OutOrStdout())
 		}
 		if batched {
-			err = batch.show(cmd, client, target, number, changeCount)
+			err = batch.show(cmd, client, target, number, changeCount, len(targets) > 1)
 		} else {
 			_, err = showOnce(cmd, client, target, asJSON, changeCount)
 		}
@@ -111,13 +111,13 @@ func (b *batchedRecords) asked(target shown) (int, bool) {
 	return number, ok
 }
 
-func (b *batchedRecords) show(cmd *cobra.Command, client *api.Client, target shown, number, changeCount int) error {
+func (b *batchedRecords) show(cmd *cobra.Command, client *api.Client, target shown, number, changeCount int, among bool) error {
 	if b.resources != nil {
 		resource, ok := b.resources[number]
 		if !ok {
 			return fmt.Errorf("the API's batch answer left out #%d", number)
 		}
-		return printResourceAnswer(cmd, resource)
+		return printResourceAnswer(cmd, resource, among)
 	}
 	record, ok := b.records[number]
 	if !ok {

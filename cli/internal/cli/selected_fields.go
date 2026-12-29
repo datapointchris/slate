@@ -130,10 +130,11 @@ func fieldItems(fields string) []string {
 }
 
 // printSelectedResources prints each resource in a cut answer as text. One path prints its bare
-// value, headed by the resource that holds it wherever the answer holds several. Otherwise each
-// resource prints its `#<n> <title>` line, then a line for each selected field, then a section for
-// each long one.
-func printSelectedResources(out io.Writer, body json.RawMessage, fields string, changes bool, now time.Time) error {
+// value. That value is headed by the resource that holds it wherever the answer holds several, or
+// where among says that the answer prints beside other records' answers. Otherwise each resource
+// prints its `#<n> <title>` line, then a line for each selected field, then a section for each
+// long one.
+func printSelectedResources(out io.Writer, body json.RawMessage, fields string, changes, among bool, now time.Time) error {
 	answer, err := decodeOrdered(body)
 	if err != nil {
 		return err
@@ -154,7 +155,7 @@ func printSelectedResources(out io.Writer, body json.RawMessage, fields string, 
 			}
 			found = append(found, at...)
 		}
-		if len(found) == 1 {
+		if len(found) == 1 && !among {
 			return printBare(out, segments[len(segments)-1], []any{found[0].value}, now)
 		}
 		return printHeadedValues(out, segments[len(segments)-1], found, now)

@@ -46,18 +46,19 @@ func printResource(cmd *cobra.Command, send func(context.Context) error) error {
 	if err != nil {
 		return handleArgumentAPIError(fieldsRefusal(err))
 	}
-	return printResourceAnswer(cmd, body)
+	return printResourceAnswer(cmd, body, false)
 }
 
 // printResourceAnswer prints a resource answer as --json and --fields ask: the JSON indented, or
-// the fields selected as text.
-func printResourceAnswer(cmd *cobra.Command, body json.RawMessage) error {
+// the fields selected as text. among says that the answer prints beside other records' answers,
+// so one selected path's value keeps its record's heading.
+func printResourceAnswer(cmd *cobra.Command, body json.RawMessage, among bool) error {
 	fields := selectedFields(cmd)
 	if fields == "" || asksForJSON(cmd) {
 		return printBody(cmd.OutOrStdout(), body)
 	}
 	changes := cmd.Flags().Lookup("changes") != nil && cmd.Flags().Changed("changes")
-	return printSelectedResources(cmd.OutOrStdout(), body, fields, changes, time.Now())
+	return printSelectedResources(cmd.OutOrStdout(), body, fields, changes, among, time.Now())
 }
 
 // printWrittenResource prints the resource answer of the write that send sends, as reportWrite
