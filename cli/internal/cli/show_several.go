@@ -146,8 +146,7 @@ func batchedNumber(target shown) (int, bool) {
 }
 
 // readBatched reads the records that targets number, or answers nil where fewer than two do, or
-// where the API predates the batch read. That API answers its route 404, or 422 because it reads
-// `batch` as a record number, and each record is then read alone.
+// where batchUnserved finds the server serves no batch read. Each record is then read alone.
 func readBatched(cmd *cobra.Command, client *api.Client, targets []shown, asJSON bool, changeCount int) (*batchedRecords, error) {
 	var numbers []int
 	for _, target := range targets {
@@ -177,9 +176,9 @@ func readBatched(cmd *cobra.Command, client *api.Client, targets []shown, asJSON
 }
 
 // batchUnserved reports whether err is a server that serves no batch read: an older API, or a
-// stand-in such as slatefake that answers 501 for a route its test left out. The batch's own 422s
-// are a number past its bound, which the chunks never send, and a field refused, which names
-// its code.
+// stand-in such as slatefake that answers 501 for a route its test left out. An older API answers
+// the route 404, or a 422 with no code because it reads `batch` as a record number. Each of the
+// batch's own 422s names its code, so a refusal surfaces rather than falling back.
 func batchUnserved(err error) bool {
 	var apiErr *transport.APIError
 	if !errors.As(err, &apiErr) {
