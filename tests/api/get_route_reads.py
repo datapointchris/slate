@@ -147,8 +147,9 @@ def seed(client, engine: Engine, now: dt.datetime) -> dict[str, str]:
         written = write_synthetic_records(session, 1, now)
         session.commit()
     issue = written.issues[0]
-    start = {'record': issue, 'opened_by': f'claude-code/{AGENT_SESSION}', 'session': AGENT_SESSION, 'step': 'build'}
-    worklog = ok(client.post('/worklogs', json=start), 201)['worklog']['name']
+    # A hold that carries the session, so the session's span sits under a claim that runs out with no write.
+    hold = {'record': issue, 'holder': f'claude-code/{AGENT_SESSION}', 'session': AGENT_SESSION, 'step': 'build', 'minutes': 60}
+    worklog = ok(client.post('/claims', json=hold))['claim']['worklog']
     spent = (now - dt.timedelta(minutes=5)).isoformat()
     moment = {'key': 'm1', 'spent_ts': spent, 'model': 'claude-opus-5-5', 'amounts': {'output': 141.0, 'cache_read': 2000.0}}
     ok(client.put(f'/sessions/{AGENT_SESSION}/amounts', json={'moments': [moment]}))

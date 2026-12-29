@@ -16,6 +16,7 @@ from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
 from slate.api.exceptions import NotFoundException
+from slate.api.read_declarations import Clock
 from slate.api.read_declarations import versioned
 from slate.services.session_usage import replace_amounts
 from slate.services.session_usage import session_view
@@ -38,7 +39,7 @@ SessionFromPath = Annotated[models.AgentSession, Depends(path_session)]
 
 
 @router.get('/{id}', response_model=schemas.AgentSession, status_code=status.HTTP_200_OK)
-@versioned(reads={'agent_sessions', 'cost_amounts', 'cost_moments'})
+@versioned(reads={'agent_sessions', 'cost_amounts', 'cost_moments'}, clocks={Clock.ENDS})
 def read_one(agent: SessionFromPath, session: DbSession):
     """One agent session, with what it spent by kind in all, in each worklog span, and outside every worklog."""
     return session_view(session, agent, dt.datetime.now(dt.UTC))
