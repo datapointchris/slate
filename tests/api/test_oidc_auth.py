@@ -1,7 +1,7 @@
 """Tests for verifying the access tokens slate's CLI and service clients authenticate with.
 
 Every case runs against a real RSA key and a real JWKS served over HTTP, so the signature check,
-the discovery lookup and PyJWKClient's key selection are all exercised rather than mocked out.
+the discovery lookup and HeldKeys' key selection are all exercised rather than mocked out.
 """
 
 import json
@@ -343,7 +343,7 @@ class TestUserAgent:
 
     def test_discovery_and_jwks_identify_themselves(self):
         """Measured 2026-08-14: the public hostname answers 403 to `Python-urllib/3.12`, which is
-        what urllib and therefore PyJWKClient send by default, and 200 to a named agent. Reaching
+        what urllib sends by default, and 200 to a named agent. Reaching
         the provider by an internal address instead would tie verification to one network layout.
         """
         seen: list[str] = []

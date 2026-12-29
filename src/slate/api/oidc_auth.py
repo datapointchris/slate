@@ -9,9 +9,10 @@ The `client_id` prefix decides which of the two a token is: `slate-cli-` is a pe
 client-credentials token, but RFC 9068 requires it, and a release that adds it would make a service
 token look like a person's.
 
-Key retrieval, caching and rotation are PyJWT's `PyJWKClient`. Nothing here parses a JWT by hand.
-It caches the key set for its lifespan and never a key by itself, because a per-kid cache holds a
-retired key for the life of the process.
+Key retrieval, caching and rotation are pyapiauth's `HeldKeys`. Nothing here parses a JWT by hand.
+It re-reads the key set for a kid it does not hold, and once the set outlives its lifespan, so a
+rotated key starts verifying and a retired one stops. A refresh that fails keeps the keys it holds,
+because dropping them would turn a provider outage into a refusal of every valid token.
 """
 
 import functools
@@ -24,6 +25,7 @@ from fastapi import Depends
 from fastapi import HTTPException
 from fastapi import Request
 from fastapi import status
+from pyapiauth import HeldKeys
 from pydantic import BaseModel
 
 from slate.config import Settings
@@ -37,7 +39,7 @@ DISCOVERY_PATH = '/.well-known/openid-configuration'
 DISCOVERY_TIMEOUT_SECONDS = 10.0
 
 # A CDN in front of a provider can answer 403 to an unidentified client. Cloudflare refuses
-# `Python-urllib/3.12`, which urllib and therefore PyJWKClient send by default, and serves a named
+# `Python-urllib/3.12`, which urllib sends by default, and serves a named
 # agent. Naming the caller is the fix, because reaching the provider by an internal address instead
 # would tie token verification to one network layout.
 USER_AGENT = 'slate-api (+https://github.com/datapointchris/slate)'
@@ -119,7 +121,7 @@ def discover_jwks_uri(issuer: str, timeout: float = DISCOVERY_TIMEOUT_SECONDS) -
 class OIDCTokenVerifier:
     """Checks a token's signature against the issuer's JWKS and its claims against this API."""
 
-    def __init__(self, issuer: str, cli_client_id_prefix: str, service_client_id_prefix: str, jwk_client: jwt.PyJWKClient) -> None:
+    def __init__(self, issuer: str, cli_client_id_prefix: str, service_client_id_prefix: str, jwk_client: HeldKeys) -> None:
         self.issuer = issuer
         self.cli_client_id_prefix = cli_client_id_prefix
         self.service_client_id_prefix = service_client_id_prefix
@@ -128,7 +130,7 @@ class OIDCTokenVerifier:
     @classmethod
     def from_discovery(cls, issuer: str, cli_client_id_prefix: str, service_client_id_prefix: str) -> OIDCTokenVerifier:
         jwks_uri = discover_jwks_uri(issuer)
-        client = jwt.PyJWKClient(jwks_uri, headers={'User-Agent': USER_AGENT})
+        client = HeldKeys.from_jwks_uri(jwks_uri, user_agent=USER_AGENT)
         return cls(issuer, cli_client_id_prefix, service_client_id_prefix, client)
 
     def verify(self, token: str) -> OIDCIdentity | ScopedClient:

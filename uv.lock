@@ -1150,6 +1150,19 @@ wheels = [
 ]
 
 [[package]]
+name = "pyapiauth"
+version = "0.2.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx2" },
+    { name = "pyjwt", extra = ["crypto"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/80/0b5f2d4448f6457d05d353d6d2a4d0369bacf2cdb316df2ccfc5a037b955/pyapiauth-0.2.0.tar.gz", hash = "sha256:8f13cfd8a6cf77643cf16899f04a5e680d806ce77e8c1fd5b6cd22fc0cc62440", size = 13590, upload-time = "2026-12-27T06:45:31.314Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e3/2f/f362377c91b2a713122fd61c270cab867bdcb85e7df510a77ecbf5cec981/pyapiauth-0.2.0-py3-none-any.whl", hash = "sha256:de418acec55a225938eacb4cba329ab790fa73bd5e5a928a13053f5d19e7847b", size = 15349, upload-time = "2026-12-27T06:45:29.981Z" },
+]
+
+[[package]]
 name = "pyclilogin"
 version = "0.2.4"
 source = { registry = "https://pypi.org/simple" }
@@ -1525,6 +1538,7 @@ dependencies = [
     { name = "opentelemetry-processor-baggage" },
     { name = "opentelemetry-sdk" },
     { name = "psycopg", extra = ["binary"] },
+    { name = "pyapiauth" },
     { name = "pyclilogin" },
     { name = "pydantic" },
     { name = "pyjwt", extra = ["crypto"] },
@@ -1560,6 +1574,7 @@ requires-dist = [
     { name = "opentelemetry-processor-baggage", specifier = ">=0.66b2" },
     { name = "opentelemetry-sdk", specifier = ">=1.45.2" },
     { name = "psycopg", extras = ["binary"], specifier = ">=3.1.19" },
+    { name = "pyapiauth", specifier = ">=0.2.0" },
     { name = "pyclilogin", specifier = ">=0.2.4" },
     { name = "pydantic", specifier = ">=2.12.0" },
     { name = "pyjwt", extras = ["crypto"], specifier = ">=2.8.0" },
