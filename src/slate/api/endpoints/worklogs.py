@@ -37,6 +37,9 @@ from slate.api.exceptions import Refusal
 from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
 from slate.api.feed_cursor import FeedCursorNow
 from slate.api.feed_cursor import with_feed_cursor
+from slate.api.field_selection import WORKLOG
+from slate.api.field_selection import Fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import Clock
@@ -128,6 +131,7 @@ def refuse_joining_unless_live(worklog: models.Worklog, now: dt.datetime, effect
     '', response_model=list[schemas.Worklog], status_code=status.HTTP_200_OK, responses=merged_answers(FEED_CURSOR_ANSWERED, PAGE_ANSWERED)
 )
 @serves_resource(WorklogResourceList)
+@selects_resource_fields(WORKLOG)
 @versioned(reads={'audit_trail', 'feed_epochs', 'span_hour_amounts'}, clocks={Clock.ENDS})
 def read_many(
     cursor: FeedCursorNow,
@@ -135,6 +139,7 @@ def read_many(
     request: Request,
     response: Response,
     shape: Shape,
+    selection: Fields,
     record: str | None = Query(None, description='Worklogs on this record, by number'),
     agent_session: str | None = Query(None, alias='session', description='Worklogs this agent session joined'),
     state: Annotated[WorklogStateFilter, Query(description='live is under way; expired lost its claim; ended is history')] = 'live',
@@ -188,8 +193,9 @@ def read_many(
 
 @router.get('/current', response_model=schemas.Worklog | None, status_code=status.HTTP_200_OK)
 @serves_resource(WorklogResource, nullable=True)
+@selects_resource_fields(WORKLOG)
 @versioned(reads={'span_hour_amounts'}, clocks={Clock.ENDS})
-def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='session', min_length=1)], shape: Shape):
+def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='session', min_length=1)], shape: Shape, selection: Fields):
     """The live worklog the agent session is in now, or null when it is in none.
 
     A commit hook stamps the commit with this worklog's name. A worklog whose claim ran out or ended
@@ -207,8 +213,9 @@ def read_current(session: DbSession, agent_session: Annotated[str, Query(alias='
 
 @router.get('/{name}', response_model=schemas.Worklog, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(WorklogResource)
+@selects_resource_fields(WORKLOG)
 @versioned(reads={'audit_trail', 'feed_epochs', 'span_hour_amounts'}, clocks={Clock.ENDS})
-def read_one(cursor: FeedCursorNow, worklog: WorklogFromPath, session: DbSession, response: Response, shape: Shape):
+def read_one(cursor: FeedCursorNow, worklog: WorklogFromPath, session: DbSession, response: Response, shape: Shape, selection: Fields):
     """One worklog by its name, `<record>.<sequence>`, with its spans, links, claim and waits.
 
     `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.

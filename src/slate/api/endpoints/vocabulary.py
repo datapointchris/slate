@@ -1,12 +1,17 @@
 """Every closed value a field accepts."""
 
 from fastapi import APIRouter
+from fastapi import Request
 from fastapi import status
 from sqlalchemy import select
 
 from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import field_vocabulary
+from slate.api.field_selection import selects_answer_fields
 from slate.api.read_declarations import versioned
 from slate.models.claim import CLAIM_WAIT_KINDS
 from slate.models.document import DOCUMENT_KINDS
@@ -25,8 +30,9 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.Vocabulary, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.Vocabulary))
 @versioned()
-def read(session: DbSession):
+def read(session: DbSession, request: Request, selection: Fields):
     """Every value the closed fields accept, with the open issue count per label and the open record counts per tag.
 
     Statuses and types come back in their lifecycle order rather than the
@@ -40,22 +46,25 @@ def read(session: DbSession):
     check_verdicts = set(session.scalars(select(models.CheckVerdict.name)).all())
     worklog_steps = session.scalars(select(models.WorklogStep).order_by(models.WorklogStep.position)).all()
     wait_kinds = {kind.name: kind for kind in session.scalars(select(models.ClaimWaitKind)).all()}
-    return schemas.Vocabulary(
-        issue_statuses=in_declared_order(issue_statuses, ISSUE_STATUSES),
-        issue_types=in_declared_order(issue_types, ISSUE_TYPES),
-        initiative_statuses=in_declared_order(initiative_statuses, INITIATIVE_STATUSES),
-        pursuit_statuses=in_declared_order(pursuit_statuses, PURSUIT_STATUSES),
-        document_kinds=in_declared_order(document_kinds, DOCUMENT_KINDS),
-        check_verdicts=in_declared_order(check_verdicts, CHECK_VERDICTS),
-        claim_wait_kinds=[
-            schemas.ClaimWaitKind.model_validate(wait_kinds[name]) for name in in_declared_order(set(wait_kinds), CLAIM_WAIT_KINDS)
-        ],
-        idea_endings=IDEA_ENDINGS,
-        bands=list(BANDS),
-        worklog_steps=[schemas.WorklogStep.model_validate(step) for step in worklog_steps],
-        queue_steps=QUEUE_STEPS,
-        labels=label_views(session),
-        tags=tag_views(session),
+    return selection.answer(
+        schemas.Vocabulary(
+            issue_statuses=in_declared_order(issue_statuses, ISSUE_STATUSES),
+            issue_types=in_declared_order(issue_types, ISSUE_TYPES),
+            initiative_statuses=in_declared_order(initiative_statuses, INITIATIVE_STATUSES),
+            pursuit_statuses=in_declared_order(pursuit_statuses, PURSUIT_STATUSES),
+            document_kinds=in_declared_order(document_kinds, DOCUMENT_KINDS),
+            check_verdicts=in_declared_order(check_verdicts, CHECK_VERDICTS),
+            claim_wait_kinds=[
+                schemas.ClaimWaitKind.model_validate(wait_kinds[name]) for name in in_declared_order(set(wait_kinds), CLAIM_WAIT_KINDS)
+            ],
+            idea_endings=IDEA_ENDINGS,
+            bands=list(BANDS),
+            worklog_steps=[schemas.WorklogStep.model_validate(step) for step in worklog_steps],
+            queue_steps=QUEUE_STEPS,
+            labels=label_views(session),
+            tags=tag_views(session),
+            fields=field_vocabulary(request.app.state.route_templates),
+        )
     )
 
 

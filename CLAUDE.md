@@ -158,6 +158,13 @@ A new command takes a noun unless no one noun owns what it reads.
   `docs/records.md` gives each answer's shape. `test_resource_answers.py`
   writes `tests/api/testdata/resource-answers.json`. client/'s suite decodes
   that file, so commit it when an answer changes.
+- **A read that takes `fields` declares what it cuts**, from
+  `api/field_selection.py`. A resource route takes
+  `@selects_resource_fields(<kinds>)` and cuts through its `Shape`. Any other
+  route takes `@selects_answer_fields(answer_space(<schema>))` and returns
+  `selection.answer(<default answer>)`. Each takes a `selection: Fields`
+  parameter and hands `selection.needs` to its composer, which skips each
+  derivation that no selected path needs. `docs/records.md` gives the grammar.
 - **Every GET route declares what its answer reads**, directly above its
   `def`: `@versioned(reads=..., clocks=...)` from `api/read_declarations.py`,
   or `@answers_untagged(because=...)`. `reads` names each table that the trail

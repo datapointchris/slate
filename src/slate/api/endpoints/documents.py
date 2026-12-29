@@ -18,6 +18,9 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
 from slate.api.read_declarations import versioned
 from slate.models.document import DOCUMENT_NAME_PATTERN
 from slate.services.document_views import document_view
@@ -57,10 +60,12 @@ DocumentName = Annotated[str, Path(pattern=DOCUMENT_NAME_PATTERN, description='L
         }
     },
 )
+@selects_answer_fields(answer_space(schemas.ListedDocument))
 @versioned()
 def read_many(
     session: DbSession,
     response: Response,
+    selection: Fields,
     record: Annotated[str | None, Query(description='Only the documents on this record, by number')] = None,
     record_limit: RecordLimit = RECORD_LIMIT_DEFAULT,
     limit: RowLimit = None,
@@ -76,7 +81,7 @@ def read_many(
         name_record(number)
     documents, total = list_documents(session, number, record_limit, limit)
     response.headers[TOTAL_RECORDS_HEADER] = str(total)
-    return documents
+    return selection.answer(documents, response)
 
 
 @router.get('/{record}/{name}', response_model=schemas.Document, status_code=status.HTTP_200_OK)

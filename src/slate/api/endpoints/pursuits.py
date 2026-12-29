@@ -17,6 +17,9 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.field_selection import PURSUIT
+from slate.api.field_selection import Fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
@@ -34,6 +37,7 @@ from slate.services.pursuits import new_pursuit
 from slate.services.pursuits import pursuit_detail
 from slate.services.pursuits import pursuit_view
 from slate.services.pursuits import pursuit_views
+from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_lifecycle import PURSUIT_LIFECYCLE
 from slate.services.record_lookup import resolve_pursuit
 from slate.services.resources import record_of
@@ -61,10 +65,12 @@ PursuitFromPath = Annotated[models.Pursuit, Depends(path_pursuit)]
 
 @router.get('', response_model=list[schemas.Pursuit], status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResourceList)
+@selects_resource_fields(PURSUIT, always=EVERY_DERIVATION)
 @versioned()
 def read_many(
     session: DbSession,
     shape: Shape,
+    selection: Fields,
     pursuit_status: Annotated[
         str, Query(alias='status', description="A pursuit status, or 'all'. The default reads the active ones.")
     ] = 'active',
@@ -121,11 +127,14 @@ def write_roadmap(
 
 @router.get('/{ref:path}', response_model=schemas.PursuitDetail, status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResource)
+@selects_resource_fields(PURSUIT)
 @answers_untagged(because=SELDOM_UNCHANGED)
-def read_one(pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
-    """Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it."""
+def read_one(
+    pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None
+):
+    """Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, pursuit.number), zone, changes))
+        return shape.resource(record_resource(session, record_of(session, pursuit.number), zone, changes, selection.needs))
     return pursuit_detail(session, pursuit)
 
 

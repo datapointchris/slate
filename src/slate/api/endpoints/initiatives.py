@@ -23,6 +23,13 @@ from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
+from slate.api.field_selection import IDEA
+from slate.api.field_selection import INITIATIVE
+from slate.api.field_selection import ISSUE
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
@@ -62,6 +69,7 @@ from slate.services.initiatives import refuse_routed_name
 from slate.services.initiatives import work_order
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.plan_overlaps import shared_paths_in_cut
+from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
@@ -126,6 +134,7 @@ InitiativeFromPath = Annotated[models.Initiative, Depends(path_initiative)]
 
 @router.get('', response_model=list[schemas.Initiative], status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(InitiativeResourceList)
+@selects_resource_fields(INITIATIVE, always=EVERY_DERIVATION)
 @versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_many(
     session: DbSession,
@@ -133,6 +142,7 @@ def read_many(
     response: Response,
     groupings: GroupingsQuery,
     shape: Shape,
+    selection: Fields,
     initiative_status: InitiativeStatusQuery = 'active',
     sort: Annotated[
         InitiativeSort,
@@ -249,10 +259,11 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
 
 
 @router.get('/board', response_model=schemas.InitiativeBoard, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.InitiativeBoard))
 @versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
-def read_board(session: DbSession, zone: RequestZone, initiative_status: InitiativeStatusQuery = 'active'):
+def read_board(session: DbSession, zone: RequestZone, selection: Fields, initiative_status: InitiativeStatusQuery = 'active'):
     """Every initiative's counts, closes and slim issue rows, with their rollups overall and per band, cheap enough to poll."""
-    return initiative_board(session, initiative_status, zone)
+    return selection.answer(initiative_board(session, initiative_status, zone))
 
 
 @router.get('/board/text', response_model=schemas.InitiativeBoardText, status_code=status.HTTP_200_OK)
@@ -264,12 +275,14 @@ def read_board_text(session: DbSession, initiative_status: InitiativeStatusQuery
 
 @router.get('/progress', response_model=list[schemas.InitiativeProgress], status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeProgressResourceList)
+@selects_resource_fields(INITIATIVE, ISSUE, IDEA, always=EVERY_DERIVATION)
 @answers_untagged(because=SELDOM_UNCHANGED)
 def read_progress(
     session: DbSession,
     zone: RequestZone,
     window: TimeWindowQuery,
     shape: Shape,
+    selection: Fields,
     initiative: Annotated[
         list[str] | None,
         Query(description='An initiative by any reference GET /initiatives/{id} accepts, repeated for several. Omitted, every active one.'),
@@ -294,9 +307,11 @@ def read_progress(
 
 
 @router.get('/shared-paths', response_model=schemas.SharedPaths, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.SharedPaths))
 @versioned()
 def read_shared_paths(
     session: DbSession,
+    selection: Fields,
     pursuit: Annotated[
         str | None, Query(description="A pursuit's number or exact name: its active initiatives in place of the default cut")
     ] = None,
@@ -307,14 +322,15 @@ def read_shared_paths(
     the queue's order of initiatives. Two plans share each `<repo>:<path>` that `meeting` finds
     between their open issues in either direction, as `slate next`'s overlaps do.
     """
-    return shared_paths_in_cut(session, dt.datetime.now(dt.UTC), pursuit)
+    return selection.answer(shared_paths_in_cut(session, dt.datetime.now(dt.UTC), pursuit))
 
 
 @router.get('/{id:path}/steps', response_model=schemas.InitiativeStepRecommendations, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.InitiativeStepRecommendations))
 @versioned(reads={'span_hour_amounts'})
-def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings):
+def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings, selection: Fields):
     """What each planning step's review caught on initiatives like this one, beside the rule that decides."""
-    return initiative_step_recommendations(session, initiative, settings.steps.rule)
+    return selection.answer(initiative_step_recommendations(session, initiative, settings.steps.rule))
 
 
 @router.put('/{id:path}/steps/{step}/outcome', response_model=schemas.StepOutcomeWritten, status_code=status.HTTP_200_OK)
@@ -338,11 +354,14 @@ def write_step_outcome(
 
 @router.get('/{id:path}', response_model=schemas.InitiativeDetail, status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeResource)
+@selects_resource_fields(INITIATIVE)
 @versioned(reads={'audit_trail', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
-def read_one(initiative: InitiativeFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
-    """Under the resource media type, the initiative whole, as `GET /records/{number}` answers it."""
+def read_one(
+    initiative: InitiativeFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None
+):
+    """Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, initiative.number), zone, changes))
+        return shape.resource(record_resource(session, record_of(session, initiative.number), zone, changes, selection.needs))
     return initiative_detail(session, initiative)
 
 

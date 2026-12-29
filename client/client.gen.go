@@ -585,7 +585,7 @@ type ClientInterface interface {
 
 	// IdeasReadOne Read One
 	//
-	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
 	IdeasReadOne(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -801,7 +801,7 @@ type ClientInterface interface {
 
 	// InitiativesReadOne Read One
 	//
-	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
 	InitiativesReadOne(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -900,7 +900,7 @@ type ClientInterface interface {
 	// What each planning step's review caught on initiatives like this one, beside the rule that decides.
 	//
 	// Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
-	InitiativesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	InitiativesReadSteps(ctx context.Context, id string, params *InitiativesReadStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InitiativesWriteStepOutcomeWithBody Write Step Outcome
 	//
@@ -973,7 +973,7 @@ type ClientInterface interface {
 
 	// IssuesReadOne Read One
 	//
-	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Corresponds with GET /api/v1/issues/{id} (the `IssuesReadOne` operationId).
 	IssuesReadOne(ctx context.Context, id string, params *IssuesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1091,7 +1091,7 @@ type ClientInterface interface {
 	// This issue's planning depth, read from its documents, and what like issues cost at each depth, beside the rule that decides.
 	//
 	// Corresponds with GET /api/v1/issues/{id}/steps (the `IssuesReadSteps` operationId).
-	IssuesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	IssuesReadSteps(ctx context.Context, id string, params *IssuesReadStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// LabelsReadMany Read Many
 	//
@@ -1163,7 +1163,7 @@ type ClientInterface interface {
 
 	// PursuitsReadOne Read One
 	//
-	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
 	PursuitsReadOne(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1281,7 +1281,8 @@ type ClientInterface interface {
 	//
 	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
 	// the resource media type it answers the record's resource, with its score, estimate and
-	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives. `fields`
+	// cuts it to the paths it names, and composes only what those paths read.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
@@ -1630,7 +1631,7 @@ type ClientInterface interface {
 	// table's, so a client can render them as given.
 	//
 	// Corresponds with GET /api/v1/vocabulary (the `VocabularyRead` operationId).
-	VocabularyRead(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	VocabularyRead(ctx context.Context, params *VocabularyReadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WeightsReadInForce Read In Force
 	//
@@ -1729,7 +1730,7 @@ type ClientInterface interface {
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
-	WorklogsReadOne(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	WorklogsReadOne(ctx context.Context, name string, params *WorklogsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WorklogsUpdateWithBody Update
 	//
@@ -2735,7 +2736,7 @@ func (c *Client) IdeasDelete(ctx context.Context, id string, params *IdeasDelete
 
 // IdeasReadOne Read One
 //
-// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Corresponds with GET /api/v1/ideas/{id} (the `IdeasReadOne` operationId).
 func (c *Client) IdeasReadOne(ctx context.Context, id string, params *IdeasReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3151,7 +3152,7 @@ func (c *Client) InitiativesDelete(ctx context.Context, id string, params *Initi
 
 // InitiativesReadOne Read One
 //
-// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Corresponds with GET /api/v1/initiatives/{id} (the `InitiativesReadOne` operationId).
 func (c *Client) InitiativesReadOne(ctx context.Context, id string, params *InitiativesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3350,8 +3351,8 @@ func (c *Client) InitiativesLink(ctx context.Context, id string, params *Initiat
 // What each planning step's review caught on initiatives like this one, beside the rule that decides.
 //
 // Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
-func (c *Client) InitiativesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewInitiativesReadStepsRequest(c.Server, id)
+func (c *Client) InitiativesReadSteps(ctx context.Context, id string, params *InitiativesReadStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInitiativesReadStepsRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3493,7 +3494,7 @@ func (c *Client) IssuesDelete(ctx context.Context, id string, params *IssuesDele
 
 // IssuesReadOne Read One
 //
-// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Corresponds with GET /api/v1/issues/{id} (the `IssuesReadOne` operationId).
 func (c *Client) IssuesReadOne(ctx context.Context, id string, params *IssuesReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3741,8 +3742,8 @@ func (c *Client) IssuesLink(ctx context.Context, id string, params *IssuesLinkPa
 // This issue's planning depth, read from its documents, and what like issues cost at each depth, beside the rule that decides.
 //
 // Corresponds with GET /api/v1/issues/{id}/steps (the `IssuesReadSteps` operationId).
-func (c *Client) IssuesReadSteps(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewIssuesReadStepsRequest(c.Server, id)
+func (c *Client) IssuesReadSteps(ctx context.Context, id string, params *IssuesReadStepsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIssuesReadStepsRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -3923,7 +3924,7 @@ func (c *Client) PursuitsCreate(ctx context.Context, params *PursuitsCreateParam
 
 // PursuitsReadOne Read One
 //
-// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Corresponds with GET /api/v1/pursuits/{ref} (the `PursuitsReadOne` operationId).
 func (c *Client) PursuitsReadOne(ctx context.Context, ref string, params *PursuitsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -4141,7 +4142,8 @@ func (c *Client) RecordsReadPlacedScores(ctx context.Context, params *RecordsRea
 //
 // Each kind's read is the one its own route answers, with the record's whole claim history. Under
 // the resource media type it answers the record's resource, with its score, estimate and
-// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives. `fields`
+// cuts it to the paths it names, and composes only what those paths read.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Corresponds with GET /api/v1/records/{number} (the `RecordsReadOne` operationId).
@@ -4850,8 +4852,8 @@ func (c *Client) UpkeepReadPending(ctx context.Context, params *UpkeepReadPendin
 // table's, so a client can render them as given.
 //
 // Corresponds with GET /api/v1/vocabulary (the `VocabularyRead` operationId).
-func (c *Client) VocabularyRead(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVocabularyReadRequest(c.Server)
+func (c *Client) VocabularyRead(ctx context.Context, params *VocabularyReadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVocabularyReadRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5039,8 +5041,8 @@ func (c *Client) WorklogsReadCurrent(ctx context.Context, params *WorklogsReadCu
 // `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
-func (c *Client) WorklogsReadOne(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWorklogsReadOneRequest(c.Server, name)
+func (c *Client) WorklogsReadOne(ctx context.Context, name string, params *WorklogsReadOneParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWorklogsReadOneRequest(c.Server, name, params)
 	if err != nil {
 		return nil, err
 	}
@@ -5478,6 +5480,18 @@ func NewClaimsReadManyRequest(server string, params *ClaimsReadManyParams) (*htt
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -6345,6 +6359,18 @@ func NewDocumentsReadManyRequest(server string, params *DocumentsReadManyParams)
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -6539,6 +6565,18 @@ func NewFocusReadStandingRequest(server string, params *FocusReadStandingParams)
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -6892,6 +6930,18 @@ func NewForecastsReadForecastRequest(server string, params *ForecastsReadForecas
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -6985,6 +7035,18 @@ func NewIdeasReadManyRequest(server string, params *IdeasReadManyParams) (*http.
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -7186,6 +7248,18 @@ func NewIdeasReadOneRequest(server string, id string, params *IdeasReadOneParams
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -7752,6 +7826,18 @@ func NewInitiativesReadManyRequest(server string, params *InitiativesReadManyPar
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -7876,6 +7962,18 @@ func NewInitiativesReadBoardRequest(server string, params *InitiativesReadBoardP
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -8041,6 +8139,18 @@ func NewInitiativesReadProgressRequest(server string, params *InitiativesReadPro
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8086,6 +8196,18 @@ func NewInitiativesReadSharedPathsRequest(server string, params *InitiativesRead
 		if params.Pursuit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "pursuit", *params.Pursuit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -8220,6 +8342,18 @@ func NewInitiativesReadOneRequest(server string, id string, params *InitiativesR
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -8601,7 +8735,7 @@ func NewInitiativesLinkRequestWithBody(server string, id string, params *Initiat
 }
 
 // NewInitiativesReadStepsRequest constructs an http.Request for the InitiativesReadSteps method
-func NewInitiativesReadStepsRequest(server string, id string) (*http.Request, error) {
+func NewInitiativesReadStepsRequest(server string, id string, params *InitiativesReadStepsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -8624,6 +8758,33 @@ func NewInitiativesReadStepsRequest(server string, id string) (*http.Request, er
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -8971,6 +9132,18 @@ func NewIssuesReadManyRequest(server string, params *IssuesReadManyParams) (*htt
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -9163,6 +9336,18 @@ func NewIssuesReadOneRequest(server string, id string, params *IssuesReadOnePara
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -9686,7 +9871,7 @@ func NewIssuesLinkRequestWithBody(server string, id string, params *IssuesLinkPa
 }
 
 // NewIssuesReadStepsRequest constructs an http.Request for the IssuesReadSteps method
-func NewIssuesReadStepsRequest(server string, id string) (*http.Request, error) {
+func NewIssuesReadStepsRequest(server string, id string, params *IssuesReadStepsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -9709,6 +9894,33 @@ func NewIssuesReadStepsRequest(server string, id string) (*http.Request, error) 
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -10034,6 +10246,18 @@ func NewPursuitsReadManyRequest(server string, params *PursuitsReadManyParams) (
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10165,6 +10389,18 @@ func NewPursuitsReadOneRequest(server string, ref string, params *PursuitsReadOn
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -10566,6 +10802,18 @@ func NewQueueReadRequest(server string, params *QueueReadParams) (*http.Request,
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10611,6 +10859,18 @@ func NewQueueBoardRequest(server string, params *QueueBoardParams) (*http.Reques
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -10710,6 +10970,18 @@ func NewRecordsReadManyRequest(server string, params *RecordsReadManyParams) (*h
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10788,6 +11060,18 @@ func NewRecordsReadPlacedScoresRequest(server string, params *RecordsReadPlacedS
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -10852,6 +11136,18 @@ func NewRecordsReadOneRequest(server string, number string, params *RecordsReadO
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -11462,6 +11758,18 @@ func NewReposReadBoardRequest(server string, params *ReposReadBoardParams) (*htt
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -11953,6 +12261,18 @@ func NewTotalsReadTotalsRequest(server string, params *TotalsReadTotalsParams) (
 		if params.Until != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -12504,7 +12824,7 @@ func NewUpkeepReadPendingRequest(server string, params *UpkeepReadPendingParams)
 }
 
 // NewVocabularyReadRequest constructs an http.Request for the VocabularyRead method
-func NewVocabularyReadRequest(server string) (*http.Request, error) {
+func NewVocabularyReadRequest(server string, params *VocabularyReadParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -12520,6 +12840,33 @@ func NewVocabularyReadRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -12778,6 +13125,18 @@ func NewWorklogsReadManyRequest(server string, params *WorklogsReadManyParams) (
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -12895,6 +13254,18 @@ func NewWorklogsReadCurrentRequest(server string, params *WorklogsReadCurrentPar
 			}
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -12910,7 +13281,7 @@ func NewWorklogsReadCurrentRequest(server string, params *WorklogsReadCurrentPar
 }
 
 // NewWorklogsReadOneRequest constructs an http.Request for the WorklogsReadOne method
-func NewWorklogsReadOneRequest(server string, name string) (*http.Request, error) {
+func NewWorklogsReadOneRequest(server string, name string, params *WorklogsReadOneParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -12933,6 +13304,33 @@ func NewWorklogsReadOneRequest(server string, name string) (*http.Request, error
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -13806,7 +14204,7 @@ type ClientWithResponsesInterface interface {
 
 	// IdeasReadOneWithResponse Read One
 	//
-	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14038,7 +14436,7 @@ type ClientWithResponsesInterface interface {
 
 	// InitiativesReadOneWithResponse Read One
 	//
-	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14143,7 +14541,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
-	InitiativesReadStepsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InitiativesReadStepsResponse, error)
+	InitiativesReadStepsWithResponse(ctx context.Context, id string, params *InitiativesReadStepsParams, reqEditors ...RequestEditorFn) (*InitiativesReadStepsResponse, error)
 
 	// InitiativesWriteStepOutcomeWithBodyWithResponse Write Step Outcome
 	//
@@ -14220,7 +14618,7 @@ type ClientWithResponsesInterface interface {
 
 	// IssuesReadOneWithResponse Read One
 	//
-	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14346,7 +14744,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/issues/{id}/steps (the `IssuesReadSteps` operationId).
-	IssuesReadStepsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*IssuesReadStepsResponse, error)
+	IssuesReadStepsWithResponse(ctx context.Context, id string, params *IssuesReadStepsParams, reqEditors ...RequestEditorFn) (*IssuesReadStepsResponse, error)
 
 	// LabelsReadManyWithResponse Read Many
 	//
@@ -14426,7 +14824,7 @@ type ClientWithResponsesInterface interface {
 
 	// PursuitsReadOneWithResponse Read One
 	//
-	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+	// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -14556,7 +14954,8 @@ type ClientWithResponsesInterface interface {
 	//
 	// Each kind's read is the one its own route answers, with the record's whole claim history. Under
 	// the resource media type it answers the record's resource, with its score, estimate and
-	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+	// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives. `fields`
+	// cuts it to the paths it names, and composes only what those paths read.
 	// `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14943,7 +15342,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/vocabulary (the `VocabularyRead` operationId).
-	VocabularyReadWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*VocabularyReadResponse, error)
+	VocabularyReadWithResponse(ctx context.Context, params *VocabularyReadParams, reqEditors ...RequestEditorFn) (*VocabularyReadResponse, error)
 
 	// WeightsReadInForceWithResponse Read In Force
 	//
@@ -15052,7 +15451,7 @@ type ClientWithResponsesInterface interface {
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
-	WorklogsReadOneWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*WorklogsReadOneResponse, error)
+	WorklogsReadOneWithResponse(ctx context.Context, name string, params *WorklogsReadOneParams, reqEditors ...RequestEditorFn) (*WorklogsReadOneResponse, error)
 
 	// WorklogsUpdateWithBodyWithResponse Update
 	//
@@ -20968,11 +21367,18 @@ type VocabularyReadResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Vocabulary
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r VocabularyReadResponse) GetJSON200() *Vocabulary {
 	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r VocabularyReadResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
 }
 
 // GetBody returns the raw response body bytes
@@ -22433,7 +22839,7 @@ func (c *ClientWithResponses) IdeasDeleteWithResponse(ctx context.Context, id st
 
 // IdeasReadOneWithResponse Read One
 //
-// Under the resource media type, the idea whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22785,7 +23191,7 @@ func (c *ClientWithResponses) InitiativesDeleteWithResponse(ctx context.Context,
 
 // InitiativesReadOneWithResponse Read One
 //
-// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -22950,8 +23356,8 @@ func (c *ClientWithResponses) InitiativesLinkWithResponse(ctx context.Context, i
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/initiatives/{id}/steps (the `InitiativesReadSteps` operationId).
-func (c *ClientWithResponses) InitiativesReadStepsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*InitiativesReadStepsResponse, error) {
-	rsp, err := c.InitiativesReadSteps(ctx, id, reqEditors...)
+func (c *ClientWithResponses) InitiativesReadStepsWithResponse(ctx context.Context, id string, params *InitiativesReadStepsParams, reqEditors ...RequestEditorFn) (*InitiativesReadStepsResponse, error) {
+	rsp, err := c.InitiativesReadSteps(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -23069,7 +23475,7 @@ func (c *ClientWithResponses) IssuesDeleteWithResponse(ctx context.Context, id s
 
 // IssuesReadOneWithResponse Read One
 //
-// Under the resource media type, the issue whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23273,8 +23679,8 @@ func (c *ClientWithResponses) IssuesLinkWithResponse(ctx context.Context, id str
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/issues/{id}/steps (the `IssuesReadSteps` operationId).
-func (c *ClientWithResponses) IssuesReadStepsWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*IssuesReadStepsResponse, error) {
-	rsp, err := c.IssuesReadSteps(ctx, id, reqEditors...)
+func (c *ClientWithResponses) IssuesReadStepsWithResponse(ctx context.Context, id string, params *IssuesReadStepsParams, reqEditors ...RequestEditorFn) (*IssuesReadStepsResponse, error) {
+	rsp, err := c.IssuesReadSteps(ctx, id, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -23419,7 +23825,7 @@ func (c *ClientWithResponses) PursuitsCreateWithResponse(ctx context.Context, pa
 
 // PursuitsReadOneWithResponse Read One
 //
-// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it.
+// Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -23609,7 +24015,8 @@ func (c *ClientWithResponses) RecordsReadPlacedScoresWithResponse(ctx context.Co
 //
 // Each kind's read is the one its own route answers, with the record's whole claim history. Under
 // the resource media type it answers the record's resource, with its score, estimate and
-// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+// `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives. `fields`
+// cuts it to the paths it names, and composes only what those paths read.
 // `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -24212,8 +24619,8 @@ func (c *ClientWithResponses) UpkeepReadPendingWithResponse(ctx context.Context,
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/vocabulary (the `VocabularyRead` operationId).
-func (c *ClientWithResponses) VocabularyReadWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*VocabularyReadResponse, error) {
-	rsp, err := c.VocabularyRead(ctx, reqEditors...)
+func (c *ClientWithResponses) VocabularyReadWithResponse(ctx context.Context, params *VocabularyReadParams, reqEditors ...RequestEditorFn) (*VocabularyReadResponse, error) {
+	rsp, err := c.VocabularyRead(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -24375,8 +24782,8 @@ func (c *ClientWithResponses) WorklogsReadCurrentWithResponse(ctx context.Contex
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with GET /api/v1/worklogs/{name} (the `WorklogsReadOne` operationId).
-func (c *ClientWithResponses) WorklogsReadOneWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*WorklogsReadOneResponse, error) {
-	rsp, err := c.WorklogsReadOne(ctx, name, reqEditors...)
+func (c *ClientWithResponses) WorklogsReadOneWithResponse(ctx context.Context, name string, params *WorklogsReadOneParams, reqEditors ...RequestEditorFn) (*WorklogsReadOneResponse, error) {
+	rsp, err := c.WorklogsReadOne(ctx, name, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -28359,6 +28766,13 @@ func ParseVocabularyReadResponse(rsp *http.Response) (*VocabularyReadResponse, e
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
 
 	}
 

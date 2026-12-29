@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from slate import schemas
 from slate.services.claim_views import claim_history
 from slate.services.comment_views import record_comments
 from slate.services.document_views import record_documents
+from slate.services.read_derivations import Derivation
 from slate.services.record_lookup import redirect_sentence
 
 
@@ -22,6 +24,11 @@ def record_parts(session: Session, number: int, now: dt.datetime) -> schemas.Rec
         documents=record_documents(session, number),
         redirected_from=redirected_from(session, number),
     )
+
+
+def record_parts_if(needed: Collection[Derivation], session: Session, number: int) -> schemas.RecordParts:
+    """The record's parts read now, where `needed` holds them, else none of them."""
+    return record_parts(session, number, dt.datetime.now(dt.UTC)) if Derivation.PARTS in needed else schemas.RecordParts()
 
 
 def redirected_from(session: Session, number: int) -> list[schemas.RedirectedFrom]:

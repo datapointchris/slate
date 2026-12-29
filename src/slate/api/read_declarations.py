@@ -21,6 +21,8 @@ from typing import Any
 from fastapi.routing import APIRoute
 from starlette.requests import Request
 
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.trail_marks import TAKEN_ONCE_HELD_FOR_PASSES
 from slate.services.trail_marks import UNRECORDED_WRITES
 
@@ -144,7 +146,7 @@ def reads_at_one_snapshot(request: Request) -> bool:
     return declared is not None and declared.tagged
 
 
-# What a request selects of its route's answer. Every request selects the whole answer.
+# What a request selects of its route's answer where it names no `fields`.
 WHOLE_ANSWER = '*'
 
 
@@ -156,14 +158,15 @@ class VersionInputs:
     spend: bool
 
 
-def version_inputs(declared: ReadDeclaration, selection: str = WHOLE_ANSWER) -> VersionInputs:
-    """The clocks and marks that reading `selection` of the route's answer depends on.
+def version_inputs(declared: ReadDeclaration, needed: Collection[Derivation] = EVERY_DERIVATION) -> VersionInputs:
+    """The clocks and marks that reading a selection of the route's answer depends on, given what composing it needs.
 
     The whole answer depends on every clock the route declares, and on the spend mark where it
-    reads spend. A selection of fewer fields narrows both here.
+    reads spend. A selection with no score drops the score's hold window, and one with no spend
+    drops the spend mark.
     """
-    del selection
-    return VersionInputs(declared.clocks, declared.moves(TagPart.SPEND))
+    clocks = declared.clocks if Derivation.SCORE in needed else declared.clocks - {Clock.HELD_FOR}
+    return VersionInputs(clocks, declared.moves(TagPart.SPEND) and Derivation.SPEND in needed)
 
 
 def uncounted_writes_named() -> set[str]:

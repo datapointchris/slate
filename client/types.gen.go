@@ -3303,6 +3303,24 @@ func (e RoadmapRecordStage) Valid() bool {
 	}
 }
 
+// Defines values for RouteTakingFieldsCuts.
+const (
+	Answer   RouteTakingFieldsCuts = "answer"
+	Resource RouteTakingFieldsCuts = "resource"
+)
+
+// Valid indicates whether the value is a known member of the RouteTakingFieldsCuts enum.
+func (e RouteTakingFieldsCuts) Valid() bool {
+	switch e {
+	case Answer:
+		return true
+	case Resource:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScoreFactorName.
 const (
 	ScoreFactorNameAge               ScoreFactorName = "age"
@@ -5058,6 +5076,38 @@ type FeedRestored struct {
 
 // FeedRestoredCode defines model for FeedRestored.Code.
 type FeedRestoredCode string
+
+// FieldGroup A field group the OpenAPI document publishes, and the keys it names wherever an answer carries it.
+type FieldGroup struct {
+	Keys []string `json:"keys"`
+	Name string   `json:"name"`
+}
+
+// FieldKind What one kind's or one answer's `fields` takes: `kind` is a resource kind, or the name of a default answer's schema.
+type FieldKind struct {
+	Kind  string      `json:"kind"`
+	Paths []FieldPath `json:"paths"`
+}
+
+// FieldPath One path a kind answers, and each derivation its read composes for it, as `fields` names it.
+type FieldPath struct {
+	Needs []string `json:"needs"`
+	Path  string   `json:"path"`
+}
+
+// FieldSet A named set of fields. Each member is a path, a field group or another set.
+type FieldSet struct {
+	Members []string `json:"members"`
+	Name    string   `json:"name"`
+}
+
+// FieldVocabulary What `fields` takes on each route: each kind's paths, the field groups, the named sets, and the routes.
+type FieldVocabulary struct {
+	Groups []FieldGroup        `json:"groups"`
+	Kinds  []FieldKind         `json:"kinds"`
+	Routes []RouteTakingFields `json:"routes"`
+	Sets   []FieldSet          `json:"sets"`
+}
 
 // Focus A focus as it was set, and whether it is in force.
 //
@@ -8293,6 +8343,16 @@ type RoadmapRecord struct {
 // RoadmapRecordStage defines model for RoadmapRecord.Stage.
 type RoadmapRecordStage string
 
+// RouteTakingFields A route that takes `fields`, the kinds its paths name, and whether it cuts its resources or its default answer.
+type RouteTakingFields struct {
+	Cuts  RouteTakingFieldsCuts `json:"cuts"`
+	Kinds []string              `json:"kinds"`
+	Route string                `json:"route"`
+}
+
+// RouteTakingFieldsCuts defines model for RouteTakingFields.Cuts.
+type RouteTakingFieldsCuts string
+
 // RuleInForce The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing.
 type RuleInForce struct {
 	// Statement Null where the deployment names no rule
@@ -8955,12 +9015,15 @@ type ValidationError_Loc_Item struct {
 // `check_verdicts` is what a check on an issue or an initiative may find. `claim_wait_kinds` is
 // each kind a claim's wait may name, in its declared order, with what it means. `idea_endings` is each
 // `how` that an item of `GET /ideas` reads in `became`. `bands` is each band of a score, fastest
-// payback first, as `GET /issues?band=` takes it.
+// payback first, as `GET /issues?band=` takes it. `fields` is what each route's `fields` takes.
 type Vocabulary struct {
-	Bands              []string        `json:"bands"`
-	CheckVerdicts      []string        `json:"check_verdicts"`
-	ClaimWaitKinds     []ClaimWaitKind `json:"claim_wait_kinds"`
-	DocumentKinds      []string        `json:"document_kinds"`
+	Bands          []string        `json:"bands"`
+	CheckVerdicts  []string        `json:"check_verdicts"`
+	ClaimWaitKinds []ClaimWaitKind `json:"claim_wait_kinds"`
+	DocumentKinds  []string        `json:"document_kinds"`
+
+	// Fields What `fields` takes on each route: each kind's paths, the field groups, the named sets, and the routes.
+	Fields             FieldVocabulary `json:"fields"`
 	IdeaEndings        []string        `json:"idea_endings"`
 	InitiativeStatuses []string        `json:"initiative_statuses"`
 	IssueStatuses      []string        `json:"issue_statuses"`
@@ -9347,6 +9410,9 @@ type ClaimsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // ClaimsReadManyParamsState defines parameters for ClaimsReadMany.
@@ -9434,6 +9500,9 @@ type DocumentsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // DocumentsReadOneParams defines parameters for DocumentsReadOne.
@@ -9452,6 +9521,9 @@ type DocumentsWriteParams struct {
 type FocusReadStandingParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // FocusSetParams defines parameters for FocusSet.
@@ -9494,6 +9566,9 @@ type ForecastsReadForecastParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // ForecastsReadForecastParamsLane defines parameters for ForecastsReadForecast.
@@ -9518,6 +9593,9 @@ type IdeasReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // IdeasReadManyParamsPursuit0 defines parameters for IdeasReadMany.
@@ -9553,6 +9631,9 @@ type IdeasReadOneParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // IdeasUpdateParams defines parameters for IdeasUpdate.
@@ -9623,6 +9704,9 @@ type InitiativesReadManyParams struct {
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
 	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesReadManyParamsPursuit0 defines parameters for InitiativesReadMany.
@@ -9652,6 +9736,9 @@ type InitiativesReadBoardParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesReadBoardTextParams defines parameters for InitiativesReadBoardText.
@@ -9676,12 +9763,18 @@ type InitiativesReadProgressParams struct {
 
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesReadSharedPathsParams defines parameters for InitiativesReadSharedPaths.
 type InitiativesReadSharedPathsParams struct {
 	// Pursuit A pursuit's number or exact name: its active initiatives in place of the default cut
 	Pursuit *string `form:"pursuit,omitempty" json:"pursuit,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesDeleteParams defines parameters for InitiativesDelete.
@@ -9697,6 +9790,9 @@ type InitiativesReadOneParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesUpdateParams defines parameters for InitiativesUpdate.
@@ -9727,6 +9823,12 @@ type InitiativesPinParams struct {
 type InitiativesLinkParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// InitiativesReadStepsParams defines parameters for InitiativesReadSteps.
+type InitiativesReadStepsParams struct {
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesWriteStepOutcomeParams defines parameters for InitiativesWriteStepOutcome.
@@ -9796,6 +9898,9 @@ type IssuesReadManyParams struct {
 
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // IssuesReadManyParamsPursuit0 defines parameters for IssuesReadMany.
@@ -9831,6 +9936,9 @@ type IssuesReadOneParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // IssuesUpdateParams defines parameters for IssuesUpdate.
@@ -9875,6 +9983,12 @@ type IssuesLinkParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// IssuesReadStepsParams defines parameters for IssuesReadSteps.
+type IssuesReadStepsParams struct {
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
+}
+
 // LabelsCreateParams defines parameters for LabelsCreate.
 type LabelsCreateParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
@@ -9900,6 +10014,9 @@ type PursuitsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // PursuitsCreateParams defines parameters for PursuitsCreate.
@@ -9915,6 +10032,9 @@ type PursuitsReadOneParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // PursuitsUpdateParams defines parameters for PursuitsUpdate.
@@ -9972,6 +10092,9 @@ type QueueReadParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // QueueReadParamsPursuit0 defines parameters for QueueRead.
@@ -10006,6 +10129,9 @@ type QueueReadParamsStep string
 type QueueBoardParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // RecordsReadManyParams defines parameters for RecordsReadMany.
@@ -10021,6 +10147,9 @@ type RecordsReadManyParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // RecordsReadPlacedScoresParams defines parameters for RecordsReadPlacedScores.
@@ -10033,6 +10162,9 @@ type RecordsReadPlacedScoresParams struct {
 
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // RecordsReadOneParams defines parameters for RecordsReadOne.
@@ -10042,6 +10174,9 @@ type RecordsReadOneParams struct {
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // RecordsReadOne200JSONResponseBody defines the 200 response body for RecordsReadOne for application/json ContentType.
@@ -10111,6 +10246,9 @@ type RecordsRemoveDependency200JSONResponseBody struct {
 type ReposReadBoardParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // SessionsReportAmountsParams defines parameters for SessionsReportAmounts.
@@ -10159,6 +10297,9 @@ type TotalsReadTotalsParams struct {
 
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // UpkeepReadManyParams defines parameters for UpkeepReadMany.
@@ -10212,6 +10353,12 @@ type UpkeepReadPendingParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// VocabularyReadParams defines parameters for VocabularyRead.
+type VocabularyReadParams struct {
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
+}
+
 // WeightsSetParams defines parameters for WeightsSet.
 type WeightsSetParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
@@ -10243,6 +10390,9 @@ type WorklogsReadManyParams struct {
 
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
 	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // WorklogsReadManyParamsState defines parameters for WorklogsReadMany.
@@ -10257,6 +10407,15 @@ type WorklogsStartParams struct {
 // WorklogsReadCurrentParams defines parameters for WorklogsReadCurrent.
 type WorklogsReadCurrentParams struct {
 	Session string `form:"session" json:"session"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
+}
+
+// WorklogsReadOneParams defines parameters for WorklogsReadOne.
+type WorklogsReadOneParams struct {
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // WorklogsUpdateParams defines parameters for WorklogsUpdate.

@@ -287,6 +287,12 @@ class IssueReadiness:
     # its issues or alone, and an idea nobody has promoted.
     slot_key_by_number: dict[int, QueueKey]
 
+    @classmethod
+    def not_measured(cls) -> IssueReadiness:
+        """The readiness of a read whose selection holds none: no issue is blocked, held, deferred or ready."""
+        empty: frozenset = frozenset()
+        return cls(empty, {}, {}, empty, empty, empty, frozenset(), empty, empty, empty, {}, {}, {}, {}, {}, {}, {}, {})
+
     def ready_reason(self, issue_id: UUID, number: int, status: str) -> ReadyReason:
         """The first reason that holds the issue back, as `first_ready_reason` reads this pass's sets."""
         return first_ready_reason(

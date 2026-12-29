@@ -772,6 +772,88 @@ conditions, served by HTTP content negotiation as GitHub serves
   picks the media type by `Accept`, never by a filter.
 - *Rejected:* changing the default answer. Every released CLI decodes it.
 
+## A read's `fields` names the parts it answers, and a record read composes only those
+
+A whole initiative read runs past 100 KB, and most callers want its title and
+state. `fields` takes a comma-separated list, and each item is one of three
+things:
+
+| Item | Example | Names |
+| --- | --- | --- |
+| A path | `spec.title`, `status.claim`, `metadata.owners` | one key of a resource's section, or one top key of a default answer. A deeper path, such as `status.score.factors`, cuts inside that key |
+| A field group | `ScoreStanding`, `RecordParts`, `BoardCounts` | each key of a class in `FIELD_GROUPS`, at every place the answer carries it |
+| A set | `header`, `header-and-description` | a list of paths and sets, from `SETS` |
+
+`header` is `spec.title`, `status.state`, `status.conditions`, `status.claim`
+and `metadata.owners`. `header-and-description` adds `spec.description`,
+`spec.acceptance` and `spec.footprint`. A set keeps only the members that the
+route's kinds answer.
+
+`api/field_selection.py` parses and cuts. Each route that takes `fields`
+declares what it cuts:
+
+- **A route serving the resource media type cuts each resource under it**, and
+  only under that media type. Each cut resource keeps the keys that the shape
+  requires: `schema_version`, `kind`, `name`, `metadata.identifiers`, `spec`
+  and `status`. Under `application/json` the default answer stays whole. These
+  routes take `fields`: `/records`, `/records/{number}`, `/issues`,
+  `/issues/{id}`, `/initiatives`, `/initiatives/{id}`,
+  `/initiatives/progress`, `/ideas`, `/ideas/{id}`, `/pursuits`,
+  `/pursuits/{ref}`, `/queue`, `/worklogs`, `/worklogs/{name}` and
+  `/worklogs/current`.
+- **A route with only a default answer cuts that answer's own keys.** These are
+  `/initiatives/board`, `/queue/board`, `/repos/board`,
+  `/initiatives/shared-paths`, `/initiatives/{id}/steps`, `/issues/{id}/steps`,
+  `/totals`, `/focus`, `/vocabulary`, `/claims`, `/documents`, `/forecasts`
+  and `/records/placed-scores`.
+
+A read of one record asks for its latest changes with `changes=<n>`, which
+selects `status.changes`. `fields=status.changes` alone answers 422 with code
+`changes_count_required`, because the count has nowhere else to come from.
+
+An item that the route answers nowhere answers 422:
+
+```json
+{"detail": {"message": "'spec.nonesuch' names no field this route answers. It takes paths metadata.created, …; groups RecordParts, ScoreStanding; sets header, header-and-description",
+            "code": "unknown_field", "field": "spec.nonesuch"}}
+```
+
+A path that one of the route's kinds answers is accepted, and a resource of
+another kind leaves it out. `GET /vocabulary` serves what each route takes,
+under `fields`:
+
+```json
+{"kinds":  [{"kind": "issue", "paths": [{"path": "status.score", "needs": ["score"]}, …]}, …],
+ "groups": [{"name": "ScoreStanding", "keys": ["effective_band", …]}, …],
+ "sets":   [{"name": "header", "members": ["spec.title", …]}, …],
+ "routes": [{"route": "/records/{number}", "cuts": "resource", "kinds": ["issue", "initiative", "idea", "pursuit"]}, …]}
+```
+
+### A composer asks the selection which derivations it needs
+
+Each path declares the derivations that compose it, from
+`services/read_derivations.Derivation`: `score`, `estimate`, `readiness`,
+`parts`, `changes`, `issues`, `initiatives`, `pull_requests` and `spend`. A
+section path, such as `status`, needs everything under it. The handler hands
+`selection.needs` to its composer, which runs each derivation only where it is
+needed:
+
+```python
+# src/slate/services/resources.py
+scores = scores_if(needed, session, now, zone)        # score_all, or no_scores()
+parts = record_parts_if(needed, session, number)      # record_parts, or empty parts
+```
+
+A skipped derivation leaves an empty stand-in, such as
+`IssueReadiness.not_measured()`. Every key that the stand-in leaves wrong lies
+outside the selection, and `tests/api/test_field_selection.py` reads each path
+alone against the whole answer to hold that true. A request with no `fields`
+needs every derivation, so every composer answers as it did before.
+
+A list route composes every derivation. Its order and its filters read scores
+and readiness, so `fields` cuts its bytes and leaves its composition whole.
+`conditional-reads.md` says how a selection narrows the tag.
+
 ## Each growing list answers one page and links the next
 
 `GET /issues`, `GET /initiatives`, `GET /queue` and `GET /worklogs` list

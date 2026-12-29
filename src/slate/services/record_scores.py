@@ -61,6 +61,7 @@ from slate.schemas.iana_zone import shared_zone_name
 from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import CostBasis
 from slate.schemas.record_scores import FactorName
+from slate.services import read_derivations
 from slate.services.cost_amounts import weighted_cost
 from slate.services.estimates import latest_estimates
 from slate.services.estimates import reach_amounts
@@ -76,6 +77,7 @@ from slate.services.queue_slots import issue_waiters
 from slate.services.trail_marks import TrailMark
 from slate.services.trail_marks import committed_since
 from slate.services.trail_marks import mark_trail
+from slate.services.weights import DEFAULTS
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -625,6 +627,16 @@ SCORES = ScoresMemo()
 def score_all(session: Session, now: dt.datetime, zone: str) -> Scores:
     """Every open record's scoring at `now`, held from an earlier read where no write has committed since, as `ScoresMemo` says."""
     return SCORES.scores(session, now, zone)
+
+
+def no_scores() -> Scores:
+    """The scores of a read whose selection holds none: no record is scored, so each standing keeps only its placed score."""
+    return Scores(ScoreInputs(DEFAULTS, {}, None, {}, {}, {}, {}, None), {})
+
+
+def scores_if(needed: Collection[read_derivations.Derivation], session: Session, now: dt.datetime, zone: str) -> Scores:
+    """`score_all`, where `needed` holds the score, else `no_scores`."""
+    return score_all(session, now, zone) if read_derivations.Derivation.SCORE in needed else no_scores()
 
 
 def pursuit_focus_factor(factors: Mapping[int, float] | None, pursuit: int) -> float:

@@ -22,6 +22,9 @@ from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
+from slate.api.field_selection import IDEA
+from slate.api.field_selection import Fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.read_declarations import Clock
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
@@ -55,6 +58,7 @@ from slate.services.initiatives import new_initiative
 from slate.services.issue_views import fresh_issue_detail
 from slate.services.issues import new_issue
 from slate.services.likely_duplicates import warn_likely_duplicates
+from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_deletes import name_record_parts_deleted
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_lookup import REQUEST_WRITES
@@ -96,11 +100,13 @@ IdeaFromPath = Annotated[models.Idea, Depends(path_idea)]
 
 @router.get('', response_model=list[schemas.Idea], status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResourceList)
+@selects_resource_fields(IDEA, always=EVERY_DERIVATION)
 @versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_many(
     session: DbSession,
     groupings: GroupingsQuery,
     shape: Shape,
+    selection: Fields,
     state: Annotated[IdeaStateFilter, Query(description='open is still an idea; ended was promoted or folded')] = 'open',
     limit: RowLimit = None,
 ):
@@ -162,11 +168,12 @@ def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects, shape: Shape
 
 @router.get('/{id}', response_model=schemas.IdeaDetail, status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResource)
+@selects_resource_fields(IDEA)
 @versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
-def read_one(idea: IdeaFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
-    """Under the resource media type, the idea whole, as `GET /records/{number}` answers it."""
+def read_one(idea: IdeaFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None):
+    """Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, idea.number), zone, changes))
+        return shape.resource(record_resource(session, record_of(session, idea.number), zone, changes, selection.needs))
     return idea_detail(session, idea)
 
 
