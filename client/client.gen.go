@@ -15735,6 +15735,8 @@ type ClaimsReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]ClaimOnRecord
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *[]map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -15742,6 +15744,11 @@ type ClaimsReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ClaimsReadManyResponse) GetJSON200() *[]ClaimOnRecord {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r ClaimsReadManyResponse) GetApplicationVndSlateSelectedFieldsJSON200() *[]map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16368,7 +16375,8 @@ func (r CommentsDeleteResponse) ContentType() string {
 
 // DocumentsReadManyResponse200Headers the declared response headers of an HTTP 200 response for DocumentsReadMany
 type DocumentsReadManyResponse200Headers struct {
-	XTotalRecords *int
+	XListedRecords *int
+	XTotalRecords  *int
 }
 
 type DocumentsReadManyResponse struct {
@@ -16376,6 +16384,8 @@ type DocumentsReadManyResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *[]ListedDocument
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *[]map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 	// Headers200 the parsed response headers for an HTTP 200 response
@@ -16385,6 +16395,11 @@ type DocumentsReadManyResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r DocumentsReadManyResponse) GetJSON200() *[]ListedDocument {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r DocumentsReadManyResponse) GetApplicationVndSlateSelectedFieldsJSON200() *[]map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16537,6 +16552,8 @@ type FocusReadStandingResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *FocusStanding
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16544,6 +16561,11 @@ type FocusReadStandingResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r FocusReadStandingResponse) GetJSON200() *FocusStanding {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r FocusReadStandingResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -16802,6 +16824,8 @@ type ForecastsReadForecastResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Forecast
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -16809,6 +16833,11 @@ type ForecastsReadForecastResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ForecastsReadForecastResponse) GetJSON200() *Forecast {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r ForecastsReadForecastResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17583,6 +17612,8 @@ type InitiativesReadBoardResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeBoard
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17590,6 +17621,11 @@ type InitiativesReadBoardResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadBoardResponse) GetJSON200() *InitiativeBoard {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r InitiativesReadBoardResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -17749,6 +17785,8 @@ type InitiativesReadSharedPathsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *SharedPaths
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -17756,6 +17794,11 @@ type InitiativesReadSharedPathsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadSharedPathsResponse) GetJSON200() *SharedPaths {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r InitiativesReadSharedPathsResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18215,6 +18258,8 @@ type InitiativesReadStepsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *InitiativeStepRecommendations
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18222,6 +18267,11 @@ type InitiativesReadStepsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r InitiativesReadStepsResponse) GetJSON200() *InitiativeStepRecommendations {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r InitiativesReadStepsResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -18989,6 +19039,8 @@ type IssuesReadStepsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *IssueSteps
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -18996,6 +19048,11 @@ type IssuesReadStepsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r IssuesReadStepsResponse) GetJSON200() *IssueSteps {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r IssuesReadStepsResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19728,6 +19785,8 @@ type QueueBoardResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *QueueBoard
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19735,6 +19794,11 @@ type QueueBoardResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r QueueBoardResponse) GetJSON200() *QueueBoard {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r QueueBoardResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -19848,6 +19912,8 @@ type RecordsReadPlacedScoresResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *PlacedScoreDays
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -19855,6 +19921,11 @@ type RecordsReadPlacedScoresResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r RecordsReadPlacedScoresResponse) GetJSON200() *PlacedScoreDays {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r RecordsReadPlacedScoresResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20413,6 +20484,8 @@ type ReposReadBoardResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *RepoBoard
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20420,6 +20493,11 @@ type ReposReadBoardResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r ReposReadBoardResponse) GetJSON200() *RepoBoard {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r ReposReadBoardResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -20837,6 +20915,8 @@ type TotalsReadTotalsResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *WorkTotals
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -20844,6 +20924,11 @@ type TotalsReadTotalsResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r TotalsReadTotalsResponse) GetJSON200() *WorkTotals {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r TotalsReadTotalsResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -21367,6 +21452,8 @@ type VocabularyReadResponse struct {
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
 	JSON200 *Vocabulary
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
 	// JSON422 the response for an HTTP 422 `application/json` response
 	JSON422 *HTTPValidationError
 }
@@ -21374,6 +21461,11 @@ type VocabularyReadResponse struct {
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
 func (r VocabularyReadResponse) GetJSON200() *Vocabulary {
 	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r VocabularyReadResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
 }
 
 // GetJSON422 returns the response for an HTTP 422 `application/json` response
@@ -25074,12 +25166,19 @@ func ParseClaimsReadManyResponse(rsp *http.Response) (*ClaimsReadManyResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []ClaimOnRecord
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest []map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25470,12 +25569,19 @@ func ParseDocumentsReadManyResponse(rsp *http.Response) (*DocumentsReadManyRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest []ListedDocument
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest []map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25489,6 +25595,13 @@ func ParseDocumentsReadManyResponse(rsp *http.Response) (*DocumentsReadManyRespo
 	switch {
 	case rsp.StatusCode == 200:
 		var headers DocumentsReadManyResponse200Headers
+		if values := rsp.Header.Values("X-Listed-Records"); len(values) > 0 {
+			var value int
+			if err := runtime.BindStyledParameterWithOptions("simple", "X-Listed-Records", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.XListedRecords = &value
+		}
 		if values := rsp.Header.Values("X-Total-Records"); len(values) > 0 {
 			var value int
 			if err := runtime.BindStyledParameterWithOptions("simple", "X-Total-Records", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "integer", Format: ""}); err != nil {
@@ -25582,12 +25695,19 @@ func ParseFocusReadStandingResponse(rsp *http.Response) (*FocusReadStandingRespo
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest FocusStanding
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -25747,12 +25867,19 @@ func ParseForecastsReadForecastResponse(rsp *http.Response) (*ForecastsReadForec
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest Forecast
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26280,12 +26407,19 @@ func ParseInitiativesReadBoardResponse(rsp *http.Response) (*InitiativesReadBoar
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeBoard
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26386,12 +26520,19 @@ func ParseInitiativesReadSharedPathsResponse(rsp *http.Response) (*InitiativesRe
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest SharedPaths
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -26692,12 +26833,19 @@ func ParseInitiativesReadStepsResponse(rsp *http.Response) (*InitiativesReadStep
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest InitiativeStepRecommendations
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -27218,12 +27366,19 @@ func ParseIssuesReadStepsResponse(rsp *http.Response) (*IssuesReadStepsResponse,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest IssueSteps
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -27709,12 +27864,19 @@ func ParseQueueBoardResponse(rsp *http.Response) (*QueueBoardResponse, error) {
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest QueueBoard
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -27795,12 +27957,19 @@ func ParseRecordsReadPlacedScoresResponse(rsp *http.Response) (*RecordsReadPlace
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest PlacedScoreDays
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -28166,12 +28335,19 @@ func ParseReposReadBoardResponse(rsp *http.Response) (*ReposReadBoardResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest RepoBoard
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -28430,12 +28606,19 @@ func ParseTotalsReadTotalsResponse(rsp *http.Response) (*TotalsReadTotalsRespons
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest WorkTotals
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError
@@ -28760,12 +28943,19 @@ func ParseVocabularyReadResponse(rsp *http.Response) (*VocabularyReadResponse, e
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
 		var dest Vocabulary
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError

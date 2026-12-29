@@ -36,10 +36,11 @@ class FieldSet(RecordModel):
 
 
 class RouteTakingFields(RecordModel):
-    """A route that takes `fields`, the kinds its paths name, and whether it cuts its resources or its default answer."""
+    """A route that takes `fields`, the kinds its paths name, whether it cuts its resources or its default answer, and its media type."""
 
     route: str
     cuts: Literal['resource', 'answer']
+    media_type: str
     kinds: list[str]
 
 

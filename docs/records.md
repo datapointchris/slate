@@ -795,17 +795,31 @@ declares what it cuts:
 - **A route serving the resource media type cuts each resource under it**, and
   only under that media type. Each cut resource keeps the keys that the shape
   requires: `schema_version`, `kind`, `name`, `metadata.identifiers`, `spec`
-  and `status`. Under `application/json` the default answer stays whole. These
+  and `status`. So does each resource it embeds, such as an initiative's
+  `status.issues`, so a cut title still says which issue holds it. These
   routes take `fields`: `/records`, `/records/{number}`, `/issues`,
   `/issues/{id}`, `/initiatives`, `/initiatives/{id}`,
   `/initiatives/progress`, `/ideas`, `/ideas/{id}`, `/pursuits`,
   `/pursuits/{ref}`, `/queue`, `/worklogs`, `/worklogs/{name}` and
   `/worklogs/current`.
-- **A route with only a default answer cuts that answer's own keys.** These are
-  `/initiatives/board`, `/queue/board`, `/repos/board`,
+- **A route with only a default answer cuts that answer's own keys**, under
+  `application/vnd.slate.selected-fields+json` where `Accept` names it. These
+  are `/initiatives/board`, `/queue/board`, `/repos/board`,
   `/initiatives/shared-paths`, `/initiatives/{id}/steps`, `/issues/{id}/steps`,
   `/totals`, `/focus`, `/vocabulary`, `/claims`, `/documents`, `/forecasts`
   and `/records/placed-scores`.
+
+**`application/json` answers whole on every route, `fields` or not.** A
+generated client decodes it by the schema its OpenAPI entry declares, which
+requires keys that a cut leaves out. api-design.md's rule on one JSON type per
+media type asks for the same. An unknown item is still refused under plain JSON.
+
+**Each cut answer carries `Slate-Fields`, the paths it was cut to.** An API
+older than `fields` ignores the parameter and answers whole with a 200. So
+slate's CLI fails a `--fields` read whose answer lacks the header, rather than
+print a whole answer as a cut one. The OpenAPI document leaves the header out, as
+it leaves out `ETag`. A declared header turns each generated strict-server answer
+type into a struct, and every fake built on those types would have to follow.
 
 A read of one record asks for its latest changes with `changes=<n>`, which
 selects `status.changes`. `fields=status.changes` alone answers 422 with code
@@ -827,23 +841,24 @@ under `fields`:
 {"kinds":  [{"kind": "issue", "paths": [{"path": "status.score", "needs": ["score"]}, …]}, …],
  "groups": [{"name": "ScoreStanding", "keys": ["effective_band", …]}, …],
  "sets":   [{"name": "header", "members": ["spec.title", …]}, …],
- "routes": [{"route": "/records/{number}", "cuts": "resource", "kinds": ["issue", "initiative", "idea", "pursuit"]}, …]}
+ "routes": [{"route": "/records/{number}", "cuts": "resource", "media_type": "application/vnd.fleet.resource+json",
+             "kinds": ["issue", "initiative", "idea", "pursuit"]}, …]}
 ```
 
 ### A composer asks the selection which derivations it needs
 
 Each path declares the derivations that compose it, from
 `services/read_derivations.Derivation`: `score`, `estimate`, `readiness`,
-`parts`, `changes`, `issues`, `initiatives`, `pull_requests` and `spend`. A
-section path, such as `status`, needs everything under it. The handler hands
-`selection.needs` to its composer, which runs each derivation only where it is
-needed:
+`parts`, `changes`, `issues`, `initiatives`, `pull_requests` and `spend`. Each
+kind's `FieldSpace` declares them. `spec` and `metadata` are stored, so their
+paths need nothing. A `status` key that its space does not declare needs every
+derivation, so a key added to a resource composes whole until it is declared.
+A section path, such as `status`, needs everything under it.
 
-```python
-# src/slate/services/resources.py
-scores = scores_if(needed, session, now, zone)        # score_all, or no_scores()
-parts = record_parts_if(needed, session, number)      # record_parts, or empty parts
-```
+The handler hands `selection.needs` to its composer. Each composer reads a
+derivation through its `_if` function, such as `record_scores.scores_if` or
+`record_parts.record_parts_if`. That function returns the empty stand-in where
+`needed` lacks the derivation.
 
 A skipped derivation leaves an empty stand-in, such as
 `IssueReadiness.not_measured()`. Every key that the stand-in leaves wrong lies

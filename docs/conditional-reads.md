@@ -36,7 +36,7 @@ The prefix hashes everything that picks the answer apart from the rows:
 - the database, and when its server started
 - the path, the sorted query, `Accept` and `Slate-Follow-Redirects`
 - the fields selected, in their canonical order, or the whole answer where the
-  request names no `fields`
+  request names no `fields` or asks for plain JSON
 - the caller's scopes, or `person`
 - a reading of each clock that the route declares
 
@@ -249,9 +249,9 @@ reading moves once each epoch.
 
 `read_declarations.version_inputs(declared, needed)` names the clocks and marks
 that a read depends on. `needed` is the set of derivations that the request's
-`fields` select, from `api/field_selection.py`. A request with no `fields` needs
-every derivation, so it reads every declared clock, and the spend mark where the
-route reads spend.
+`fields` select, from `api/field_selection.py`. A request with no `fields`, or
+one that asks for plain JSON, needs every derivation. So it reads every declared
+clock, and the spend mark where the route reads spend.
 
 A selection narrows the tag in two places:
 

@@ -8343,11 +8343,12 @@ type RoadmapRecord struct {
 // RoadmapRecordStage defines model for RoadmapRecord.Stage.
 type RoadmapRecordStage string
 
-// RouteTakingFields A route that takes `fields`, the kinds its paths name, and whether it cuts its resources or its default answer.
+// RouteTakingFields A route that takes `fields`, the kinds its paths name, whether it cuts its resources or its default answer, and its media type.
 type RouteTakingFields struct {
-	Cuts  RouteTakingFieldsCuts `json:"cuts"`
-	Kinds []string              `json:"kinds"`
-	Route string                `json:"route"`
+	Cuts      RouteTakingFieldsCuts `json:"cuts"`
+	Kinds     []string              `json:"kinds"`
+	MediaType string                `json:"media_type"`
+	Route     string                `json:"route"`
 }
 
 // RouteTakingFieldsCuts defines model for RouteTakingFields.Cuts.
@@ -9411,7 +9412,7 @@ type ClaimsReadManyParams struct {
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9501,7 +9502,7 @@ type DocumentsReadManyParams struct {
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9522,7 +9523,7 @@ type FocusReadStandingParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9567,7 +9568,7 @@ type ForecastsReadForecastParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9594,7 +9595,7 @@ type IdeasReadManyParams struct {
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9632,7 +9633,7 @@ type IdeasReadOneParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9705,7 +9706,7 @@ type InitiativesReadManyParams struct {
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
 	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9737,7 +9738,7 @@ type InitiativesReadBoardParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9764,7 +9765,7 @@ type InitiativesReadProgressParams struct {
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9773,7 +9774,7 @@ type InitiativesReadSharedPathsParams struct {
 	// Pursuit A pursuit's number or exact name: its active initiatives in place of the default cut
 	Pursuit *string `form:"pursuit,omitempty" json:"pursuit,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9791,7 +9792,7 @@ type InitiativesReadOneParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9827,7 +9828,7 @@ type InitiativesLinkParams struct {
 
 // InitiativesReadStepsParams defines parameters for InitiativesReadSteps.
 type InitiativesReadStepsParams struct {
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9899,7 +9900,7 @@ type IssuesReadManyParams struct {
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9937,7 +9938,7 @@ type IssuesReadOneParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -9985,7 +9986,7 @@ type IssuesLinkParams struct {
 
 // IssuesReadStepsParams defines parameters for IssuesReadSteps.
 type IssuesReadStepsParams struct {
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10015,7 +10016,7 @@ type PursuitsReadManyParams struct {
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10033,7 +10034,7 @@ type PursuitsReadOneParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10093,7 +10094,7 @@ type QueueReadParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10130,7 +10131,7 @@ type QueueBoardParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10148,7 +10149,7 @@ type RecordsReadManyParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10163,7 +10164,7 @@ type RecordsReadPlacedScoresParams struct {
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10175,7 +10176,7 @@ type RecordsReadOneParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10247,7 +10248,7 @@ type ReposReadBoardParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10298,7 +10299,7 @@ type TotalsReadTotalsParams struct {
 	// Until First instant past the window, RFC 3339 with an offset
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10355,7 +10356,7 @@ type UpkeepReadPendingParams struct {
 
 // VocabularyReadParams defines parameters for VocabularyRead.
 type VocabularyReadParams struct {
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10391,7 +10392,7 @@ type WorklogsReadManyParams struct {
 	// PageToken The `page_token` in the last answer's `Link` rel="next". Omit for the first page.
 	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
@@ -10408,13 +10409,13 @@ type WorklogsStartParams struct {
 type WorklogsReadCurrentParams struct {
 	Session string `form:"session" json:"session"`
 
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // WorklogsReadOneParams defines parameters for WorklogsReadOne.
 type WorklogsReadOneParams struct {
-	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
 	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 

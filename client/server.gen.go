@@ -6466,6 +6466,20 @@ func (response ClaimsReadMany200JSONResponse) VisitClaimsReadManyResponse(w http
 	return err
 }
 
+type ClaimsReadMany200ApplicationVndSLAteSelectedFieldsPlusJSONResponse []map[string]any
+
+func (response ClaimsReadMany200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitClaimsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ClaimsReadMany422JSONResponse HTTPValidationError
 
 func (response ClaimsReadMany422JSONResponse) VisitClaimsReadManyResponse(w http.ResponseWriter) error {
@@ -6901,7 +6915,8 @@ type DocumentsReadManyResponseObject interface {
 }
 
 type DocumentsReadMany200ResponseHeaders struct {
-	XTotalRecords *int
+	XListedRecords *int
+	XTotalRecords  *int
 }
 
 type DocumentsReadMany200JSONResponse struct {
@@ -6916,6 +6931,50 @@ func (response DocumentsReadMany200JSONResponse) VisitDocumentsReadManyResponse(
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.XListedRecords != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Listed-Records", *response.Headers.XListedRecords, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Listed-Records: %w", err)
+			}
+			w.Header().Set("X-Listed-Records", v)
+		}
+	}
+	if response.Headers.XTotalRecords != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Records", *response.Headers.XTotalRecords, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Total-Records: %w", err)
+			}
+			w.Header().Set("X-Total-Records", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DocumentsReadMany200ApplicationVndSLAteSelectedFieldsPlusJSONResponse struct {
+	Body    []map[string]any
+	Headers DocumentsReadMany200ResponseHeaders
+}
+
+func (response DocumentsReadMany200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitDocumentsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	if response.Headers.XListedRecords != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "X-Listed-Records", *response.Headers.XListedRecords, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header X-Listed-Records: %w", err)
+			}
+			w.Header().Set("X-Listed-Records", v)
+		}
+	}
 	if response.Headers.XTotalRecords != nil {
 		{
 			v, err := runtime.StyleParamWithOptions("simple", false, "X-Total-Records", *response.Headers.XTotalRecords, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
@@ -7038,6 +7097,20 @@ func (response FocusReadStanding200JSONResponse) VisitFocusReadStandingResponse(
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FocusReadStanding200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response FocusReadStanding200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitFocusReadStandingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7220,6 +7293,20 @@ func (response ForecastsReadForecast200JSONResponse) VisitForecastsReadForecastR
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForecastsReadForecast200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response ForecastsReadForecast200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitForecastsReadForecastResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -7923,6 +8010,20 @@ func (response InitiativesReadBoard200JSONResponse) VisitInitiativesReadBoardRes
 	return err
 }
 
+type InitiativesReadBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response InitiativesReadBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitInitiativesReadBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type InitiativesReadBoard422JSONResponse HTTPValidationError
 
 func (response InitiativesReadBoard422JSONResponse) VisitInitiativesReadBoardResponse(w http.ResponseWriter) error {
@@ -8040,6 +8141,20 @@ func (response InitiativesReadSharedPaths200JSONResponse) VisitInitiativesReadSh
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadSharedPaths200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response InitiativesReadSharedPaths200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitInitiativesReadSharedPathsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -8424,6 +8539,20 @@ func (response InitiativesReadSteps200JSONResponse) VisitInitiativesReadStepsRes
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadSteps200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response InitiativesReadSteps200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitInitiativesReadStepsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -9118,6 +9247,20 @@ func (response IssuesReadSteps200JSONResponse) VisitIssuesReadStepsResponse(w ht
 	return err
 }
 
+type IssuesReadSteps200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response IssuesReadSteps200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitIssuesReadStepsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type IssuesReadSteps422JSONResponse HTTPValidationError
 
 func (response IssuesReadSteps422JSONResponse) VisitIssuesReadStepsResponse(w http.ResponseWriter) error {
@@ -9726,6 +9869,20 @@ func (response QueueBoard200JSONResponse) VisitQueueBoardResponse(w http.Respons
 	return err
 }
 
+type QueueBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response QueueBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitQueueBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type QueueBoard422JSONResponse HTTPValidationError
 
 func (response QueueBoard422JSONResponse) VisitQueueBoardResponse(w http.ResponseWriter) error {
@@ -9835,6 +9992,20 @@ func (response RecordsReadPlacedScores200JSONResponse) VisitRecordsReadPlacedSco
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordsReadPlacedScores200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response RecordsReadPlacedScores200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitRecordsReadPlacedScoresResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10298,6 +10469,20 @@ func (response ReposReadBoard200JSONResponse) VisitReposReadBoardResponse(w http
 	return err
 }
 
+type ReposReadBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response ReposReadBoard200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitReposReadBoardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReposReadBoard422JSONResponse HTTPValidationError
 
 func (response ReposReadBoard422JSONResponse) VisitReposReadBoardResponse(w http.ResponseWriter) error {
@@ -10587,6 +10772,20 @@ func (response TotalsReadTotals200JSONResponse) VisitTotalsReadTotalsResponse(w 
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TotalsReadTotals200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response TotalsReadTotals200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitTotalsReadTotalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10954,6 +11153,20 @@ func (response VocabularyRead200JSONResponse) VisitVocabularyReadResponse(w http
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VocabularyRead200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response VocabularyRead200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitVocabularyReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
 	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err

@@ -164,7 +164,11 @@ A new command takes a noun unless no one noun owns what it reads.
   route takes `@selects_answer_fields(answer_space(<schema>))` and returns
   `selection.answer(<default answer>)`. Each takes a `selection: Fields`
   parameter and hands `selection.needs` to its composer, which skips each
-  derivation that no selected path needs. `docs/records.md` gives the grammar.
+  derivation that no selected path needs. A cut answer goes out under the
+  resource media type or `application/vnd.slate.selected-fields+json`, with
+  `Slate-Fields` naming its paths, and plain JSON stays whole. A `status` key
+  that its kind's `FieldSpace` leaves undeclared composes every derivation.
+  `docs/records.md` gives the grammar.
 - **Every GET route declares what its answer reads**, directly above its
   `def`: `@versioned(reads=..., clocks=...)` from `api/read_declarations.py`,
   or `@answers_untagged(because=...)`. `reads` names each table that the trail
@@ -216,6 +220,15 @@ A new command takes a noun unless no one noun owns what it reads.
 - **oasdiff passes a renamed schema class, though its Go type is renamed with
   it.** A Go reader in another repo breaks on that rename. The CLI's build
   fails only where `generated_types.go` names the type.
+- **oasdiff passes a route's first query parameter, though oapi-codegen then
+  adds a `params` argument to each of its Go functions.** A caller in another
+  repo, such as fleet's `VocabularyReadWithResponse(ctx)`, stops compiling at
+  its next bump of `client/`. Name each such route in the pull request's risk
+  section.
+- **A header declared on a route's 200 turns its generated strict-server answer
+  type into a struct of `Body` and `Headers`.** Every fake built on that type
+  breaks, `client/slatefake` among them. So `ETag` and `Slate-Fields` stay out
+  of the document, and the `fields` parameter's description names the header.
 - **`FIELD_GROUPS` in `api/openapi_field_groups.py` publishes each base class
   that many answers carry flat as a schema of its own.** `ScoreStanding` and
   `BoardCounts` are two such groups. No route names one, so

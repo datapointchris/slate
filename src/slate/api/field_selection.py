@@ -4,13 +4,18 @@
 group that `FIELD_GROUPS` publishes such as `RecordParts`, or a set from `SETS` such as
 `header`. A set may name another set. A path names a key of the answer and the keys inside it,
 through each nested object and each list's items. A route that serves the resource media type
-cuts each resource in its answer to the selected paths, and keeps every key the resource shape
-requires. Every other route cuts its default answer. An unknown item answers 422 with code
-`unknown_field`. `docs/records.md` gives the shape of each answer.
+cuts each resource in its answer to the selected paths under that type, and keeps every key the
+resource shape requires, in each resource it embeds too. Every other route cuts its default
+answer under `SELECTED_FIELDS_MEDIA_TYPE`. Plain JSON answers whole on either, so it keeps the
+one schema its OpenAPI entry declares. Each cut answer names its paths in `FIELDS_HEADER`. An
+unknown item answers 422 with code `unknown_field`. `docs/records.md` gives the shape of each
+answer.
 
-Each kind names the derivation each of its paths needs in `PATHS`, and a composer runs only
-what `Selection.needs` holds. A route that has to compose a derivation whatever its caller
-selects, such as a list sorted by readiness, names it in `always`.
+Each kind's `FieldSpace` declares what each of its paths needs, and `PATHS` spells that out for
+every path. A `status` key that no space declares needs every derivation, so a key added
+without a declaration composes whole. A composer runs only what `Selection.needs` holds. A route
+that has to compose a derivation whatever its caller selects, such as a list sorted by
+readiness, names it in `always`.
 """
 
 from __future__ import annotations
@@ -25,6 +30,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from functools import cache
+from pathlib import Path
 from types import NoneType
 from types import UnionType
 from typing import Annotated
@@ -35,10 +41,12 @@ from typing import get_args
 from typing import get_origin
 
 from fastapi import Depends
+from fastapi import FastAPI
 from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 from fastapi.routing import APIRoute
+from fastapi.routing import iter_route_contexts
 from pydantic import BaseModel
 from pydantic import RootModel
 from pydantic import TypeAdapter
@@ -48,8 +56,12 @@ from starlette.responses import Response
 from slate import schemas
 from slate.api import API_PREFIX
 from slate.api.openapi_field_groups import FIELD_GROUPS
+from slate.api.resource_answers import FIELDS_HEADER
+from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from slate.api.resource_answers import SELECTION_STATE
+from slate.api.resource_answers import asks_for
 from slate.api.resource_answers import asks_for_resource
+from slate.api.resource_answers import cut_headers
 from slate.schemas import resource as shape
 from slate.schemas.record_parts import RecordParts
 from slate.schemas.vocabulary import FieldGroup
@@ -67,9 +79,14 @@ NOTHING: frozenset[Derivation] = frozenset()
 type SelectedTree = Literal[True] | dict[str, SelectedTree]
 WHOLE: Literal[True] = True
 
-# The keys every resource keeps, as resource-shape-schema.json requires them.
-REQUIRED_KEYS = ('schema_version', 'kind', 'name', 'metadata', 'spec', 'status')
+# The fleet library's resource shape, whose `required` lists are the keys every cut resource keeps.
+SHAPE_COPY = json.loads((Path(shape.__file__).parent / 'fleet_library_copies' / 'resource-shape-schema.json').read_text())
+REQUIRED_KEYS: tuple[str, ...] = tuple(SHAPE_COPY['required'])
+REQUIRED_METADATA_KEYS: tuple[str, ...] = tuple(SHAPE_COPY['properties']['metadata']['required'])
 SECTIONS = ('metadata', 'spec', 'status')
+
+# The media type under which a route with only a default answer answers it cut, where `Accept` names it.
+SELECTED_FIELDS_MEDIA_TYPE = 'application/vnd.slate.selected-fields+json'
 
 
 # --- reading what a model answers
@@ -149,15 +166,20 @@ def group_places(model: type[BaseModel], group: type[BaseModel], prefix: str = '
 class FieldSpace:
     """What a route's paths name keys of: a resource kind's, or a default answer's, and what each path needs composed.
 
-    `needs` names a path and the derivations it needs. A path under one names that one's needs,
-    and every other path needs `others`.
+    `needs` names a path and the derivations it needs. A path under one names that one's needs.
+    A resource's `spec` and `metadata` are stored, so their paths need nothing. Every other path
+    needs `others`, which is every derivation unless the space says less.
     """
 
     name: str
     model: type[BaseModel]
     needs: Mapping[str, frozenset[Derivation]] = field(default_factory=dict)
-    others: frozenset[Derivation] = NOTHING
+    others: frozenset[Derivation] = EVERY_DERIVATION
     resource: bool = True
+
+    def __post_init__(self) -> None:
+        if unknown := [path for path in self.needs if not self.resolves(path)]:
+            raise ValueError(f'{self.name} declares what {", ".join(unknown)} needs, and its answer has no such key')
 
     def roots(self) -> list[Any]:
         return [self.model]
@@ -179,9 +201,11 @@ class FieldSpace:
             declared = self.needs.get('.'.join(segments[:end]))
             if declared is not None:
                 return declared
-        under = [needs for declared, needs in self.needs.items() if declared.startswith(path + '.')]
-        if path in SECTIONS and self.resource or under:
-            return frozenset().union(self.others, *under)
+        if self.resource and segments[0] in ('spec', 'metadata'):
+            return NOTHING
+        listed = [listed for listed in self.paths() if listed.startswith(path + '.')]
+        if listed:
+            return frozenset().union(*(self.needs_of(each) for each in listed))
         return self.others
 
     def group_paths(self, group: type[BaseModel]) -> list[str]:
@@ -199,6 +223,12 @@ SCORE_KEYS = [f'status.{key}' for key in model_keys(schemas.ScoreStanding) if ke
 PARTS_KEYS = [f'status.{key}' for key in model_keys(shape.RecordPartsStatus)]
 PARTS = frozenset({Derivation.PARTS})
 
+
+def stored(*keys: str) -> dict[str, frozenset[Derivation]]:
+    """Each `status` key that the record's row or a plain join answers, so reading it composes nothing."""
+    return each_path([f'status.{key}' for key in keys], NOTHING)
+
+
 ONE_RECORD_READS = (
     each_path(SCORE_KEYS, SCORED)
     | each_path(PARTS_KEYS, PARTS)
@@ -207,6 +237,7 @@ ONE_RECORD_READS = (
         'status.changes': frozenset({Derivation.CHANGES}),
         'status.children': frozenset({Derivation.PULL_REQUESTS}),
     }
+    | stored('placed_score', 'state', 'id', 'rank', 'pinned_ts', 'pinned_by', 'pinned_session', 'claim')
 )
 
 # What an issue's read measures from readiness: its Ready condition, and each field that the open graph decides.
@@ -220,11 +251,53 @@ READINESS_KEYS = [
     'status.is_autofixable',
 ]
 
-ISSUE = FieldSpace('issue', shape.IssueResource, ONE_RECORD_READS | each_path(READINESS_KEYS, frozenset({Derivation.READINESS})))
-INITIATIVE = FieldSpace(
-    'initiative', shape.InitiativeResource, ONE_RECORD_READS | {'status.issues': frozenset({Derivation.ISSUES, Derivation.SCORE})}
+ISSUE = FieldSpace(
+    'issue',
+    shape.IssueResource,
+    ONE_RECORD_READS
+    | each_path(READINESS_KEYS, frozenset({Derivation.READINESS}))
+    | stored(
+        'state_reason',
+        'pinned_via',
+        'last_check',
+        'check_request',
+        'effective_tags',
+        'pursuits',
+        'blocks',
+        'initiative_waits_on',
+        'waiting_initiatives',
+        'child_count',
+        'comment_count',
+        'landing',
+        'estimate_id',
+        'closed_ts',
+        'closed_by',
+        'child_issues',
+    ),
 )
-IDEA = FieldSpace('idea', shape.IdeaResource, ONE_RECORD_READS)
+INITIATIVE = FieldSpace(
+    'initiative',
+    shape.InitiativeResource,
+    ONE_RECORD_READS
+    | {'status.issues': frozenset({Derivation.ISSUES, Derivation.SCORE})}
+    | stored(
+        'state_reason',
+        'conditions',
+        'closed_ts',
+        'issue_count',
+        'open_count',
+        'completed_count',
+        'canceled_count',
+        'repos',
+        'last_check',
+        'check_request',
+        'waiting_initiatives',
+        'is_ready',
+        'steps',
+        'stage',
+    ),
+)
+IDEA = FieldSpace('idea', shape.IdeaResource, ONE_RECORD_READS | stored('conditions', 'became'))
 PURSUIT = FieldSpace(
     'pursuit',
     shape.PursuitResource,
@@ -232,9 +305,32 @@ PURSUIT = FieldSpace(
     | {
         'status.changes': frozenset({Derivation.CHANGES}),
         'status.initiatives': frozenset({Derivation.INITIATIVES, Derivation.SCORE}),
-    },
+    }
+    | stored('state', 'state_reason', 'conditions', 'id', 'closed_ts', 'ideas', 'issues', 'roadmap'),
 )
-WORKLOG = FieldSpace('worklog', shape.WorklogResource, each_path(['status.amounts', 'status.spans'], frozenset({Derivation.SPEND})))
+WORKLOG = FieldSpace(
+    'worklog',
+    shape.WorklogResource,
+    each_path(['status.amounts', 'status.spans'], frozenset({Derivation.SPEND}))
+    | stored(
+        'state',
+        'stage',
+        'conditions',
+        'sequence',
+        'former_names',
+        'opened_by',
+        'follows',
+        'ended_ts',
+        'outcome',
+        'ended_by',
+        'held_until',
+        'claim',
+        'waits',
+        'links',
+        'document_versions',
+        'children',
+    ),
+)
 
 # Each resource kind, by the name its `kind` answers.
 KINDS: dict[str, FieldSpace] = {space.name: space for space in (ISSUE, INITIATIVE, IDEA, PURSUIT, WORKLOG)}
@@ -257,7 +353,10 @@ SETS: dict[str, list[str]] = {
 
 
 def answer_space(model: type[BaseModel], needs: Mapping[str, frozenset[Derivation]] | None = None) -> FieldSpace:
-    """A default answer's space. With no `needs`, every path needs every derivation, so a selection composes it whole."""
+    """A default answer's space. With no `needs`, every path needs every derivation, so a selection composes it whole.
+
+    With `needs`, each key it leaves out needs the spend alone, the one derivation such a route narrows.
+    """
     if needs is None:
         return FieldSpace(model.__name__, model, {}, EVERY_DERIVATION, resource=False)
     return FieldSpace(model.__name__, model, needs, frozenset({Derivation.SPEND}), resource=False)
@@ -362,10 +461,13 @@ def parse_fields(spaces: Sequence[FieldSpace], raw: str, changes: int | None, al
 
 
 def cut(value: Any, tree: SelectedTree | None) -> Any:
+    """`value` with only the keys `tree` names. A resource inside it keeps the keys the shape requires, so it still says which it is."""
     if tree is None or tree is WHOLE or value is None:
         return value
     if isinstance(value, list):
         return [cut(item, tree) for item in value]
+    if is_resource(value):
+        return cut_resource(value, tree)
     if isinstance(value, dict):
         return {key: cut(item, tree[key]) for key, item in value.items() if key in tree}
     return value
@@ -387,7 +489,7 @@ def cut_resource(resource: dict[str, Any], tree: SelectedTree) -> dict[str, Any]
         selected = tree.get(key)
         section = cut(value, selected) if selected is not None else {}
         if key == 'metadata' and selected is not WHOLE:
-            section = {'identifiers': value.get('identifiers', {})} | section
+            section = {required: value[required] for required in REQUIRED_METADATA_KEYS if required in value} | section
         kept[key] = section
     return kept
 
@@ -452,17 +554,20 @@ def requested_changes(request: Request) -> int | None:
 
 
 def selection_of(request: Request) -> Selection | None:
-    """The request's selection, or None where it reads the whole answer: it names no `fields`, or a resource route's request asks for JSON.
+    """The request's selection, or None where it reads the whole answer: it names no `fields`, or it asks for plain JSON.
 
-    A route that takes no `fields` reads its whole answer whatever the query names.
+    A route that takes no `fields` reads its whole answer whatever the query names. A cut answer
+    goes out under the resource media type or `SELECTED_FIELDS_MEDIA_TYPE`, so `application/json`
+    keeps the one schema its OpenAPI entry declares. An unknown item is refused under either.
     """
     declared = field_route(request)
     raw = request.query_params.get('fields')
     if declared is None or raw is None:
         return None
-    if declared.resource and not asks_for_resource(request.headers.get('accept')):
-        return None
-    return parse_fields(declared.spaces, raw, requested_changes(request) if declared.resource else None, declared.always)
+    selection = parse_fields(declared.spaces, raw, requested_changes(request) if declared.resource else None, declared.always)
+    accept = request.headers.get('accept')
+    cuts = asks_for_resource(accept) if declared.resource else asks_for(accept, SELECTED_FIELDS_MEDIA_TYPE)
+    return selection if cuts else None
 
 
 def select_fields(request: Request) -> None:
@@ -473,7 +578,9 @@ def select_fields(request: Request) -> None:
 FIELDS_DESCRIPTION = (
     'The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, '
     'and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the '
-    "keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+    f'keys the resource shape requires. Every other route cuts its answer under `{SELECTED_FIELDS_MEDIA_TYPE}`. '
+    f'Plain JSON answers whole, and each cut answer names its paths in `{FIELDS_HEADER}`. '
+    "`GET /vocabulary`'s `fields` lists what each route takes"
 )
 
 
@@ -498,7 +605,7 @@ class FieldSelection:
         adapter = answer_adapter(self.answer_type)
         value = adapter.dump_python(adapter.validate_python(default, from_attributes=True), mode='json', by_alias=True)
         body = json.dumps(self.selection.cut_answer(value), ensure_ascii=False, separators=(',', ':')).encode()
-        cut_answer = Response(body, media_type='application/json')
+        cut_answer = Response(body, media_type=SELECTED_FIELDS_MEDIA_TYPE, headers=cut_headers(self.selection))
         if headers_from is not None:
             for name, header in headers_from.headers.items():
                 if name.lower() not in ('content-length', 'content-type'):
@@ -523,6 +630,26 @@ def selected_fields(
 Fields = Annotated[FieldSelection, Depends(selected_fields)]
 
 
+def add_selected_field_answers(document: dict[str, Any], app: FastAPI) -> None:
+    """List each route's cut default answer under its media type, beside `application/json`.
+
+    A cut answer holds only the keys selected, so its schema requires none of them. `FIELDS_HEADER`
+    goes undeclared, as `ETag` does: a declared header turns each generated server's answer type
+    into a struct, which every fake built on it would have to follow.
+    """
+    for context in iter_route_contexts(app.routes):
+        route = context.original_route
+        if not isinstance(route, APIRoute) or (declared := FIELD_ROUTES.get(route.endpoint)) is None or declared.resource:
+            continue
+        response = document['paths'][context.path_format or route.path_format]['get']['responses'][str(route.status_code or 200)]
+        cut_object = {
+            'type': 'object',
+            'description': f'The default answer, holding only the selected keys, as `{FIELDS_HEADER}` names them',
+        }
+        listed = get_origin(route.response_model) is list
+        response['content'][SELECTED_FIELDS_MEDIA_TYPE] = {'schema': {'type': 'array', 'items': cut_object} if listed else cut_object}
+
+
 # --- what `GET /vocabulary` serves of `fields`
 
 
@@ -537,6 +664,7 @@ def field_vocabulary(templates: Mapping[tuple[str, Callable[..., Any]], str]) ->
             RouteTakingFields(
                 route=template.removeprefix(API_PREFIX),
                 cuts='resource' if declared.resource else 'answer',
+                media_type=RESOURCE_MEDIA_TYPE if declared.resource else SELECTED_FIELDS_MEDIA_TYPE,
                 kinds=[s.name for s in declared.spaces],
             )
             for (method, handler), template in templates.items()

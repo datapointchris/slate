@@ -84,8 +84,11 @@ newest that many. `RECORD_LIMIT_DEFAULT` and `RECORD_LIMIT_MAX` in
 rows after it, and can cut a record short.
 
 `X-Total-Records` counts every record holding a matching document. A client
-tells a short page from the whole by it. `slate documents list
---records <n>` sends the bound, and says on stderr where records went unshown.
+tells a short page from the whole by it. `X-Listed-Records` counts the records
+that the answer's documents sit on. A read cut to `fields` may drop
+`record_number`, so the CLI counts from this header rather than from the rows.
+`slate documents list --records <n>` sends the bound, and says on stderr where
+records went unshown.
 The list has no cursor, so a record past the maximum is read only by naming it.
 
 - *Rejected:* an envelope holding the rows and the total. Readers decode the

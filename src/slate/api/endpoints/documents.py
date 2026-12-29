@@ -41,6 +41,7 @@ from slate.tracing.named_work import name_record
 router = APIRouter()
 
 TOTAL_RECORDS_HEADER = 'X-Total-Records'
+LISTED_RECORDS_HEADER = 'X-Listed-Records'
 
 DocumentName = Annotated[str, Path(pattern=DOCUMENT_NAME_PATTERN, description='Lowercase words joined by hyphens, unique on its record')]
 
@@ -55,7 +56,11 @@ DocumentName = Annotated[str, Path(pattern=DOCUMENT_NAME_PATTERN, description='L
                 TOTAL_RECORDS_HEADER: {
                     'description': 'How many records hold a matching document, so a client tells a short page from the whole',
                     'schema': {'type': 'integer'},
-                }
+                },
+                LISTED_RECORDS_HEADER: {
+                    'description': 'How many records the answered documents sit on, which an answer cut to `fields` may no longer show',
+                    'schema': {'type': 'integer'},
+                },
             }
         }
     },
@@ -81,6 +86,7 @@ def read_many(
         name_record(number)
     documents, total = list_documents(session, number, record_limit, limit)
     response.headers[TOTAL_RECORDS_HEADER] = str(total)
+    response.headers[LISTED_RECORDS_HEADER] = str(len({document.record_number for document in documents}))
     return selection.answer(documents, response)
 
 

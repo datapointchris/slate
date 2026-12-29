@@ -317,10 +317,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -334,6 +334,15 @@
                     "$ref": "#/components/schemas/ClaimOnRecord"
                   },
                   "title": "Response Claims Read Many"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
+                  }
                 }
               }
             }
@@ -1124,10 +1133,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -1401,10 +1410,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -1578,10 +1587,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -1596,11 +1605,26 @@
                   },
                   "title": "Response Documents Read Many"
                 }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
+                  }
+                }
               }
             },
             "headers": {
               "X-Total-Records": {
                 "description": "How many records hold a matching document, so a client tells a short page from the whole",
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "X-Listed-Records": {
+                "description": "How many records the answered documents sit on, which an answer cut to `fields` may no longer show",
                 "schema": {
                   "type": "integer"
                 }
@@ -1807,10 +1831,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -1820,6 +1844,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FocusStanding"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -2174,10 +2204,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -2187,6 +2217,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Forecast"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -2317,10 +2353,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -2618,10 +2654,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3155,10 +3191,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3610,10 +3646,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3623,6 +3659,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeBoard"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -3799,10 +3841,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3876,10 +3918,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3889,6 +3931,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SharedPaths"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -3935,10 +3983,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -3948,6 +3996,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeStepRecommendations"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -4114,10 +4168,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -4646,10 +4700,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -4837,10 +4891,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -5027,10 +5081,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -5040,6 +5094,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IssueSteps"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -6008,10 +6068,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -6105,10 +6165,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -6118,6 +6178,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QueueBoard"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -6228,10 +6294,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -6351,10 +6417,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -6364,6 +6430,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlacedScoreDays"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -6447,10 +6519,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -7101,10 +7173,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -7114,6 +7186,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RepoBoard"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -7622,10 +7700,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -7635,6 +7713,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WorkTotals"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -8173,10 +8257,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -8186,6 +8270,12 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Vocabulary"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
                 }
               }
             }
@@ -8458,10 +8548,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -8619,10 +8709,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -8698,10 +8788,10 @@
                   "type": "null"
                 }
               ],
-              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes",
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
               "title": "Fields"
             },
-            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer. `GET /vocabulary`'s `fields` lists what each route takes"
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
           }
         ],
         "responses": {
@@ -21680,6 +21770,10 @@
             ],
             "title": "Cuts"
           },
+          "media_type": {
+            "type": "string",
+            "title": "Media Type"
+          },
           "kinds": {
             "items": {
               "type": "string"
@@ -21692,10 +21786,11 @@
         "required": [
           "route",
           "cuts",
+          "media_type",
           "kinds"
         ],
         "title": "RouteTakingFields",
-        "description": "A route that takes `fields`, the kinds its paths name, and whether it cuts its resources or its default answer."
+        "description": "A route that takes `fields`, the kinds its paths name, whether it cuts its resources or its default answer, and its media type."
       },
       "RuleInForce": {
         "properties": {

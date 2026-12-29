@@ -50,11 +50,23 @@ REF_TEMPLATE = '#/components/schemas/{model}'
 # The key of `request.state` that holds the request's field selection, which `field_selection.select_fields` sets.
 SELECTION_STATE = 'field_selection'
 
+# The header on every answer cut to `fields`, naming the paths it holds. An API older than `fields`
+# answers whole and sends none, so a client tells the two apart.
+FIELDS_HEADER = 'Slate-Fields'
+
 
 class ResourcesCut(Protocol):
     """A request's field selection, as the resource answer cuts each resource it writes."""
 
+    @property
+    def canonical(self) -> str: ...
+
     def cut_resources(self, value: Any) -> Any: ...
+
+
+def cut_headers(selection: ResourcesCut | None) -> dict[str, str] | None:
+    """The header that marks an answer cut to `selection`, or None for a whole answer."""
+    return None if selection is None else {FIELDS_HEADER: selection.canonical}
 
 
 # How many of a record's latest changes its resource carries. Only the resource media type reads it.
@@ -123,11 +135,16 @@ def media_parameter(accept: str | None, name: str) -> str | None:
 
 def asks_for_resource(accept: str | None) -> bool:
     """True where `Accept` names the resource type with a weight above 0 and at least plain JSON's."""
+    return asks_for(accept, RESOURCE_MEDIA_TYPE)
+
+
+def asks_for(accept: str | None, media_type: str) -> bool:
+    """True where `Accept` names `media_type` with a weight above 0 and at least plain JSON's."""
     if not accept:
         return False
     weights = media_weights(accept)
-    resource = weights.get(RESOURCE_MEDIA_TYPE, 0.0)
-    return resource > 0 and resource >= max((weights.get(json_range, 0.0) for json_range in JSON_RANGES), default=0.0)
+    asked = weights.get(media_type, 0.0)
+    return asked > 0 and asked >= max((weights.get(json_range, 0.0) for json_range in JSON_RANGES), default=0.0)
 
 
 @dataclass(frozen=True)
@@ -146,7 +163,7 @@ class AnswerShape:
         if resource is not None and type(resource) is not self.declared.schema:
             raise TypeError(f'the route declares {self.declared.schema.__name__} and answered {type(resource).__name__}')
         body = b'null' if resource is None else resource_bytes(resource, self.selection)
-        return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+        return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection))
 
     def answer[T](self, default: T, **beside: object) -> T | Response:
         """`default` unchanged, or its resource where the request asked for one.
@@ -160,11 +177,13 @@ class AnswerShape:
         if listed is None:
             resource = resource_answer(default, self.declared.schema)
             body = b'null' if resource is None else resource_bytes(resource, self.selection)
-            return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+            return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection))
         # Written whole before the handler returns, so the default answer is freed before a slow
         # reader is sent the body, and sent chunk by chunk, so the body is never joined.
         chunks = list(listed_chunks(default, listed, beside, self.selection))
-        return StreamingResponse(sent(chunks), status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+        return StreamingResponse(
+            sent(chunks), status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection)
+        )
 
 
 def resource_bytes(resource: BaseModel, selection: ResourcesCut | None = None) -> bytes:

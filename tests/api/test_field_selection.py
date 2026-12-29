@@ -12,7 +12,9 @@ from sqlalchemy.orm import Session
 
 from slate.api.field_selection import KINDS
 from slate.api.field_selection import PATHS
+from slate.api.field_selection import SELECTED_FIELDS_MEDIA_TYPE
 from slate.api.field_selection import SETS
+from slate.api.resource_answers import FIELDS_HEADER
 from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
 from slate.services.record_scores import SCORES
 from tests.api.get_route_reads import AGENT_SESSION
@@ -24,6 +26,7 @@ from tests.test_data.synthetic_records import write_synthetic_records
 from tests.util import show_status_and_response
 
 RESOURCE = {'Accept': RESOURCE_MEDIA_TYPE}
+SELECTED = {'Accept': SELECTED_FIELDS_MEDIA_TYPE}
 
 
 def ok(response, code=status.HTTP_200_OK) -> Any:
@@ -144,17 +147,34 @@ def test_a_count_of_changes_selects_them_and_status_changes_alone_is_refused(syn
     assert set(read['status']) == {'changes'}
     refused = client.get(f'/records/{issue}?fields=status.changes', headers=RESOURCE)
     assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
-    assert 'changes=<n>' in refused.json()['message']
+    assert (refused.json()['code'], refused.json()['field']) == ('changes_count_required', 'status.changes')
 
 
-def test_plain_json_keeps_its_shape_and_a_default_only_route_cuts_its_answer(synthetic):
+def test_plain_json_answers_whole_and_each_cut_answer_names_its_media_type_and_its_paths(synthetic):
+    """A generated client sending `fields` as plain JSON gets its declared schema, and a CLI tells a cut answer by its header."""
     client, _, written = synthetic
     issue = written.issues[0]
-    assert ok(client.get(f'/issues/{issue}?fields=header')) == ok(client.get(f'/issues/{issue}'))
-    claims = ok(client.get('/claims?fields=record_number,holder'))
-    assert claims and all(claim.keys() == {'record_number', 'holder'} for claim in claims)
-    refused = client.get('/claims?fields=header')
-    assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
+    plain = client.get(f'/issues/{issue}?fields=header')
+    assert ok(plain) == ok(client.get(f'/issues/{issue}')) and FIELDS_HEADER not in plain.headers
+    cut_issue = client.get(f'/issues/{issue}?fields=spec.title', headers=RESOURCE)
+    assert ok(cut_issue)['spec'] == {'title': ok(plain)['title']} and cut_issue.headers[FIELDS_HEADER] == 'spec.title'
+    assert ok(client.get('/claims?fields=record_number,holder')) == ok(client.get('/claims'))
+    claims = client.get('/claims?fields=record_number,holder', headers=SELECTED)
+    assert ok(claims) and all(claim.keys() == {'record_number', 'holder'} for claim in claims.json())
+    assert (claims.headers['content-type'], claims.headers[FIELDS_HEADER]) == (SELECTED_FIELDS_MEDIA_TYPE, 'record_number,holder')
+    for accept in ({}, SELECTED):
+        refused = client.get('/claims?fields=header', headers=accept)
+        assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
+
+
+def test_slate_show_of_an_initiative_cut_to_its_issues_titles_says_which_issue_holds_each_title(synthetic):
+    client, _, written = synthetic
+    initiative = written.initiatives[0]
+    whole = ok(client.get(f'/records/{initiative}', headers=RESOURCE))
+    cut = ok(client.get(f'/records/{initiative}?fields=status.issues.spec.title', headers=RESOURCE))
+    issues = cut['status']['issues']
+    assert issues and [issue['name'] for issue in issues] == [issue['name'] for issue in whole['status']['issues']]
+    assert all(invalid(SHAPE, issue) == [] and issue['spec'].keys() == {'title'} and issue['metadata']['identifiers'] for issue in issues)
 
 
 def test_the_vocabulary_serves_each_kind_s_paths_the_groups_the_sets_and_the_routes(synthetic):
@@ -167,7 +187,8 @@ def test_the_vocabulary_serves_each_kind_s_paths_the_groups_the_sets_and_the_rou
     assert {fieldset['name']: fieldset['members'] for fieldset in served['sets']} == SETS
     routes = {route['route']: route for route in served['routes']}
     assert routes['/records/{number}']['cuts'] == 'resource'
-    assert routes['/totals'] == {'route': '/totals', 'cuts': 'answer', 'kinds': ['WorkTotals']}
+    assert routes['/records/{number}']['media_type'] == RESOURCE_MEDIA_TYPE
+    assert routes['/totals'] == {'route': '/totals', 'cuts': 'answer', 'media_type': SELECTED_FIELDS_MEDIA_TYPE, 'kinds': ['WorkTotals']}
 
 
 def report_amounts(client, at: dt.datetime) -> None:
@@ -179,11 +200,11 @@ def report_amounts(client, at: dt.datetime) -> None:
 def test_totals_with_no_spend_selected_answers_304_after_spend_alone_moves(committed_api):
     client = committed_api.client
     seed(client, committed_api.engine, dt.datetime.now(dt.UTC))
-    counts = client.get('/totals?fields=worklog_count,link_counts')
-    spend = client.get('/totals?fields=amounts')
+    counts = client.get('/totals?fields=worklog_count,link_counts', headers=SELECTED)
+    spend = client.get('/totals?fields=amounts', headers=SELECTED)
     report_amounts(client, dt.datetime.now(dt.UTC) + dt.timedelta(seconds=1))
-    again = client.get('/totals?fields=worklog_count,link_counts', headers={'If-None-Match': counts.headers['etag']})
-    spent = client.get('/totals?fields=amounts', headers={'If-None-Match': spend.headers['etag']})
+    again = client.get('/totals?fields=worklog_count,link_counts', headers={**SELECTED, 'If-None-Match': counts.headers['etag']})
+    spent = client.get('/totals?fields=amounts', headers={**SELECTED, 'If-None-Match': spend.headers['etag']})
     assert again.status_code == status.HTTP_304_NOT_MODIFIED, show_status_and_response(again)
     assert spent.status_code == status.HTTP_200_OK, show_status_and_response(spent)
     assert spent.json()['amounts'] != spend.json()['amounts']
