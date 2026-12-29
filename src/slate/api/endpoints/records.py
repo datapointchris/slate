@@ -76,7 +76,7 @@ from slate.services.record_dependencies import add_issue_dependency
 from slate.services.record_dependencies import remove_initiative_wait
 from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_lists import listed_records
-from slate.services.record_lookup import record_number
+from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_issue_or_initiative
 from slate.services.record_lookup import resolve_record
 from slate.services.record_scores import Scores
@@ -215,7 +215,7 @@ def read_one(
     """
     record = resolve_record(session, number)
     name_record(record.number)
-    asked_as = None if record_number(number) == record.number else record_number(number)
+    asked_as = number_asked(session, number, record.number)
     if shape.asked:
         resource = RecordResource(record_resource(session, record, zone, changes, selection.needs, asked_as=asked_as))
         return with_feed_cursor(shape.resource(resource), response, cursor)

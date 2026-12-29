@@ -62,6 +62,7 @@ from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_deletes import name_record_parts_deleted
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_lookup import REQUEST_WRITES
+from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_idea
 from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
@@ -170,10 +171,22 @@ def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects, shape: Shape
 @serves_resource(IdeaResource)
 @selects_resource_fields(IDEA)
 @versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
-def read_one(idea: IdeaFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None):
+def read_one(
+    id: str,
+    idea: IdeaFromPath,
+    session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
+    selection: Fields,
+    changes: ChangesQuery = None,
+):
     """Under the resource media type, the idea whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, idea.number), zone, changes, selection.needs))
+        return shape.resource(
+            record_resource(
+                session, record_of(session, idea.number), zone, changes, selection.needs, asked_as=number_asked(session, id, idea.number)
+            )
+        )
     return idea_detail(session, idea)
 
 

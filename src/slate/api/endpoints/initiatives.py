@@ -74,6 +74,7 @@ from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
 from slate.services.record_lifecycle import INITIATIVE_LIFECYCLE
+from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_pins import clear_pin_on_close
 from slate.services.record_pins import pin_record
@@ -357,11 +358,26 @@ def write_step_outcome(
 @selects_resource_fields(INITIATIVE)
 @versioned(reads={'audit_trail', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_one(
-    initiative: InitiativeFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None
+    id: str,
+    initiative: InitiativeFromPath,
+    session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
+    selection: Fields,
+    changes: ChangesQuery = None,
 ):
     """Under the resource media type, the initiative whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, initiative.number), zone, changes, selection.needs))
+        return shape.resource(
+            record_resource(
+                session,
+                record_of(session, initiative.number),
+                zone,
+                changes,
+                selection.needs,
+                asked_as=number_asked(session, id, initiative.number),
+            )
+        )
     return initiative_detail(session, initiative)
 
 

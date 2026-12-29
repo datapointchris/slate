@@ -80,7 +80,8 @@ its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A
   `Slate-Follow-Redirects`.** `asked_as` names the number asked for: at the top
   of a default item, and at `status.asked_as` in a resource. It is null where
   the number asked for is the record's own. A read of one that followed a
-  redirect carries it too. A cut keeps a set `status.asked_as` whatever its
+  redirect carries it too, at `/records/{number}` and at each kind's own route
+  under the resource media type. A cut keeps a set `status.asked_as` whatever its
   `fields`, because without it a reader cannot tell which number led to the
   record. The header guards a client from before folds, which writes by the
   `id` its read answered. Only a client that reads `asked_as` sends the batch.
