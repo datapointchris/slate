@@ -28,9 +28,18 @@ An issue is ready when all of these hold:
 Every input to that test changes somewhere else. A blocker closes, a claim
 expires, a day arrives, a child closes. A stored flag would be wrong the
 moment any of them moved, so `services/issue_readiness.py` derives readiness
-for every issue in one pass on each read. The API returns it as `is_ready`
-and `is_blocked`, and every client filters on those rather than re-deriving
-them.
+for every unclosed issue in one pass on each read. The API returns it as
+`is_ready` and `is_blocked`, and every client filters on those rather than
+re-deriving them.
+
+**Readiness reads unclosed issues only, and the edges whose two ends are both
+unclosed.** A closed issue blocks nothing and holds no place in the queue, and
+closed issues accumulate without end. So a read costs what the open work costs,
+however long the history. The partial index `idx_issues_unclosed` serves that
+read, because a btree on `status` cannot serve `NOT IN`. A closed issue's view
+still answers `child_count` and `is_autofixable`: `issue_views.child_counts`
+counts the children of the issues in view, and
+`IssueReadiness.is_autofixable` reads the issue's own columns.
 
 **An initiative is ready when it is active, nobody holds a live claim on it, and
 no open record it waits on holds its start.** Every wait holds an initiative's
@@ -377,7 +386,7 @@ it found the work too large for a fix. An issue in an initiative or under a
 parent may leave it out and starts false, because the record above it holds it
 anyway. An initiative starts false unless its creator opens it.
 
-An issue is autofixable when it says true and none of its
+An issue, open or closed, is autofixable when it says true and none of its
 initiative and its unclosed parent says false, and the parent is read the same
 way up the tree. That is derived on every read with readiness and returned as
 `is_autofixable`. So an issue filed later into an initiative that says false,
