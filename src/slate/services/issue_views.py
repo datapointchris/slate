@@ -127,9 +127,20 @@ def comment_counts(session: Session, numbers: list[int]) -> dict[int, int]:
     return dict(rows.all())
 
 
+def child_counts(session: Session, ids: list[UUID]) -> dict[UUID, int]:
+    """How many children each issue has, open or closed, by id. Readiness reads unclosed issues only, so it cannot count closed children."""
+    if not ids:
+        return {}
+    rows = session.execute(
+        select(models.Issue.parent_id, func.count()).where(models.Issue.parent_id.in_(ids)).group_by(models.Issue.parent_id)
+    )
+    return {parent_id: count for parent_id, count in rows if parent_id is not None}
+
+
 def issue_view(
     issue: models.Issue,
     readiness: IssueReadiness,
+    child_count: int,
     comments: dict[int, int],
     claims: dict[int, schemas.Claim],
     waits: IssueWaits,
@@ -181,12 +192,12 @@ def issue_view(
         initiative_waits_on=waits.of_initiative.get(issue.initiative_id, []) if issue.initiative_id and not issue.is_closed else [],
         waiting_initiatives=waits.on_issue.get(issue.number, []),
         blocked_by=blockers(issue, readiness, waits),
-        child_count=readiness.child_count.get(issue.id, 0),
+        child_count=child_count,
         open_child_count=readiness.open_child_count.get(issue.id, 0),
         comment_count=comments.get(issue.number, 0),
         is_blocked=issue.id in readiness.blocked,
         is_ready=issue.id in readiness.ready,
-        is_autofixable=issue.id in readiness.autofixable,
+        is_autofixable=readiness.is_autofixable(issue.autofix, issue.initiative_id, issue.parent_id),
         landing=landing(issue.description),
         estimate_id=estimate.id if estimate is not None else None,
         created_ts=issue.created_ts,
@@ -233,6 +244,7 @@ def issue_views(
         readiness = measure_readiness(session, now, zone)
     if scores is None:
         scores = score_all(session, now, zone)
+    children = child_counts(session, [issue.id for issue in issues])
     counts = comment_counts(session, [issue.number for issue in issues])
     claims = unended_claim_views(session, [issue.number for issue in issues], now)
     waits = issue_waits(session, issues, readiness)
@@ -246,6 +258,7 @@ def issue_views(
         issue_view(
             issue,
             readiness,
+            children.get(issue.id, 0),
             counts,
             claims,
             waits,

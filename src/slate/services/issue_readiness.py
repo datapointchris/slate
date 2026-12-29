@@ -4,6 +4,15 @@ Readiness is derived on every read and never stored, because every input to it
 changes elsewhere: a blocker closing, a claim expiring, a deferral day arriving,
 a child closing. A stored flag would be wrong the moment any of them moved.
 
+Readiness reads unclosed work only: the unclosed issues, and the dependency
+edges whose two ends are both unclosed. A closed issue blocks nothing, raises
+nothing and holds no place in the queue, so no answer here reads one. Closed
+issues accumulate without end, so a read costs what the open work costs rather
+than what all history costs. A closed issue's view still carries two answers
+over closed rows: `issue_views.child_counts` counts the children of the issues
+in view, and `IssueReadiness.is_autofixable` answers from the issue's own
+columns.
+
 An issue is ready when `first_ready_reason` finds nothing holding it back. That
 means all of these hold:
 
@@ -21,10 +30,10 @@ A `merge` edge leaves the dependent ready and holds only its merge, which
 it waits on and unshelves, as a `start` edge does, because the dependent
 finishes only once the other issue closes.
 
-An issue is autofixable when none of it, its initiative and its unclosed parent
-says `autofix` is false, and the parent is read the same way up the tree. That
-is a person's veto on an unattended fix, and says nothing about whether anyone
-may take the issue now, which `ready` answers.
+An issue, open or closed, is autofixable when none of it, its initiative and
+its unclosed parent says `autofix` is false, and the parent is read the same
+way up the tree. That is a person's veto on an unattended fix, and says nothing
+about whether anyone may take the issue now, which `ready` answers.
 
 The queue is ordered in slots. A slot is an active initiative with the issues
 it holds, or a record standing alone: an idea, an initiative with no issues, an
@@ -71,6 +80,7 @@ from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import aliased
 
 from slate import models
 from slate import schemas
@@ -259,8 +269,9 @@ class IssueReadiness:
     # Each record number a live claim holds.
     held: frozenset[int]
     ready: frozenset[UUID]
-    autofixable: frozenset[UUID]
-    child_count: dict[UUID, int]
+    # Each unclosed issue that its own autofix, its initiative's or an unclosed parent's withholds from an unattended fix.
+    withheld: frozenset[UUID]
+    no_autofix_initiatives: frozenset[UUID]
     open_child_count: dict[UUID, int]
     # Every unclosed issue's place, the place it would take on its own, the
     # record number of the slot that place is in, and the issue whose wait put
@@ -290,6 +301,10 @@ class IssueReadiness:
             held=self.held,
         )
 
+    def is_autofixable(self, autofix: bool, initiative_id: UUID | None, parent_id: UUID | None) -> bool:
+        """Whether an issue with these columns, open or closed, may be fixed unattended. Its unclosed parent is read up the tree."""
+        return autofix and initiative_id not in self.no_autofix_initiatives and parent_id not in self.withheld
+
     def sort_key(self, issue: models.Issue) -> QueueKey:
         """A closed issue, or one this pass never read, stands alone at its own placed score."""
         return self.queue_key.get(issue.id) or slot_key(issue.placed_score, issue.number)
@@ -308,11 +323,12 @@ class IssueReadiness:
 
 
 def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueReadiness:
-    """Read every issue's light columns once and derive the readiness of all of them, each day read in `zone`.
+    """Read every unclosed issue's light columns once and derive the readiness of all of them, each day read in `zone`.
 
-    One pass over the whole table is cheaper than asking per issue, and the
-    inheritance walks the graph anyway, so no subset of rows would be enough.
-    `zone` also decides the focus in force, which orders two roadmaps' current phases.
+    One pass over the unclosed issues and the edges between them is cheaper
+    than asking per issue, and the inheritance walks the open graph anyway, so
+    no smaller subset of rows would be enough. `zone` also decides the focus in
+    force, which orders two roadmaps' current phases.
     """
     today = now.astimezone(ZoneInfo(zone)).date()
     columns = (
@@ -325,20 +341,21 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
         models.Issue.deferred_until_date,
         models.Issue.waits_on_event,
         models.Issue.autofix,
-        models.Record.rank,
-        models.Record.pinned_ts,
-        models.Record.placed_score,
+        # Each is a lookup of the issue's own record by key, where a join would scan every record.
+        models.Issue.rank,
+        models.Issue.pinned_ts,
+        models.Issue.placed_score,
     )
-    query = (
-        select(*columns)
-        .join(models.Record, models.Record.number == models.Issue.number)
-        .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
-    )
+    query = select(*columns).outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id).where(is_open(Kind.ISSUE))
     rows = {row.id: row for row in session.execute(query).all()}
+    unclosed = rows.keys()
+    waiter, waited_on = aliased(models.Issue), aliased(models.Issue)
     edges = session.execute(
         select(models.IssueDependency.issue_id, models.IssueDependency.depends_on_id, models.IssueDependency.holds)
+        .join(waiter, waiter.id == models.IssueDependency.issue_id)
+        .join(waited_on, waited_on.id == models.IssueDependency.depends_on_id)
+        .where(is_open(Kind.ISSUE, waiter), is_open(Kind.ISSUE, waited_on))
     ).all()
-    unclosed = {issue_id for issue_id, row in rows.items() if row.status not in CLOSED_ISSUE_STATUSES}
     waits_holding = holding_waits(session)
     waiting_on = issue_waiters({issue_id: row.parent_id for issue_id, row in rows.items()}, [edge[:2] for edge in edges], unclosed)
 
@@ -379,8 +396,7 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
     open_merge_holds: dict[UUID, set[int]] = defaultdict(set)
     for issue_id, depends_on_id, holds in edges:
         dependents.setdefault(depends_on_id, []).append(issue_id)
-        if issue_id in unclosed and depends_on_id in unclosed:
-            (open_merge_holds if holds == HOLDS_MERGE else open_dependencies)[issue_id].add(rows[depends_on_id].number)
+        (open_merge_holds if holds == HOLDS_MERGE else open_dependencies)[issue_id].add(rows[depends_on_id].number)
     merge_held_by = {issue_id: tuple(sorted(numbers)) for issue_id, numbers in open_merge_holds.items()}
     held_waits: dict[UUID, list[HoldingWait]] = defaultdict(list)
     for wait in waits_holding:
@@ -397,13 +413,10 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
             blocked_by[issue_id] = tuple(blocking)
     blocked = set(blocked_by)
 
-    child_count: dict[UUID, int] = {}
     open_child_count: dict[UUID, int] = {}
-    for issue_id, row in rows.items():
+    for row in rows.values():
         if row.parent_id is not None:
-            child_count[row.parent_id] = child_count.get(row.parent_id, 0) + 1
-            if issue_id in unclosed:
-                open_child_count[row.parent_id] = open_child_count.get(row.parent_id, 0) + 1
+            open_child_count[row.parent_id] = open_child_count.get(row.parent_id, 0) + 1
 
     home_key: dict[UUID, QueueKey] = {}
     slot_of: dict[UUID, int] = {}
@@ -468,8 +481,8 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
             return shelved_memo[issue_id]
         # Seeded before the walk, so a dependency loop written around the write check ends.
         shelved_memo[issue_id] = True
-        result = rows[issue_id].initiative_id in someday_initiatives and not any(
-            dependent_id in unclosed and not is_shelved(dependent_id) for dependent_id in dependents.get(issue_id, [])
+        result = rows[issue_id].initiative_id in someday_initiatives and all(
+            is_shelved(dependent_id) for dependent_id in dependents.get(issue_id, [])
         )
         shelved_memo[issue_id] = result
         return result
@@ -506,8 +519,6 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
         withheld_memo[issue_id] = result
         return result
 
-    autofixable = {issue_id for issue_id in rows if not withheld(issue_id)}
-
     return IssueReadiness(
         blocked=frozenset(blocked),
         blocked_by=blocked_by,
@@ -517,14 +528,14 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
         shelved=frozenset(shelved),
         held=frozenset(held),
         ready=frozenset(ready),
-        autofixable=frozenset(autofixable),
-        child_count=child_count,
+        withheld=frozenset(issue_id for issue_id in unclosed if withheld(issue_id)),
+        no_autofix_initiatives=frozenset(no_autofix_initiatives),
         open_child_count=open_child_count,
         queue_key=queue_key,
         home_key=home_key,
         slot_of=slot_of,
         raised_by=raised_by,
         placed_by=placed_by,
-        unclosed_issue_by_number={rows[issue_id].number: issue_id for issue_id in unclosed},
+        unclosed_issue_by_number={row.number: issue_id for issue_id, row in rows.items()},
         slot_key_by_number=slot_key_by_number,
     )

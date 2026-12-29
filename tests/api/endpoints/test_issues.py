@@ -278,6 +278,24 @@ class TestReadyQueue:
         assert issue(client, task['title'])['is_autofixable'] is False
         assert issue(client, two_repos['title'])['is_autofixable'] is True
 
+    def test_a_closed_issue_still_counts_as_a_child_and_keeps_its_autofix_answer(self, client):
+        """Readiness reads unclosed issues only, so a closed one's answers come from its own row and its parent's."""
+        withholding = create(client, title='Open parent with autofix off', autofix=False)
+        closed_parent = create(client, title='Closed parent with autofix on', autofix=True)
+        under_withholding = create(client, title='Closed under a withholding parent', parent=withholding['number'], autofix=True)
+        under_closed = create(client, title='Closed under a closed parent', parent=closed_parent['number'], autofix=True)
+        create(client, title='Open child', parent=withholding['number'], autofix=True)
+        for closing in (under_withholding, under_closed, closed_parent):
+            wrote(patch(client, closing['number'], status='completed'))
+
+        parent = issue(client, withholding['title'])
+        assert (parent['child_count'], parent['open_child_count']) == (2, 1)
+        assert issue(client, closed_parent['title'])['child_count'] == 1
+        assert issue(client, under_withholding['title'])['is_autofixable'] is False
+        assert issue(client, under_closed['title'])['is_autofixable'] is True
+        listed = titles(ok(client.get(ISSUES, params={'status': 'completed', 'autofixable': True})))
+        assert listed == [closed_parent['title'], under_closed['title']]
+
     def test_free_keeps_the_issues_in_no_initiative_in_score_order_beside_autofixable(self, seeded):
         client, session = seeded
         worth_more = create(client, title='Autofixable and worth more', autofix=True)

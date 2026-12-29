@@ -32,12 +32,16 @@ def apply_label_filter(query: Select, label: str | None, session: Session) -> Se
     )
 
 
-class WithId(Protocol):
-    id: UUID
+class AutofixColumns(Protocol):
+    """What `IssueReadiness.is_autofixable` reads of an issue, which a model and a light row of its columns both carry."""
+
+    autofix: bool
+    initiative_id: UUID | None
+    parent_id: UUID | None
 
 
-def autofixable_filtered[Listed: WithId](issues: list[Listed], readiness: IssueReadiness, autofixable: bool | None) -> list[Listed]:
+def autofixable_filtered[Listed: AutofixColumns](issues: list[Listed], readiness: IssueReadiness, autofixable: bool | None) -> list[Listed]:
     """Autofixable is derived on every read, so it narrows rows already read rather than the query."""
     if autofixable is None:
         return issues
-    return [issue for issue in issues if (issue.id in readiness.autofixable) == autofixable]
+    return [issue for issue in issues if readiness.is_autofixable(issue.autofix, issue.initiative_id, issue.parent_id) == autofixable]
