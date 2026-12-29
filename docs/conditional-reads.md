@@ -221,6 +221,58 @@ marks that a read of `selection` depends on. Every request selects the whole
 answer today, so it answers every declared clock, and the spend mark where the
 route reads spend. A field selection narrows both there, and nowhere else.
 
+## A replay sends a recorded hour at a local slate, at its recorded spacing
+
+`tools/replay-a-day-of-slate-traffic` replays production's hour from 2026-12-28
+00:00 to 01:00 EST. That hour held 7,627 requests. Run it from the repo root,
+through uv:
+
+```bash
+uv run tools/replay-a-day-of-slate-traffic export --out ~/replay/traffic.json
+uv run tools/replay-a-day-of-slate-traffic seed --scale 600
+uv run tools/replay-a-day-of-slate-traffic serve --checkout <a slate checkout> --label before
+uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 480
+uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 480 --to 960
+# ... on to --to 3600
+uv run tools/replay-a-day-of-slate-traffic stop
+uv run tools/replay-a-day-of-slate-traffic report --label before --label after
+uv run tools/replay-a-day-of-slate-traffic drop
+```
+
+Each verb does one step:
+
+| Verb | What it does |
+| --- | --- |
+| `export` | reads the hour's server spans with `fleet warehouse query`, and each idea's, initiative's and pursuit's number from production through `slate auth token` |
+| `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,200 issues |
+| `serve` | builds the checkout's image, copies the seeded database, and starts that API beside a stand-in OIDC issuer. Each label starts from the same rows |
+| `send` | sends each request from `--from` to `--to` seconds into the hour at its recorded offset, against the one server `serve` started |
+| `stop` | keeps the API's log, and removes the API and the issuer |
+| `report` | sums each label's log: server seconds, the 304 share, how each tagged read was answered, and compositions per version |
+| `drop` | removes every container, the network and each image that the tool made |
+
+A chunk of 480 seconds ends inside ten minutes, because `send` waits at most
+90 seconds for its last answers. The server runs across chunks, so its memo and
+its process start hold for the whole hour.
+
+The replay maps and rebuilds what production's spans cannot carry:
+
+- **Each recorded number maps to a seeded record of its kind** by
+  `seeded_record`, the number modulo how many of that kind the seed holds. A
+  number is an issue unless the export found it among the ideas, initiatives
+  or pursuits.
+- **Each write is rebuilt from `REBUILT_WRITES`**, one body per route, since a
+  span records no body. A write to a route with no entry is never sent.
+- **Each caller holds what its own answers gave it**: a tag per read, a feed
+  cursor and the next page of each list. A caller is the span's fleet session,
+  else one anonymous caller.
+- **A request the seed has no counterpart for is counted by its reason and
+  never sent.** An upkeep pass by id is one. A next page that the caller never
+  read the page before is another.
+
+Every caller calls as a person through the CLI's client id. The spans record no
+`Accept`, so each read asks for plain JSON.
+
 ## What was rejected
 
 - **One slate-wide version from the trail mark alone.** It leaves spend and
