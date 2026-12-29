@@ -129,8 +129,9 @@ the records, and the same numbers cut to `status.conditions` for each
 prints `error: record <n> failed to read: <error>`. The rest still print, and
 the command exits 1. Each line carries no recovery hints, which a read of one
 adds. Against an API older than the batch read, the route answers 404, or 422
-with no `code` because that API reads `batch` as a record number. The CLI then
-reads each number alone and prints the same.
+with no `code` because that API reads `batch` as a record number. A
+`slatefake` that leaves the route out answers 501. The CLI then reads each
+number alone and prints the same.
 
 ## A retired number answers the record it leads to for a client that asks, and refuses a write
 

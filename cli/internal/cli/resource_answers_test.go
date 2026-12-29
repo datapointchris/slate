@@ -327,7 +327,8 @@ func TestShowSeveralReadsThemInOneBatch(t *testing.T) {
 }
 
 // An API older than the batch read answers its route 422, reading `batch` as a record number, or
-// 404 where no route answers it, so several numbers are read one at a time and each still prints.
+// 404 where no route answers it, and a slatefake that leaves the route out answers 501. Each reads
+// several numbers one at a time, and each record still prints.
 func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
 	answers := readRecordedAnswers(t)
 	var want []string
@@ -335,15 +336,19 @@ func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
 		served, _ := strictly[slateclient.RecordResource](answers.answers[key])
 		want = append(want, string(served))
 	}
-	for _, unserved := range []rawAnswer{
-		{http.StatusUnprocessableEntity, "application/json", json.RawMessage(`{"error":"Unprocessable Content","message":"'batch' is not a record number"}`)},
-		{http.StatusNotFound, "application/json", json.RawMessage(`{"error":"Not Found","message":"no route answers /api/v1/records/batch"}`)},
+	refused := func(status int, body string) slateclient.StrictServerInterface {
+		return batchAnswers{recordedAnswers: answers, unserved: &rawAnswer{status, "application/json", json.RawMessage(body)}}
+	}
+	for status, fake := range map[int]slateclient.StrictServerInterface{
+		http.StatusUnprocessableEntity: refused(http.StatusUnprocessableEntity, `{"error":"Unprocessable Content","message":"'batch' is not a record number"}`),
+		http.StatusNotFound:            refused(http.StatusNotFound, `{"error":"Not Found","message":"no route answers /api/v1/records/batch"}`),
+		http.StatusNotImplemented:      answers,
 	} {
-		server := slatefake.Serve(t, batchAnswers{recordedAnswers: answers, unserved: &unserved})
+		server := slatefake.Serve(t, fake)
 		handToken(t, server.URL, "handed-access-token")
 		out, errs, err := runCapturing(t, "show", "20", "6", "--json")
 		if printed := documentsAs[slateclient.RecordResource](t, out); err != nil || errs != "" || !slices.Equal(printed, want) {
-			t.Errorf("show 20 6 --json where the batch route answers %d = %q, stderr %q, %v; want both records from reads of one", unserved.status, out, errs, err)
+			t.Errorf("show 20 6 --json where the batch route answers %d = %q, stderr %q, %v; want both records from reads of one", status, out, errs, err)
 		}
 	}
 }

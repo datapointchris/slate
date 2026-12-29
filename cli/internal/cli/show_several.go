@@ -176,7 +176,8 @@ func readBatched(cmd *cobra.Command, client *api.Client, targets []shown, asJSON
 	return batch, nil
 }
 
-// batchUnserved reports whether err is an API that serves no batch read. The batch's own 422s
+// batchUnserved reports whether err is a server that serves no batch read: an older API, or a
+// stand-in such as slatefake that answers 501 for a route its test left out. The batch's own 422s
 // are a number past its bound, which the chunks never send, and a field refused, which names
 // its code.
 func batchUnserved(err error) bool {
@@ -184,7 +185,13 @@ func batchUnserved(err error) bool {
 	if !errors.As(err, &apiErr) {
 		return false
 	}
-	return apiErr.NotFound() || (apiErr.StatusCode == http.StatusUnprocessableEntity && apiErr.Code == "")
+	switch apiErr.StatusCode {
+	case http.StatusNotFound, http.StatusNotImplemented:
+		return true
+	case http.StatusUnprocessableEntity:
+		return apiErr.Code == ""
+	}
+	return false
 }
 
 func (b *batchedRecords) readRecords(cmd *cobra.Command, client *api.Client, numbers []int) error {
