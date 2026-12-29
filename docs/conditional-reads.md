@@ -58,18 +58,32 @@ cases:
   old is still checked.
 - it does not parse, or it is past the first four that `If-None-Match` names
 
-## The version and the answer read one REPEATABLE READ snapshot
+## The version reads before the answer, each in one REPEATABLE READ snapshot
 
-`callers.request_session` opens a GET on a tagged route at REPEATABLE READ,
-before its first statement. The version and the handler then read one snapshot.
-A write that lands between them moves the next read's tag. It never leaves a
-304 hiding it.
+`callers.request_session` puts a GET on a tagged route at REPEATABLE READ. It
+sets the level on the session's engine and opens no connection. The first
+statement opens one, after the token is verified.
+
+`conditional_reads.read_the_version` reads the version, decides the 304 or the
+held answer, and ends its transaction. A miss then waits for a worker thread,
+or for the composition it boards, holding no pooled connection. The handler
+composes in a transaction of its own, whose one snapshot holds every commit the
+version read saw. So the answer sits at the tag's version or after it.
+
+A commit between the two lands in the answer and not in the tag. The next read
+with that tag counts the commit and answers 200. That 200 was not needed, but a
+stale 304 cannot happen. Holding the version's transaction open into the handler
+instead kept a connection checked out while the request held no thread. A burst
+of about 55 reads then left every thread waiting on the pool, and the API
+answered 500s for 30 s.
 
 Every other request keeps READ COMMITTED: each write, and each GET on an
 untagged route. A write at REPEATABLE READ fails with SQLSTATE 40001 where
 another transaction changed its row, and READ COMMITTED waits and goes through.
-The level is set on the request's own connection, never on the engine or the
-session factory.
+
+`change_feed.current_epoch` opens a restore's epoch in a READ COMMITTED session
+of its own. Its read under the epoch lock then sees the epoch that the lock's
+last holder committed, which a snapshot older than the lock would miss.
 
 A read answers 200 untagged in two cases:
 
@@ -111,12 +125,10 @@ such a table at import.
 
 | Route | Reads | Clocks |
 | --- | --- | --- |
-| `/records/{number}`, `/records` | trail, epochs, estimates | `day`, `ends`, and `held_for` for one record |
-| `/issues/{id}`, `/initiatives/{id}` | trail, estimates | every clock |
-| `/pursuits/{ref}` | trail | every clock |
-| `/issues`, `/ideas/{id}`, `/queue`, `/checks/due` | estimates | every clock |
+| `/records` | trail, epochs, estimates | `day`, `ends` |
+| `/initiatives/{id}` | trail, estimates | every clock |
+| `/ideas/{id}`, `/checks/due` | estimates | every clock |
 | `/ideas`, `/initiatives`, `/initiatives/board`, `/queue/board`, `/repos/board` | nothing uncounted | every clock |
-| `/initiatives/progress` | trail, estimates, `cost_*` | every clock |
 | `/records/placed-scores` | trail | `day` |
 | `/records/{number}/changes` | trail | none |
 | `/claims` | trail | `ends` |
@@ -126,7 +138,7 @@ such a table at import.
 | `/focus/history` | nothing uncounted | `day` |
 | `/forecasts` | `span_hour_amounts` | `day`, `held_for` |
 | `/initiatives/{id}/steps`, `/issues/{id}/steps` | `span_hour_amounts` | none |
-| `/sessions/{id}` | `agent_sessions`, `cost_*` | none |
+| `/sessions/{id}` | `agent_sessions`, `cost_*` | `ends` |
 | `/totals` | `cost_*` | none |
 | `/weights` | `cost_amounts` | none |
 | `/comments`, `/documents`, `/documents/{record}/{name}`, `/labels`, `/labels/{slug}`, `/tags`, `/tags/{name}`, `/pursuits`, `/pursuits/{ref}/roadmap`, `/initiatives/board/text`, `/initiatives/shared-paths`, `/records/{number}/checks`, `/vocabulary`, `/weights/history` | nothing uncounted | none |
@@ -138,6 +150,24 @@ These routes answer untagged:
 - **`/issues/ready`** answers 410 Gone, naming the route that replaced it.
 - **`/upkeep/pending`, `/upkeep/passes`, `/upkeep/passes/{pass_id}` and its
   `brief`** answer findings or a lease, which leave no trail row.
+- **`/records/{number}`, `/issues`, `/issues/{id}`, `/queue`, `/pursuits/{ref}`
+  and `/initiatives/progress`** declare `SELDOM_UNCHANGED`. Every audited write,
+  each minute and each claim that ends move their versions. The replay of
+  2026-12-28 00:00–01:00 EST, run at the branch before they were untagged, found
+  their tags rarely still held. Each miss paid for the version read and still
+  composed:
+
+  | Route | Reads | Answered 304 | Server time, main → tagged |
+  | --- | --- | --- | --- |
+  | `/records/{number}` | 3,082 | 45 | 1,186 s → 1,491 s |
+  | `/initiatives/progress` | 128 | 1 | 69 s → 100 s |
+  | `/issues` | 416 | 26 | 150 s → 164 s |
+  | `/queue` | 63 | 1 | 45 s → 53 s |
+  | `/issues/{id}` | 30 | 0 | 10 s → 14 s |
+  | `/pursuits/{ref}` | 137 | 0 | 8 s → 10 s |
+
+  The board's 451 reads, beside them, answered 221 with 304, and it fell from
+  316 s to 199 s.
 
 `tests/api/test_conditional_reads.py` holds the declarations true in four ways:
 
