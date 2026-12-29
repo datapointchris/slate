@@ -103,7 +103,7 @@ func servePlanViews(t *testing.T) http.HandlerFunc {
 // --pursuit opens the plans tab and --for the rounds tab where no --view names one, and a --view
 // naming a tab that reads neither flag is refused.
 func TestThePlanViewsPrintTheirSnapshotsAndFrames(t *testing.T) {
-	server := httptest.NewServer(servePlanViews(t))
+	server := httptest.NewServer(cuttingByFields(servePlanViews(t)))
 	t.Cleanup(server.Close)
 	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)
 	for _, view := range []struct {
@@ -186,7 +186,7 @@ func TestThePlanViewsDrawOnARealTerminal(t *testing.T) {
 		}
 		return
 	}
-	server := httptest.NewServer(servePlanViews(t))
+	server := httptest.NewServer(cuttingByFields(servePlanViews(t)))
 	t.Cleanup(server.Close)
 	self, err := os.Executable()
 	if err != nil {

@@ -117,7 +117,7 @@ func (s *jumpAPI) lastStatus() string {
 // with the cursor's row having read issue 50 once, as resting the cursor there would.
 func openJumpTabs(t *testing.T, stand *jumpAPI, view string) *gotermboard.Tabs {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(stand.serve))
+	server := httptest.NewServer(cuttingByFields(stand.serve))
 	t.Cleanup(server.Close)
 	client := api.New(server.URL, server.Client())
 	writer := newRankAndPinWriter(client)

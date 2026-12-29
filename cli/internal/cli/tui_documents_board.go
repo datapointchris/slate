@@ -21,6 +21,13 @@ import (
 
 const tabDocuments = "documents"
 
+// documentListFields is what the tab reads of each listed document: every key but those that it
+// never draws. Each version's fields are most of the list's bytes.
+var documentListFields = fieldsExcept[api.ListedDocument](
+	"created_ts", "record.status",
+	"latest.fields", "latest.flow_id", "latest.line_count", "latest.session", "latest.written_by",
+)
+
 // documentsSchemaVersion is the shape tui-documents.schema.json describes, which --json prints.
 const documentsSchemaVersion = 1
 
@@ -89,8 +96,8 @@ type documentsBoard struct {
 func newDocumentsBoard(client *api.Client) *documentsBoard {
 	b := &documentsBoard{client: client, markdown: markdown.New(nil)}
 	b.records.Store(documentRecordsStep)
-	b.list = gotermboard.NewSource("documents", boardTextReadEvery, b.readList)
-	b.bodies = gotermboard.NewSource("cursor's document", boardTextReadEvery, b.readCursorDocument)
+	b.list = gotermboard.NewSource("documents", boardTextReadEvery, readsAs(tabDocuments, b.readList))
+	b.bodies = gotermboard.NewSource("cursor's document", boardTextReadEvery, readsAs(tabDocuments, b.readCursorDocument))
 	return b
 }
 
@@ -98,7 +105,7 @@ func newDocumentsBoard(client *api.Client) *documentsBoard {
 // document shows a newer version than its kept body, the body reads on the next tick.
 func (b *documentsBoard) readList(ctx context.Context) (documentsRead, string, error) {
 	records := int(b.records.Load())
-	list, err := b.client.ListDocuments(ctx, api.DocumentFilter{RecordLimit: &records}, nil)
+	list, err := b.client.ListDocuments(cutTo(ctx, documentListFields), api.DocumentFilter{RecordLimit: &records}, nil)
 	if err == nil && list.TotalRecords == nil {
 		err = errDocumentsLackRecord
 	}

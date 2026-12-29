@@ -425,7 +425,11 @@ type printableTab[S any] interface {
 
 // readAndPrintTab reads board once, then prints its frame, or its snapshot where asJSON is set.
 func readAndPrintTab[S any](cmd *cobra.Command, asJSON bool, board printableTab[S]) error {
-	if err := board.readOnce(cmd.Context()); err != nil {
+	ctx := cmd.Context()
+	if asJSON {
+		ctx = readingWhole(ctx)
+	}
+	if err := board.readOnce(ctx); err != nil {
 		return handleAPIError(err)
 	}
 	return gotermboard.PrintTab(cmd.OutOrStdout(), asJSON, board, gotermstyle.PaletteFor(os.Stdout), onceFallbackWidth, onceFallbackHeight)

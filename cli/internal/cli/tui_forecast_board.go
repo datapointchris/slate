@@ -17,6 +17,12 @@ import (
 
 const tabForecast = "forecast"
 
+// forecastFields is what the tab reads of the forecast: every key but those that it never draws.
+var forecastFields = fieldsExcept[api.Forecast](
+	"by", "generated_ts", "groups", "zone",
+	"lanes.no_finish", "lanes.too_little_history", "lanes.slots.pursuits", "lanes.weeks.week_start",
+)
+
 // forecastSchemaVersion versions what --json prints, whose shape tui-forecast.schema.json describes.
 const forecastSchemaVersion = 1
 
@@ -47,15 +53,15 @@ type forecastBoard struct {
 }
 
 func newForecastBoard(client *api.Client) *forecastBoard {
-	b := &forecastBoard{sparks: newPlacedScoreSparks(client)}
-	b.forecast = gotermboard.NewSource("forecast", forecastReadEvery, func(ctx context.Context) (api.Forecast, string, error) {
-		read, err := client.GetForecast(ctx, api.ForecastFilter{}, issueZone())
+	b := &forecastBoard{sparks: newPlacedScoreSparks(client, tabForecast)}
+	b.forecast = gotermboard.NewSource("forecast", forecastReadEvery, readsAs(tabForecast, func(ctx context.Context) (api.Forecast, string, error) {
+		read, err := client.GetForecast(cutTo(ctx, forecastFields), api.ForecastFilter{}, issueZone())
 		if noRouteFor(err) {
 			err = errForecastsUnanswered
 		}
 		b.forecastFailure = err
 		return read, "", err
-	})
+	}))
 	return b
 }
 

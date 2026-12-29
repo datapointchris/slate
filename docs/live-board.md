@@ -93,8 +93,9 @@ totals and bands roll up every initiative whatever shows. So a frame always hold
 them, and those past the scope are marked to draw only while a filter is typed. That is what
 lets `/` find an initiative the scope cut.
 
-Two reads keep this cheap enough to poll. The board reads every 15 seconds and carries no
-descriptions, which are most of what an initiative weighs. Long text reads every 60 seconds.
+Two reads keep this cheap enough to poll. The board reads every 15 seconds while a tmux client
+shows it, and carries no descriptions, which are most of what an initiative weighs. Long text
+reads every 60 seconds.
 Reads run at their own pace, so a failed read leaves the last good one drawn with its age,
 and a rollout never blanks the screen. Every request runs under the API client's `Timeout`,
 `apiRequestTimeout` in `cli/internal/cli/client.go`. So when the API never answers, the read
@@ -106,6 +107,67 @@ come from `GET /issues/{id}`, and its worklogs from `GET /worklogs?record=`. Rea
 every row is what the board read exists to avoid. So
 the read follows the cursor, on the next tick after it lands, which means holding a key down
 reads only the row it stops on. A row read once draws at once when the cursor returns.
+
+## Each tab names itself, asks only for the keys it draws, and reads nothing while hidden
+
+**A board that no tmux client shows sleeps.** Before each due read, gotermboard asks tmux
+whether an attached client shows the board's window, with no other pane zoomed over it. A
+hidden board reads nothing and asks again within 15 seconds. A key, a paste or the pointer asks
+at once. So does the focus that a window switch sends, where tmux's `focus-events` is on. A
+board shown again draws its last good reads and starts what is due. Only the tab showing reads,
+so ten tabs cost what one does. Outside tmux, or where tmux fails to answer, the board reads as
+shown. No flag keeps a hidden board reading.
+
+**Each tab's reads name the tab.** They carry `fleet.caller.name=slate-tui/<tab>`, after the
+name that `--view` takes. So the warehouse reads one tab's load apart from another's, by the
+query in `docs/tracing.md`.
+
+**A read of a route that answers no resource asks for only the keys that a tab draws.** It
+sends `fields` under `application/vnd.slate.selected-fields+json`, through
+`transport.CutAnswer`. Its `Accept` also names `application/json; spec=2` at a lower weight, so
+the API logs the CLI's `client_spec` on a cut read as on a whole one. Each tab's board file holds
+its list, built from the answer's Go type: every key but the paths that no frame, panel or key
+reads. So a key that the generated type gains is asked for at the next build. Only a key left
+out can draw blank. Each tab's tests serve their answers cut by the list, so a drawn key left out
+fails them.
+
+A cut answer keeps its nesting, so it decodes into the same types, and each key it left out
+decodes as zero. An API older than `fields` answers whole, and the whole answer decodes into the
+same types. An API that lacks a listed key refuses the cut with `unknown_field`, as the release
+before a new key does. The read is then sent again whole, so a CLI a key ahead of its API still
+draws.
+
+Each route below was read whole and cut once, against production on 2026-12-29, in bytes:
+
+| Read | Tab | Whole | Cut |
+| --- | --- | ---: | ---: |
+| `GET /documents?record_limit=50` | documents | 1,352,544 | 59,657 |
+| `GET /initiatives/board` | initiatives | 868,349 | 629,365 |
+| `GET /queue/board` | queue | 826,098 | 765,057 |
+| `GET /forecasts` | forecast | 299,723 | 284,383 |
+| `GET /repos/board` | repos | 186,655 | 167,160 |
+| `GET /totals?record=` | worklogs | 830 | 136 |
+
+Each version's `fields` is most of the documents list, and no tab draws them. The cut saves the
+wire, the CLI's answer store and the decoding. It saves the API no composition, because the API
+composes the whole answer before it cuts.
+
+**These reads stay whole:**
+
+- **The routes that cut only as a resource**: the cursor's `GET /issues/{id}`,
+  `GET /records/{number}` and `GET /initiatives/progress`, and `GET /queue?for_record=`,
+  `GET /ideas`, `GET /pursuits` and `GET /worklogs`. A cut of one answers under
+  `application/vnd.fleet.resource+json`, whose keys differ from the default answer's, such as
+  `spec.title` for `name`. Each tab draws most of each kind's keys, so a cut would need a
+  decoder per kind and save little.
+- **`GET /focus`, `GET /initiatives/shared-paths` and `GET /records/placed-scores`**, which
+  leave a key or two undrawn. A cut of `/focus` kept 98% of it.
+- **`GET /initiatives/board/text`, `GET /focus/history`, `GET /focus/usage` and one
+  document's read**, which take no `fields`.
+
+**`--json` reads whole**, because each tab's snapshot prints its reads whole, as the tab's
+schema describes them. `--once` cuts as the live board does, so its frame draws what a cut read
+gives.
 
 ## Opening a row uses separate keys
 

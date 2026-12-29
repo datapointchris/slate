@@ -20,6 +20,24 @@ import (
 
 const tabQueue = "queue"
 
+// queueBoardFields is what the tab reads of the queue board: every key but those that no frame,
+// panel or key of the tab reads, under both the queue's rows and the claimed ones.
+var queueBoardFields = fieldsExcept[api.QueueBoard](append(eachQueueBoardList(
+	"initiative.autofix", "initiative.id", "initiative.status", "open_count", "ready_overlaps",
+	"overlaps.expires_ts", "overlaps.kind", "waiting.ended_by",
+), "read_ts")...)
+
+// eachQueueBoardList is each path under both the queue's rows and the claimed ones.
+func eachQueueBoardList(paths ...string) []string {
+	var both []string
+	for _, list := range []string{"queue", "claimed"} {
+		for _, path := range paths {
+			both = append(both, list+"."+path)
+		}
+	}
+	return both
+}
+
 // queueSchemaVersion versions what --json prints, whose shape tui-queue.schema.json describes.
 const queueSchemaVersion = 1
 
@@ -144,21 +162,21 @@ type queueLine struct {
 
 func newQueueBoard(client *api.Client, writer *rankAndPinWriter) *queueBoard {
 	zone := issueZone()
-	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil), sparks: newPlacedScoreSparks(client)}
-	b.board = gotermboard.NewSource("queue", boardReadEvery, func(ctx context.Context) (api.QueueBoard, string, error) {
-		read, err := client.GetQueueBoard(ctx, zone)
+	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil), sparks: newPlacedScoreSparks(client, tabQueue)}
+	b.board = gotermboard.NewSource("queue", boardReadEvery, readsAs(tabQueue, func(ctx context.Context) (api.QueueBoard, string, error) {
+		read, err := client.GetQueueBoard(cutTo(ctx, queueBoardFields), zone)
 		if noRouteFor(err) {
 			err = errQueueBoardUnanswered
 		}
 		b.boardFailure = err
 		return read, "", err
-	})
-	b.focus = gotermboard.NewSource("focus", boardReadEvery, func(ctx context.Context) (api.FocusStanding, string, error) {
+	}))
+	b.focus = gotermboard.NewSource("focus", boardReadEvery, readsAs(tabQueue, func(ctx context.Context) (api.FocusStanding, string, error) {
 		standing, err := client.GetFocusStanding(ctx, zone)
 		b.focusFailure = err
 		return standing, "", err
-	})
-	b.records = gotermboard.NewSource("cursor's record", cursorRowReadEvery, b.readCursorRecord)
+	}))
+	b.records = gotermboard.NewSource("cursor's record", cursorRowReadEvery, readsAs(tabQueue, b.readCursorRecord))
 	return b
 }
 

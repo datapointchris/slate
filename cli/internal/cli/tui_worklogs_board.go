@@ -22,6 +22,10 @@ import (
 
 const tabWorklogs = "worklogs"
 
+// recordTotalsFields is what the tab reads of a record's totals: every key but those that its
+// panel never draws.
+var recordTotalsFields = fieldsExcept[api.WorkTotals]("amounts_outside_worklogs", "by_step", "link_counts", "message_count", "scope", "tokens_by_model")
+
 // worklogsSchemaVersion versions what --json prints, whose shape tui-worklogs.schema.json describes.
 const worklogsSchemaVersion = 1
 
@@ -127,23 +131,23 @@ type worklogsBoard struct {
 func newWorklogsBoard(client *api.Client) *worklogsBoard {
 	b := &worklogsBoard{client: client}
 	b.endedLimit.Store(endedWorklogsStep)
-	b.live = gotermboard.NewSource("live worklogs", boardReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+	b.live = gotermboard.NewSource("live worklogs", boardReadEvery, readsAs(tabWorklogs, func(ctx context.Context) (worklogsRead, string, error) {
 		read, err := b.list(ctx, api.WorklogStateLive, worklogsReadMost)
 		b.liveFailure = err
 		return read, "", err
-	})
-	b.expired = gotermboard.NewSource("expired worklogs", boardReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+	}))
+	b.expired = gotermboard.NewSource("expired worklogs", boardReadEvery, readsAs(tabWorklogs, func(ctx context.Context) (worklogsRead, string, error) {
 		read, err := b.list(ctx, api.WorklogStateExpired, worklogsReadMost)
 		b.expiredFailure = err
 		return read, "", err
-	})
-	b.ended = gotermboard.NewSource("ended worklogs", boardTextReadEvery, func(ctx context.Context) (worklogsRead, string, error) {
+	}))
+	b.ended = gotermboard.NewSource("ended worklogs", boardTextReadEvery, readsAs(tabWorklogs, func(ctx context.Context) (worklogsRead, string, error) {
 		read, err := b.list(ctx, api.WorklogStateEnded, int(b.endedLimit.Load()))
 		b.endedFailure = err
 		return read, "", err
-	})
-	b.found = gotermboard.NewSource("sought worklog", boardTextReadEvery, b.readSought)
-	b.totals = gotermboard.NewSource("cursor's record totals", boardTextReadEvery, b.readCursorTotals)
+	}))
+	b.found = gotermboard.NewSource("sought worklog", boardTextReadEvery, readsAs(tabWorklogs, b.readSought))
+	b.totals = gotermboard.NewSource("cursor's record totals", boardTextReadEvery, readsAs(tabWorklogs, b.readCursorTotals))
 	return b
 }
 
@@ -185,7 +189,7 @@ func (b *worklogsBoard) readCursorTotals(ctx context.Context) (recordTotals, str
 		return held, "", nil
 	}
 	record := cursor.record
-	totals, err := b.client.GetTotals(ctx, api.TotalsFilter{Record: strconv.Itoa(record)}, api.Window{})
+	totals, err := b.client.GetTotals(cutTo(ctx, recordTotalsFields), api.TotalsFilter{Record: strconv.Itoa(record)}, api.Window{})
 	b.totalsFailure = err
 	if err != nil {
 		b.lastTotalsFault.Store(&totalsFault{record: record, fault: err.Error()})

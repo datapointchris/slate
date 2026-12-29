@@ -64,8 +64,8 @@ github.com/datapointchris/gofleetresources v0.6.1 h1:vqGTCXO6pJVKNAhIrNUSg7kAcM6
 github.com/datapointchris/gofleetresources v0.6.1/go.mod h1:DFBoB3UEyai+Z7Re0RRpdyEKBUQ5I/Wm+2d6e+WFRuc=
 github.com/datapointchris/goselfupdate v0.11.0 h1:aUJ27Cm9ZNGMfC7+kKChBsnm8offBE99wwUa10lFo2w=
 github.com/datapointchris/goselfupdate v0.11.0/go.mod h1:YcgyvM+wH6nh9zo9xioUqTHeH5HTYeCHevv4U+G7INc=
-github.com/datapointchris/gotermboard v0.81.2-0.20261222013919-ce476fd12439 h1:4zvWJU/4LGOICRHo6nvgF26s82xfNjdNTv6eKy8XMHw=
-github.com/datapointchris/gotermboard v0.81.2-0.20261222013919-ce476fd12439/go.mod h1:ptfj0Hdaomct2utroEIpGFHpGnVfQsYGL9R647pFNOU=
+github.com/datapointchris/gotermboard v0.85.1 h1:552stmukTddK1FDXOl2LLHlbWzRXLHB/QudAyUnCXzs=
+github.com/datapointchris/gotermboard v0.85.1/go.mod h1:ptfj0Hdaomct2utroEIpGFHpGnVfQsYGL9R647pFNOU=
 github.com/datapointchris/gotermstyle v0.7.1-0.20261222010403-c8720d4f6649 h1:WDighKZS87GauAAEBmtcYrMWFG8Jj4tDcctGXAfgvBg=
 github.com/datapointchris/gotermstyle v0.7.1-0.20261222010403-c8720d4f6649/go.mod h1:OuBIR4Ra4XKkromjZwcS6KX60HxR9HQGgIjehqI7sK4=
 github.com/datapointchris/tuidrive v0.2.2 h1:lgZ0ctXKaE7NK9xPBte6FmTqb+pKKzr9MbcbtPgLQbo=

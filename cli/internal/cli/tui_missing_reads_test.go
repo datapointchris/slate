@@ -101,7 +101,7 @@ func TestATabNamesTheReadItsAPILacks(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			server := httptest.NewServer(test.serve)
+			server := httptest.NewServer(cuttingByFields(test.serve))
 			t.Cleanup(server.Close)
 
 			asService(t, serviceIDP(t).URL, server.URL, serviceSecret)

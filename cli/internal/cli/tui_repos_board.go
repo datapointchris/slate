@@ -17,6 +17,9 @@ import (
 
 const tabRepos = "repos"
 
+// repoBoardFields is what the tab reads of the repo board: every key but those that it never draws.
+var repoBoardFields = fieldsExcept[api.RepoBoard]("days", "zone", "repos.ready.effective_band")
+
 // repoSort is one order of the repos. A nil compare keeps the API's, by name.
 type repoSort struct {
 	label   string
@@ -59,14 +62,14 @@ type reposBoard struct {
 func newReposBoard(client *api.Client) *reposBoard {
 	zone := issueZone()
 	b := &reposBoard{}
-	b.repos = gotermboard.NewSource("repos", boardReadEvery, func(ctx context.Context) (api.RepoBoard, string, error) {
-		read, err := client.ReadRepoBoard(ctx, zone)
+	b.repos = gotermboard.NewSource("repos", boardReadEvery, readsAs(tabRepos, func(ctx context.Context) (api.RepoBoard, string, error) {
+		read, err := client.ReadRepoBoard(cutTo(ctx, repoBoardFields), zone)
 		if apiErr := (*transport.APIError)(nil); errors.As(err, &apiErr) && apiErr.NotFound() {
 			err = fmt.Errorf("this API answers no repo board, so it is older than this CLI: %w", err)
 		}
 		b.readFailure = err
 		return read, "", err
-	})
+	}))
 	return b
 }
 

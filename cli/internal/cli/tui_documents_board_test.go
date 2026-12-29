@@ -91,7 +91,7 @@ func (s *documentsStandIn) reads(address string) int {
 func TestTheDocumentsTabGroupsByRecordAndReadsTheLatestVersionOnce(t *testing.T) {
 	ctx := context.Background()
 	stand := &documentsStandIn{designVersion: 1, designComments: 1, bodyReads: map[string]int{}}
-	server := httptest.NewServer(http.HandlerFunc(stand.serve))
+	server := httptest.NewServer(cuttingByFields(stand.serve))
 	t.Cleanup(server.Close)
 	board := newDocumentsBoard(api.New(server.URL, server.Client()))
 	model := gotermboard.NewModel(board, gotermstyle.NewPalette(false))
@@ -167,7 +167,7 @@ func TestTheDocumentsTabGroupsByRecordAndReadsTheLatestVersionOnce(t *testing.T)
 
 func TestAFoldedDocumentsRecordNamesItsKindsPastItsTitle(t *testing.T) {
 	stand := &documentsStandIn{designVersion: 1, designComments: 1, bodyReads: map[string]int{}}
-	server := httptest.NewServer(http.HandlerFunc(stand.serve))
+	server := httptest.NewServer(cuttingByFields(stand.serve))
 	t.Cleanup(server.Close)
 	model := gotermboard.NewModel(newDocumentsBoard(api.New(server.URL, server.Client())), gotermstyle.NewPalette(false))
 	model.Update(tea.WindowSizeMsg{Width: 120, Height: 40})

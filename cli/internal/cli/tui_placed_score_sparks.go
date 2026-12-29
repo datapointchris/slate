@@ -51,9 +51,9 @@ type placedScoreSparks struct {
 	failure error
 }
 
-func newPlacedScoreSparks(client *api.Client) *placedScoreSparks {
+func newPlacedScoreSparks(client *api.Client, tab string) *placedScoreSparks {
 	s := &placedScoreSparks{}
-	s.source = gotermboard.NewSource("score history", placedScoresReadEvery, func(ctx context.Context) (placedScoreHistory, string, error) {
+	s.source = gotermboard.NewSource("score history", placedScoresReadEvery, readsAs(tab, func(ctx context.Context) (placedScoreHistory, string, error) {
 		now := time.Now()
 		since := time.Date(now.Year(), now.Month(), now.Day()-(scoreDaysShown-1), 0, 0, 0, 0, time.Local)
 		read, err := client.GetPlacedScoreDays(ctx, since, issueZone())
@@ -69,7 +69,7 @@ func newPlacedScoreSparks(client *api.Client) *placedScoreSparks {
 			history.byNumber[record.Number] = record.Scores
 		}
 		return history, "", nil
-	})
+	}))
 	return s
 }
 
