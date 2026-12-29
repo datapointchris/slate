@@ -853,7 +853,7 @@ def main() -> None:
     exported.add_argument('--end', default=WINDOW_END, help=f'RFC 3339, default {WINDOW_END}')
     exported.set_defaults(handler=export)
     seeded = verbs.add_parser('seed', help='start a Postgres in Docker and write the synthetic records into it')
-    seeded.add_argument('--scale', type=int, default=600, help='synthetic units; 600 writes 10,200 issues')
+    seeded.add_argument('--scale', type=int, default=600, help='synthetic units; 600 writes 10,800 issues')
     seeded.set_defaults(handler=seed)
     served = verbs.add_parser('serve', help="build a checkout's image and serve it over a copy of the seed")
     served.add_argument('--checkout', required=True, help='a directory holding the slate code to serve')
