@@ -22,6 +22,8 @@ from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -94,6 +96,7 @@ IdeaFromPath = Annotated[models.Idea, Depends(path_idea)]
 
 @router.get('', response_model=list[schemas.Idea], status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResourceList)
+@versioned(clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_many(
     session: DbSession,
     groupings: GroupingsQuery,
@@ -159,6 +162,7 @@ def unpin(idea: IdeaFromPath, session: DbSession, effects: Effects, shape: Shape
 
 @router.get('/{id}', response_model=schemas.IdeaDetail, status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResource)
+@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
 def read_one(idea: IdeaFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the idea whole, as `GET /records/{number}` answers it."""
     if shape.asked:

@@ -13,6 +13,8 @@ from fastapi import status
 
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import Clock
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.schemas.forecasts import ForecastGrouping
 from slate.schemas.forecasts import Lane
@@ -23,6 +25,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.Forecast, status_code=status.HTTP_200_OK)
+@versioned(reads={'span_hour_amounts'}, clocks={Clock.DAY, Clock.HELD_FOR})
 def read_forecast(
     session: DbSession,
     zone: RequestZone,

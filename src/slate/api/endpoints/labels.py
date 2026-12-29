@@ -12,6 +12,7 @@ from sqlalchemy.orm import aliased
 from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import versioned
 from slate.services.issue_views import label_views
 from slate.services.record_lookup import resolve_label
 from slate.services.write_effects import Effects
@@ -61,6 +62,7 @@ def ensure_group_holds(session: Session, label: models.IssueLabel, group_slug: s
 
 
 @router.get('', response_model=list[schemas.IssueLabel], status_code=status.HTTP_200_OK)
+@versioned()
 def read_many(session: DbSession):
     """The whole label vocabulary, grouped labels first, with each one's open issue count."""
     return label_views(session)
@@ -78,6 +80,7 @@ def create(label: schemas.IssueLabelCreate, session: DbSession, effects: Effects
 
 
 @router.get('/{slug}', response_model=schemas.IssueLabel, status_code=status.HTTP_200_OK)
+@versioned()
 def read_one(label: LabelFromPath, session: DbSession):
     return view(session, label)
 

@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfoNotFoundError
 import structlog
 from fastapi import Depends
 from fastapi import Request
+from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
 from slate.api.client_scopes import permits
@@ -21,6 +22,7 @@ from slate.api.exceptions import UnauthorizedException
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.oidc_auth import get_oidc_identity
+from slate.api.read_declarations import reads_at_one_snapshot
 from slate.api.request_zone import CALENDAR_FALLBACK_ZONE
 from slate.database.session import get_sqlalchemy_session
 from slate.database.writer_settings import bind_actor
@@ -33,11 +35,28 @@ FOLLOW_REDIRECTS_HEADER = 'Slate-Follow-Redirects'
 
 logger = structlog.get_logger()
 
+# The level a tagged GET reads at, so its version and its answer each read one snapshot.
+ONE_SNAPSHOT = 'REPEATABLE READ'
+
+
+def request_session(request: Request, session: Annotated[Session, Depends(get_sqlalchemy_session)]) -> Session:
+    """The request's session, whose every transaction a GET on a tagged route reads at REPEATABLE READ.
+
+    The level rides on the session's engine, so no connection is checked out here. The first
+    statement takes one, after the token is verified. Every other request keeps the engine's READ
+    COMMITTED. A write there waits on a row another transaction changed and then goes through,
+    where REPEATABLE READ would fail it with a serialization error. A session bound to a
+    connection already open, as a test's shared transaction is, reads at that connection's level.
+    """
+    if reads_at_one_snapshot(request) and isinstance(session.bind, Engine):
+        session.bind = session.bind.execution_options(isolation_level=ONE_SNAPSHOT)
+    return session
+
 
 def get_current_caller(
     request: Request,
     identity: Annotated[OIDCIdentity | ScopedClient | None, Depends(get_oidc_identity)],
-    session: Annotated[Session, Depends(get_sqlalchemy_session)],
+    session: Annotated[Session, Depends(request_session)],
 ) -> OIDCIdentity | ScopedClient:
     """The verified caller, or 401 without a token and 403 for a scoped client outside its scopes."""
     if identity is None:
@@ -55,7 +74,7 @@ def get_current_caller(
     return identity
 
 
-def mark_request_on_session(request: Request, session: Annotated[Session, Depends(get_sqlalchemy_session)]) -> None:
+def mark_request_on_session(request: Request, session: Annotated[Session, Depends(request_session)]) -> None:
     """Say on the session how a retired number answers, before any route resolves a record.
 
     A write through one is refused. A read follows one only where the request sends
@@ -91,5 +110,5 @@ def signer_named_or_caller(caller: OIDCIdentity | ScopedClient, named: str | Non
     return signer
 
 
-DbSession = Annotated[Session, Depends(get_sqlalchemy_session)]
+DbSession = Annotated[Session, Depends(request_session)]
 CurrentCaller = Annotated[OIDCIdentity | ScopedClient, Depends(get_current_caller)]

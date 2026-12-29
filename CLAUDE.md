@@ -158,6 +158,15 @@ A new command takes a noun unless no one noun owns what it reads.
   `docs/records.md` gives each answer's shape. `test_resource_answers.py`
   writes `tests/api/testdata/resource-answers.json`. client/'s suite decodes
   that file, so commit it when an answer changes.
+- **Every GET route declares what its answer reads**, directly above its
+  `def`: `@versioned(reads=..., clocks=...)` from `api/read_declarations.py`,
+  or `@answers_untagged(because=...)`. `reads` names each table that the trail
+  mark does not count, and `clocks` each input that moves with no write. The
+  route then answers 304 to an unchanged read, and one composition serves every
+  caller at a version. `test_conditional_reads.py` fails a route that declares
+  nothing, or reads a table that it does not declare. Add the new route's read
+  to `READS` in `tests/api/get_route_reads.py`. `docs/conditional-reads.md`
+  says what each route declares and why.
 - **A read answering with a list takes `RowLimit` and `apply_row_limit`** from
   `services/row_limit.py`. A hand-declared `limit: int | None` lets a negative
   reach SQL and reads `limit=0` as every row.

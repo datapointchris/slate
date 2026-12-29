@@ -1,0 +1,879 @@
+#!/usr/bin/env python3
+"""Replay an hour of production's slate requests at a local slate, at their recorded spacing, and report what it served.
+
+Run it from the repo root through uv, so it imports slate and the seed from this checkout:
+
+    uv run tools/replay-a-day-of-slate-traffic export --out ~/replay/traffic.json
+    uv run tools/replay-a-day-of-slate-traffic seed --scale 600
+    uv run tools/replay-a-day-of-slate-traffic serve --checkout <a checkout of slate> --label before
+    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 480
+    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 480 --to 960
+    ...
+    uv run tools/replay-a-day-of-slate-traffic stop
+    uv run tools/replay-a-day-of-slate-traffic report --label before --label after
+
+`export` reads the hour's server spans from the warehouse, and each idea's, initiative's and
+pursuit's number from production's API. `seed` starts a Postgres in Docker, migrates it, and
+writes `tests/test_data/synthetic_records.py` at the scale given. `serve` builds the checkout's
+image, copies the seeded database, and starts that API beside a stand-in OIDC issuer, so a run
+on another checkout starts from the same rows. `send` sends each request in its window at its
+recorded offset, so a whole hour runs as chunks of a few minutes against one server. `stop` keeps
+the API's log, which `report` reads. `drop` removes every container, network and image this tool
+made.
+
+Each recorded number maps to a seeded record of its kind by one function, `seeded_record`. A
+request that names a thing the seed has no counterpart for is counted by its reason and never
+sent. A write is rebuilt from `REBUILT_WRITES`, one body per route. Each caller holds the tags,
+feed cursors and next pages its own answers gave it, keyed by the session the span names.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import zlib
+from collections import Counter
+from collections import defaultdict
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qsl
+from urllib.parse import quote
+from urllib.parse import urlencode
+
+import httpx2
+import jwt
+import psycopg
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from jwt.algorithms import RSAAlgorithm
+from psycopg import sql
+
+# The checkout this script sits in, whose `tests` package holds the seed.
+ROOT = Path(__file__).resolve().parents[1]
+
+# The hour replayed: 2026-12-28 00:00 to 01:00 EST.
+WINDOW_START = '2026-12-28T05:00:00Z'
+WINDOW_END = '2026-12-28T06:00:00Z'
+
+STATE = Path(os.environ.get('XDG_STATE_HOME', str(Path.home() / '.local' / 'state'))) / 'slate-replay'
+NETWORK = 'slate-replay'
+POSTGRES = 'slate-replay-postgres'
+ISSUER = 'slate-replay-issuer'
+API = 'slate-replay-api'
+IMAGE = 'slate-replay'
+SEED_DB = 'slate_seed'
+RUN_DB = 'slate_replay'
+SUPERUSER = ('postgres', 'postgres')
+OWNER = ('slate', 'slate-owner')
+APP = ('slate_app', 'slate-app')
+ISSUER_URL = f'http://{ISSUER}:8080'
+CLIENT_ID = 'slate-cli-replay'
+KEY_ID = 'replay'
+# Production's pod limit is 512 MiB, which a scale-600 seed outgrows, as docs/api-memory.md measured.
+API_MEMORY = '2g'
+API_PREFIX = '/api/v1'
+ANONYMOUS = 'anonymous'
+# How long `send` waits for the window's last answers, so a chunk of 480 s ends inside ten minutes.
+DRAIN_SECONDS = 90
+
+# What homelab gives a declared database's two roles, as tests/environment.py runs it.
+CREATE_ROLES = (
+    'CREATE ROLE {owner} LOGIN PASSWORD {owner_password}',
+    'CREATE ROLE {app} LOGIN PASSWORD {app_password}',
+    'ALTER DATABASE {database} OWNER TO {owner}',
+    'REVOKE ALL ON DATABASE {database} FROM PUBLIC',
+    'GRANT CONNECT ON DATABASE {database} TO {app}',
+    'GRANT USAGE ON SCHEMA public TO {app}',
+    'REVOKE CREATE ON SCHEMA public FROM PUBLIC, {app}',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE {owner} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {app}',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE {owner} GRANT USAGE ON SEQUENCES TO {app}',
+    'ALTER DEFAULT PRIVILEGES FOR ROLE {owner} GRANT USAGE ON SCHEMAS TO {app}',
+)
+
+SPANS = """
+SELECT toUnixTimestamp64Milli(Timestamp) AS at_ms, intDiv(Duration, 1000000) AS recorded_ms,
+       SpanAttributes['http.request.method'] AS method, SpanAttributes['http.route'] AS route,
+       SpanAttributes['url.path'] AS path, SpanAttributes['url.query'] AS query,
+       SpanAttributes['http.response.status_code'] AS recorded_status,
+       SpanAttributes['slate.record.number'] AS number,
+       SpanAttributes['fleet.session.id'] AS fleet_session, SpanAttributes['session.id'] AS session
+FROM otel.otel_traces
+WHERE ServiceName = 'slate' AND SpanKind = 'Server' AND Timestamp >= '{start}' AND Timestamp < '{end}'
+ORDER BY Timestamp
+"""
+
+
+def run(*command: str, capture: bool = False, check: bool = True) -> str:
+    done = subprocess.run(command, check=check, text=True, capture_output=capture)
+    return done.stdout if capture else ''
+
+
+def instant(text: str) -> dt.datetime:
+    return dt.datetime.fromisoformat(text.replace('Z', '+00:00'))
+
+
+def read_state(name: str, default: Any = None) -> Any:
+    path = STATE / name
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def write_state(name: str, value: Any) -> None:
+    STATE.mkdir(parents=True, exist_ok=True)
+    (STATE / name).write_text(json.dumps(value, indent=1, sort_keys=True))
+
+
+# export
+
+
+def export(args: argparse.Namespace) -> None:
+    """Write the window's requests and production's record kinds to one file."""
+    start, end = instant(args.start), instant(args.end)
+    query = SPANS.format(start=start.strftime('%Y-%m-%d %H:%M:%S'), end=end.strftime('%Y-%m-%d %H:%M:%S'))
+    lines = run('fleet', 'warehouse', 'query', '--limit', '1000000', query, capture=True).splitlines()
+    start_ms = int(start.timestamp() * 1000)
+    requests = []
+    for line in lines:
+        row = json.loads(line)
+        row['offset_ms'] = row.pop('at_ms') - start_ms
+        requests.append(row)
+    status = json.loads(run('slate', 'auth', 'status', '--json', capture=True))
+    token = run('slate', 'auth', 'token', capture=True).strip()
+    kinds = {}
+    with httpx2.Client(base_url=status['api'] + API_PREFIX, headers={'Authorization': f'Bearer {token}'}, timeout=120) as client:
+        for kind in ('idea', 'initiative', 'pursuit'):
+            listed = client.get('/records', params={'kind': kind, 'limit': 500})
+            listed.raise_for_status()
+            rows = listed.json()
+            if len(rows) == 500:
+                sys.exit(f'production holds 500 or more {kind}s, which one page of /records no longer covers')
+            kinds.update({str(row['number']): kind for row in rows})
+    out = Path(args.out).expanduser()
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({'start': args.start, 'end': args.end, 'kinds': kinds, 'requests': requests}))
+    print(f'{len(requests)} requests and {len(kinds)} numbers of the smaller kinds written to {out}')
+
+
+# seed
+
+
+def connect(port: int, user: tuple[str, str], database: str, autocommit: bool = True) -> psycopg.Connection:
+    return psycopg.connect(host='127.0.0.1', port=port, user=user[0], password=user[1], dbname=database, autocommit=autocommit)
+
+
+def postgres_port() -> int:
+    published = run('docker', 'port', POSTGRES, '5432/tcp', capture=True).split()[0]
+    return int(published.rsplit(':', 1)[1])
+
+
+def wait_for_postgres(port: int, deadline_s: float = 120) -> None:
+    ends = time.monotonic() + deadline_s
+    while True:
+        try:
+            with connect(port, SUPERUSER, SEED_DB):
+                return
+        except psycopg.OperationalError:
+            if time.monotonic() > ends:
+                raise
+            time.sleep(0.2)
+
+
+def from_tests() -> None:
+    """Let `tests` import from this checkout, which `uv run` installs only `slate` from."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+
+
+def compose_postgres_image() -> str:
+    from_tests()
+    from tests.environment import compose_postgres_image as image
+
+    return image()
+
+
+def seed(args: argparse.Namespace) -> None:
+    """Start the Postgres, migrate it as the owner, and write the synthetic records at `--scale` as the app."""
+    from alembic import command
+    from sqlalchemy import URL
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    from_tests()
+    from tests.environment import alembic_config
+    from tests.test_data.synthetic_records import write_synthetic_records
+
+    if run('docker', 'ps', '-aq', '--filter', f'name=^{POSTGRES}$', capture=True).strip():
+        sys.exit(f'{POSTGRES} already runs; `drop` removes it before a new seed')
+    run('docker', 'network', 'create', NETWORK, capture=True, check=False)
+    run(
+        'docker',
+        'run',
+        '-d',
+        '--name',
+        POSTGRES,
+        '--network',
+        NETWORK,
+        '-p',
+        '127.0.0.1::5432',
+        '-e',
+        f'POSTGRES_USER={SUPERUSER[0]}',
+        '-e',
+        f'POSTGRES_PASSWORD={SUPERUSER[1]}',
+        '-e',
+        f'POSTGRES_DB={SEED_DB}',
+        '--tmpfs',
+        '/var/lib/postgresql/data',
+        compose_postgres_image(),
+        'postgres',
+        '-c',
+        'fsync=off',
+        '-c',
+        'synchronous_commit=off',
+        '-c',
+        'full_page_writes=off',
+        '-c',
+        'max_connections=300',
+        capture=True,
+    )
+    port = postgres_port()
+    wait_for_postgres(port)
+    names = {
+        'owner': sql.Identifier(OWNER[0]),
+        'app': sql.Identifier(APP[0]),
+        'database': sql.Identifier(SEED_DB),
+        'owner_password': sql.Literal(OWNER[1]),
+        'app_password': sql.Literal(APP[1]),
+    }
+    with connect(port, SUPERUSER, SEED_DB) as connection:
+        for statement in CREATE_ROLES:
+            connection.execute(sql.SQL(statement).format(**names))
+    began = time.monotonic()
+    owner_url = URL.create('postgresql+psycopg', OWNER[0], OWNER[1], '127.0.0.1', port, SEED_DB).render_as_string(hide_password=False)
+    command.upgrade(alembic_config(owner_url), 'head')
+    migrated = time.monotonic()
+    now = dt.datetime.now(dt.UTC)
+    engine = create_engine(URL.create('postgresql+psycopg', APP[0], APP[1], '127.0.0.1', port, SEED_DB))
+    with Session(engine, autoflush=False) as session:
+        write_synthetic_records(session, args.scale, now)
+        session.commit()
+    engine.dispose()
+    seeded = time.monotonic()
+    with connect(port, SUPERUSER, SEED_DB) as connection:
+        records = connection.execute('SELECT number, kind FROM records ORDER BY number').fetchall()
+        worklogs = connection.execute('SELECT record_number, sequence FROM worklogs ORDER BY record_number, sequence').fetchall()
+    by_kind: dict[str, list[int]] = defaultdict(list)
+    for number, kind in records:
+        by_kind[kind].append(number)
+    write_state(
+        'seed.json',
+        {
+            'scale': args.scale,
+            'now': now.isoformat(),
+            'records': by_kind,
+            'worklogs': [f'{record}.{sequence}' for record, sequence in worklogs],
+            'migrate_seconds': round(migrated - began, 1),
+            'seed_seconds': round(seeded - migrated, 1),
+        },
+    )
+    write_issuer()
+    counts = ', '.join(f'{len(numbers)} {kind}s' for kind, numbers in sorted(by_kind.items()))
+    print(f'seeded scale {args.scale} at {now:%Y-%m-%d %H:%M:%S} UTC: {counts}, {len(worklogs)} worklogs')
+    print(f'migrated in {migrated - began:.1f} s and wrote the records in {seeded - migrated:.1f} s')
+
+
+def write_issuer() -> None:
+    """A key pair, and the discovery document and JWKS that the stand-in issuer serves."""
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    (STATE / 'issuer.pem').write_bytes(pem)
+    public = RSAAlgorithm.to_jwk(key.public_key(), as_dict=True)
+    documents = {
+        '/.well-known/openid-configuration': {'issuer': ISSUER_URL, 'jwks_uri': f'{ISSUER_URL}/jwks.json'},
+        '/jwks.json': {'keys': [{**public, 'kid': KEY_ID, 'alg': 'RS256', 'use': 'sig'}]},
+    }
+    write_state('issuer.json', documents)
+
+
+# The stand-in issuer: each document it serves, read from $DOCUMENTS. The image's own Python runs it, so the
+# Docker daemon needs to see no file of this host's.
+ISSUER_SERVER = """
+import http.server, json, os
+documents = json.loads(os.environ['DOCUMENTS'])
+class Handler(http.server.BaseHTTPRequestHandler):
+    def do_GET(self):
+        if self.path not in documents:
+            self.send_error(404)
+            return
+        body = json.dumps(documents[self.path]).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/json')
+        self.send_header('Content-Length', str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+http.server.ThreadingHTTPServer(('0.0.0.0', 8080), Handler).serve_forever()
+"""
+
+
+def token_for(caller: str, key: Any) -> str:
+    now = int(time.time())
+    claims = {'iss': ISSUER_URL, 'sub': caller, 'preferred_username': caller, 'client_id': CLIENT_ID, 'iat': now, 'exp': now + 4 * 3600}
+    return jwt.encode(claims, key, algorithm='RS256', headers={'typ': 'at+jwt', 'kid': KEY_ID})
+
+
+def issuer_key() -> Any:
+    return serialization.load_pem_private_key((STATE / 'issuer.pem').read_bytes(), password=None)
+
+
+# serve
+
+
+def remove(*containers: str) -> None:
+    run('docker', 'rm', '-f', *containers, capture=True, check=False)
+
+
+def serve(args: argparse.Namespace) -> None:
+    """Build the checkout's image, copy the seeded database, and start its API beside the stand-in issuer."""
+    if read_state('seed.json') is None:
+        sys.exit('nothing is seeded; run `seed` first')
+    if (serving := read_state('serving.json')) is not None:
+        sys.exit(f'{serving["label"]} is still served; `stop` keeps its log before another label is served')
+    checkout = Path(args.checkout).expanduser().resolve()
+    image = f'{IMAGE}:{args.label}'
+    began = time.monotonic()
+    run('docker', 'build', '-q', '-t', image, str(checkout), capture=True)
+    built = time.monotonic()
+    remove(API, ISSUER)
+    port = postgres_port()
+    with connect(port, SUPERUSER, SEED_DB) as connection:
+        connection.execute(
+            'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = %s AND pid <> pg_backend_pid()', (RUN_DB,)
+        )
+        connection.execute(sql.SQL('DROP DATABASE IF EXISTS {}').format(sql.Identifier(RUN_DB)))
+        connection.execute(
+            sql.SQL('CREATE DATABASE {} TEMPLATE {} OWNER {}').format(
+                sql.Identifier(RUN_DB), sql.Identifier(SEED_DB), sql.Identifier(OWNER[0])
+            )
+        )
+        connection.execute(sql.SQL('REVOKE ALL ON DATABASE {} FROM PUBLIC').format(sql.Identifier(RUN_DB)))
+        connection.execute(sql.SQL('GRANT CONNECT ON DATABASE {} TO {}').format(sql.Identifier(RUN_DB), sql.Identifier(APP[0])))
+    copied = time.monotonic()
+    run(
+        'docker',
+        'run',
+        '-d',
+        '--name',
+        ISSUER,
+        '--network',
+        NETWORK,
+        '-e',
+        f'DOCUMENTS={json.dumps(read_state("issuer.json"))}',
+        image,
+        'python',
+        '-c',
+        ISSUER_SERVER,
+        capture=True,
+    )
+    environment = {
+        'OIDC_ISSUER': ISSUER_URL,
+        'POSTGRES_HOST': POSTGRES,
+        'POSTGRES_PORT': '5432',
+        'POSTGRES_USERNAME': APP[0],
+        'POSTGRES_PASSWORD': APP[1],
+        'POSTGRES_DB': RUN_DB,
+        'LOG_FORMAT': 'json',
+    }
+    flags = [part for name, value in environment.items() for part in ('-e', f'{name}={value}')]
+    run(
+        'docker',
+        'run',
+        '-d',
+        '--name',
+        API,
+        '--network',
+        NETWORK,
+        '-p',
+        '127.0.0.1::8000',
+        '--memory',
+        API_MEMORY,
+        *flags,
+        image,
+        capture=True,
+    )
+    published = run('docker', 'port', API, '8000/tcp', capture=True).split()[0]
+    url = f'http://{published}'
+    ends = time.monotonic() + 120
+    while True:
+        try:
+            if httpx2.get(f'{url}/ready', timeout=5).status_code == 200:
+                break
+        except httpx2.TransportError:
+            pass
+        if time.monotonic() > ends:
+            sys.exit(f'{API} never answered /ready: {run("docker", "logs", "--tail", "20", API, capture=True)}')
+        time.sleep(0.2)
+    write_state(
+        'serving.json',
+        {
+            'label': args.label,
+            'checkout': str(checkout),
+            'url': url,
+            'started': dt.datetime.now(dt.UTC).isoformat(),
+            'build_seconds': round(built - began, 1),
+        },
+    )
+    write_state(f'callers-{args.label}.json', {})
+    write_state(f'skipped-{args.label}.json', {})
+    (STATE / f'sent-{args.label}.jsonl').write_text('')
+    print(f'{args.label}: {image} built in {built - began:.1f} s, database copied in {copied - built:.1f} s, serving at {url}')
+
+
+# send
+
+
+@dataclass
+class Caller:
+    """What one caller's own answers gave it: a tag per read, a feed cursor, and the next page of each list it walks."""
+
+    tags: dict[str, str]
+    cursor: str | None
+    next_pages: dict[str, str]
+    reports: dict[str, int]
+
+    @classmethod
+    def load(cls, held: dict[str, Any]) -> Caller:
+        return cls(held.get('tags', {}), held.get('cursor'), held.get('next_pages', {}), held.get('reports', {}))
+
+
+class Unmapped(Exception):
+    """A request that names something the seed holds no counterpart for, so it is counted and never sent."""
+
+
+@dataclass(frozen=True)
+class Seeded:
+    records: dict[str, list[int]]
+    worklogs: list[str]
+    kinds: dict[str, str]
+
+    def kind_of(self, recorded: str) -> str:
+        return self.kinds.get(recorded, 'issue')
+
+    def record(self, recorded: str, kind: str | None = None) -> int:
+        return seeded_record(recorded, kind or self.kind_of(recorded), self.records)
+
+
+def seeded_record(recorded: str, kind: str, records: dict[str, list[int]]) -> int:
+    """The seeded record a recorded number or ref stands for: one of its kind, picked by the number, or by a ref's checksum."""
+    numbers = records.get(kind)
+    if not numbers:
+        raise Unmapped(f'no seeded {kind}')
+    recorded = recorded.lstrip('#')
+    picked = int(recorded) if recorded.isdigit() else zlib.crc32(recorded.encode())
+    return numbers[picked % len(numbers)]
+
+
+# The kind each record-naming path parameter takes, by route; None reads the number's own kind.
+ROUTE_KINDS = {
+    '/issues/': 'issue',
+    '/initiatives/': 'initiative',
+    '/ideas/': 'idea',
+    '/pursuits/': 'pursuit',
+}
+RECORD_PARAMETERS = frozenset({'number', 'id', 'ref', 'record', 'dep_id'})
+QUERY_NUMBERS = frozenset({'record', 'initiative', 'for_record'})
+QUERY_INSTANTS = frozenset({'since', 'until', 'changed_since'})
+
+
+def route_parts(route: str, path: str) -> dict[str, str]:
+    """Each path parameter's recorded value, by matching the route's template against the path."""
+    pattern = re.sub(r'\\\{(\w+)(?::path)?\\\}', lambda found: f'(?P<{found[1]}>.+?)', re.escape(route))
+    matched = re.fullmatch(pattern, path)
+    if matched is None:
+        raise Unmapped('a path that its route does not match')
+    return matched.groupdict()
+
+
+def mapped_path(request: dict[str, Any], seeded: Seeded) -> tuple[str, dict[str, str]]:
+    route, path = request['route'], request['path']
+    if not route:
+        raise Unmapped('no route')
+    parts = route_parts(route, path)
+    kind = next((kind for prefix, kind in ROUTE_KINDS.items() if route.startswith(API_PREFIX + prefix)), None)
+    mapped = {}
+    for name, value in parts.items():
+        if name in RECORD_PARAMETERS and not (route.startswith(f'{API_PREFIX}/sessions/') or route.startswith(f'{API_PREFIX}/labels/')):
+            mapped[name] = str(seeded.record(value, kind if name in {'id', 'ref', 'number'} else None))
+        elif name == 'name' and route.startswith(f'{API_PREFIX}/worklogs/'):
+            if not seeded.worklogs:
+                raise Unmapped('no seeded worklog')
+            mapped[name] = seeded.worklogs[zlib.crc32(value.encode()) % len(seeded.worklogs)]
+        elif name == 'pass_id':
+            raise Unmapped('an upkeep pass, which the seed holds none of')
+        else:
+            mapped[name] = value
+    filled = re.sub(r'\{(\w+)(?::path)?\}', lambda found: quote(mapped[found[1]], safe='/:.'), route)
+    return filled, parts
+
+
+def page_key(path: str, query: list[tuple[str, str]]) -> str:
+    return path + '?' + urlencode(sorted((name, value) for name, value in query if name != 'page_token'))
+
+
+def mapped_query(request: dict[str, Any], path: str, seeded: Seeded, caller: Caller, shift: dt.timedelta) -> list[tuple[str, str]]:
+    query = []
+    for name, value in parse_qsl(request['query'] or '', keep_blank_values=True):
+        if name in QUERY_NUMBERS:
+            value = str(seeded.record(value, 'initiative' if name == 'initiative' else None))
+        elif name in QUERY_INSTANTS:
+            value = (instant(value) + shift).isoformat()
+        elif name == 'after' and path == f'{API_PREFIX}/changes':
+            if caller.cursor is None:
+                raise Unmapped('a feed cursor before the caller read one')
+            value = caller.cursor
+        elif name == 'page_token':
+            continue
+        query.append((name, value))
+    if any(name == 'page_token' for name, _ in parse_qsl(request['query'] or '')):
+        token = caller.next_pages.get(page_key(path, query))
+        if token is None:
+            raise Unmapped('a next page before the caller read the one before it')
+        query.append(('page_token', token))
+    return query
+
+
+def actor(caller: str) -> str:
+    return f'claude-code/{caller}'
+
+
+def amounts_report(context: WriteContext) -> dict[str, Any]:
+    """The session's moments so far, as a reporter resends them: each report replaces the last."""
+    session = context.parts['id']
+    sent = context.caller.reports[session] = context.caller.reports.get(session, 0) + 1
+    now = dt.datetime.now(dt.UTC)
+    moments = [
+        {
+            'key': f'{session}-{index}',
+            'spent_ts': (now - dt.timedelta(seconds=sent - index)).isoformat(),
+            'model': 'claude-opus-5-5',
+            'amounts': {'output': 100.0 + index, 'cache_read': 1000.0 * index},
+        }
+        for index in range(max(0, sent - 50), sent)
+    ]
+    return {'moments': moments}
+
+
+@dataclass(frozen=True)
+class WriteContext:
+    """What a rebuilt write's body may draw on: the request, its mapped path parameters, its caller and the seed."""
+
+    request: dict[str, Any]
+    parts: dict[str, str]
+    caller_name: str
+    caller: Caller
+    seeded: Seeded
+    sequence: int
+
+    def named_record(self) -> int:
+        number = self.request.get('number')
+        if not number:
+            raise Unmapped('a write whose span names no record')
+        return self.seeded.record(number)
+
+
+# The body each write route is sent with, rebuilt from what its span recorded. A route left out is never sent.
+REBUILT_WRITES: dict[tuple[str, str], Callable[[WriteContext], dict[str, Any] | None]] = {
+    ('PUT', '/api/v1/sessions/{id}/amounts'): amounts_report,
+    ('PATCH', '/api/v1/issues/{id}'): lambda context: {'title': f'Replayed edit {context.sequence}'},
+    ('POST', '/api/v1/issues'): lambda context: {'title': f'Replayed filing {context.sequence}', 'autofix': False},
+    ('POST', '/api/v1/comments'): lambda context: {'record': context.named_record(), 'body': f'Replayed comment {context.sequence}'},
+    ('PUT', '/api/v1/documents/{record}/{name}'): lambda context: {
+        'kind': context.parts['name'],
+        'body': f'Replayed version {context.sequence}',
+    },
+    ('POST', '/api/v1/worklogs/{name}/links'): lambda context: {
+        'kind': 'commit',
+        'ref': f'{context.sequence:040x}',
+        'repo': 'replay',
+        'linked_by': actor(context.caller_name),
+    },
+    ('POST', '/api/v1/worklogs/{name}/join'): lambda context: {'session': context.caller_name},
+    ('POST', '/api/v1/claims'): lambda context: {'record': context.named_record(), 'holder': actor(context.caller_name), 'minutes': 240},
+    ('POST', '/api/v1/claims/{record}/wait'): lambda context: {'holder': actor(context.caller_name), 'waiting_on': 'a replayed wait'},
+    ('POST', '/api/v1/claims/{record}/extend'): lambda context: {'holder': actor(context.caller_name), 'minutes': 240},
+    ('POST', '/api/v1/records/{ref:path}/dependencies'): lambda context: {
+        'depends_on': context.seeded.record(str(int(context.parts['ref'].lstrip('#') or 0) + 1), 'issue')
+    },
+    ('DELETE', '/api/v1/records/{ref:path}/dependencies/{dep_id}'): lambda context: None,
+    ('PUT', '/api/v1/initiatives/{id:path}/steps/{step}/outcome'): lambda context: {'accepted': 1, 'changed': 0, 'rejected': 0},
+}
+
+
+def caller_of(request: dict[str, Any]) -> str:
+    return request.get('fleet_session') or request.get('session') or ANONYMOUS
+
+
+@dataclass
+class Sent:
+    offset_ms: int
+    caller: str
+    method: str
+    route: str
+    status: int
+    seconds: float
+    conditional: bool
+    recorded_status: str
+
+
+async def send_one(
+    client: httpx2.AsyncClient,
+    request: dict[str, Any],
+    seeded: Seeded,
+    callers: dict[str, Caller],
+    tokens: dict[str, str],
+    shift: dt.timedelta,
+    sequence: int,
+    skipped: Counter[str],
+) -> Sent | None:
+    name = caller_of(request)
+    caller = callers.setdefault(name, Caller({}, callers['__start__'].cursor, {}, {}))
+    method = request['method']
+    try:
+        parts: dict[str, str] = {}
+        if request['route'] in ('/health', '/ready'):
+            path = request['route']
+        else:
+            path, parts = mapped_path(request, seeded)
+        query = mapped_query(request, path, seeded, caller, shift)
+        body = None
+        if method != 'GET':
+            rebuild = REBUILT_WRITES.get((method, request['route']))
+            if rebuild is None:
+                raise Unmapped(f'{method} {request["route"]}, which REBUILT_WRITES has no body for')
+            body = rebuild(WriteContext(request, parts, name, caller, seeded, sequence))
+    except Unmapped as reason:
+        skipped[str(reason)] += 1
+        return None
+    url = path + ('?' + urlencode(query) if query else '')
+    headers = {'Authorization': f'Bearer {tokens[name]}'}
+    held = caller.tags.get(url) if method == 'GET' else None
+    if held is not None:
+        headers['If-None-Match'] = held
+    began = time.perf_counter()
+    try:
+        answer = await client.request(method, url, headers=headers, json=body)
+        status = answer.status_code
+    except httpx2.HTTPError as error:
+        skipped[f'transport: {type(error).__name__}'] += 1
+        return None
+    seconds = time.perf_counter() - began
+    if method == 'GET' and (tag := answer.headers.get('etag')):
+        caller.tags[url] = tag
+    if path == f'{API_PREFIX}/changes' and (cursor := answer.headers.get('slate-feed-cursor')):
+        caller.cursor = cursor
+    if (link := answer.links.get('next')) is not None:
+        following = dict(parse_qsl(httpx2.URL(link['url']).query.decode()))
+        if token := following.get('page_token'):
+            caller.next_pages[page_key(path, query)] = token
+    return Sent(
+        request['offset_ms'], name, method, request['route'], status, round(seconds, 4), held is not None, request['recorded_status']
+    )
+
+
+async def send_window(requests: list[dict[str, Any]], window_from_ms: int, seeded: Seeded, serving: dict[str, Any]) -> None:
+    label = serving['label']
+    held = read_state(f'callers-{label}.json', {})
+    callers = {name: Caller.load(value) for name, value in held.items()}
+    key = issuer_key()
+    names = {caller_of(request) for request in requests} | set(callers) | {'__start__'}
+    tokens = {name: token_for(name, key) for name in names}
+    skipped: Counter[str] = Counter()
+    limits = httpx2.Limits(max_connections=400, max_keepalive_connections=100)
+    async with httpx2.AsyncClient(base_url=serving['url'], timeout=600, limits=limits) as client:
+        if '__start__' not in callers:
+            first = await client.get(
+                f'{API_PREFIX}/records', params={'limit': 1}, headers={'Authorization': f'Bearer {tokens["__start__"]}'}
+            )
+            callers['__start__'] = Caller({}, first.headers.get('slate-feed-cursor'), {}, {})
+        started = time.monotonic()
+        replayed_at = dt.datetime.now(dt.UTC)
+        window_start = instant(read_state('traffic-window.json')['start'])
+        tasks = []
+        for sequence, request in enumerate(requests):
+            delay = (request['offset_ms'] - window_from_ms) / 1000 - (time.monotonic() - started)
+            if delay > 0:
+                await asyncio.sleep(delay)
+            recorded_at = window_start + dt.timedelta(milliseconds=request['offset_ms'])
+            shift = replayed_at + dt.timedelta(milliseconds=request['offset_ms'] - window_from_ms) - recorded_at
+            tasks.append(asyncio.create_task(send_one(client, request, seeded, callers, tokens, shift, sequence, skipped)))
+        done, cut = await asyncio.wait(tasks, timeout=DRAIN_SECONDS) if tasks else (set(), set())
+        for task in cut:
+            task.cancel()
+        if cut:
+            skipped[f'still unanswered {DRAIN_SECONDS} s after the window ended'] += len(cut)
+        sent = [result for task in done if (result := task.result()) is not None]
+    write_state(f'callers-{label}.json', {name: vars(caller) for name, caller in callers.items()})
+    with (STATE / f'sent-{label}.jsonl').open('a') as out:
+        for row in sent:
+            out.write(json.dumps(vars(row)) + '\n')
+    skipped_total = read_state(f'skipped-{label}.json', {})
+    for reason, count in skipped.items():
+        skipped_total[reason] = skipped_total.get(reason, 0) + count
+    write_state(f'skipped-{label}.json', skipped_total)
+    statuses = Counter(row.status for row in sent)
+    print(f'{label}: sent {len(sent)} of {len(requests)} in {time.monotonic() - started:.0f} s; statuses {dict(sorted(statuses.items()))}')
+    for reason, count in skipped.most_common():
+        print(f'  not sent, {count}: {reason}')
+
+
+def send(args: argparse.Namespace) -> None:
+    """Send the traffic's requests from `--from` to `--to` seconds into the hour, each at its recorded offset."""
+    serving = read_state('serving.json')
+    if serving is None:
+        sys.exit('nothing is served; run `serve` first')
+    seed_state = read_state('seed.json')
+    traffic = json.loads(Path(args.traffic).expanduser().read_text())
+    write_state('traffic-window.json', {'start': traffic['start'], 'end': traffic['end']})
+    window_from_ms, window_to_ms = int(args.from_s * 1000), int(args.to_s * 1000)
+    requests = [request for request in traffic['requests'] if window_from_ms <= request['offset_ms'] < window_to_ms]
+    seeded = Seeded(seed_state['records'], seed_state['worklogs'], traffic['kinds'])
+    asyncio.run(send_window(requests, window_from_ms, seeded, serving))
+
+
+# stop and report
+
+
+def stop(_args: argparse.Namespace) -> None:
+    """Keep the API's log as `api-<label>.log`, then remove the API and the issuer."""
+    serving = read_state('serving.json')
+    if serving is not None:
+        log = run('docker', 'logs', API, capture=True)
+        (STATE / f'api-{serving["label"]}.log').write_text(log)
+        (STATE / 'serving.json').unlink()
+        print(f'kept {len(log.splitlines())} log lines as {STATE / ("api-" + serving["label"] + ".log")}')
+    remove(API, ISSUER)
+
+
+def request_lines(label: str) -> list[dict[str, Any]]:
+    path = STATE / f'api-{label}.log'
+    serving = read_state('serving.json') or {}
+    if path.exists():
+        text = path.read_text()
+    elif serving.get('label') == label:
+        text = run('docker', 'logs', API, capture=True)
+    else:
+        sys.exit(f"{label} has no kept log at {path}, and no API serves it; `stop` keeps a label's log")
+    lines = []
+    for line in text.splitlines():
+        if '"request_completed"' not in line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if row.get('event') == 'request_completed':
+            lines.append(row)
+    return lines
+
+
+def summary(label: str) -> dict[str, Any]:
+    lines = request_lines(label)
+    gets = [line for line in lines if line['method'] == 'GET']
+    answers = Counter(line.get('read_answer', 'untagged route') for line in gets)
+    tagged = [line for line in gets if 'read_answer' in line]
+    composed = Counter(line['read_version'] for line in gets if line.get('read_answer') == 'composed')
+    served = Counter(line['read_version'] for line in gets if 'read_version' in line)
+    sent = [json.loads(line) for line in (STATE / f'sent-{label}.jsonl').read_text().splitlines() if line]
+    skipped = read_state(f'skipped-{label}.json', {})
+    return {
+        'requests logged': len(lines),
+        'requests sent': len(sent),
+        'requests not sent': sum(skipped.values()),
+        'server seconds': round(sum(line['duration_ms'] for line in lines) / 1000, 1),
+        'GET server seconds': round(sum(line['duration_ms'] for line in gets) / 1000, 1),
+        'client seconds': round(sum(row['seconds'] for row in sent), 1),
+        'GETs': len(gets),
+        'GETs answered 304': sum(1 for line in gets if line['status'] == 304),
+        '304 share of GETs': round(sum(1 for line in gets if line['status'] == 304) / len(gets), 3) if gets else 0,
+        '304 share of tagged GETs': round(sum(1 for line in tagged if line['status'] == 304) / len(tagged), 3) if tagged else 0,
+        'GETs sent with a tag': sum(1 for row in sent if row['conditional']),
+        'read answers': dict(answers.most_common()),
+        'versions composed': len(composed),
+        'compositions per version, mean': round(sum(composed.values()) / len(composed), 3) if composed else 0,
+        'compositions per version, max': max(composed.values(), default=0),
+        'versions composed more than once': sum(1 for count in composed.values() if count > 1),
+        'reads served per composition': round(sum(served.values()) / sum(composed.values()), 2) if composed else 0,
+        'statuses': dict(sorted(Counter(line['status'] for line in lines).items())),
+        'not sent, by reason': dict(sorted(skipped.items(), key=lambda item: -item[1])),
+    }
+
+
+def report(args: argparse.Namespace) -> None:
+    """Each label's totals from its API's log and what the replay sent, side by side."""
+    summaries = {label: summary(label) for label in args.label}
+    write_state('report.json', summaries)
+    rows = list(next(iter(summaries.values())))
+    width = max(len(row) for row in rows)
+    print(' ' * width + ''.join(f'  {label:>24}' for label in summaries))
+    for row in rows:
+        values = [summaries[label][row] for label in summaries]
+        if any(isinstance(value, dict) for value in values):
+            continue
+        print(f'{row:<{width}}' + ''.join(f'  {value!s:>24}' for value in values))
+    for row in rows:
+        for label in summaries:
+            if isinstance(summaries[label][row], dict):
+                print(f'{label} {row}: {json.dumps(summaries[label][row])}')
+    seed_state = read_state('seed.json', {})
+    scale, migrated, written = (seed_state.get(name) for name in ('scale', 'migrate_seconds', 'seed_seconds'))
+    print(f'seed: scale {scale}, migrated in {migrated} s, written in {written} s')
+
+
+def drop(_args: argparse.Namespace) -> None:
+    """Remove every container, the network and each image this tool made. The state directory stays."""
+    remove(API, ISSUER, POSTGRES)
+    run('docker', 'network', 'rm', NETWORK, capture=True, check=False)
+    images = run('docker', 'images', '-q', IMAGE, capture=True).split()
+    if images:
+        run('docker', 'rmi', '-f', *images, capture=True, check=False)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs = parser.add_subparsers(dest='verb', required=True)
+    exported = verbs.add_parser('export', help='write the window of production requests and the smaller kinds to a file')
+    exported.add_argument('--out', required=True)
+    exported.add_argument('--start', default=WINDOW_START, help=f'RFC 3339, default {WINDOW_START}')
+    exported.add_argument('--end', default=WINDOW_END, help=f'RFC 3339, default {WINDOW_END}')
+    exported.set_defaults(handler=export)
+    seeded = verbs.add_parser('seed', help='start a Postgres in Docker and write the synthetic records into it')
+    seeded.add_argument('--scale', type=int, default=600, help='synthetic units; 600 writes 10,200 issues')
+    seeded.set_defaults(handler=seed)
+    served = verbs.add_parser('serve', help="build a checkout's image and serve it over a copy of the seed")
+    served.add_argument('--checkout', required=True, help='a directory holding the slate code to serve')
+    served.add_argument('--label', required=True, help='the name the report gives this run, such as before or after')
+    served.set_defaults(handler=serve)
+    sent = verbs.add_parser('send', help='send the requests in a window of the hour at their recorded offsets')
+    sent.add_argument('--traffic', required=True, help='the file `export` wrote')
+    sent.add_argument('--from', dest='from_s', type=float, default=0, help='seconds into the hour to start at')
+    sent.add_argument('--to', dest='to_s', type=float, default=3600, help='seconds into the hour to stop before')
+    sent.set_defaults(handler=send)
+    stopped = verbs.add_parser('stop', help="keep the API's log and remove the API and the issuer")
+    stopped.set_defaults(handler=stop)
+    reported = verbs.add_parser('report', help="sum each label's run from its API's log")
+    reported.add_argument('--label', action='append', required=True)
+    reported.set_defaults(handler=report)
+    dropped = verbs.add_parser('drop', help='remove every container, network and image this tool made')
+    dropped.set_defaults(handler=drop)
+    args = parser.parse_args()
+    args.handler(args)
+
+
+if __name__ == '__main__':
+    main()

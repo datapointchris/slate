@@ -7,6 +7,7 @@ from sqlalchemy import select
 from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import versioned
 from slate.models.claim import CLAIM_WAIT_KINDS
 from slate.models.document import DOCUMENT_KINDS
 from slate.models.initiative import INITIATIVE_STATUSES
@@ -24,6 +25,7 @@ router = APIRouter()
 
 
 @router.get('', response_model=schemas.Vocabulary, status_code=status.HTTP_200_OK)
+@versioned()
 def read(session: DbSession):
     """Every value the closed fields accept, with the open issue count per label and the open record counts per tag.
 

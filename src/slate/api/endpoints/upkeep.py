@@ -16,6 +16,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.read_declarations import answers_untagged
 from slate.api.request_zone import RequestZone
 from slate.config import Settings
 from slate.config import get_settings
@@ -37,6 +38,7 @@ def now() -> dt.datetime:
 
 
 @router.get('/pending', response_model=schemas.UpkeepPending, status_code=status.HTTP_200_OK)
+@answers_untagged(because="it reads upkeep_findings and each pass's lease, which leave no trail row")
 def read_pending(session: DbSession, zone: RequestZone, settings: SlateSettings) -> schemas.UpkeepPending:
     """What a pass would act on now: changes and filings since the last finished pass, unscored slots a claim let go, and records due.
 
@@ -71,18 +73,21 @@ def open_(
 
 
 @router.get('/passes', response_model=list[schemas.UpkeepPassRead], status_code=status.HTTP_200_OK)
+@answers_untagged(because='each pass answers its lease, which a renewal moves with no trail row')
 def read_many(session: DbSession, limit: CappedRowLimit = PASS_LIST) -> list[schemas.UpkeepPassRead]:
     """The newest passes first, each with its range, its state and how it ended."""
     return upkeep_passes.list_passes(session, limit)
 
 
 @router.get('/passes/{pass_id}', response_model=schemas.UpkeepPassShown, status_code=status.HTTP_200_OK)
+@answers_untagged(because="it answers the pass's findings, written with no trail row")
 def read_one(pass_id: int, session: DbSession) -> schemas.UpkeepPassShown:
     """One pass: what it wrote, its notification lines, and every finding it found, carried or settled."""
     return upkeep_passes.show(session, pass_id)
 
 
 @router.get('/passes/{pass_id}/brief', response_model=schemas.UpkeepBrief, status_code=status.HTTP_200_OK)
+@answers_untagged(because="it answers the pass's lease and findings, which leave no trail row")
 def read_brief(pass_id: int, session: DbSession, zone: RequestZone, settings: SlateSettings) -> schemas.UpkeepBrief:
     """An open pass's brief, read again. An ended or lapsed pass answers 409."""
     return upkeep_passes.brief(session, pass_id, now(), zone, settings)

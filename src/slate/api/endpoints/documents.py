@@ -18,6 +18,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.read_declarations import versioned
 from slate.models.document import DOCUMENT_NAME_PATTERN
 from slate.services.document_views import document_view
 from slate.services.document_views import list_documents
@@ -56,6 +57,7 @@ DocumentName = Annotated[str, Path(pattern=DOCUMENT_NAME_PATTERN, description='L
         }
     },
 )
+@versioned()
 def read_many(
     session: DbSession,
     response: Response,
@@ -78,6 +80,7 @@ def read_many(
 
 
 @router.get('/{record}/{name}', response_model=schemas.Document, status_code=status.HTTP_200_OK)
+@versioned()
 def read_one(
     record: str,
     name: DocumentName,

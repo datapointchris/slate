@@ -14,6 +14,7 @@ from slate import models
 from slate import schemas
 from slate.api.callers import DbSession
 from slate.api.exceptions import NotFoundException
+from slate.api.read_declarations import versioned
 from slate.services.names_near import names_near
 from slate.services.record_tags import numbers_tagged
 from slate.services.record_tags import tag_view
@@ -44,6 +45,7 @@ def ensure_name_free(session: Session, name: str) -> None:
 
 
 @router.get('', response_model=list[schemas.Tag], status_code=status.HTTP_200_OK)
+@versioned()
 def read_many(session: DbSession, limit: RowLimit = None):
     """Every tag in name order, with how many open records of each kind carry it themselves."""
     return tag_views(session, limit=limit)
@@ -60,6 +62,7 @@ def create(tag: schemas.TagCreate, session: DbSession, effects: Effects):
 
 
 @router.get('/{name}', response_model=schemas.Tag, status_code=status.HTTP_200_OK)
+@versioned()
 def read_one(tag: TagFromPath, session: DbSession):
     return tag_view(session, tag)
 

@@ -18,6 +18,11 @@ what has committed.
 
 The count leaves out the trail rows of each table in `TAKEN_ONCE_HELD_FOR_PASSES`. Those writes
 arrive in streams, and a score takes them at its next derivation, at most `HELD_FOR` later.
+`mark_table` counts one such table's rows alone, for a read that answers them exactly, as a
+conditional read of spend does.
+
+A check stops counting one row past the mark's own count, because that row already says that a
+write committed. So an old mark costs no more counted rows to check than a fresh one.
 """
 
 from __future__ import annotations
@@ -68,11 +73,16 @@ TAKEN_ONCE_HELD_FOR_PASSES = {
 
 @dataclass(frozen=True)
 class TrailMark:
-    """The trail as one transaction saw it: the database and its server's start, the watermark, and the rows at or above it."""
+    """The trail as one transaction saw it: the database and its server's start, the watermark, and the rows at or above it.
+
+    `table` None counts the rows of every table but those in `TAKEN_ONCE_HELD_FOR_PASSES`. A
+    table's name counts that one table's rows, as `mark_table` reads them.
+    """
 
     database: str
     watermark: int
     rows: int
+    table: str | None = None
 
 
 def database_identity() -> ColumnElement[str]:
@@ -80,13 +90,19 @@ def database_identity() -> ColumnElement[str]:
     return func.concat(func.current_database(), ' ', cast(func.pg_postmaster_start_time(), Text))
 
 
-def rows_from(lowest: ColumnElement) -> ScalarSelect[int]:
-    return (
-        select(func.count())
-        .select_from(models.RecordChange)
-        .where(models.RecordChange.xact_id >= lowest, models.RecordChange.table_name.not_in(TAKEN_ONCE_HELD_FOR_PASSES))
-        .scalar_subquery()
+def rows_from(lowest: ColumnElement, table: str | None = None, up_to: int | None = None) -> ScalarSelect[int]:
+    """The trail rows at or above `lowest` that a mark over `table` counts, stopping at `up_to` where one is given.
+
+    A count that reaches one more than a mark's own already says that a write committed, so a
+    check stops there rather than scan every row written since.
+    """
+    counted = (
+        models.RecordChange.table_name.not_in(TAKEN_ONCE_HELD_FOR_PASSES) if table is None else models.RecordChange.table_name == table
     )
+    rows = select(models.RecordChange.id).where(models.RecordChange.xact_id >= lowest, counted)
+    if up_to is not None:
+        rows = rows.limit(up_to)
+    return select(func.count()).select_from(rows.subquery()).scalar_subquery()
 
 
 def mark_trail(session: Session) -> TrailMark:
@@ -96,19 +112,33 @@ def mark_trail(session: Session) -> TrailMark:
     return TrailMark(row.database, int(row.watermark), row.rows)
 
 
+def mark_table(session: Session, table: str) -> TrailMark:
+    """A mark over one table's trail rows, such as `agent_sessions`, whose writes `mark_trail` leaves out of its count."""
+    row = session.execute(
+        select(
+            database_identity().label('database'), cast(watermark(), Text).label('watermark'), rows_from(watermark(), table).label('rows')
+        )
+    ).one()
+    return TrailMark(row.database, int(row.watermark), row.rows, table)
+
+
+def has_written(session: Session) -> bool:
+    """Whether this transaction has written, so that each count it reads holds its own uncommitted rows."""
+    return bool(session.scalar(select(func.pg_current_xact_id_if_assigned().is_not(None))))
+
+
 def committed_since(session: Session, mark: TrailMark | None) -> bool | None:
     """Whether any write has committed since `mark`, and True where nothing was marked.
 
     None where this transaction has written, because it counts its own rows as well.
     """
     if mark is None:
-        writing = session.scalar(select(func.pg_current_xact_id_if_assigned().is_not(None)))
-        return None if writing else True
+        return None if has_written(session) else True
     row = session.execute(
         select(
             func.pg_current_xact_id_if_assigned().is_not(None).label('writing'),
             database_identity().label('database'),
-            rows_from(as_xid8(mark.watermark)).label('rows'),
+            rows_from(as_xid8(mark.watermark), mark.table, mark.rows + 1).label('rows'),
         )
     ).one()
     if row.writing:

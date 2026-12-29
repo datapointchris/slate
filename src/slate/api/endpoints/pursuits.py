@@ -17,6 +17,9 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.read_declarations import SELDOM_UNCHANGED
+from slate.api.read_declarations import answers_untagged
+from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -58,6 +61,7 @@ PursuitFromPath = Annotated[models.Pursuit, Depends(path_pursuit)]
 
 @router.get('', response_model=list[schemas.Pursuit], status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResourceList)
+@versioned()
 def read_many(
     session: DbSession,
     shape: Shape,
@@ -85,6 +89,7 @@ def create(pursuit: schemas.PursuitCreate, session: DbSession, effects: Effects,
 
 # Ahead of `read_one`, whose `{ref:path}` would otherwise read this path as a name. `refuse_routed_name` keeps it from being one.
 @router.get('/{ref:path}/roadmap', response_model=schemas.PursuitRoadmap, status_code=status.HTTP_200_OK)
+@versioned()
 def read_roadmap(pursuit: PursuitFromPath, session: DbSession):
     """The pursuit's roadmap alone, each phase in order with each record in it, and the version a set names to replace it."""
     return roadmap_of(session, pursuit)
@@ -116,6 +121,7 @@ def write_roadmap(
 
 @router.get('/{ref:path}', response_model=schemas.PursuitDetail, status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResource)
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it."""
     if shape.asked:
