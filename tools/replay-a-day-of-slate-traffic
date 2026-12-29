@@ -6,8 +6,8 @@ Run it from the repo root through uv, so it imports slate and the seed from this
     uv run tools/replay-a-day-of-slate-traffic export --out ~/replay/traffic.json
     uv run tools/replay-a-day-of-slate-traffic seed --scale 600
     uv run tools/replay-a-day-of-slate-traffic serve --checkout <a checkout of slate> --label before
-    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 540
-    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 540 --to 1080
+    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 480
+    uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 480 --to 960
     ...
     uv run tools/replay-a-day-of-slate-traffic stop
     uv run tools/replay-a-day-of-slate-traffic report --label before --label after
@@ -343,6 +343,8 @@ def serve(args: argparse.Namespace) -> None:
     """Build the checkout's image, copy the seeded database, and start its API beside the stand-in issuer."""
     if read_state('seed.json') is None:
         sys.exit('nothing is seeded; run `seed` first')
+    if (serving := read_state('serving.json')) is not None:
+        sys.exit(f'{serving["label"]} is still served; `stop` keeps its log before another label is served')
     checkout = Path(args.checkout).expanduser().resolve()
     image = f'{IMAGE}:{args.label}'
     began = time.monotonic()
@@ -751,7 +753,7 @@ def stop(_args: argparse.Namespace) -> None:
     """Keep the API's log as `api-<label>.log`, then remove the API and the issuer."""
     serving = read_state('serving.json')
     if serving is not None:
-        log = run('docker', 'logs', API, capture=True, check=False)
+        log = run('docker', 'logs', API, capture=True)
         (STATE / f'api-{serving["label"]}.log').write_text(log)
         (STATE / 'serving.json').unlink()
         print(f'kept {len(log.splitlines())} log lines as {STATE / ("api-" + serving["label"] + ".log")}')
@@ -760,7 +762,13 @@ def stop(_args: argparse.Namespace) -> None:
 
 def request_lines(label: str) -> list[dict[str, Any]]:
     path = STATE / f'api-{label}.log'
-    text = path.read_text() if path.exists() else run('docker', 'logs', API, capture=True, check=False)
+    serving = read_state('serving.json') or {}
+    if path.exists():
+        text = path.read_text()
+    elif serving.get('label') == label:
+        text = run('docker', 'logs', API, capture=True)
+    else:
+        sys.exit(f"{label} has no kept log at {path}, and no API serves it; `stop` keeps a label's log")
     lines = []
     for line in text.splitlines():
         if '"request_completed"' not in line:
