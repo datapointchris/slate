@@ -122,6 +122,14 @@ def answers_untagged[F: Callable[..., Any]](because: str) -> Callable[[F], F]:
     return declare
 
 
+# Why a route answers untagged where a replay of production's traffic found its version unchanged too seldom. Each miss
+# reads the version and then composes, so the version cost more than its 304s saved. docs/conditional-reads.md has the counts.
+SELDOM_UNCHANGED = (
+    'every audited write, each minute and each claim that ends move its version, so too few reads found it unchanged '
+    'for their 304s to pay for reading the version on every miss'
+)
+
+
 def declaration_of(request: Request) -> ReadDeclaration | None:
     """The declaration of the route answering `request`, or None for a method other than GET or a route that declares none."""
     route = request.scope.get('route')
@@ -131,7 +139,7 @@ def declaration_of(request: Request) -> ReadDeclaration | None:
 
 
 def reads_at_one_snapshot(request: Request) -> bool:
-    """Whether the request's version and answer read in one REPEATABLE READ snapshot: a GET on a tagged route."""
+    """Whether each of the request's transactions reads one REPEATABLE READ snapshot: a GET on a tagged route."""
     declared = declaration_of(request)
     return declared is not None and declared.tagged
 

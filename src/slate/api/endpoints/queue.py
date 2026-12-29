@@ -10,7 +10,9 @@ from fastapi import status
 
 from slate import schemas
 from slate.api.callers import DbSession
+from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
+from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import Shape
@@ -30,7 +32,7 @@ router = APIRouter()
 
 @router.get('', response_model=schemas.Queue, status_code=status.HTTP_200_OK, responses=PAGE_ANSWERED)
 @serves_resource(QueueOfResources)
-@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read(
     session: DbSession,
     request: Request,

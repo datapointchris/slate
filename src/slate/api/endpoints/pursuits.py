@@ -17,7 +17,8 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
-from slate.api.read_declarations import Clock
+from slate.api.read_declarations import SELDOM_UNCHANGED
+from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
@@ -120,7 +121,7 @@ def write_roadmap(
 
 @router.get('/{ref:path}', response_model=schemas.PursuitDetail, status_code=status.HTTP_200_OK)
 @serves_resource(PursuitResource)
-@versioned(reads={'audit_trail'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it."""
     if shape.asked:

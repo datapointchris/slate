@@ -97,14 +97,22 @@ def filed(client, title: str) -> int:
     return ok(client.post('/issues', json={'autofix': False, 'title': title}), status.HTTP_201_CREATED).json()['issue']['number']
 
 
+def idea_filed(client, title: str) -> int:
+    return ok(client.post('/ideas', json={'title': title}), status.HTTP_201_CREATED).json()['idea']['number']
+
+
+def title_listed(answer, number: int) -> str:
+    return next(row['title'] for row in answer.json() if row['number'] == number)
+
+
 def test_an_unchanged_read_answers_304_and_the_same_tag_after_a_write_answers_200_with_a_new_body(committed_api):
     client = committed_api.client
     number = filed(client, 'Answer an unchanged read with 304')
-    first = ok(client.get(f'/records/{number}'))
+    first = ok(client.get('/records'))
     tag = first.headers['etag']
 
     with capture_logs() as lines:
-        unchanged = client.get(f'/records/{number}', headers={'If-None-Match': tag})
+        unchanged = client.get('/records', headers={'If-None-Match': tag})
     assert unchanged.status_code == status.HTTP_304_NOT_MODIFIED, show_status_and_response(unchanged)
     logged = next(line for line in lines if line['event'] == 'request_completed')
     assert (logged['read_answer'], logged['read_version']) == ('not_modified', tag)
@@ -113,26 +121,26 @@ def test_an_unchanged_read_answers_304_and_the_same_tag_after_a_write_answers_20
     assert unchanged.headers['slate-feed-cursor'] == first.headers['slate-feed-cursor']
 
     ok(client.patch(f'/issues/{number}', json={'title': 'Answer a changed read with its new body'}))
-    changed = ok(client.get(f'/records/{number}', headers={'If-None-Match': tag}))
+    changed = ok(client.get('/records', headers={'If-None-Match': tag}))
     assert changed.headers['etag'] != tag
-    assert changed.json()['record']['title'] == 'Answer a changed read with its new body'
+    assert title_listed(changed, number) == 'Answer a changed read with its new body'
 
 
 def test_a_commit_above_the_watermark_behind_an_older_open_transaction_is_never_hidden_by_a_304(committed_api):
     client = committed_api.client
-    number = filed(client, 'Read past an older open transaction')
+    number = idea_filed(client, 'Read past an older open transaction')
     with committed_api.engine.connect() as older:
         older.begin()
         older.execute(text(COMMENT), {'number': number, 'body': 'Committed late'})
-        tag = ok(client.get(f'/records/{number}')).headers['etag']
-        ok(client.patch(f'/issues/{number}', json={'title': 'Committed above the watermark'}))
-        above = ok(client.get(f'/records/{number}', headers={'If-None-Match': tag}))
-        assert above.json()['record']['title'] == 'Committed above the watermark'
-        assert above.json()['record']['comments'] == []
+        tag = ok(client.get(f'/ideas/{number}')).headers['etag']
+        ok(client.patch(f'/ideas/{number}', json={'title': 'Committed above the watermark'}))
+        above = ok(client.get(f'/ideas/{number}', headers={'If-None-Match': tag}))
+        assert above.json()['title'] == 'Committed above the watermark'
+        assert above.json()['comments'] == []
         tag = above.headers['etag']
         older.commit()
-    late = ok(client.get(f'/records/{number}', headers={'If-None-Match': tag}))
-    assert [comment['body'] for comment in late.json()['record']['comments']] == ['Committed late']
+    late = ok(client.get(f'/ideas/{number}', headers={'If-None-Match': tag}))
+    assert [comment['body'] for comment in late.json()['comments']] == ['Committed late']
 
 
 def test_a_claim_that_ends_with_no_write_changes_the_tag(committed_api):
@@ -167,7 +175,7 @@ def test_only_a_get_on_a_tagged_route_reads_at_repeatable_read(committed_api):
         finally:
             event.remove(committed_api.engine, 'before_cursor_execute', record)
 
-    send('tagged GET', 'GET', f'/records/{number}')
+    send('tagged GET', 'GET', '/labels')
     send('untagged GET', 'GET', '/changes')
     send('write', 'PATCH', f'/issues/{number}', json={'title': 'Write at READ COMMITTED'})
     assert levels == {'tagged GET': {'REPEATABLE READ'}, 'untagged GET': {None}, 'write': {None}}
@@ -180,7 +188,7 @@ ROUTE_CLASSES = {
     'day': '/focus/history',
     'held_for and spend': '/forecasts',
     'ends': '/claims',
-    'every clock': '/records/{issue}',
+    'every clock': '/ideas/{idea}',
     'untagged': '/changes',
 }
 TAGGED_CLASSES = frozenset(ROUTE_CLASSES) - {'untagged'}

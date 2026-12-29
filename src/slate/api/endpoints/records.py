@@ -24,7 +24,9 @@ from slate.api.callers import caller_actor
 from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
 from slate.api.feed_cursor import FeedCursorNow
 from slate.api.feed_cursor import with_feed_cursor
+from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
+from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
@@ -132,9 +134,7 @@ def scored(session: Session, record: models.Record, scores: Scores) -> dict[str,
 
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResource)
-@versioned(
-    reads={'audit_trail', 'feed_epochs', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS}
-)
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(
     cursor: FeedCursorNow,
     number: str,

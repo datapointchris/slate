@@ -29,7 +29,7 @@ from slate.api.client_scopes import RECORDS_RECHECK
 from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
-from slate.api.read_declarations import Clock
+from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
@@ -273,7 +273,7 @@ def refuse_a_priority_filter(request: Request) -> None:
     responses=PAGE_ANSWERED,
 )
 @serves_resource(IssueResourceList)
-@versioned(reads={'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_many(
     session: DbSession,
     request: Request,
@@ -397,7 +397,7 @@ def read_ready():
 
 @router.get('/{id}', response_model=schemas.IssueDetail, status_code=status.HTTP_200_OK)
 @serves_resource(IssueResource)
-@versioned(reads={'audit_trail', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS})
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
     """Under the resource media type, the issue whole, as `GET /records/{number}` answers it."""
     if shape.asked:

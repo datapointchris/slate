@@ -24,7 +24,9 @@ from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
 from slate.api.exceptions import Refusal
 from slate.api.oidc_auth import ScopedClient
+from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
+from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
@@ -262,10 +264,7 @@ def read_board_text(session: DbSession, initiative_status: InitiativeStatusQuery
 
 @router.get('/progress', response_model=list[schemas.InitiativeProgress], status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeProgressResourceList)
-@versioned(
-    reads={'audit_trail', 'cost_amounts', 'cost_moments', 'record_estimates', 'record_estimate_kinds'},
-    clocks={Clock.DAY, Clock.HELD_FOR, Clock.ENDS},
-)
+@answers_untagged(because=SELDOM_UNCHANGED)
 def read_progress(
     session: DbSession,
     zone: RequestZone,
