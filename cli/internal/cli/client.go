@@ -37,7 +37,8 @@ func loadDeployment(cmd *cobra.Command) (goclilogin.Deployment, error) {
 // oauth2 client injects (and refreshes) the bearer token on every request via
 // goclilogin's token source, so resource commands never touch tokens directly.
 // Each request also carries the trace slate was started under, the caller
-// that ran it, and the upkeep pass SLATE_UPKEEP_PASS names.
+// that ran it, and the upkeep pass SLATE_UPKEEP_PASS names. A read revalidates
+// the answer kept on disk for it.
 //
 // Every error after the deployment loads carries it, so handleAPIError words
 // a credential failure from what the client was built from.
@@ -55,8 +56,15 @@ func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
 	if err != nil {
 		return nil, carry(fmt.Errorf("prepare API client: %w", err))
 	}
+	// One reusing source serves the bearer header and the answer store's login, so reading the
+	// login's subject costs no second token.
+	source = oauth2.ReuseTokenSource(nil, source)
 	httpClient := oauth2.NewClient(cmd.Context(), source)
-	httpClient.Transport = retryingTransport{next: namingCaller(carryingUpkeepPass(carryingTrace(cmd, httpClient.Transport))), pause: randomPause}
+	httpClient.Transport = retryingTransport{next: revalidating{
+		store: answerStore{dir: config.CachePath("answers"), bound: answerStoreBound},
+		login: loginKey(deployment, source),
+		next:  namingCaller(carryingUpkeepPass(carryingTrace(cmd, httpClient.Transport))),
+	}, pause: randomPause}
 	httpClient.Timeout = apiRequestTimeout
 	return api.New(deployment.API.Value, httpClient, transport.WrapErrors(carry)), nil
 }

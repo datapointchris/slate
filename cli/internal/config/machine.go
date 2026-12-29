@@ -103,3 +103,19 @@ func StatePath(parts ...string) string {
 	}
 	return filepath.Join(append([]string{base, "slate"}, parts...)...)
 }
+
+// CachePath resolves a path under slate's own XDG cache directory —
+// $XDG_CACHE_HOME/slate, falling back to ~/.cache/slate. A cache holds what the
+// tool can fetch again, so deleting it loses nothing. Returns "" when the home
+// directory cannot be resolved, which callers treat as no cache.
+func CachePath(parts ...string) string {
+	base := os.Getenv("XDG_CACHE_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		base = filepath.Join(home, ".cache")
+	}
+	return filepath.Join(append([]string{base, "slate"}, parts...)...)
+}
