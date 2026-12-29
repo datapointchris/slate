@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // The stub answers one cut resource whatever is asked, so this pins what the CLI sends and prints.
@@ -15,18 +18,27 @@ func TestFields_TextPrintsEachSelectedPartOrOnePathsBareValue(t *testing.T) {
 		"metadata":{"owners":["slate/records/400"],"identifiers":{"slate-record":412}},
 		"spec":{"title":"Rename the flag","description":null},
 		"status":{"state":"open","conditions":[{"type":"Ready","status":"True","reason":"NothingBlocks"}],"claim":null}}`
+	const listed = `{"items":[` + resource + `,{"schema_version":1,"kind":"issue","name":"slate/records/413",
+		"metadata":{"identifiers":{"slate-record":413}},"spec":{"title":"Drop the alias"},"status":{}}]}`
 	var asked []string
+	older := false
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fields := r.URL.Query().Get("fields")
 		asked = append(asked, r.URL.Path+" "+fields)
+		if !older {
+			w.Header().Set(transport.FieldsHeader, fields)
+		}
 		switch {
 		case strings.Contains(fields, "nonesuch"):
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusUnprocessableEntity)
 			_, _ = w.Write([]byte(`{"error":"Unprocessable Content","message":"'spec.nonesuch' names no field this route answers","code":"unknown_field","field":"spec.nonesuch"}`))
 		case strings.HasSuffix(r.URL.Path, "/totals"):
-			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Content-Type", transport.SelectedFieldsMediaType)
 			_, _ = w.Write([]byte(`{"worklog_count":3}`))
+		case strings.HasSuffix(r.URL.Path, "/issues"):
+			answerAsAsked(w, r)
+			_, _ = w.Write([]byte(listed))
 		default:
 			answerAsAsked(w, r)
 			_, _ = w.Write([]byte(resource))
@@ -48,6 +60,8 @@ func TestFields_TextPrintsEachSelectedPartOrOnePathsBareValue(t *testing.T) {
 		{[]string{"show", "412", "--fields", "spec.title"}, "Rename the flag\n"},
 		{[]string{"issues", "show", "412", "--fields", "status.claim"}, "(none)\n"},
 		{[]string{"totals", "--fields", "worklog_count"}, "3\n"},
+		// slate issues list --fields spec.title, where each title has to say which issue it is.
+		{[]string{"issues", "list", "--fields", "spec.title"}, "#412  Rename the flag\n#413  Drop the alias\n"},
 	} {
 		asked = nil
 		printed, err := runService(t, c.args...)
@@ -62,5 +76,13 @@ func TestFields_TextPrintsEachSelectedPartOrOnePathsBareValue(t *testing.T) {
 	_, err := runService(t, "show", "412", "--fields", "spec.nonesuch")
 	if exitCodeFor(err) != 2 || !strings.Contains(err.Error(), "names no field") {
 		t.Errorf("an unknown path returned %v, exit %d; want the API's reason, exit 2", err, exitCodeFor(err))
+	}
+
+	// A CLI that sends --fields to an API released before fields, which answers whole and sends no Slate-Fields.
+	older = true
+	printed, err := runService(t, "show", "412", "--fields", "header")
+	var ignored *transport.FieldsIgnoredError
+	if !errors.As(err, &ignored) || printed != "" {
+		t.Errorf("an API that ignores --fields printed %q, %v; want a FieldsIgnoredError and nothing printed", printed, err)
 	}
 }

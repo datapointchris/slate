@@ -235,6 +235,10 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, decodeAPIError(resp)
 	}
+	if selectsFields(ctx, method) && resp.Header.Get(FieldsHeader) == "" {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return nil, &FieldsIgnoredError{BaseURL: c.baseURL}
+	}
 	if kept, ok := ctx.Value(answeredHeaderKey{}).(*AnsweredHeader); ok && kept.Header == nil {
 		kept.Header = resp.Header.Clone()
 	}
@@ -309,12 +313,37 @@ func SelectFields(ctx context.Context, fields string) context.Context {
 	return context.WithValue(ctx, selectedFieldsKey{}, fields)
 }
 
+// SelectedFieldsMediaType is the media type under which a route that serves no resource answers
+// its default answer cut to the fields selected.
+const SelectedFieldsMediaType = "application/vnd.slate.selected-fields+json"
+
+// FieldsHeader names the paths that a cut answer holds. An API older than `fields` answers whole
+// and sends none.
+const FieldsHeader = "Slate-Fields"
+
+// FieldsIgnoredError is a 2xx answer to a read that selected fields, which came back with no
+// FieldsHeader, so the API answered it whole.
+type FieldsIgnoredError struct {
+	BaseURL string
+}
+
+func (e *FieldsIgnoredError) Error() string {
+	return fmt.Sprintf("the slate API at %s answered whole, without %s, so it is older than the release that cuts a read to --fields",
+		e.BaseURL, FieldsHeader)
+}
+
+// selectsFields reports whether ctx selects fields for a request sent with method.
+func selectsFields(ctx context.Context, method string) bool {
+	fields, _ := ctx.Value(selectedFieldsKey{}).(string)
+	return fields != "" && method == http.MethodGet
+}
+
 // selectingFields is path with the fields that ctx selects added to its query, on a GET alone.
 func selectingFields(ctx context.Context, method, path string) string {
-	fields, _ := ctx.Value(selectedFieldsKey{}).(string)
-	if fields == "" || method != http.MethodGet {
+	if !selectsFields(ctx, method) {
 		return path
 	}
+	fields, _ := ctx.Value(selectedFieldsKey{}).(string)
 	separator := "?"
 	if strings.Contains(path, "?") {
 		separator = "&"

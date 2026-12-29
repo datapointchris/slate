@@ -58,7 +58,8 @@ func newShowCommand() *cobra.Command {
 			"paths such as spec.title, field groups such as ScoreStanding, or the sets\n" +
 			"header and header-and-description. Text prints the #<n> <title> line, a line\n" +
 			"for each short field and a section for each long one, or one path's bare\n" +
-			"value. A field with no value prints (none). --json prints the cut resource.\n\n" +
+			"value, headed #<n> where several records answer. A field with no value prints\n" +
+			"(none). --json prints the cut resource.\n\n" +
 			"--follow and --since take one number or name.\n" +
 			"--follow prints the read, then one line per change to what it names, as the\n" +
 			"change feed serves it, until interrupted. With --json the read and each\n" +

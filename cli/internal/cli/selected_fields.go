@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/datapointchris/goclikit"
+	"github.com/datapointchris/gofleetresources"
 	"github.com/datapointchris/gotermstyle"
 	"github.com/spf13/cobra"
 
@@ -25,7 +26,8 @@ import (
 // ScoreStanding, and the sets header and header-and-description.
 const fieldsHelp = "Answer only these fields, comma-separated: paths such as spec.title, field groups such as " +
 	"ScoreStanding, or the sets header and header-and-description. Text prints each selected part, " +
-	"or one path's bare value. `slate vocabulary --json --fields fields` lists what each read takes"
+	"or one path's bare value, headed #<n> where several records answer. " +
+	"`slate vocabulary --json --fields fields` lists what each read takes"
 
 // none is what a selected field with no value prints.
 const none = "(none)"
@@ -89,7 +91,7 @@ func sendingFields(fields string, send func(context.Context) error) func(context
 // key of the answer, so only a path finds a value.
 func printSelectedAnswer(cmd *cobra.Command, send func(context.Context) error) error {
 	fields := selectedFields(cmd)
-	ctx, answer := transport.AskForMediaType(transport.SelectFields(cmd.Context(), fields), "application/json")
+	ctx, answer := transport.AskForMediaType(transport.SelectFields(cmd.Context(), fields), transport.SelectedFieldsMediaType)
 	if err := send(ctx); err != nil {
 		return handleArgumentAPIError(err)
 	}
@@ -128,8 +130,9 @@ func fieldItems(fields string) []string {
 }
 
 // printSelectedResources prints each resource in a cut answer as text. One path prints its bare
-// value for each resource. Otherwise each resource prints its `#<n> <title>` line, then a line for
-// each selected field, then a section for each long one.
+// value, headed by the resource that holds it wherever the answer holds several. Otherwise each
+// resource prints its `#<n> <title>` line, then a line for each selected field, then a section for
+// each long one.
 func printSelectedResources(out io.Writer, body json.RawMessage, fields string, changes bool, now time.Time) error {
 	answer, err := decodeOrdered(body)
 	if err != nil {
@@ -143,15 +146,18 @@ func printSelectedResources(out io.Writer, body json.RawMessage, fields string, 
 	path, one := onePath(fields)
 	if one && !changes {
 		segments := strings.Split(path, ".")
-		values := make([]any, 0, len(resources))
+		var found []headedValue
 		for _, resource := range resources {
-			found := valuesAt(resource, segments)
-			if len(found) == 0 {
-				found = []any{nil}
+			at := headedValuesAt(resource, segments, "")
+			if len(at) == 0 {
+				at = []headedValue{{heading: resourceHeading(resource)}}
 			}
-			values = append(values, found...)
+			found = append(found, at...)
 		}
-		return printBare(out, segments[len(segments)-1], values, now)
+		if len(found) == 1 {
+			return printBare(out, segments[len(segments)-1], []any{found[0].value}, now)
+		}
+		return printHeadedValues(out, segments[len(segments)-1], found, now)
 	}
 	items := fieldItems(fields)
 	for i, resource := range resources {
@@ -220,10 +226,10 @@ func resourceHeading(resource *jsonObject) string {
 	metadata, _ := resource.values["metadata"].(*jsonObject)
 	if metadata != nil {
 		if identifiers, _ := metadata.values["identifiers"].(*jsonObject); identifiers != nil {
-			if worklog, ok := identifiers.values["slate-worklog"].(string); ok {
+			if worklog, ok := identifiers.values[string(gofleetresources.IdentifierSlateWorklog)].(string); ok {
 				return worklog
 			}
-			if number, ok := identifiers.values["slate-record"].(json.Number); ok {
+			if number, ok := identifiers.values[string(gofleetresources.IdentifierSlateRecord)].(json.Number); ok {
 				return "#" + number.String()
 			}
 		}
@@ -442,6 +448,56 @@ func printBare(out io.Writer, key string, values []any, now time.Time) error {
 	return err
 }
 
+// headedValue is one value a path finds, under the heading of the resource that holds it.
+type headedValue struct {
+	heading string
+	value   any
+}
+
+// headedValuesAt is valuesAt, with each value headed by the innermost resource on its way, such
+// as each issue of an initiative's status.issues.
+func headedValuesAt(value any, segments []string, heading string) []headedValue {
+	if object, ok := value.(*jsonObject); ok && isResourceObject(object) {
+		heading = resourceHeading(object)
+	}
+	if len(segments) == 0 {
+		return []headedValue{{heading, value}}
+	}
+	switch v := value.(type) {
+	case []any:
+		var found []headedValue
+		for _, item := range v {
+			found = append(found, headedValuesAt(item, segments, heading)...)
+		}
+		return found
+	case *jsonObject:
+		inner, ok := v.values[segments[0]]
+		if !ok {
+			return nil
+		}
+		return headedValuesAt(inner, segments[1:], heading)
+	}
+	return nil
+}
+
+// printHeadedValues prints each value beside its resource's heading, or under it where the value
+// takes several lines.
+func printHeadedValues(out io.Writer, key string, values []headedValue, now time.Time) error {
+	p := gotermstyle.PaletteFor(out)
+	for i, headed := range values {
+		text := bareText(p, key, headed.value, now)
+		if !strings.Contains(text, "\n") {
+			_, _ = fmt.Fprintf(out, "%s  %s\n", headed.heading, text)
+			continue
+		}
+		if i > 0 {
+			_, _ = fmt.Fprintln(out)
+		}
+		_, _ = fmt.Fprintf(out, "%s\n  %s\n", headed.heading, strings.ReplaceAll(text, "\n", "\n  "))
+	}
+	return nil
+}
+
 func bareText(p gotermstyle.Palette, key string, value any, now time.Time) string {
 	switch {
 	case isEmpty(value):
@@ -586,13 +642,29 @@ func resourcesIn(value any) []*jsonObject {
 }
 
 func isResourceObject(object *jsonObject) bool {
-	for _, key := range []string{"schema_version", "kind", "name", "metadata", "spec", "status"} {
+	for _, key := range resourceKeys {
 		if _, ok := object.values[key]; !ok {
 			return false
 		}
 	}
 	return true
 }
+
+// resourceKeys are the keys the fleet library's resource shape requires, which every cut resource
+// keeps, read from gofleetresources' copy of the shape.
+var resourceKeys = func() []string {
+	copied, err := gofleetresources.SchemaCopies.ReadFile(gofleetresources.ResourceShapeSchemaFile)
+	if err != nil {
+		panic(err)
+	}
+	var shape struct {
+		Required []string `json:"required"`
+	}
+	if err := json.Unmarshal(copied, &shape); err != nil || len(shape.Required) == 0 {
+		panic(fmt.Sprintf("gofleetresources' %s names no required key: %v", gofleetresources.ResourceShapeSchemaFile, err))
+	}
+	return shape.Required
+}()
 
 // jsonObject is a JSON object that keeps its keys in the answer's order, so text prints each
 // selected field where the API placed it.

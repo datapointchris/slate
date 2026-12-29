@@ -92,10 +92,18 @@ func newDocumentsListCommand() *cobra.Command {
 			}
 			rowCap := limitFlag(cmd)
 			if selectsFields(cmd) {
-				return printSelectedAnswer(cmd, func(ctx context.Context) error {
-					_, err := client.ListDocuments(ctx, filter, rowCap)
+				var list api.DocumentList
+				if err := printSelectedAnswer(cmd, func(ctx context.Context) error {
+					var err error
+					list, err = client.ListDocuments(ctx, filter, rowCap)
 					return err
-				})
+				}); err != nil {
+					return err
+				}
+				if list.TotalRecords != nil && list.ListedRecords != nil && rowCap == nil {
+					noteUnshownRecords(cmd, *list.ListedRecords, *list.TotalRecords)
+				}
+				return nil
 			}
 			list, err := client.ListDocuments(cmd.Context(), filter, rowCap)
 			if err != nil {

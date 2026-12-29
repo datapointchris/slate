@@ -124,10 +124,22 @@ func newNextCommand() *cobra.Command {
 				if !cmd.Flags().Changed("for") || cmd.Flags().Changed("limit") {
 					queueFilter.Limit = &limit
 				}
-				return printResource(cmd, func(ctx context.Context) error {
-					_, err := client.GetQueue(ctx, queueFilter, issueZone())
+				var read api.Queue
+				if err := printResource(cmd, func(ctx context.Context) error {
+					var err error
+					read, err = client.GetQueue(ctx, queueFilter, issueZone())
 					return err
-				})
+				}); err != nil {
+					return err
+				}
+				if total := read.Listed.Total; selectsFields(cmd) && total != nil {
+					shown := *total
+					if queueFilter.Limit != nil {
+						shown = min(*queueFilter.Limit, *total)
+					}
+					noteCappedRows(cmd, shown, *total)
+				}
+				return nil
 			}
 			read, err := client.GetQueue(cmd.Context(), queueFilter, issueZone())
 			if err != nil {
