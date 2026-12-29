@@ -69,7 +69,7 @@ def test_the_batch_read_answers_several_records_names_a_missing_number_a_retired
     assert {key: resources[key] for key in elsewhere} == elsewhere
     singles = [client.get(f'/records/{issue}', headers=RESOURCE), client.get(f'/records/{retired}', headers=RESOURCE | FOLLOW)]
     assert resources['items'] == [ok(single) for single in singles]
-    # The initiative's own route follows the same redirect, so it names the retired number too.
+    # `slate initiatives show <retired> --json` reads the initiative's own route, which names the retired number too.
     assert ok(client.get(f'/initiatives/{retired}', headers=RESOURCE | FOLLOW)) == resources['items'][1]
 
     header = client.get('/records/batch', params=[*asked, ('fields', 'header')], headers=RESOURCE)

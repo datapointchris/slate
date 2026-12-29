@@ -73,6 +73,7 @@ def test_the_request_line_names_its_record_and_worklog_when_the_callers_sampler_
 
 
 def test_a_batch_read_names_each_record_on_a_span_of_its_own_under_the_request():
+    """`slate show` with two or more numbers sends this read, and a trace search for each number finds it."""
     exporter = InMemorySpanExporter()
     provider = new_tracer_provider([exporter])
     with transactional_api_client(create_api(test_settings, provider), caller=lambda: TEST_PERSON) as (client, _):
