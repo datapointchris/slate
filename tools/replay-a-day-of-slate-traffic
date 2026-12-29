@@ -491,7 +491,7 @@ QUERY_INSTANTS = frozenset({'since', 'until', 'changed_since'})
 
 def route_parts(route: str, path: str) -> dict[str, str]:
     """Each path parameter's recorded value, by matching the route's template against the path."""
-    pattern = re.sub(r'\\\{(\w+)(?:\\:path)?\\\}', lambda found: f'(?P<{found[1]}>.+?)', re.escape(route))
+    pattern = re.sub(r'\\\{(\w+)(?::path)?\\\}', lambda found: f'(?P<{found[1]}>.+?)', re.escape(route))
     matched = re.fullmatch(pattern, path)
     if matched is None:
         raise Unmapped('a path that its route does not match')
