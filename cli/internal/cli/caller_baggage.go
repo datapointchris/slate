@@ -8,9 +8,9 @@ import (
 	"go.opentelemetry.io/otel/baggage"
 )
 
-// callerBaggageKey is the baggage member naming the program that ran slate. A spawner sets it in
-// the child's BAGGAGE, as fleet.caller.name=<program>, and the API copies every member onto its
-// spans, so slate's load reads per caller.
+// callerBaggageKey is the baggage member naming the program that ran slate. A spawner sets it only
+// in the BAGGAGE of the slate it runs, as fleet.caller.name=<program>, because every descendant
+// inherits BAGGAGE. The API copies every member onto its spans, so slate's load reads per caller.
 const callerBaggageKey = "fleet.caller.name"
 
 // namingCaller sends each request as slate/<version>, with its caller in the baggage: the one the
@@ -35,8 +35,8 @@ func (t callerNaming) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 // withCallerName is ctx naming caller as the program its requests are sent for, over any caller
-// it inherited. Code inside this binary that reads for a part of its own, such as a slate tui
-// tab, sends its requests under it. An empty caller leaves ctx as it is.
+// it inherited. Code inside this binary may send requests under it to name a part of itself as
+// the caller. An empty caller leaves ctx as it is.
 func withCallerName(ctx context.Context, caller string) context.Context {
 	if caller == "" {
 		return ctx

@@ -208,14 +208,19 @@ and goes out with the user agent `slate/<version>`. The API copies every
 baggage member onto its spans, so slate's load reads per caller with no server
 change.
 
-- **A spawner sets the member in the child's `BAGGAGE`**, as
+- **A spawner sets the member in the `BAGGAGE` of the slate it runs**, as
   `BAGGAGE=fleet.caller.name=fleet-runs-show`, or added after the members it
   already carries, separated by a comma. Every other member goes on as it came.
   slate takes no variable of its own for the caller, because `BAGGAGE` already
   crosses every spawn.
-- **Code inside the binary names its caller on one request** by sending it
-  under `withCallerName(ctx, "slate-tui/queue")`. That replaces the caller the
-  context inherited for that request alone.
+- **A spawner never sets the member on a process that starts others**, such as
+  `claude`, a script or a hook. Every descendant inherits `BAGGAGE`, so each
+  slate call under that process would read as the spawner's, and the parent
+  fallback would never run. For the same reason, slate tui leaves its inherited
+  caller out of the `BAGGAGE` it hands the Claude session that C opens.
+- **Code inside the binary can name the caller for its own requests** with
+  `withCallerName(ctx, "<program>/<part>")`. The requests sent under that
+  context name it, over any caller the context inherited.
 - **Where nothing names a caller, the CLI names its parent process**, as
   `parent:<name>`: `parent:zsh`, `parent:claude` or `parent:python3`. The name
   is the kernel's, from `/proc/<ppid>/comm` on Linux and `kern.proc.pid` on
