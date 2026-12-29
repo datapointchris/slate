@@ -201,6 +201,37 @@ the binary. At SDK v1.47.0 those measured 8.3 MB on a 10.1 MB binary, and they
 add an export to flush at every exit. A CLI started with no `TRACEPARENT` sends
 none, so each of its requests starts a trace of its own.
 
+## Each CLI request names the program that ran slate
+
+Every request also names its caller in the baggage member `fleet.caller.name`,
+and goes out with the user agent `slate/<version>`. The API copies every
+baggage member onto its spans, so slate's load reads per caller with no server
+change.
+
+- **A spawner sets the member in the child's `BAGGAGE`**, as
+  `BAGGAGE=fleet.caller.name=fleet-runs-show`, or added after the members it
+  already carries, separated by a comma. Every other member goes on as it came.
+  slate takes no variable of its own for the caller, because `BAGGAGE` already
+  crosses every spawn.
+- **Code inside the binary names its caller on one request** by sending it
+  under `withCallerName(ctx, "slate-tui/queue")`. That replaces the caller the
+  context inherited for that request alone.
+- **Where nothing names a caller, the CLI names its parent process**, as
+  `parent:<name>`: `parent:zsh`, `parent:claude` or `parent:python3`. The name
+  is the kernel's, from `/proc/<ppid>/comm` on Linux and `kern.proc.pid` on
+  macOS, so it is cut at 15 or 16 bytes. A name that cannot be read sends no
+  member and never fails the request.
+
+```sql
+-- server seconds and 304s by caller, the 7 days to now
+SELECT SpanAttributes['fleet.caller.name'] AS caller, count() AS requests,
+       countIf(SpanAttributes['http.response.status_code'] = '304') AS not_modified,
+       round(sum(Duration) / 1e9) AS server_seconds
+FROM otel.otel_traces
+WHERE ServiceName = 'slate' AND SpanKind = 'Server' AND Timestamp >= now() - INTERVAL 7 DAY
+GROUP BY caller ORDER BY server_seconds DESC
+```
+
 ## The Claude session `slate tui`'s C opens carries its record on its resource
 
 An interactive Claude session ignores an incoming `TRACEPARENT`, and each of
