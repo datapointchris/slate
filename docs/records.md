@@ -104,9 +104,11 @@ its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A
   readiness measure, each part as one query over every number, and each kind's
   rows as one query. Its statements grow with the kinds among the items more
   than with their count.
-- **It answers untagged**, as `conditional-reads.md` gives, and names no record
-  on its span. Its `record_batch_read` log line names the numbers asked, the
-  redirects it followed, and the missing and failed ones.
+- **It answers untagged**, as `conditional-reads.md` gives. Each item composes
+  under a child span named `compose batch record`, which names its record as
+  `slate.record.number`, as `tracing.md` gives. Its `record_batch_read` log
+  line names the numbers asked, the redirects it followed, and the missing and
+  failed ones.
 
 Five records read on the replay's scale-600 seed of 2026-12-29, as five reads
 of one and as one batch read. Each time is the median of five, with statement

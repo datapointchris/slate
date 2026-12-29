@@ -33,6 +33,7 @@ from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
 from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
+from slate.api.request_tracer import RequestTracer
 from slate.api.request_zone import RequestZone
 from slate.api.resource_answers import ChangesQuery
 from slate.api.resource_answers import Shape
@@ -162,6 +163,7 @@ def read_batch(
     zone: RequestZone,
     shape: Shape,
     selection: Fields,
+    tracer: RequestTracer,
     changes: ChangesQuery = None,
 ) -> RecordBatch | Response:
     """Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
@@ -177,7 +179,7 @@ def read_batch(
         def resource(record: models.Record, asked_as: int | None, batch: BatchDerivations | None) -> RecordResource:
             return RecordResource(record_resource(session, record, zone, changes, selection.needs, batch, asked_as))
 
-        resources = compose_batch(session, number, zone, selection.needs, resource)
+        resources = compose_batch(session, number, zone, selection.needs, resource, tracer)
         return shape.resource(RecordResourceBatch(items=resources.items, missing=resources.missing, failed=resources.failed))
 
     def default(
@@ -185,7 +187,7 @@ def read_batch(
     ) -> IssueRecord | InitiativeRecord | IdeaRecord | PursuitRecord:
         return record_read(session, record, zone, batch, asked_as)
 
-    reads = compose_batch(session, number, zone, EVERY_DERIVATION, default)
+    reads = compose_batch(session, number, zone, EVERY_DERIVATION, default, tracer)
     return RecordBatch(items=reads.items, missing=reads.missing, failed=reads.failed)
 
 

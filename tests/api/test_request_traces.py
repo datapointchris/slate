@@ -70,3 +70,22 @@ def test_the_request_line_names_its_record_and_worklog_when_the_callers_sampler_
     request_line = next(line for line in lines if line['event'] == 'request_completed')
     assert (request_line['record'], request_line['worklog']) == (number, f'{number}.1')
     assert request_line['response_bytes'] == len(response.content)
+
+
+def test_a_batch_read_names_each_record_on_a_span_of_its_own_under_the_request():
+    exporter = InMemorySpanExporter()
+    provider = new_tracer_provider([exporter])
+    with transactional_api_client(create_api(test_settings, provider), caller=lambda: TEST_PERSON) as (client, _):
+        numbers = [
+            client.post('/issues', json={'autofix': False, 'title': title}).json()['issue']['number']
+            for title in ('Trace the first record of a batch', 'Trace the second record of a batch')
+        ]
+        response = client.get('/records/batch', params=[('number', str(number)) for number in numbers])
+        assert response.status_code == status.HTTP_200_OK, show_status_and_response(response)
+        provider.force_flush()
+
+    spans = exporter.get_finished_spans()
+    batch = next(span for span in spans if span.kind == SpanKind.SERVER and span.name == 'GET /api/v1/records/batch')
+    items = [span for span in spans if span.name == 'compose batch record']
+    assert [(span.attributes or {}).get('slate.record.number') for span in items] == numbers
+    assert {span.parent.span_id for span in items if span.parent is not None} == {batch.context.span_id}

@@ -325,6 +325,7 @@ def create_api(
     for prefix, router in RESOURCE_ROUTERS:
         v1.include_router(router, prefix=prefix, dependencies=every_route)
     api.include_router(v1)
+    api.state.tracer_provider = tracer_provider
     api.state.route_templates = route_templates(RESOURCE_ROUTERS)
     api.state.hard_to_read_sentence_checks = sentence_checks
     api.state.resource_changed_logs = resource_changed_logs(settings.resource_changed_logs, logger_provider, resend_exporters)

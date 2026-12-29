@@ -10,6 +10,10 @@ aborts the request's transaction, so it fails the whole read as it fails a read 
 Every item composes in the request's one session, one after another. The API's pool holds fewer
 connections than its worker threads, and a burst of reads of one record has exhausted it, so a batch
 starts no thread or task per item.
+
+Each item composes under a child span of the request's that names its record as `slate.record.number`,
+as a read of one names its record on the server span. Each item's statements nest under its span, so
+a trace times each item, and a filter on one record's number finds the batch that read it.
 """
 
 from collections.abc import Callable
@@ -20,6 +24,7 @@ from dataclasses import dataclass
 import structlog
 from fastapi import HTTPException
 from fastapi import status
+from opentelemetry.trace import Tracer
 from sqlalchemy import select
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
@@ -38,6 +43,7 @@ from slate.services.record_lookup import record_number
 from slate.services.record_parts import records_parts_if
 from slate.services.record_scores import scores_if
 from slate.services.resources import kind_rows
+from slate.tracing.named_work import RECORD_NUMBER
 
 logger = structlog.get_logger()
 
@@ -144,7 +150,7 @@ type Composer[T] = Callable[[models.Record, int | None, BatchDerivations | None]
 
 
 def compose_batch[T](
-    session: Session, refs: Sequence[str], zone: str, needed: Collection[Derivation], compose: Composer[T]
+    session: Session, refs: Sequence[str], zone: str, needed: Collection[Derivation], compose: Composer[T], tracer: Tracer
 ) -> ComposedBatch[T]:
     """Each record that `refs` names, composed by `compose` from what the batch derived once, in the order asked.
 
@@ -164,7 +170,8 @@ def compose_batch[T](
     failed: list[RecordBatchFailure] = []
     for item in asked:
         try:
-            items.append(compose(item.record, item.asked_as, batch))
+            with tracer.start_as_current_span('compose batch record', attributes={RECORD_NUMBER: item.record.number}):
+                items.append(compose(item.record, item.asked_as, batch))
         except DBAPIError:
             raise
         except Exception as error:
