@@ -8,6 +8,7 @@ and the pull requests its worklogs linked.
 """
 
 import re
+from collections.abc import Collection
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
@@ -42,10 +43,12 @@ from slate.services.issue_views import issue_detail
 from slate.services.issue_views import issue_views
 from slate.services.issue_views import list_order
 from slate.services.pursuits import pursuit_detail
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.record_changes import record_changes
 from slate.services.record_scores import Scores
-from slate.services.record_scores import score_all
 from slate.services.record_scores import score_view
+from slate.services.record_scores import scores_if
 from slate.services.resource_conditions import idea_conditions
 from slate.services.resource_conditions import initiative_conditions
 from slate.services.resource_conditions import issue_conditions
@@ -429,12 +432,15 @@ def read_score(score: schemas.RecordScore | None) -> shape.ReadScore | None:
     return None if score is None else carried(shape.ReadScore, score)
 
 
-def scored_read(session: Session, record: models.Record, scores: Scores, changes: int | None) -> ReadOfOne:
+def scored_read(
+    session: Session, record: models.Record, scores: Scores, changes: int | None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> ReadOfOne:
+    """What a read of one record composes beside its kind's read, each part only where `needed` holds it."""
     return ReadOfOne(
-        score=read_score(score_view(scores, record.number)),
-        estimate=record_estimates(session, record.number),
-        changes=latest_changes(session, record, changes),
-        children=linked_pull_requests(session, record.number),
+        score=read_score(score_view(scores, record.number)) if Derivation.SCORE in needed else None,
+        estimate=record_estimates(session, record.number) if Derivation.ESTIMATE in needed else None,
+        changes=latest_changes(session, record, changes) if Derivation.CHANGES in needed else None,
+        children=linked_pull_requests(session, record.number) if Derivation.PULL_REQUESTS in needed else None,
     )
 
 
@@ -451,38 +457,47 @@ def unclosed_issue_resources(session: Session, initiative: models.Initiative, zo
     return [issue_listed_resource(issue) for issue in issue_views(session, issues, zone, readiness, scores)]
 
 
-def pursuit_initiative_resources(session: Session, pursuit: schemas.PursuitDetail) -> list[shape.InitiativeListedResource]:
+def pursuit_initiative_resources(
+    session: Session, pursuit: schemas.PursuitDetail, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> list[shape.InitiativeListedResource]:
     """Each initiative in the pursuit, of every status, in number order as the pursuit lists them."""
     numbers = [summary.number for summary in pursuit.initiatives]
     by_number = {row.number: row for row in session.scalars(select(models.Initiative).where(models.Initiative.number.in_(numbers))).all()}
-    return [initiative_listed_resource(view) for view in counted_initiatives(session, [by_number[number] for number in numbers])]
+    initiatives = [by_number[number] for number in numbers]
+    return [initiative_listed_resource(view) for view in counted_initiatives(session, initiatives, needed=needed)]
 
 
 def record_resource(
-    session: Session, record: models.Record, zone: str, changes: int | None
+    session: Session, record: models.Record, zone: str, changes: int | None, needed: Collection[Derivation] = EVERY_DERIVATION
 ) -> shape.IssueResource | shape.InitiativeResource | shape.IdeaResource | shape.PursuitResource:
-    """The record whole, as the resource media type answers a read of one record: its kind's read and everything composed beside it."""
+    """The record whole, as the resource media type answers a read of one record: its kind's read and everything composed beside it.
+
+    A read that selects fields composes only the derivations `needed` names. Each part it skips
+    reads empty, and the selection leaves it out of the answer.
+    """
     match record.kind:
         case Kind.ISSUE:
-            scores = score_all(session, calendar_now(zone)[1], zone)
+            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
             issue = session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.number == record.number)).one()
-            return issue_resource(issue_detail(session, issue, zone, scores), scored_read(session, record, scores, changes))
+            return issue_resource(issue_detail(session, issue, zone, scores, needed), scored_read(session, record, scores, changes, needed))
         case Kind.INITIATIVE:
-            scores = score_all(session, calendar_now(zone)[1], zone)
+            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
             initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
             return initiative_resource(
-                initiative_detail(session, initiative, scores),
-                scored_read(session, record, scores, changes),
-                unclosed_issue_resources(session, initiative, zone, scores),
+                initiative_detail(session, initiative, scores, needed),
+                scored_read(session, record, scores, changes, needed),
+                unclosed_issue_resources(session, initiative, zone, scores) if Derivation.ISSUES in needed else None,
             )
         case Kind.IDEA:
-            scores = score_all(session, calendar_now(zone)[1], zone)
+            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
             idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
-            return idea_resource(idea_detail(session, idea, scores), scored_read(session, record, scores, changes))
+            return idea_resource(idea_detail(session, idea, scores, needed), scored_read(session, record, scores, changes, needed))
         case Kind.PURSUIT:
             pursuit = session.scalars(select(models.Pursuit).where(models.Pursuit.number == record.number)).one()
-            detail = pursuit_detail(session, pursuit)
-            return pursuit_resource(detail, pursuit_initiative_resources(session, detail), latest_changes(session, record, changes))
+            detail = pursuit_detail(session, pursuit, needed)
+            initiatives = pursuit_initiative_resources(session, detail, needed) if Derivation.INITIATIVES in needed else []
+            changed = latest_changes(session, record, changes) if Derivation.CHANGES in needed else None
+            return pursuit_resource(detail, initiatives, changed)
     raise ValueError(f'record {record.number} is of kind {record.kind}, which has no resource')
 
 

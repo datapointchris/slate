@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 from collections.abc import Sequence
 
 from fastapi import HTTPException
@@ -15,9 +16,11 @@ from slate.models.pursuit import TERMINAL_PURSUIT_STATUSES
 from slate.models.record import Kind
 from slate.models.record_lifecycle import ACTIVE
 from slate.services.pursuit_roadmaps import roadmaps_of
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.record_lifecycle import PURSUIT_LIFECYCLE
 from slate.services.record_lookup import record_number
-from slate.services.record_parts import record_parts
+from slate.services.record_parts import record_parts_if
 from slate.services.record_pursuits import members_of
 
 
@@ -126,9 +129,9 @@ def pursuit_view(session: Session, pursuit: models.Pursuit) -> schemas.Pursuit:
     return pursuit_views(session, [pursuit])[0]
 
 
-def pursuit_detail(session: Session, pursuit: models.Pursuit) -> schemas.PursuitDetail:
-    """The pursuit with every claim, comment and document it has, as every kind's read carries them."""
+def pursuit_detail(session: Session, pursuit: models.Pursuit, needed: Collection[Derivation] = EVERY_DERIVATION) -> schemas.PursuitDetail:
+    """The pursuit with every claim, comment and document it has, as every kind's read carries them, where `needed` holds them."""
     return schemas.PursuitDetail(
         **pursuit_view(session, pursuit).model_dump(),
-        **record_parts(session, pursuit.number, dt.datetime.now(dt.UTC)).model_dump(),
+        **record_parts_if(needed, session, pursuit.number).model_dump(),
     )

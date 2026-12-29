@@ -772,6 +772,104 @@ conditions, served by HTTP content negotiation as GitHub serves
   picks the media type by `Accept`, never by a filter.
 - *Rejected:* changing the default answer. Every released CLI decodes it.
 
+## A read's `fields` names the parts it answers, and a record read composes only those
+
+A whole initiative read runs past 100 KB, and most callers want its title and
+state. `fields` takes a comma-separated list, and each item is one of three
+things:
+
+| Item | Example | Names |
+| --- | --- | --- |
+| A path | `spec.title`, `status.claim`, `metadata.owners` | one key of a resource's section, or one top key of a default answer. A deeper path, such as `status.score.factors`, cuts inside that key |
+| A field group | `ScoreStanding`, `RecordParts`, `BoardCounts` | each key of a class in `FIELD_GROUPS`, at every place the answer carries it |
+| A set | `header`, `header-and-description` | a list of paths and sets, from `SETS` |
+
+`header` is `spec.title`, `status.state`, `status.conditions`, `status.claim`
+and `metadata.owners`. `header-and-description` adds `spec.description`,
+`spec.acceptance` and `spec.footprint`. A set keeps only the members that the
+route's kinds answer.
+
+`api/field_selection.py` parses and cuts. Each route that takes `fields`
+declares what it cuts:
+
+- **A route serving the resource media type cuts each resource under it**, and
+  only under that media type. Each cut resource keeps the keys that the shape
+  requires: `schema_version`, `kind`, `name`, `metadata.identifiers`, `spec`
+  and `status`. So does each resource it embeds, such as an initiative's
+  `status.issues`, so a cut title still says which issue holds it. These
+  routes take `fields`: `/records`, `/records/{number}`, `/issues`,
+  `/issues/{id}`, `/initiatives`, `/initiatives/{id}`,
+  `/initiatives/progress`, `/ideas`, `/ideas/{id}`, `/pursuits`,
+  `/pursuits/{ref}`, `/queue`, `/worklogs`, `/worklogs/{name}` and
+  `/worklogs/current`.
+- **A route with only a default answer cuts that answer's own keys**, under
+  `application/vnd.slate.selected-fields+json` where `Accept` names it. These
+  are `/initiatives/board`, `/queue/board`, `/repos/board`,
+  `/initiatives/shared-paths`, `/initiatives/{id}/steps`, `/issues/{id}/steps`,
+  `/totals`, `/focus`, `/vocabulary`, `/claims`, `/documents`, `/forecasts`
+  and `/records/placed-scores`.
+
+**`application/json` answers whole on every route, `fields` or not.** A
+generated client decodes it by the schema its OpenAPI entry declares, which
+requires keys that a cut leaves out. api-design.md's rule on one JSON type per
+media type asks for the same. An unknown item is still refused under plain JSON.
+
+**Each cut answer carries `Slate-Fields`, the paths it was cut to.** An API
+older than `fields` ignores the parameter and answers whole with a 200. So
+slate's CLI fails a `--fields` read whose answer lacks the header, rather than
+print a whole answer as a cut one. The OpenAPI document leaves the header out, as
+it leaves out `ETag`. A declared header turns each generated strict-server answer
+type into a struct, and every fake built on those types would have to follow.
+
+A read of one record asks for its latest changes with `changes=<n>`, which
+selects `status.changes`. `fields=status.changes` alone answers 422 with code
+`changes_count_required`, because the count has nowhere else to come from.
+
+An item that the route answers nowhere answers 422:
+
+```json
+{"error": "Unprocessable Content",
+ "message": "'spec.nonesuch' names no field this route answers. It takes paths metadata.created, …; groups …; sets header, header-and-description",
+ "code": "unknown_field", "field": "spec.nonesuch"}
+```
+
+A path that one of the route's kinds answers is accepted, and a resource of
+another kind leaves it out. `GET /vocabulary` serves what each route takes,
+under `fields`:
+
+```json
+{"kinds":  [{"kind": "issue", "paths": [{"path": "status.score", "needs": ["score"]}, …]}, …],
+ "groups": [{"name": "ScoreStanding", "keys": ["effective_band", …]}, …],
+ "sets":   [{"name": "header", "members": ["spec.title", …]}, …],
+ "routes": [{"route": "/records/{number}", "cuts": "resource", "media_type": "application/vnd.fleet.resource+json",
+             "kinds": ["issue", "initiative", "idea", "pursuit"]}, …]}
+```
+
+### A composer asks the selection which derivations it needs
+
+Each path declares the derivations that compose it, from
+`services/read_derivations.Derivation`: `score`, `estimate`, `readiness`,
+`parts`, `changes`, `issues`, `initiatives`, `pull_requests` and `spend`. Each
+kind's `FieldSpace` declares them. `spec` and `metadata` are stored, so their
+paths need nothing. A `status` key that its space does not declare needs every
+derivation, so a key added to a resource composes whole until it is declared.
+A section path, such as `status`, needs everything under it.
+
+The handler hands `selection.needs` to its composer. Each composer reads a
+derivation through its `_if` function, such as `record_scores.scores_if` or
+`record_parts.record_parts_if`. That function returns the empty stand-in where
+`needed` lacks the derivation.
+
+A skipped derivation leaves an empty stand-in, such as
+`IssueReadiness.not_measured()`. Every key that the stand-in leaves wrong lies
+outside the selection, and `tests/api/test_field_selection.py` reads each path
+alone against the whole answer to hold that true. A request with no `fields`
+needs every derivation, so every composer answers as it did before.
+
+A list route composes every derivation. Its order and its filters read scores
+and readiness, so `fields` cuts its bytes and leaves its composition whole.
+`conditional-reads.md` says how a selection narrows the tag.
+
 ## Each growing list answers one page and links the next
 
 `GET /issues`, `GET /initiatives`, `GET /queue` and `GET /worklogs` list

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -67,6 +68,12 @@ func newInitiativesBoardCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.ReadInitiativeBoard(ctx, initiativeStatus, issueZone())
+					return err
+				})
+			}
 			board, err := client.ReadInitiativeBoard(cmd.Context(), initiativeStatus, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -88,6 +95,7 @@ func newInitiativesBoardCommand() *cobra.Command {
 	cmd.Flags().StringVar(&initiativeStatus, "status", "", "One of: "+strings.Join(api.InitiativeStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", api.InitiativeStatuses...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the board read, with each initiative's bar, as JSON to stdout")
+	addFieldsFlag(cmd)
 	return goclikit.WithRecoveryHints(cmd, initiativeHints...)
 }
 

@@ -35,7 +35,8 @@ The prefix hashes everything that picks the answer apart from the rows:
 - the release, and when the process started, since a restart may change a setting
 - the database, and when its server started
 - the path, the sorted query, `Accept` and `Slate-Follow-Redirects`
-- the fields selected, which are the whole answer for every request
+- the fields selected, in their canonical order, or the whole answer where the
+  request names no `fields` or asks for plain JSON
 - the caller's scopes, or `person`
 - a reading of each clock that the route declares
 
@@ -246,10 +247,26 @@ reading moves once each epoch.
 
 ## One function narrows the clocks and the spend mark to a selection
 
-`read_declarations.version_inputs(declared, selection)` names the clocks and
-marks that a read of `selection` depends on. Every request selects the whole
-answer today, so it answers every declared clock, and the spend mark where the
-route reads spend. A field selection narrows both there, and nowhere else.
+`read_declarations.version_inputs(declared, needed)` names the clocks and marks
+that a read depends on. `needed` is the set of derivations that the request's
+`fields` select, from `api/field_selection.py`. A request with no `fields`, or
+one that asks for plain JSON, needs every derivation. So it reads every declared
+clock, and the spend mark where the route reads spend.
+
+A selection narrows the tag in two places:
+
+- **`held_for` drops where no score is selected.** The score's hold window moves
+  nothing else in the answer.
+- **The spend mark drops where no spend is selected.** Three reads answer 304
+  across a write to `agent_sessions` alone:
+  - `/totals` selecting only `scope`, `worklog_count` and `link_counts`
+  - `/focus` selecting only `focus`, `unit` and `window`
+  - a worklog read selecting neither `status.amounts` nor `status.spans`
+
+`day` and `ends` stay. A claim's expiry moves the state, the conditions and the
+claim, which most selections hold. A list route composes every derivation,
+because its order and filters read scores and readiness, so `fields` cuts its
+bytes and leaves its tag whole.
 
 ## A replay sends a recorded hour at a local slate, at its recorded spacing
 
@@ -274,7 +291,7 @@ Each verb does one step:
 | Verb | What it does |
 | --- | --- |
 | `export` | reads the hour's server spans with `fleet warehouse query`, and each idea's, initiative's and pursuit's number from production through `slate auth token` |
-| `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,200 issues |
+| `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,800 issues |
 | `serve` | builds the checkout's image, copies the seeded database, and starts that API beside a stand-in OIDC issuer. Each label starts from the same rows |
 | `send` | sends each request from `--from` to `--to` seconds into the hour at its recorded offset, against the one server `serve` started |
 | `stop` | keeps the API's log, and removes the API and the issuer |

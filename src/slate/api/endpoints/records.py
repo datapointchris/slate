@@ -24,6 +24,11 @@ from slate.api.callers import caller_actor
 from slate.api.feed_cursor import FEED_CURSOR_ANSWERED
 from slate.api.feed_cursor import FeedCursorNow
 from slate.api.feed_cursor import with_feed_cursor
+from slate.api.field_selection import RECORD_KINDS
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import Clock
 from slate.api.read_declarations import answers_untagged
@@ -51,6 +56,7 @@ from slate.services.issue_views import calendar_now
 from slate.services.issue_views import fresh_issue_detail
 from slate.services.placed_score_days import placed_score_days
 from slate.services.pursuits import pursuit_detail
+from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_benefits import judge
 from slate.services.record_changes import record_changes
 from slate.services.record_checks import add_check
@@ -82,6 +88,7 @@ router = APIRouter()
 
 @router.get('', response_model=list[schemas.RecordListed], status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResourceList)
+@selects_resource_fields(*RECORD_KINDS, always=EVERY_DERIVATION)
 @versioned(reads={'audit_trail', 'feed_epochs', 'record_estimates', 'record_estimate_kinds'}, clocks={Clock.DAY, Clock.ENDS})
 def read_many(
     cursor: FeedCursorNow,
@@ -89,6 +96,7 @@ def read_many(
     response: Response,
     zone: RequestZone,
     shape: Shape,
+    selection: Fields,
     search: Annotated[
         str | None,
         Query(description='Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N'),
@@ -112,8 +120,11 @@ def read_many(
 
 
 @router.get('/placed-scores', response_model=schemas.PlacedScoreDays, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.PlacedScoreDays))
 @versioned(reads={'audit_trail'}, clocks={Clock.DAY})
-def read_placed_scores(session: DbSession, zone: RequestZone, window: TimeWindowQuery) -> schemas.PlacedScoreDays:
+def read_placed_scores(
+    session: DbSession, zone: RequestZone, window: TimeWindowQuery, selection: Fields
+) -> schemas.PlacedScoreDays | Response:
     """Each open record's placed score at the end of each calendar day the window touches, replayed from the audit trail.
 
     `since` is required, because the read answers one score per day. `until` left out is now. The
@@ -124,7 +135,7 @@ def read_placed_scores(session: DbSession, zone: RequestZone, window: TimeWindow
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail='since is required, because the read answers one score per day'
         )
-    return placed_score_days(session, zone, window.since, window.until or dt.datetime.now(dt.UTC))
+    return selection.answer(placed_score_days(session, zone, window.since, window.until or dt.datetime.now(dt.UTC)))
 
 
 def scored(session: Session, record: models.Record, scores: Scores) -> dict[str, Any]:
@@ -134,6 +145,7 @@ def scored(session: Session, record: models.Record, scores: Scores) -> dict[str,
 
 @router.get('/{number}', response_model=RecordRead, status_code=status.HTTP_200_OK, responses=FEED_CURSOR_ANSWERED)
 @serves_resource(RecordResource)
+@selects_resource_fields(*RECORD_KINDS)
 @answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(
     cursor: FeedCursorNow,
@@ -142,19 +154,22 @@ def read_one(
     response: Response,
     zone: RequestZone,
     shape: Shape,
+    selection: Fields,
     changes: ChangesQuery = None,
 ) -> RecordRead | Response:
     """The record holding `number`, as `N` or `#N`, with `kind` saying which read `record` is.
 
     Each kind's read is the one its own route answers, with the record's whole claim history. Under
     the resource media type it answers the record's resource, with its score, estimate and
-    `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives.
+    `changes` latest changes, an initiative's unclosed issues and a pursuit's initiatives. `fields`
+    cuts it to the paths it names, and composes only what those paths read.
     `Slate-Feed-Cursor` says where the change feed stood before the read, under either media type.
     """
     record = resolve_record(session, number)
     name_record(record.number)
     if shape.asked:
-        return with_feed_cursor(shape.resource(RecordResource(record_resource(session, record, zone, changes))), response, cursor)
+        resource = RecordResource(record_resource(session, record, zone, changes, selection.needs))
+        return with_feed_cursor(shape.resource(resource), response, cursor)
     return with_feed_cursor(record_read(session, record, zone), response, cursor)
 
 

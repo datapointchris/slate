@@ -49,9 +49,12 @@ reader sees is the one `POST /comments` takes.
 
 A version's `fields` is a JSON object, or null where the write sent none. It
 holds what a program reads off the document, such as a preflight's verdict, so
-no reader parses the body's prose for it. `slate documents write --fields
+no reader parses the body's prose for it. `slate documents write --fields-file
 <file>` sends a file's object. The API answers 422 to anything but an object,
-and checks nothing inside it, so each kind of document sets its own keys.
+and checks nothing inside it, so each kind of document sets its own keys. The
+write still takes `--fields` as a hidden name for the same flag, because callers
+released before the rename send it. Every read's `--fields` selects the fields
+of its answer instead.
 
 `fields` comes back on every read of a version:
 
@@ -81,8 +84,11 @@ newest that many. `RECORD_LIMIT_DEFAULT` and `RECORD_LIMIT_MAX` in
 rows after it, and can cut a record short.
 
 `X-Total-Records` counts every record holding a matching document. A client
-tells a short page from the whole by it. `slate documents list
---records <n>` sends the bound, and says on stderr where records went unshown.
+tells a short page from the whole by it. `X-Listed-Records` counts the records
+that the answer's documents sit on. A read cut to `fields` may drop
+`record_number`, so the CLI counts from this header rather than from the rows.
+`slate documents list --records <n>` sends the bound, and says on stderr where
+records went unshown.
 The list has no cursor, so a record past the maximum is read only by naming it.
 
 - *Rejected:* an envelope holding the rows and the total. Readers decode the

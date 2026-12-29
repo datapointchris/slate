@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 from collections.abc import Sequence
 from typing import Any
 from typing import NamedTuple
@@ -20,14 +21,16 @@ from slate.services.footprint import repos_of_grouped_issues
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
 from slate.services.issue_readiness import initiative_is_ready
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.record_checks import check_requests
 from slate.services.record_checks import latest_checks
-from slate.services.record_parts import record_parts
+from slate.services.record_parts import record_parts_if
 from slate.services.record_pursuits import pursuits_of
 from slate.services.record_refs import refs_of
 from slate.services.record_scores import Scores
-from slate.services.record_scores import score_all
 from slate.services.record_scores import score_standing
+from slate.services.record_scores import scores_if
 from slate.services.record_steps import initiative_step_views
 from slate.services.record_tags import own_tags
 
@@ -109,14 +112,17 @@ def initiative_view(
 
 
 def initiative_views(
-    session: Session, rows: Sequence[tuple[models.Initiative, IssueCounts]], scores: Scores | None = None
+    session: Session,
+    rows: Sequence[tuple[models.Initiative, IssueCounts]],
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
 ) -> list[schemas.Initiative]:
-    """Each initiative beside its issues' counts, with its claim, its waits either way, and its score.
+    """Each initiative beside its issues' counts, with its claim, its waits either way, and its score where `needed` holds it.
 
     A read with no zone of its own scores in UTC, which decides only the day a focus ends.
     """
     if scores is None:
-        scores = score_all(session, dt.datetime.now(dt.UTC), 'UTC')
+        scores = scores_if(needed, session, dt.datetime.now(dt.UTC), 'UTC')
     claims = unended_claim_views(session, [initiative.number for initiative, _ in rows], dt.datetime.now(dt.UTC))
     depends_on = waited_on(session, [initiative.id for initiative, _ in rows])
     waiting = waiting_initiatives(session, [initiative.number for initiative, _ in rows])
@@ -145,13 +151,18 @@ def initiative_views(
     ]
 
 
-def counted(session: Session, initiative: models.Initiative, scores: Scores | None = None) -> schemas.Initiative:
+def counted(
+    session: Session, initiative: models.Initiative, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.Initiative:
     counts = session.execute(select(*issue_count_columns()).where(models.Issue.initiative_id == initiative.id)).one()
-    return initiative_views(session, [(initiative, IssueCounts.of(counts))], scores)[0]
+    return initiative_views(session, [(initiative, IssueCounts.of(counts))], scores, needed)[0]
 
 
 def counted_initiatives(
-    session: Session, initiatives: Sequence[models.Initiative], scores: Scores | None = None
+    session: Session,
+    initiatives: Sequence[models.Initiative],
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
 ) -> list[schemas.Initiative]:
     """Each initiative counted, in the order given, in one query for all of them."""
     query = (
@@ -161,12 +172,14 @@ def counted_initiatives(
         .group_by(models.Initiative.id)
     )
     counts = {row.id: IssueCounts.of(row) for row in session.execute(query).all()}
-    return initiative_views(session, [(initiative, counts[initiative.id]) for initiative in initiatives], scores)
+    return initiative_views(session, [(initiative, counts[initiative.id]) for initiative in initiatives], scores, needed)
 
 
-def initiative_detail(session: Session, initiative: models.Initiative, scores: Scores | None = None) -> schemas.InitiativeDetail:
+def initiative_detail(
+    session: Session, initiative: models.Initiative, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.InitiativeDetail:
     """The initiative counted, with every claim, comment and document it has, as an idea's and an issue's reads carry theirs."""
     return schemas.InitiativeDetail(
-        **counted(session, initiative, scores).model_dump(),
-        **record_parts(session, initiative.number, dt.datetime.now(dt.UTC)).model_dump(),
+        **counted(session, initiative, scores, needed).model_dump(),
+        **record_parts_if(needed, session, initiative.number).model_dump(),
     )

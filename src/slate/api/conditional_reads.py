@@ -60,6 +60,7 @@ from slate.api.callers import FOLLOW_REDIRECTS_HEADER
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.feed_cursor import FEED_CURSOR_HEADER
+from slate.api.field_selection import Selection
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import WHOLE_ANSWER
@@ -68,6 +69,7 @@ from slate.api.read_declarations import ReadDeclaration
 from slate.api.read_declarations import declaration_of
 from slate.api.read_declarations import version_inputs
 from slate.api.request_zone import CALENDAR_FALLBACK_ZONE
+from slate.api.resource_answers import SELECTION_STATE
 from slate.services import trail_marks
 from slate.services.change_feed import feed_position
 from slate.services.record_scores import HELD_FOR
@@ -193,17 +195,25 @@ def request_prefix(request: Request, caller: OIDCIdentity | ScopedClient, databa
 
 
 def current_tag(
-    session: Session, request: Request, declared: ReadDeclaration, caller: OIDCIdentity | ScopedClient, now: dt.datetime
+    session: Session,
+    request: Request,
+    declared: ReadDeclaration,
+    caller: OIDCIdentity | ScopedClient,
+    now: dt.datetime,
+    selection: Selection | None = None,
 ) -> ReadTag | None:
-    """The request's version now, or None where it answers untagged, for a zone that does not exist."""
-    inputs = version_inputs(declared, WHOLE_ANSWER)
+    """The request's version now, or None where it answers untagged, for a zone that does not exist.
+
+    A selection narrows the clocks and marks to those its fields depend on.
+    """
+    inputs = version_inputs(declared) if selection is None else version_inputs(declared, selection.needs)
     try:
         clocks = clock_readings(session, inputs.clocks, request.query_params.get('timezone') or CALENDAR_FALLBACK_ZONE, now)
     except ZoneInfoNotFoundError, ValueError:
         return None
     trail = trail_marks.mark_trail(session)
     spend = trail_marks.mark_table(session, SPEND_MARKED) if inputs.spend else None
-    prefix = request_prefix(request, caller, trail.database, clocks, WHOLE_ANSWER)
+    prefix = request_prefix(request, caller, trail.database, clocks, WHOLE_ANSWER if selection is None else selection.canonical)
     return ReadTag(prefix, trail.watermark, trail.rows, None if spend is None else spend.rows, trail.database)
 
 
@@ -291,7 +301,7 @@ def read_the_version(
     try:
         if trail_marks.has_written(session):
             return None, None
-        current = current_tag(session, request, declared, caller, dt.datetime.now(dt.UTC))
+        current = current_tag(session, request, declared, caller, dt.datetime.now(dt.UTC), getattr(request.state, SELECTION_STATE, None))
         answered = None if current is None else unchanged_answer(session, request, current)
     except SQLAlchemyError as error:
         logger.warning('read_version_failed', path=request.url.path, error=str(error))

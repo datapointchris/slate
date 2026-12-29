@@ -97,6 +97,8 @@ func (r *QueueRow) UnmarshalJSON(data []byte) error {
 type Queue struct {
 	Queue   []QueueRow `json:"queue"`
 	Claimed []QueueRow `json:"claimed"`
+	// Listed says how many unheld rows match beyond the read, as its page walk counted them.
+	Listed Listed `json:"-"`
 }
 
 // Rows is every row the read answers: the unheld in order, then the held.
@@ -140,8 +142,10 @@ func (c *Client) GetQueue(ctx context.Context, filter QueueFilter, zone DayZone)
 	}
 	setZone(query, zone)
 	var queue Queue
-	if _, err := c.readPages(ctx, "/queue", query, filter.Limit, "queue", &queue); err != nil {
+	listed, err := c.readPages(ctx, "/queue", query, filter.Limit, "queue", &queue)
+	if err != nil {
 		return Queue{}, err
 	}
+	queue.Listed = listed
 	return queue, nil
 }

@@ -54,6 +54,12 @@ func newShowCommand() *cobra.Command {
 			"write to the record and to the rows hanging off it. --json prints the\n" +
 			"resource, which carries the score, the estimate, an initiative's issues and a\n" +
 			"pursuit's initiatives, and its changes only when --changes is set.\n\n" +
+			"--fields reads only the parts it names, and the API composes only those:\n" +
+			"paths such as spec.title, field groups such as ScoreStanding, or the sets\n" +
+			"header and header-and-description. Text prints the #<n> <title> line, a line\n" +
+			"for each short field and a section for each long one, or one path's bare\n" +
+			"value, headed #<n> where several records answer. A field with no value prints\n" +
+			"(none). --json prints the cut resource.\n\n" +
 			"--follow and --since take one number or name.\n" +
 			"--follow prints the read, then one line per change to what it names, as the\n" +
 			"change feed serves it, until interrupted. With --json the read and each\n" +
@@ -64,6 +70,7 @@ func newShowCommand() *cobra.Command {
 			"its subject again, prints one line saying so, and goes on. A feed that stops\n" +
 			"answering exits 4. An interrupt prints the cursor to resume at, then exits 130.",
 		Example: "  slate show 412\n  slate show '#1501' --json\n  slate show 1501 412\n  slate show 412.2\n" +
+			"  slate show 1501 --fields header\n  slate show 412 --fields spec.description\n" +
 			"  slate show slate/records/412 --follow\n  slate show slate/records --follow --json\n" +
 			"  slate show slate/worklogs --since 3.81234.5501",
 		Args:        cobra.MinimumNArgs(1),
@@ -82,6 +89,9 @@ func newShowCommand() *cobra.Command {
 			}
 			if len(targets) > 1 && (follow || since != "") {
 				return goclikit.UsageError(errors.New("--follow and --since watch one number or name; pass one, or drop the flag to read each in turn"))
+			}
+			if selectsFields(cmd) && (follow || since != "") {
+				return goclikit.UsageError(errors.New("--fields cuts one read, and --follow and --since print changes; drop one of them"))
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -131,6 +141,7 @@ func newShowCommand() *cobra.Command {
 	cmd.Flags().BoolVarP(&follow, "follow", "f", false, "After the read, print each change to what it names as the change feed serves it, until interrupted")
 	cmd.Flags().StringVar(&since, "since", "", "Print the changes after this feed cursor, then exit, or with --follow go on; prints no read first")
 	addLimitFlag(cmd, &limit)
+	addFieldsFlag(cmd)
 	return goclikit.WithRecoveryHints(cmd, searchHint, worklogHints[0])
 }
 
@@ -141,7 +152,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 	out, now := cmd.OutOrStdout(), time.Now()
 	switch {
 	case target.isCollection() && target.isWorklog():
-		if asJSON {
+		if asJSON || selectsFields(cmd) {
 			return target.name, printResource(cmd, func(ctx context.Context) error {
 				_, err := client.ListWorklogs(ctx, api.WorklogFilter{}, limitFlag(cmd))
 				return err
@@ -154,7 +165,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 		printWorklogsTable(out, worklogs, now)
 		return target.name, nil
 	case target.isCollection():
-		if asJSON {
+		if asJSON || selectsFields(cmd) {
 			return target.name, printResource(cmd, func(ctx context.Context) error {
 				_, err := client.ListRecords(ctx, api.RecordFilter{}, limitFlag(cmd))
 				return err
@@ -173,7 +184,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 	case target.isWorklog():
 		return showWorklog(cmd, client, target.ref, asJSON)
 	}
-	if asJSON {
+	if asJSON || selectsFields(cmd) {
 		return target.name, printResource(cmd, func(ctx context.Context) error {
 			_, err := client.GetRecord(ctx, target.ref, issueZone(), changesAsked(cmd, changeCount))
 			return err
@@ -222,7 +233,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 }
 
 func showWorklog(cmd *cobra.Command, client *api.Client, name string, asJSON bool) (string, error) {
-	if asJSON {
+	if asJSON || selectsFields(cmd) {
 		return worklogResourceName(name), printResource(cmd, func(ctx context.Context) error {
 			_, err := client.GetWorklog(ctx, name)
 			return err
@@ -288,7 +299,7 @@ func newSearchCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			filter := api.RecordFilter{Search: strings.Join(args, " "), Kind: kind}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListRecords(ctx, filter, limitFlag(cmd))
 					return err
@@ -306,6 +317,7 @@ func newSearchCommand() *cobra.Command {
 	withFlagValues(cmd, "kind", api.RecordKinds...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
 	addLimitFlag(cmd, &limit)
+	addFieldsFlag(cmd)
 	return cmd
 }
 

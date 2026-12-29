@@ -45,14 +45,21 @@ type DocumentFilter struct {
 
 // DocumentList is one read of the document list. TotalRecords counts every
 // record holding a matching document. It is nil where the API sent no count,
-// which an API older than the record bound does.
+// which an API older than the record bound does. ListedRecords counts the
+// records the read's documents sit on, which a read cut to --fields may not
+// show. It is nil where the API sent no count.
 type DocumentList struct {
-	Documents    []ListedDocument
-	TotalRecords *int
+	Documents     []ListedDocument
+	TotalRecords  *int
+	ListedRecords *int
 }
 
-// totalRecordsHeader carries a document list's count of records.
-const totalRecordsHeader = "X-Total-Records"
+// totalRecordsHeader carries a document list's count of records, and
+// listedRecordsHeader the count its answer holds.
+const (
+	totalRecordsHeader  = "X-Total-Records"
+	listedRecordsHeader = "X-Listed-Records"
+)
 
 // ListDocuments returns documents with their record and latest version, the
 // most recently written first.
@@ -70,12 +77,14 @@ func (c *Client) ListDocuments(ctx context.Context, filter DocumentFilter, limit
 	if err != nil {
 		return DocumentList{}, err
 	}
-	if raw := header.Get(totalRecordsHeader); raw != "" {
-		total, err := strconv.Atoi(raw)
-		if err != nil {
-			return DocumentList{}, fmt.Errorf("read the API's %s %q: %w", totalRecordsHeader, raw, err)
+	for name, count := range map[string]**int{totalRecordsHeader: &list.TotalRecords, listedRecordsHeader: &list.ListedRecords} {
+		if raw := header.Get(name); raw != "" {
+			value, err := strconv.Atoi(raw)
+			if err != nil {
+				return DocumentList{}, fmt.Errorf("read the API's %s %q: %w", name, raw, err)
+			}
+			*count = &value
 		}
-		list.TotalRecords = &total
 	}
 	return list, nil
 }

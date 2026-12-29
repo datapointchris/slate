@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Annotated
 from typing import Any
+from typing import Protocol
 from typing import get_args
 from typing import get_origin
 
@@ -45,6 +46,28 @@ RESOURCE_MEDIA_TYPE = 'application/vnd.fleet.resource+json'
 JSON_RANGES = ('application/json', 'application/*', '*/*')
 
 REF_TEMPLATE = '#/components/schemas/{model}'
+
+# The key of `request.state` that holds the request's field selection, which `field_selection.select_fields` sets.
+SELECTION_STATE = 'field_selection'
+
+# The header on every answer cut to `fields`, naming the paths it holds. An API older than `fields`
+# answers whole and sends none, so a client tells the two apart.
+FIELDS_HEADER = 'Slate-Fields'
+
+
+class ResourcesCut(Protocol):
+    """A request's field selection, as the resource answer cuts each resource it writes."""
+
+    @property
+    def canonical(self) -> str: ...
+
+    def cut_resources(self, value: Any) -> Any: ...
+
+
+def cut_headers(selection: ResourcesCut | None) -> dict[str, str] | None:
+    """The header that marks an answer cut to `selection`, or None for a whole answer."""
+    return None if selection is None else {FIELDS_HEADER: selection.canonical}
+
 
 # How many of a record's latest changes its resource carries. Only the resource media type reads it.
 ChangesQuery = Annotated[
@@ -112,11 +135,16 @@ def media_parameter(accept: str | None, name: str) -> str | None:
 
 def asks_for_resource(accept: str | None) -> bool:
     """True where `Accept` names the resource type with a weight above 0 and at least plain JSON's."""
+    return asks_for(accept, RESOURCE_MEDIA_TYPE)
+
+
+def asks_for(accept: str | None, media_type: str) -> bool:
+    """True where `Accept` names `media_type` with a weight above 0 and at least plain JSON's."""
     if not accept:
         return False
     weights = media_weights(accept)
-    resource = weights.get(RESOURCE_MEDIA_TYPE, 0.0)
-    return resource > 0 and resource >= max((weights.get(json_range, 0.0) for json_range in JSON_RANGES), default=0.0)
+    asked = weights.get(media_type, 0.0)
+    return asked > 0 and asked >= max((weights.get(json_range, 0.0) for json_range in JSON_RANGES), default=0.0)
 
 
 @dataclass(frozen=True)
@@ -126,6 +154,7 @@ class AnswerShape:
     asked: bool
     declared: ResourceAnswer | None
     status_code: int
+    selection: ResourcesCut | None = None
 
     def resource(self, resource: BaseModel | None) -> Response:
         """Answer a resource the handler composed, under the resource media type."""
@@ -133,8 +162,8 @@ class AnswerShape:
             raise RuntimeError('this route declares no resource answer, so it serves none')
         if resource is not None and type(resource) is not self.declared.schema:
             raise TypeError(f'the route declares {self.declared.schema.__name__} and answered {type(resource).__name__}')
-        body = b'null' if resource is None else resource_bytes(resource)
-        return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+        body = b'null' if resource is None else resource_bytes(resource, self.selection)
+        return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection))
 
     def answer[T](self, default: T, **beside: object) -> T | Response:
         """`default` unchanged, or its resource where the request asked for one.
@@ -147,17 +176,25 @@ class AnswerShape:
         listed = listed_fields(self.declared.schema, beside)
         if listed is None:
             resource = resource_answer(default, self.declared.schema)
-            body = b'null' if resource is None else resource_bytes(resource)
-            return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+            body = b'null' if resource is None else resource_bytes(resource, self.selection)
+            return Response(body, status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection))
         # Written whole before the handler returns, so the default answer is freed before a slow
         # reader is sent the body, and sent chunk by chunk, so the body is never joined.
-        chunks = list(listed_chunks(default, listed, beside))
-        return StreamingResponse(sent(chunks), status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE)
+        chunks = list(listed_chunks(default, listed, beside, self.selection))
+        return StreamingResponse(
+            sent(chunks), status_code=self.status_code, media_type=RESOURCE_MEDIA_TYPE, headers=cut_headers(self.selection)
+        )
 
 
-def resource_bytes(resource: BaseModel) -> bytes:
-    """The resource as its media type answers it, written straight to bytes, as `model_dump_json(by_alias=True)` writes it."""
-    return resource.__pydantic_serializer__.to_json(resource, by_alias=True)
+def resource_bytes(resource: BaseModel, selection: ResourcesCut | None = None) -> bytes:
+    """The resource as its media type answers it, written straight to bytes, as `model_dump_json(by_alias=True)` writes it.
+
+    A selection cuts each resource in it first, written as compactly.
+    """
+    if selection is None:
+        return resource.__pydantic_serializer__.to_json(resource, by_alias=True)
+    value = selection.cut_resources(resource.model_dump(mode='json', by_alias=True))
+    return json.dumps(value, ensure_ascii=False, separators=(',', ':')).encode()
 
 
 # How much of a listed answer is written before it is sent, so a list of thousands moves in tens of chunks.
@@ -198,7 +235,9 @@ def listed_fields(schema: type[BaseModel], beside: Collection[str] = ()) -> list
     return fields if any(field.item is not None for field in fields) else None
 
 
-def listed_chunks(default: object, listed: list[ListedField], beside: dict[str, object]) -> Iterator[bytes]:
+def listed_chunks(
+    default: object, listed: list[ListedField], beside: dict[str, object], selection: ResourcesCut | None = None
+) -> Iterator[bytes]:
     """The listed answer as JSON, each list read from the default answer's attribute, or from the list it is.
 
     Each record's resource is built, written to bytes and dropped in turn, so no two resources are
@@ -216,18 +255,18 @@ def listed_chunks(default: object, listed: list[ListedField], beside: dict[str, 
             continue
         rows = default if isinstance(default, list) else getattr(default, field.attribute)
         yield separator + b'['
-        yield from comma_separated(listed_item(row, field.item) for row in rows)
+        yield from comma_separated((listed_item(row, field.item) for row in rows), selection)
         yield b']'
     yield b'}'
 
 
-def comma_separated(resources: Iterable[BaseModel]) -> Iterator[bytes]:
+def comma_separated(resources: Iterable[BaseModel], selection: ResourcesCut | None = None) -> Iterator[bytes]:
     """Each resource as JSON, comma-separated, in chunks of about `CHUNK_BYTES`."""
     chunk = bytearray()
     for index, resource in enumerate(resources):
         if index:
             chunk += b','
-        chunk += resource_bytes(resource)
+        chunk += resource_bytes(resource, selection)
         if len(chunk) >= CHUNK_BYTES:
             yield bytes(chunk)
             chunk.clear()
@@ -258,7 +297,8 @@ def answer_shape(request: Request) -> AnswerShape:
     route = request.scope.get('route')
     declared = RESOURCE_ROUTES.get(route.endpoint) if isinstance(route, APIRoute) else None
     status_code = (route.status_code if isinstance(route, APIRoute) else None) or 200
-    return AnswerShape(asks_for_resource(request.headers.get('accept')), declared, status_code)
+    selection = getattr(request.state, SELECTION_STATE, None)
+    return AnswerShape(asks_for_resource(request.headers.get('accept')), declared, status_code, selection)
 
 
 Shape = Annotated[AnswerShape, Depends(answer_shape)]

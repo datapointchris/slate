@@ -25,6 +25,9 @@ from slate.api.callers import DbSession
 from slate.api.callers import refuse_acting_for_another
 from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import Clock
@@ -101,10 +104,12 @@ def written(session: Session, claim: models.Claim | None, now: dt.datetime, effe
 
 
 @router.get('', response_model=list[schemas.ClaimOnRecord], status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.ClaimOnRecord))
 @versioned(reads={'audit_trail'}, clocks={Clock.ENDS})
 def read_many(
     session: DbSession,
     response: Response,
+    selection: Fields,
     holder: str | None = Query(None, description="Claims whose holder starts with this, such as 'claude-code/'"),
     record: str | None = Query(None, description='Claims on this record, by number'),
     state: Annotated[ClaimStateFilter, Query(description='live holds its record now; expired ran out unended; ended is history')] = 'live',
@@ -135,7 +140,7 @@ def read_many(
     if changed_since is not None:
         query = query.where(models.Claim.id.in_(claims_changed_since(changed_since, now)))
         response.headers[CHANGED_SINCE_HEADER] = changed_since.isoformat()
-    return claims_on_records(session, list(session.scalars(apply_row_limit(query, limit)).all()), now)
+    return selection.answer(claims_on_records(session, list(session.scalars(apply_row_limit(query, limit)).all()), now), response)
 
 
 @router.post('', response_model=schemas.ClaimWritten, status_code=status.HTTP_200_OK)

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strings"
@@ -30,6 +31,12 @@ func newVocabularyCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetVocabulary(ctx)
+					return err
+				})
+			}
 			vocabulary, err := client.GetVocabulary(cmd.Context())
 			if err != nil {
 				return handleAPIError(err)
@@ -42,6 +49,7 @@ func newVocabularyCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the vocabulary as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

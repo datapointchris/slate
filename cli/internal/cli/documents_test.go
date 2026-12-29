@@ -136,14 +136,17 @@ func TestDocumentsWrite_FailsWhereTheVersionItGetsBackLacksTheFieldsItSent(t *te
 	t.Cleanup(server.Close)
 	asService(t, serviceIDP(t).URL, server.URL, serviceSecret)
 
-	for _, run := range []struct{ answer, refused string }{
-		{"", "slate's API predates document fields"},
-		{`,"fields":{"built_on":{"design":4},"go":true}`, ""},
+	kept := `,"fields":{"built_on":{"design":4},"go":true}`
+	// --fields is the hidden name that callers released before --fields-file still send.
+	for _, run := range []struct{ flag, answer, refused string }{
+		{"--fields-file", "", "slate's API predates document fields"},
+		{"--fields-file", kept, ""},
+		{"--fields", kept, ""},
 	} {
 		answer = run.answer
-		_, err := runService(t, "documents", "write", "412", "plan", "--file", plan, "--fields", fields)
+		_, err := runService(t, "documents", "write", "412", "plan", "--file", plan, run.flag, fields)
 		if run.refused == "" && err != nil || run.refused != "" && (err == nil || !strings.Contains(err.Error(), run.refused)) {
-			t.Errorf("answered with %q, the write returned %v, want %q", run.answer, err, run.refused)
+			t.Errorf("%s answered with %q: the write returned %v, want %q", run.flag, run.answer, err, run.refused)
 		}
 		if string(sent["fields"]) != `{"go":true,"built_on":{"design":4}}` {
 			t.Errorf("sent fields %s, want the file's object", sent["fields"])

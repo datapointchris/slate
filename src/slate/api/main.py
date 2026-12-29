@@ -58,9 +58,10 @@ from slate.api.endpoints import upkeep
 from slate.api.endpoints import vocabulary
 from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
+from slate.api.field_selection import select_fields
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
-from slate.api.openapi_field_groups import APIPublishingFieldGroupsAndMediaTypeAnswers
+from slate.api.openapi_additions import APIPublishingFieldGroupsAndMediaTypeAnswers
 from slate.api.protected_resource import add_protected_resource_route
 from slate.api.request_logging import RequestLoggingMiddleware
 from slate.api.resource_changed_log_records import resource_changed_logs
@@ -317,6 +318,7 @@ def create_api(
         Depends(stamp_upkeep_pass),
         Depends(watch_text_written),
         Depends(watch_resource_changed),
+        Depends(select_fields),
         Depends(answer_unchanged_reads),
     ]
     v1 = APIRouter(prefix=API_PREFIX)

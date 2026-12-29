@@ -11,6 +11,9 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
 from slate.api.read_declarations import Clock
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
@@ -28,12 +31,17 @@ logger = structlog.get_logger()
 router = APIRouter()
 
 
+# Which parts of the standing read no spend: the focus, the unit its costs count in, and the window.
+STANDING_FIELDS = answer_space(schemas.FocusStanding, {key: frozenset() for key in ('focus', 'unit', 'window')})
+
+
 @router.get('', response_model=schemas.FocusStanding, status_code=status.HTTP_200_OK)
+@selects_answer_fields(STANDING_FIELDS)
 @versioned(reads={'cost_amounts', 'cost_moments', 'span_hour_amounts'}, clocks={Clock.DAY})
-def read_standing(session: DbSession, zone: RequestZone):
+def read_standing(session: DbSession, zone: RequestZone, selection: Fields):
     """The focus in force, null where none is, and each pursuit's share, usage, factor and last touch against it."""
     _, now = calendar_now(zone)
-    return focus_standing(session, now, zone)
+    return selection.answer(focus_standing(session, now, zone))
 
 
 @router.get('/usage', response_model=schemas.FocusUsage, status_code=status.HTTP_200_OK)

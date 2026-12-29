@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -53,6 +54,12 @@ func newForecastCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetForecast(ctx, api.ForecastFilter{Lane: lane, By: by}, issueZone())
+					return err
+				})
+			}
 			forecast, err := client.GetForecast(cmd.Context(), api.ForecastFilter{Lane: lane, By: by}, issueZone())
 			if err != nil {
 				return handleAPIError(err)
@@ -67,6 +74,7 @@ func newForecastCommand() *cobra.Command {
 	cmd.Flags().StringVar(&lane, "lane", "", "One lane: initiative or free; both where none is named")
 	cmd.Flags().StringVar(&by, "by", "", "Group the slots by initiative or by pursuit")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the forecast as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

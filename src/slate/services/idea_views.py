@@ -9,6 +9,7 @@ the record it leads to. Such a pair's initiative never was an idea, so it is not
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 from collections.abc import Sequence
 
 from sqlalchemy import Double
@@ -27,13 +28,16 @@ from slate.schemas.idea import IdeaStateFilter
 from slate.schemas.ready_filter import RecordGroupings
 from slate.services.claim_views import unended_claim_views
 from slate.services.initiative_views import counted_initiatives
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.record_groupings import narrowed_to_groupings
-from slate.services.record_parts import record_parts
+from slate.services.record_parts import record_parts_if
 from slate.services.record_pursuits import pursuits_of
 from slate.services.record_refs import refs_of
 from slate.services.record_scores import Scores
 from slate.services.record_scores import score_all
 from slate.services.record_scores import score_standing
+from slate.services.record_scores import scores_if
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import own_tags
 from slate.services.row_limit import apply_row_limit
@@ -45,13 +49,15 @@ REDIRECT = 'redirect'
 FOLD_TARGETS = (Kind.IDEA, Kind.INITIATIVE, Kind.ISSUE)
 
 
-def idea_views(session: Session, ideas: Sequence[models.Idea], scores: Scores | None = None) -> list[schemas.Idea]:
-    """Each open idea with its claim and its score.
+def idea_views(
+    session: Session, ideas: Sequence[models.Idea], scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> list[schemas.Idea]:
+    """Each open idea with its claim, and its score where `needed` holds it.
 
     A read with no zone of its own scores in UTC, which decides only the day a focus ends.
     """
     if scores is None:
-        scores = score_all(session, dt.datetime.now(dt.UTC), 'UTC')
+        scores = scores_if(needed, session, dt.datetime.now(dt.UTC), 'UTC')
     claims = unended_claim_views(session, [idea.number for idea in ideas], dt.datetime.now(dt.UTC))
     tags = own_tags(session, [idea.number for idea in ideas])
     pursuits = pursuits_of(session, [idea.number for idea in ideas])
@@ -79,8 +85,10 @@ def idea_views(session: Session, ideas: Sequence[models.Idea], scores: Scores | 
     ]
 
 
-def idea_view(session: Session, idea: models.Idea, scores: Scores | None = None) -> schemas.Idea:
-    return idea_views(session, [idea], scores)[0]
+def idea_view(
+    session: Session, idea: models.Idea, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.Idea:
+    return idea_views(session, [idea], scores, needed)[0]
 
 
 def promoted_in_place(model: type[models.Initiative | models.Issue], kind: Kind) -> Select:
@@ -238,8 +246,10 @@ def retired_idea_views(session: Session, numbers: list[int]) -> list[schemas.Ide
     ]
 
 
-def idea_detail(session: Session, idea: models.Idea, scores: Scores | None = None) -> schemas.IdeaDetail:
+def idea_detail(
+    session: Session, idea: models.Idea, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.IdeaDetail:
     return schemas.IdeaDetail(
-        **idea_view(session, idea, scores).model_dump(),
-        **record_parts(session, idea.number, dt.datetime.now(dt.UTC)).model_dump(),
+        **idea_view(session, idea, scores, needed).model_dump(),
+        **record_parts_if(needed, session, idea.number).model_dump(),
     )

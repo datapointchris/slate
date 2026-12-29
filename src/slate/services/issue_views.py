@@ -9,6 +9,7 @@ in turn.
 from __future__ import annotations
 
 import datetime as dt
+from collections.abc import Collection
 from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import chain
@@ -35,14 +36,16 @@ from slate.services.initiative_waits import waiting_initiatives
 from slate.services.issue_landing import landing
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
+from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.read_derivations import Derivation
 from slate.services.record_checks import check_requests
 from slate.services.record_checks import latest_checks
-from slate.services.record_parts import record_parts
+from slate.services.record_parts import record_parts_if
 from slate.services.record_pursuits import issue_pursuits
 from slate.services.record_refs import refs_of
 from slate.services.record_scores import Scores
-from slate.services.record_scores import score_all
 from slate.services.record_scores import score_standing
+from slate.services.record_scores import scores_if
 from slate.services.record_summaries import record_summaries
 from slate.services.record_tags import IssueTags
 from slate.services.record_tags import issue_tags
@@ -237,13 +240,19 @@ def list_order(readiness: IssueReadiness):
 
 
 def issue_views(
-    session: Session, issues: list[models.Issue], zone: str, readiness: IssueReadiness | None = None, scores: Scores | None = None
+    session: Session,
+    issues: list[models.Issue],
+    zone: str,
+    readiness: IssueReadiness | None = None,
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
 ) -> list[schemas.Issue]:
+    """Each issue as its read answers it, measuring readiness and scoring only where the caller passed neither and `needed` holds it."""
     now = calendar_now(zone)[1]
     if readiness is None:
-        readiness = measure_readiness(session, now, zone)
+        readiness = measure_readiness(session, now, zone) if Derivation.READINESS in needed else IssueReadiness.not_measured()
     if scores is None:
-        scores = score_all(session, now, zone)
+        scores = scores_if(needed, session, now, zone)
     children = child_counts(session, [issue.id for issue in issues])
     counts = comment_counts(session, [issue.number for issue in issues])
     claims = unended_claim_views(session, [issue.number for issue in issues], now)
@@ -294,12 +303,14 @@ def label_views(session: Session, slug: str | None = None) -> list[schemas.Issue
     ]
 
 
-def issue_detail(session: Session, issue: models.Issue, zone: str, scores: Scores | None = None) -> schemas.IssueDetail:
-    view = issue_views(session, [issue], zone, scores=scores)[0]
+def issue_detail(
+    session: Session, issue: models.Issue, zone: str, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.IssueDetail:
+    view = issue_views(session, [issue], zone, scores=scores, needed=needed)[0]
     children = session.scalars(select(models.Issue).where(models.Issue.parent_id == issue.id).order_by(models.Issue.rank)).all()
     detail = schemas.IssueDetail(
         **view.model_dump(),
-        **record_parts(session, issue.number, dt.datetime.now(dt.UTC)).model_dump(),
+        **record_parts_if(needed, session, issue.number).model_dump(),
         children=[schemas.IssueSummary(id=c.id, number=c.number, title=c.title, status=c.status) for c in children],
     )
     detail._ready_reason = view._ready_reason

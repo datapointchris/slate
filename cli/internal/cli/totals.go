@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -66,6 +67,12 @@ func newTotalsCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetTotals(ctx, filter, window)
+					return err
+				})
+			}
 			totals, err := client.GetTotals(cmd.Context(), filter, window)
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -80,6 +87,7 @@ func newTotalsCommand() *cobra.Command {
 	addWindowFlags(cmd, "work done")
 	cmd.Flags().StringVar(&repo, "repo", "", "Only the worklogs of this repo's issues; empty for the issues on no repo")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the totals as JSON to stdout")
+	addFieldsFlag(cmd)
 	return goclikit.WithRecoveryHints(cmd, searchHint, worklogHints[0])
 }
 

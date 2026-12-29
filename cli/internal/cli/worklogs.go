@@ -94,7 +94,7 @@ func newWorklogsListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListWorklogs(ctx, filter, limitFlag(cmd))
 					return err
@@ -115,6 +115,7 @@ func newWorklogsListCommand() *cobra.Command {
 	addChangedSinceFlag(cmd, "worklogs")
 	addLimitFlag(cmd, &limit)
 	f.BoolVar(&asJSON, "json", false, resourceListJSONHelp)
+	addFieldsFlag(cmd)
 	return cmd
 }
 
@@ -131,7 +132,7 @@ func newWorklogsShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.GetWorklog(ctx, args[0])
 					return err
@@ -146,6 +147,7 @@ func newWorklogsShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as its resource, as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 
@@ -177,7 +179,7 @@ func newWorklogsCurrentCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.CurrentWorklog(ctx, session)
 					return err
@@ -195,6 +197,7 @@ func newWorklogsCurrentCommand() *cobra.Command {
 	}
 	addActingSessionFlag(cmd.Flags(), &session, agentSessionHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the worklog as its resource, or null, as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

@@ -116,7 +116,7 @@ func newInitiativesListCommand() *cobra.Command {
 			if !cmd.Flags().Changed("status") {
 				defer noteHiddenByStatus(cmd, "Someday, completed and dropped initiatives")
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListInitiatives(ctx, filter, limitFlag(cmd))
 					return err
@@ -141,6 +141,7 @@ func newInitiativesListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", "Only initiatives in this pursuit, by number or exact name (see: slate pursuits list)")
 	cmd.Flags().StringVar(&ref, "ref", "", refFilterHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
+	addFieldsFlag(cmd)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -161,7 +162,7 @@ func newInitiativesShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.GetInitiative(ctx, args[0], changesAsked(cmd, changeCount))
 					return err
@@ -185,6 +186,7 @@ func newInitiativesShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the initiative as its resource, its unclosed issues under status.issues, as JSON to stdout")
+	addFieldsFlag(cmd)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }

@@ -28,6 +28,11 @@ from slate.api.client_scopes import RECORDS_PLAN
 from slate.api.client_scopes import RECORDS_RECHECK
 from slate.api.exceptions import ForbiddenException
 from slate.api.exceptions import Refusal
+from slate.api.field_selection import ISSUE
+from slate.api.field_selection import Fields
+from slate.api.field_selection import answer_space
+from slate.api.field_selection import selects_answer_fields
+from slate.api.field_selection import selects_resource_fields
 from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import SELDOM_UNCHANGED
 from slate.api.read_declarations import answers_untagged
@@ -68,6 +73,7 @@ from slate.services.issues import set_labels
 from slate.services.issues import unprocessable
 from slate.services.plan_overlaps import warn_open_issues_sharing_paths
 from slate.services.queue_moves import move_in_queue
+from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_deletes import name_issue_delete
 from slate.services.record_dependencies import add_issue_dependency
 from slate.services.record_dependencies import remove_issue_dependency
@@ -273,6 +279,7 @@ def refuse_a_priority_filter(request: Request) -> None:
     responses=PAGE_ANSWERED,
 )
 @serves_resource(IssueResourceList)
+@selects_resource_fields(ISSUE, always=EVERY_DERIVATION)
 @answers_untagged(because=SELDOM_UNCHANGED)
 def read_many(
     session: DbSession,
@@ -282,6 +289,7 @@ def read_many(
     window: TimeWindowQuery,
     groupings: GroupingsQuery,
     shape: Shape,
+    selection: Fields,
     issue_status: str | None = Query(
         None,
         alias='status',
@@ -397,11 +405,12 @@ def read_ready():
 
 @router.get('/{id}', response_model=schemas.IssueDetail, status_code=status.HTTP_200_OK)
 @serves_resource(IssueResource)
+@selects_resource_fields(ISSUE)
 @answers_untagged(because=SELDOM_UNCHANGED)
-def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, changes: ChangesQuery = None):
-    """Under the resource media type, the issue whole, as `GET /records/{number}` answers it."""
+def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None):
+    """Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, issue.number), zone, changes))
+        return shape.resource(record_resource(session, record_of(session, issue.number), zone, changes, selection.needs))
     return fresh_issue_detail(session, issue, zone)
 
 
@@ -634,10 +643,11 @@ def delete(issue: IssueFromPath, session: DbSession, caller: CurrentCaller, effe
 
 
 @router.get('/{id}/steps', response_model=schemas.IssueSteps, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.IssueSteps))
 @versioned(reads={'span_hour_amounts'})
-def read_steps(issue: IssueFromPath, session: DbSession, settings: Annotated[Settings, Depends(get_settings)]):
+def read_steps(issue: IssueFromPath, session: DbSession, settings: Annotated[Settings, Depends(get_settings)], selection: Fields):
     """This issue's planning depth, read from its documents, and what like issues cost at each depth, beside the rule that decides."""
-    return issue_steps(session, issue, settings.steps.rule)
+    return selection.answer(issue_steps(session, issue, settings.steps.rule))
 
 
 @router.post('/{id}/rank', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
