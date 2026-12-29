@@ -356,6 +356,8 @@ def measure_readiness(session: Session, now: dt.datetime, zone: str) -> IssueRea
         .join(waited_on, waited_on.id == models.IssueDependency.depends_on_id)
         .where(is_open(Kind.ISSUE, waiter), is_open(Kind.ISSUE, waited_on))
     ).all()
+    # Each read sees its own snapshot, so a reopen committed between the two can name an issue that `rows` lacks.
+    edges = [edge for edge in edges if edge.issue_id in unclosed and edge.depends_on_id in unclosed]
     waits_holding = holding_waits(session)
     waiting_on = issue_waiters({issue_id: row.parent_id for issue_id, row in rows.items()}, [edge[:2] for edge in edges], unclosed)
 
