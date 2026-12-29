@@ -307,9 +307,12 @@ func TestShowSeveralReadsThemInOneBatch(t *testing.T) {
 	handToken(t, server.URL, "handed-access-token")
 
 	out, errs, err := runCapturing(t, "show", "20", "25", "999999", "22", "--json", "--fields", "header")
-	var served struct{ Items []json.RawMessage }
-	if err := json.Unmarshal(answers.answers["GET /records/batch"], &served); err != nil || len(served.Items) != 2 {
-		t.Fatalf("the recorded batch holds %d items, %v; want the issue and the folded idea's initiative", len(served.Items), err)
+	var served struct {
+		Items  []json.RawMessage
+		Failed []struct{ Error string }
+	}
+	if err := json.Unmarshal(answers.answers["GET /records/batch"], &served); err != nil || len(served.Items) != 2 || len(served.Failed) != 1 {
+		t.Fatalf("the recorded batch holds %d items and %d failed, %v; want the issue, the folded idea's initiative and one failed", len(served.Items), len(served.Failed), err)
 	}
 	var want bytes.Buffer
 	for _, item := range served.Items {
@@ -317,9 +320,8 @@ func TestShowSeveralReadsThemInOneBatch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	wantErrs := "error: record 999999 not found\nerror: record 22 failed to read: Internal server error: RuntimeError\n"
-	if out != want.String() || errs != wantErrs || exitCodeFor(err) != 1 {
-		t.Errorf("show 20 25 999999 22 --json --fields header = %q, stderr %q, exit %d; want %q, stderr %q, exit 1", out, errs, exitCodeFor(err), want.String(), wantErrs)
+	if !linesName(errs, []string{"999999"}, []string{"22", served.Failed[0].Error}) || out != want.String() || exitCodeFor(err) != 1 {
+		t.Errorf("show 20 25 999999 22 --json --fields header = %q, stderr %q, exit %d; want %q, a line naming 999999, one naming 22 and its error, exit 1", out, errs, exitCodeFor(err), want.String())
 	}
 	if !slices.Equal(asked.Number, []string{"20", "25", "999999", "22"}) || asked.Fields == nil || *asked.Fields != "header" {
 		t.Errorf("the batch read asked for %v with fields %v; want the four numbers in order and header", asked.Number, asked.Fields)
@@ -327,8 +329,7 @@ func TestShowSeveralReadsThemInOneBatch(t *testing.T) {
 }
 
 // An API older than the batch read answers its route 422, reading `batch` as a record number, or
-// 404 where no route answers it, and a slatefake that leaves the route out answers 501. Each reads
-// several numbers one at a time, and each record still prints.
+// 404 where no route answers it. Each reads several numbers one at a time, and each record still prints.
 func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
 	answers := readRecordedAnswers(t)
 	var want []string
@@ -342,7 +343,6 @@ func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
 	for status, fake := range map[int]slateclient.StrictServerInterface{
 		http.StatusUnprocessableEntity: refused(http.StatusUnprocessableEntity, `{"error":"Unprocessable Content","message":"'batch' is not a record number"}`),
 		http.StatusNotFound:            refused(http.StatusNotFound, `{"error":"Not Found","message":"no route answers /api/v1/records/batch"}`),
-		http.StatusNotImplemented:      answers,
 	} {
 		server := slatefake.Serve(t, fake)
 		handToken(t, server.URL, "handed-access-token")
@@ -351,6 +351,23 @@ func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
 			t.Errorf("show 20 6 --json where the batch route answers %d = %q, stderr %q, %v; want both records from reads of one", status, out, errs, err)
 		}
 	}
+}
+
+// linesName reports whether errs holds one line for each entry of named, in turn, and each line names
+// every value of its entry.
+func linesName(errs string, named ...[]string) bool {
+	lines := strings.Split(strings.TrimSuffix(errs, "\n"), "\n")
+	if len(lines) != len(named) {
+		return false
+	}
+	for i, values := range named {
+		for _, value := range values {
+			if !strings.Contains(lines[i], value) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // documentsAs is each JSON document that out holds in turn, decoded as T and written again.

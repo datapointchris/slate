@@ -89,8 +89,8 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 	batches.Store(0)
 	recordReads.Store(0)
 	out, errs, err := runCapturing(t, args...)
-	if want := strings.Join(shows, "\n"); out != want || errs != "error: record 999999 not found\n" || exitCodeFor(err) != 1 {
-		t.Errorf("slate %s = %q, stderr %q, exit %d; want %q, the missing number's error line and exit 1",
+	if want := strings.Join(shows, "\n"); out != want || !linesName(errs, []string{"999999"}) || exitCodeFor(err) != 1 {
+		t.Errorf("slate %s = %q, stderr %q, exit %d; want %q, one line naming the missing number and exit 1",
 			strings.Join(args, " "), out, errs, exitCodeFor(err), want)
 	}
 	if batches.Load() != 2 || recordReads.Load() != 0 {

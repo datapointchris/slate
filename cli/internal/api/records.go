@@ -114,7 +114,8 @@ func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone, change
 	return record, nil
 }
 
-// MostRecordsInABatch is the most numbers that one batch read takes, as the API bounds it.
+// MostRecordsInABatch is the most numbers that one batch read takes: maxItems on its `number` in
+// openapi.json, which slate's MOST_NUMBERS sets. TestMostRecordsInABatchIsTheAPIsBound holds the two level.
 const MostRecordsInABatch = 100
 
 // RecordBatch is a batch read's answer: each record that answered, in the order
