@@ -158,6 +158,12 @@ class Issue(NumberedRecord, Base):
         CheckConstraint('discovered_from_id IS NULL OR discovered_from_id <> id', name='issue_not_discovered_from_itself'),
         CheckConstraint('duplicate_of_id IS NULL OR duplicate_of_id <> id', name='issue_not_duplicate_of_itself'),
         Index('idx_issues_status', 'status'),
+        # A btree on status cannot serve `NOT IN`, so without this a read of unclosed issues scans every closed one.
+        Index(
+            'idx_issues_unclosed',
+            'id',
+            postgresql_where=text(f'status NOT IN ({", ".join(repr(status) for status in CLOSED_ISSUE_STATUSES)})'),
+        ),
     )
 
     @property

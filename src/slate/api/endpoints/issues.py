@@ -317,7 +317,16 @@ def read_many(
     The order and every filter read only light columns, so only the page's issues load whole.
     `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
     """
-    query = select(models.Issue.id, models.Issue.number, models.Issue.placed_score, models.Issue.status, models.Issue.closed_ts)
+    query = select(
+        models.Issue.id,
+        models.Issue.number,
+        models.Issue.placed_score,
+        models.Issue.status,
+        models.Issue.closed_ts,
+        models.Issue.autofix,
+        models.Issue.initiative_id,
+        models.Issue.parent_id,
+    )
     if issue_status is None:
         query = query.where(models.Issue.status.not_in(CLOSED_ISSUE_STATUSES))
     elif issue_status != ALL_STATUSES:

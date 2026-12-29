@@ -39,6 +39,11 @@ func TestMain(m *testing.M) {
 	if err := os.Setenv("XDG_CONFIG_HOME", empty); err != nil {
 		panic(err)
 	}
+	// The answer store reads and writes under the cache, so no test meets an answer this
+	// machine kept.
+	if err := os.Setenv("XDG_CACHE_HOME", filepath.Join(empty, "cache")); err != nil {
+		panic(err)
+	}
 	code := m.Run()
 	if err := os.RemoveAll(empty); err != nil {
 		panic(err)

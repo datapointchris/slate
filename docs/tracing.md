@@ -201,6 +201,42 @@ the binary. At SDK v1.47.0 those measured 8.3 MB on a 10.1 MB binary, and they
 add an export to flush at every exit. A CLI started with no `TRACEPARENT` sends
 none, so each of its requests starts a trace of its own.
 
+## Each CLI request names the program that ran slate
+
+Every request also names its caller in the baggage member `fleet.caller.name`,
+and goes out with the user agent `slate/<version>`. The API copies every
+baggage member onto its spans, so slate's load reads per caller with no server
+change.
+
+- **A spawner sets the member in the `BAGGAGE` of the slate it runs**, as
+  `BAGGAGE=fleet.caller.name=fleet-runs-show`, or added after the members it
+  already carries, separated by a comma. Every other member goes on as it came.
+  slate takes no variable of its own for the caller, because `BAGGAGE` already
+  crosses every spawn.
+- **A spawner never sets the member on a process that starts others**, such as
+  `claude`, a script or a hook. Every descendant inherits `BAGGAGE`, so each
+  slate call under that process would read as the spawner's, and the parent
+  fallback would never run. For the same reason, slate tui leaves its inherited
+  caller out of the `BAGGAGE` it hands the Claude session that C opens.
+- **Code inside the binary can name the caller for its own requests** with
+  `withCallerName(ctx, "<program>/<part>")`. The requests sent under that
+  context name it, over any caller the context inherited.
+- **Where nothing names a caller, the CLI names its parent process**, as
+  `parent:<name>`: `parent:zsh`, `parent:claude` or `parent:python3`. The name
+  is the kernel's, from `/proc/<ppid>/comm` on Linux and `kern.proc.pid` on
+  macOS, so it is cut at 15 or 16 bytes. A name that cannot be read sends no
+  member and never fails the request.
+
+```sql
+-- server seconds and 304s by caller, the 7 days to now
+SELECT SpanAttributes['fleet.caller.name'] AS caller, count() AS requests,
+       countIf(SpanAttributes['http.response.status_code'] = '304') AS not_modified,
+       round(sum(Duration) / 1e9) AS server_seconds
+FROM otel.otel_traces
+WHERE ServiceName = 'slate' AND SpanKind = 'Server' AND Timestamp >= now() - INTERVAL 7 DAY
+GROUP BY caller ORDER BY server_seconds DESC
+```
+
 ## The Claude session `slate tui`'s C opens carries its record on its resource
 
 An interactive Claude session ignores an incoming `TRACEPARENT`, and each of
