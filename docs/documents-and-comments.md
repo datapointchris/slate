@@ -49,9 +49,12 @@ reader sees is the one `POST /comments` takes.
 
 A version's `fields` is a JSON object, or null where the write sent none. It
 holds what a program reads off the document, such as a preflight's verdict, so
-no reader parses the body's prose for it. `slate documents write --fields
+no reader parses the body's prose for it. `slate documents write --fields-file
 <file>` sends a file's object. The API answers 422 to anything but an object,
-and checks nothing inside it, so each kind of document sets its own keys.
+and checks nothing inside it, so each kind of document sets its own keys. The
+write still takes `--fields` as a hidden name for the same flag, because callers
+released before the rename send it. Every read's `--fields` selects the fields
+of its answer instead.
 
 `fields` comes back on every read of a version:
 

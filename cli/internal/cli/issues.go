@@ -311,7 +311,7 @@ func newIssuesListCommand() *cobra.Command {
 			if !cmd.Flags().Changed("status") {
 				defer noteHiddenByStatus(cmd, "Completed and canceled issues")
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListIssues(ctx, filter, window, issueZone(), limitFlag(cmd))
 					return err
@@ -338,6 +338,7 @@ func newIssuesListCommand() *cobra.Command {
 	filters.register(cmd)
 	addWindowFlags(cmd, "issues closed")
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
+	addFieldsFlag(cmd)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -375,6 +376,7 @@ func newIssuesShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceJSONHelp)
+	addFieldsFlag(cmd)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }
@@ -382,7 +384,7 @@ func newIssuesShowCommand() *cobra.Command {
 // showIssue prints one issue as `slate issues show` prints it: its resource under --json, else
 // its detail, its score and its latest changes.
 func showIssue(cmd *cobra.Command, client *api.Client, ref string, asJSON bool, changeCount int) error {
-	if asJSON {
+	if asJSON || selectsFields(cmd) {
 		return printResource(cmd, func(ctx context.Context) error {
 			_, err := client.GetIssue(ctx, ref, issueZone(), changesAsked(cmd, changeCount))
 			return err

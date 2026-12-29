@@ -8,6 +8,7 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/datapointchris/gofleetresources"
 	"github.com/datapointchris/gotermstyle"
@@ -37,13 +38,19 @@ func askForResource(cmd *cobra.Command, send func(context.Context) error) (json.
 	return answer.Body, nil
 }
 
-// printResource prints the resource answer of the read that send sends.
+// printResource prints the resource answer of the read that send sends. Under --fields the read
+// asks for those fields alone, and without --json it prints them as text.
 func printResource(cmd *cobra.Command, send func(context.Context) error) error {
-	body, err := askForResource(cmd, send)
+	fields := selectedFields(cmd)
+	body, err := askForResource(cmd, sendingFields(fields, send))
 	if err != nil {
-		return handleArgumentAPIError(err)
+		return handleArgumentAPIError(fieldsRefusal(err))
 	}
-	return printBody(cmd.OutOrStdout(), body)
+	if fields == "" || asksForJSON(cmd) {
+		return printBody(cmd.OutOrStdout(), body)
+	}
+	changes := cmd.Flags().Lookup("changes") != nil && cmd.Flags().Changed("changes")
+	return printSelectedResources(cmd.OutOrStdout(), body, fields, changes, time.Now())
 }
 
 // printWrittenResource prints the resource answer of the write that send sends, as reportWrite

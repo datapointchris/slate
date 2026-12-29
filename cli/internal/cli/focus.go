@@ -94,6 +94,12 @@ func newFocusShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetFocusStanding(ctx, issueZone())
+					return err
+				})
+			}
 			standing, err := client.GetFocusStanding(cmd.Context(), issueZone())
 			if err != nil {
 				return handleAPIError(err)
@@ -106,6 +112,7 @@ func newFocusShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the focus and each pursuit's standing as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

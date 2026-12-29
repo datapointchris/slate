@@ -213,7 +213,7 @@ func newPursuitsListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListPursuits(ctx, pursuitStatus, limitFlag(cmd))
 					return err
@@ -233,6 +233,7 @@ func newPursuitsListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&pursuitStatus, "status", "", "One of: "+strings.Join(api.PursuitStatuses, ", ")+" (default active)")
 	withFlagValues(cmd, "status", api.PursuitStatuses...)
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceListJSONHelp)
+	addFieldsFlag(cmd)
 	addLimitFlag(cmd, &limit)
 	return cmd
 }
@@ -294,7 +295,7 @@ func newPursuitsShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.GetPursuit(ctx, args[0], changesAsked(cmd, changeCount))
 					return err
@@ -315,6 +316,7 @@ func newPursuitsShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the pursuit as its resource, its initiatives under status.initiatives, as JSON to stdout")
+	addFieldsFlag(cmd)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }

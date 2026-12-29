@@ -59,7 +59,7 @@ func newInitiativesProgressCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListInitiativesProgress(ctx, args, window, issueZone())
 					return err
@@ -76,6 +76,7 @@ func newInitiativesProgressCommand() *cobra.Command {
 	addWindowFlags(cmd, "issues closed")
 	cmd.Flags().Lookup("since").DefValue = recentCloses
 	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"items": [...]}, each initiative's progress with the initiative as its resource, as JSON to stdout`)
+	addFieldsFlag(cmd)
 	return goclikit.WithRecoveryHints(cmd, initiativeHints...)
 }
 

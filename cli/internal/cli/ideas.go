@@ -149,7 +149,7 @@ func newIdeasListCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			filter := api.IdeaFilter{State: state, Tag: tag, Pursuit: pursuit, Ref: ref}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.ListIdeas(ctx, filter, limitFlag(cmd))
 					return err
@@ -174,6 +174,7 @@ func newIdeasListCommand() *cobra.Command {
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", pursuitFilterHelp)
 	cmd.Flags().StringVar(&ref, "ref", "", refFilterHelp)
 	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"items": [<resource>, ...], "ended": [<idea>, ...]} as JSON to stdout`)
+	addFieldsFlag(cmd)
 	return cmd
 }
 
@@ -193,7 +194,7 @@ func newIdeasShowCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				return printResource(cmd, func(ctx context.Context) error {
 					_, err := client.GetIdea(ctx, args[0], changesAsked(cmd, changeCount))
 					return err
@@ -217,6 +218,7 @@ func newIdeasShowCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, resourceJSONHelp)
+	addFieldsFlag(cmd)
 	addChangesFlag(cmd, &changeCount)
 	return cmd
 }

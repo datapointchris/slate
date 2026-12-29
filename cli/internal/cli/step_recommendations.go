@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"slices"
@@ -36,6 +37,12 @@ func newInitiativesStepsCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetInitiativeSteps(ctx, args[0])
+					return err
+				})
+			}
 			steps, err := client.GetInitiativeSteps(cmd.Context(), args[0])
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -48,6 +55,7 @@ func newInitiativesStepsCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the steps as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 
@@ -144,6 +152,12 @@ func newIssuesStepsCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetIssueSteps(ctx, args[0])
+					return err
+				})
+			}
 			steps, err := client.GetIssueSteps(cmd.Context(), args[0])
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -156,6 +170,7 @@ func newIssuesStepsCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the depth as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

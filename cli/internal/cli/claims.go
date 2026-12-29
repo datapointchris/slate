@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -549,6 +550,12 @@ func newClaimsListCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.ListClaims(ctx, filter, limitFlag(cmd))
+					return err
+				})
+			}
 			claims, err := client.ListClaims(cmd.Context(), filter, limitFlag(cmd))
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -567,6 +574,7 @@ func newClaimsListCommand() *cobra.Command {
 	addChangedSinceFlag(cmd, "claims")
 	addLimitFlag(cmd, &limit)
 	f.BoolVar(&asJSON, "json", false, "Output claims as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

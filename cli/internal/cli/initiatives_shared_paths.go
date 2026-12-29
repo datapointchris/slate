@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"strconv"
@@ -36,6 +37,12 @@ func newInitiativesSharedPathsCommand() *cobra.Command {
 			if err != nil {
 				return handleAPIError(err)
 			}
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.GetSharedPaths(ctx, pursuit)
+					return err
+				})
+			}
 			read, err := client.GetSharedPaths(cmd.Context(), pursuit)
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -49,6 +56,7 @@ func newInitiativesSharedPathsCommand() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&pursuit, "pursuit", "", "Cut the active initiatives of one pursuit, by `number or exact name`")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the cut and each pair sharing a path as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,6 +91,12 @@ func newDocumentsListCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			rowCap := limitFlag(cmd)
+			if selectsFields(cmd) {
+				return printSelectedAnswer(cmd, func(ctx context.Context) error {
+					_, err := client.ListDocuments(ctx, filter, rowCap)
+					return err
+				})
+			}
 			list, err := client.ListDocuments(cmd.Context(), filter, rowCap)
 			if err != nil {
 				return handleArgumentAPIError(err)
@@ -117,6 +124,7 @@ func newDocumentsListCommand() *cobra.Command {
 	cmd.Flags().Var(limitValue{target: &records}, "records",
 		"Every document on at most this many records, the newest written first (default and maximum: the API's)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output documents as JSON to stdout")
+	addFieldsFlag(cmd)
 	return cmd
 }
 
@@ -182,7 +190,7 @@ func newDocumentsWriteCommand() *cobra.Command {
 		Use:   "write <record> <name>",
 		Short: "Write a document's next version from a file or stdin, creating it on its first",
 		Long: "The body is --file, or stdin when --file is - or absent, kept exactly as given\n" +
-			"so its lines number as the file's do. --fields names a file holding a JSON\n" +
+			"so its lines number as the file's do. --fields-file names a file holding a JSON\n" +
 			"object, kept beside the body for a program to read in place of the text, and\n" +
 			"slate reads nothing in it. A write whose body and fields both match the latest\n" +
 			"version's writes nothing and warns. The same body with other fields, or none,\n" +
@@ -202,7 +210,7 @@ func newDocumentsWriteCommand() *cobra.Command {
 			"and the worklog it is in. A session in no worklog warns, since the version then\n" +
 			"names no go at the record.",
 		Example: "  slate documents write 412 plan --file plan.md\n" +
-			"  slate documents write 412 plan --file plan.md --fields plan-fields.json\n" +
+			"  slate documents write 412 plan --file plan.md --fields-file plan-fields.json\n" +
 			"  slate documents write 412 phase-2-review --kind review --file review.md\n" +
 			"  slate documents write 412 humanlayer --kind research < research.md",
 		Args:        cobra.ExactArgs(2),
@@ -244,7 +252,11 @@ func newDocumentsWriteCommand() *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVar(&file, "file", "", "The file holding the body, or - for stdin (default stdin)")
+	f.StringVar(&fieldsFile, "fields-file", "", "A file holding a JSON object to keep beside the body")
+	// --fields is the name that callers released before --fields-file still send. Every read's
+	// --fields selects the answer's fields, so this one stays hidden.
 	f.StringVar(&fieldsFile, "fields", "", "A file holding a JSON object to keep beside the body")
+	_ = f.MarkHidden("fields")
 	f.StringVar(&kind, "kind", "", "One of: "+strings.Join(api.DocumentKinds, ", ")+" (default the name, when it is one)")
 	addActingSessionFlag(f, &session, agentSessionHelp+", which wrote it")
 	f.BoolVar(&asJSON, "json", false, writtenJSONHelp)
@@ -273,21 +285,21 @@ func readBodyFlag(cmd *cobra.Command, flag, file string) (string, error) {
 	return string(raw), nil
 }
 
-// readFieldsFile reads the JSON object --fields names, or nil where it names none.
+// readFieldsFile reads the JSON object --fields-file names, or nil where it names none.
 func readFieldsFile(file string) (json.RawMessage, error) {
 	if file == "" {
 		return nil, nil
 	}
 	raw, err := os.ReadFile(file)
 	if err != nil {
-		return nil, goclikit.UsageError(fmt.Errorf("read --fields: %w", err))
+		return nil, goclikit.UsageError(fmt.Errorf("read --fields-file: %w", err))
 	}
 	var object map[string]any
 	if err := json.Unmarshal(raw, &object); err != nil {
-		return nil, goclikit.UsageError(fmt.Errorf("--fields %s holds no JSON object: %w", file, err))
+		return nil, goclikit.UsageError(fmt.Errorf("--fields-file %s holds no JSON object: %w", file, err))
 	}
 	if object == nil {
-		return nil, goclikit.UsageError(fmt.Errorf("--fields %s holds null — a document's fields are one JSON object", file))
+		return nil, goclikit.UsageError(fmt.Errorf("--fields-file %s holds null — a document's fields are one JSON object", file))
 	}
 	return json.RawMessage(raw), nil
 }

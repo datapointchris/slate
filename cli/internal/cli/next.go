@@ -120,7 +120,7 @@ func newNextCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			queueFilter := api.QueueFilter{ReadyFilter: filter, Step: step, For: forNumber}
-			if asJSON {
+			if asJSON || selectsFields(cmd) {
 				if !cmd.Flags().Changed("for") || cmd.Flags().Changed("limit") {
 					queueFilter.Limit = &limit
 				}
@@ -171,6 +171,7 @@ func newNextCommand() *cobra.Command {
 	cmd.Flags().StringVar(&forRecord, "for", "", "Only this record's open work and every open issue it transitively waits on")
 	cmd.Flags().BoolVar(&rounds, "rounds", false, "With --for, group the plan's issues by the round each can start in")
 	cmd.Flags().BoolVar(&asJSON, "json", false, `Output {"queue": [...], "claimed": [...]}, each row with its record as its resource under resource, as JSON to stdout`)
+	addFieldsFlag(cmd)
 	addCapFlag(cmd, &limit, defaultNextLimit, "Maximum number of queued records to show; claimed work is always shown")
 	return cmd
 }

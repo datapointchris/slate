@@ -206,7 +206,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		reader = bytes.NewReader(encoded)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+prefix+path, reader)
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+prefix+selectingFields(ctx, method, path), reader)
 	if err != nil {
 		return nil, err
 	}
@@ -298,6 +298,28 @@ func AskForResource(ctx context.Context) (context.Context, *ResourceAnswer) {
 func AskForMediaType(ctx context.Context, mediaType string) (context.Context, *ResourceAnswer) {
 	answer := &ResourceAnswer{mediaType: mediaType}
 	return context.WithValue(ctx, resourceAnswerKey{}, answer), answer
+}
+
+type selectedFieldsKey struct{}
+
+// SelectFields returns a context under which each GET asks the API for only the fields named, as
+// the `fields` query parameter takes them: paths, field groups and sets, comma-separated. It rides
+// the context as AskForResource does, so every read method in api sends it.
+func SelectFields(ctx context.Context, fields string) context.Context {
+	return context.WithValue(ctx, selectedFieldsKey{}, fields)
+}
+
+// selectingFields is path with the fields that ctx selects added to its query, on a GET alone.
+func selectingFields(ctx context.Context, method, path string) string {
+	fields, _ := ctx.Value(selectedFieldsKey{}).(string)
+	if fields == "" || method != http.MethodGet {
+		return path
+	}
+	separator := "?"
+	if strings.Contains(path, "?") {
+		separator = "&"
+	}
+	return path + separator + "fields=" + url.QueryEscape(fields)
 }
 
 // AnswerAskedFor is the answer that ctx asks a request to keep, and false where it asks for none.
