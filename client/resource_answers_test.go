@@ -45,6 +45,7 @@ var decoders = map[string]func([]byte) (any, error){
 	"PursuitResourceList":            strictly[slateclient.PursuitResourceList],
 	"WorklogResourceList":            strictly[slateclient.WorklogResourceList],
 	"RecordResourceList":             strictly[slateclient.RecordResourceList],
+	"RecordResourceBatch":            strictly[slateclient.RecordResourceBatch],
 	"InitiativeProgressResourceList": strictly[slateclient.InitiativeProgressResourceList],
 	"QueueOfResources":               strictly[slateclient.QueueOfResources],
 	"IssueResourceWritten":           strictly[slateclient.IssueResourceWritten],

@@ -5609,6 +5609,7 @@ type IdeaQueueRowResourceStep string
 
 // IdeaRecord defines model for IdeaRecord.
 type IdeaRecord struct {
+	AskedAs  *int             `json:"asked_as"`
 	Estimate *RecordEstimates `json:"estimate"`
 	Kind     IdeaRecordKind   `json:"kind"`
 	Number   int              `json:"number"`
@@ -5713,6 +5714,7 @@ type IdeaSpec struct {
 
 // IdeaStatus defines model for IdeaStatus.
 type IdeaStatus struct {
+	AskedAs            *int                    `json:"asked_as"`
 	Became             *Became                 `json:"became"`
 	BenefitPerWeek     *float64                `json:"benefit_per_week"`
 	BenefitUnit        *string                 `json:"benefit_unit"`
@@ -6208,6 +6210,7 @@ type InitiativeQueueRowResourceStep string
 
 // InitiativeRecord defines model for InitiativeRecord.
 type InitiativeRecord struct {
+	AskedAs  *int                 `json:"asked_as"`
 	Estimate *RecordEstimates     `json:"estimate"`
 	Kind     InitiativeRecordKind `json:"kind"`
 	Number   int                  `json:"number"`
@@ -6322,6 +6325,7 @@ type InitiativeSpecNotPlannedSteps string
 
 // InitiativeStatus An initiative's status read whole. `issues` is each unclosed issue in it, in queue order.
 type InitiativeStatus struct {
+	AskedAs            *int                          `json:"asked_as"`
 	BenefitPerWeek     *float64                      `json:"benefit_per_week"`
 	BenefitUnit        *string                       `json:"benefit_unit"`
 	CanceledCount      int                           `json:"canceled_count"`
@@ -6885,6 +6889,7 @@ type IssueQueueRowResourceStep string
 
 // IssueRecord defines model for IssueRecord.
 type IssueRecord struct {
+	AskedAs  *int             `json:"asked_as"`
 	Estimate *RecordEstimates `json:"estimate"`
 	Kind     IssueRecordKind  `json:"kind"`
 	Number   int              `json:"number"`
@@ -7039,6 +7044,7 @@ type IssueStateCounts struct {
 
 // IssueStatus An issue's status read whole. `child_issues` is its default answer's `children`.
 type IssueStatus struct {
+	AskedAs           *int                     `json:"asked_as"`
 	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
 	BenefitUnit       *string                  `json:"benefit_unit"`
 	BlockedBy         []Blocker                `json:"blocked_by"`
@@ -7549,8 +7555,9 @@ type PursuitListedStatus struct {
 
 // PursuitRecord defines model for PursuitRecord.
 type PursuitRecord struct {
-	Kind   PursuitRecordKind `json:"kind"`
-	Number int               `json:"number"`
+	AskedAs *int              `json:"asked_as"`
+	Kind    PursuitRecordKind `json:"kind"`
+	Number  int               `json:"number"`
 
 	// Record A pursuit with its claims, comments and documents.
 	Record PursuitDetail `json:"record"`
@@ -7646,6 +7653,7 @@ type PursuitStanding struct {
 
 // PursuitStatus A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number.
 type PursuitStatus struct {
+	AskedAs        *int                       `json:"asked_as"`
 	Changes        *RecordChangesRead         `json:"changes"`
 	Claims         []Claim                    `json:"claims"`
 	ClosedTS       *time.Time                 `json:"closed_ts"`
@@ -7866,6 +7874,26 @@ type ReadyOverlap struct {
 	Number int      `json:"number"`
 	Paths  []string `json:"paths"`
 	Title  string   `json:"title"`
+}
+
+// RecordBatch Several records read in one request, in the order asked.
+//
+// `missing` names each number that holds no record, and `failed` each whose record failed to compose.
+type RecordBatch struct {
+	Failed  []RecordBatchFailure     `json:"failed"`
+	Items   []RecordBatch_Items_Item `json:"items"`
+	Missing []int                    `json:"missing"`
+}
+
+// RecordBatch_Items_Item defines model for RecordBatch.items.Item.
+type RecordBatch_Items_Item struct {
+	union json.RawMessage
+}
+
+// RecordBatchFailure A number whose record failed to compose, with the error that its single read would have answered.
+type RecordBatchFailure struct {
+	Error  string `json:"error"`
+	Number int    `json:"number"`
 }
 
 // RecordChange One write to the record or to a row hanging off it, as the audit trail stored it.
@@ -8125,6 +8153,15 @@ type RecordRefsLink struct {
 // RecordResource A record of any kind read by its number, whole. `kind` says which kind's resource it is.
 type RecordResource struct {
 	union json.RawMessage
+}
+
+// RecordResourceBatch Several records read in one request, each as its read by number answers it, in the order asked.
+//
+// `missing` names each number that holds no record, and `failed` each whose record failed to compose.
+type RecordResourceBatch struct {
+	Failed  []RecordBatchFailure `json:"failed"`
+	Items   []RecordResource     `json:"items"`
+	Missing []int                `json:"missing"`
 }
 
 // RecordResourceList Records of every kind as resources, and `feed_cursor`, where the change feed stood before they were read.
@@ -10145,6 +10182,21 @@ type RecordsReadManyParams struct {
 
 	// Limit Return at most this many rows. Omit for every row; 0 returns none.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
+}
+
+// RecordsReadBatchParams defines parameters for RecordsReadBatch.
+type RecordsReadBatchParams struct {
+	// Number Each record to read, as `N` or `#N`, the parameter repeated once for each, up to 100
+	Number []string `form:"number" json:"number"`
+
+	// Changes Under the resource media type, this many of the record's latest changes as `status.changes`
+	Changes *int `form:"changes,omitempty" json:"changes,omitempty"`
 
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
@@ -13649,6 +13701,179 @@ func (t QueueOfResources_Queue_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *QueueOfResources_Queue_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsIssueRecord returns the union data inside the RecordBatch_Items_Item as a IssueRecord
+func (t RecordBatch_Items_Item) AsIssueRecord() (IssueRecord, error) {
+	var body IssueRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIssueRecord overwrites any union data inside the RecordBatch_Items_Item as the provided IssueRecord
+func (t *RecordBatch_Items_Item) FromIssueRecord(v IssueRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	t.union = b
+	return err
+}
+
+// MergeIssueRecord performs a merge with any union data inside the RecordBatch_Items_Item, using the provided IssueRecord
+func (t *RecordBatch_Items_Item) MergeIssueRecord(v IssueRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"issue"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInitiativeRecord returns the union data inside the RecordBatch_Items_Item as a InitiativeRecord
+func (t RecordBatch_Items_Item) AsInitiativeRecord() (InitiativeRecord, error) {
+	var body InitiativeRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInitiativeRecord overwrites any union data inside the RecordBatch_Items_Item as the provided InitiativeRecord
+func (t *RecordBatch_Items_Item) FromInitiativeRecord(v InitiativeRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	t.union = b
+	return err
+}
+
+// MergeInitiativeRecord performs a merge with any union data inside the RecordBatch_Items_Item, using the provided InitiativeRecord
+func (t *RecordBatch_Items_Item) MergeInitiativeRecord(v InitiativeRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"initiative"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsIdeaRecord returns the union data inside the RecordBatch_Items_Item as a IdeaRecord
+func (t RecordBatch_Items_Item) AsIdeaRecord() (IdeaRecord, error) {
+	var body IdeaRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromIdeaRecord overwrites any union data inside the RecordBatch_Items_Item as the provided IdeaRecord
+func (t *RecordBatch_Items_Item) FromIdeaRecord(v IdeaRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	t.union = b
+	return err
+}
+
+// MergeIdeaRecord performs a merge with any union data inside the RecordBatch_Items_Item, using the provided IdeaRecord
+func (t *RecordBatch_Items_Item) MergeIdeaRecord(v IdeaRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"idea"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsPursuitRecord returns the union data inside the RecordBatch_Items_Item as a PursuitRecord
+func (t RecordBatch_Items_Item) AsPursuitRecord() (PursuitRecord, error) {
+	var body PursuitRecord
+	err := runtime.JSONUnmarshal(t.union, &body)
+	return body, err
+}
+
+// FromPursuitRecord overwrites any union data inside the RecordBatch_Items_Item as the provided PursuitRecord
+func (t *RecordBatch_Items_Item) FromPursuitRecord(v PursuitRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"pursuit"}`))
+	t.union = b
+	return err
+}
+
+// MergePursuitRecord performs a merge with any union data inside the RecordBatch_Items_Item, using the provided PursuitRecord
+func (t *RecordBatch_Items_Item) MergePursuitRecord(v PursuitRecord) error {
+	b, err := runtime.JSONMarshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"kind":"pursuit"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t RecordBatch_Items_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"kind"`
+	}
+	err := runtime.JSONUnmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t RecordBatch_Items_Item) ValueByDiscriminator() (any, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "idea":
+		return t.AsIdeaRecord()
+	case "initiative":
+		return t.AsInitiativeRecord()
+	case "issue":
+		return t.AsIssueRecord()
+	case "pursuit":
+		return t.AsPursuitRecord()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t RecordBatch_Items_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *RecordBatch_Items_Item) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

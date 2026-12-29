@@ -50,6 +50,7 @@ from slate.schemas.record_change import RecordChange
 from slate.schemas.record_check import CheckRequest
 from slate.schemas.record_check import LastCheck
 from slate.schemas.record_parts import RedirectedFrom
+from slate.schemas.record_read import RecordBatchFailure
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_scores import Band
 from slate.schemas.record_scores import RecordEstimates
@@ -167,11 +168,13 @@ class ReadOfOneRecord(RecordPartsStatus):
     """What only a read of one record composes, each null where the answer read none.
 
     `changes` is set where the read asked for `?changes=`. `children` names each pull request the
-    record's worklogs linked, as `github/<owner>/<repo>/pulls/<n>`.
+    record's worklogs linked, as `github/<owner>/<repo>/pulls/<n>`. `asked_as` is the retired number
+    that the read followed to the record, and a cut answer keeps it wherever it is set.
     """
 
     changes: RecordChangesRead | None = None
     children: list[ResourceName] | None = None
+    asked_as: int | None = None
 
 
 class ReadScore(WireModel):
@@ -411,6 +414,7 @@ class PursuitStatus(PursuitStatusCommon, RecordPartsStatus):
 
     initiatives: list[InitiativeListedResource]
     changes: RecordChangesRead | None = None
+    asked_as: int | None = None
 
 
 class PursuitListedResource(ResourceEnvelope):
@@ -529,6 +533,17 @@ class RecordResourceList(WireModel):
 
     items: list[RecordListedResource]
     feed_cursor: str
+
+
+class RecordResourceBatch(WireModel):
+    """Several records read in one request, each as its read by number answers it, in the order asked.
+
+    `missing` names each number that holds no record, and `failed` each whose record failed to compose.
+    """
+
+    items: list[RecordResource]
+    missing: list[int]
+    failed: list[RecordBatchFailure]
 
 
 class IssueResourceWritten(Written):

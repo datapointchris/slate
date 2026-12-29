@@ -1264,6 +1264,19 @@ type ClientInterface interface {
 	// Corresponds with GET /api/v1/records (the `RecordsReadMany` operationId).
 	RecordsReadMany(ctx context.Context, params *RecordsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RecordsReadBatch Read Batch
+	//
+	// Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
+	//
+	// `items` holds each record found, under the resource media type as its resource cut to `fields`.
+	// A retired number answers the record it leads to, whose item names the number as `asked_as`.
+	// `missing` names each number that holds no record, and `failed` each whose record failed to
+	// compose, with the error its read of one would have answered. A number asked twice answers once.
+	// More than the bound answers 422.
+	//
+	// Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
+	RecordsReadBatch(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// RecordsReadPlacedScores Read Placed Scores
 	//
 	// Each open record's placed score at the end of each calendar day the window touches, replayed from the audit trail.
@@ -4105,6 +4118,29 @@ func (c *Client) QueueBoard(ctx context.Context, params *QueueBoardParams, reqEd
 // Corresponds with GET /api/v1/records (the `RecordsReadMany` operationId).
 func (c *Client) RecordsReadMany(ctx context.Context, params *RecordsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRecordsReadManyRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RecordsReadBatch Read Batch
+//
+// Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
+//
+// `items` holds each record found, under the resource media type as its resource cut to `fields`.
+// A retired number answers the record it leads to, whose item names the number as `asked_as`.
+// `missing` names each number that holds no record, and `failed` each whose record failed to
+// compose, with the error its read of one would have answered. A number asked twice answers once.
+// More than the bound answers 422.
+//
+// Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
+func (c *Client) RecordsReadBatch(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRecordsReadBatchRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -10996,6 +11032,96 @@ func NewRecordsReadManyRequest(server string, params *RecordsReadManyParams) (*h
 	return req, nil
 }
 
+// NewRecordsReadBatchRequest constructs an http.Request for the RecordsReadBatch method
+func NewRecordsReadBatchRequest(server string, params *RecordsReadBatchParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/records/batch"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Number != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "number", params.Number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Changes != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "changes", *params.Changes, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRecordsReadPlacedScoresRequest constructs an http.Request for the RecordsReadPlacedScores method
 func NewRecordsReadPlacedScoresRequest(server string, params *RecordsReadPlacedScoresParams) (*http.Request, error) {
 	var err error
@@ -14934,6 +15060,21 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /api/v1/records (the `RecordsReadMany` operationId).
 	RecordsReadManyWithResponse(ctx context.Context, params *RecordsReadManyParams, reqEditors ...RequestEditorFn) (*RecordsReadManyResponse, error)
+
+	// RecordsReadBatchWithResponse Read Batch
+	//
+	// Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
+	//
+	// `items` holds each record found, under the resource media type as its resource cut to `fields`.
+	// A retired number answers the record it leads to, whose item names the number as `asked_as`.
+	// `missing` names each number that holds no record, and `failed` each whose record failed to
+	// compose, with the error its read of one would have answered. A number asked twice answers once.
+	// More than the bound answers 422.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
+	RecordsReadBatchWithResponse(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*RecordsReadBatchResponse, error)
 
 	// RecordsReadPlacedScoresWithResponse Read Placed Scores
 	//
@@ -19907,6 +20048,66 @@ func (r RecordsReadManyResponse) ContentType() string {
 	return ""
 }
 
+type RecordsReadBatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecordBatch
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *RecordResourceBatch
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RecordsReadBatchResponse) GetJSON200() *RecordBatch {
+	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r RecordsReadBatchResponse) GetApplicationVndFleetResourceJSON200() *RecordResourceBatch {
+	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r RecordsReadBatchResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r RecordsReadBatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RecordsReadBatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RecordsReadBatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r RecordsReadBatchResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RecordsReadBatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RecordsReadPlacedScoresResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -24082,6 +24283,27 @@ func (c *ClientWithResponses) RecordsReadManyWithResponse(ctx context.Context, p
 	return ParseRecordsReadManyResponse(rsp)
 }
 
+// RecordsReadBatchWithResponse Read Batch
+//
+// Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
+//
+// `items` holds each record found, under the resource media type as its resource cut to `fields`.
+// A retired number answers the record it leads to, whose item names the number as `asked_as`.
+// `missing` names each number that holds no record, and `failed` each whose record failed to
+// compose, with the error its read of one would have answered. A number asked twice answers once.
+// More than the bound answers 422.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/records/batch (the `RecordsReadBatch` operationId).
+func (c *ClientWithResponses) RecordsReadBatchWithResponse(ctx context.Context, params *RecordsReadBatchParams, reqEditors ...RequestEditorFn) (*RecordsReadBatchResponse, error) {
+	rsp, err := c.RecordsReadBatch(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRecordsReadBatchResponse(rsp)
+}
+
 // RecordsReadPlacedScoresWithResponse Read Placed Scores
 //
 // Each open record's placed score at the end of each calendar day the window touches, replayed from the audit trail.
@@ -27938,6 +28160,46 @@ func ParseRecordsReadManyResponse(rsp *http.Response) (*RecordsReadManyResponse,
 			headers.SlateFeedCursor = &value
 		}
 		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseRecordsReadBatchResponse parses an HTTP response from a RecordsReadBatchWithResponse call
+func ParseRecordsReadBatchResponse(rsp *http.Response) (*RecordsReadBatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RecordsReadBatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
+		var dest RecordBatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest RecordResourceBatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
 	}
 
 	return response, nil

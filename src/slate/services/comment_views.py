@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from collections.abc import Sequence
 
 from sqlalchemy import select
@@ -59,9 +60,15 @@ def comment_views(session: Session, comments: Sequence[models.Comment]) -> list[
     return [comment_view(comment, worklogs, lines) for comment in comments]
 
 
-def record_comments(session: Session, number: int) -> list[schemas.Comment]:
-    """The comments on the record itself, oldest first. A line comment is read with its document."""
+def records_comments(session: Session, numbers: Iterable[int]) -> dict[int, list[schemas.Comment]]:
+    """The comments on each record itself, oldest first, read together. A line comment is read with its document."""
     query = (
-        select(models.Comment).where(models.Comment.record_number == number, models.Comment.document_id.is_(None)).order_by(*COMMENT_ORDER)
+        select(models.Comment)
+        .where(models.Comment.record_number.in_(list(numbers)), models.Comment.document_id.is_(None))
+        .order_by(*COMMENT_ORDER)
     )
-    return comment_views(session, session.scalars(query).all())
+    comments = session.scalars(query).all()
+    by_record: dict[int, list[schemas.Comment]] = {}
+    for comment, view in zip(comments, comment_views(session, comments), strict=True):
+        by_record.setdefault(comment.record_number, []).append(view)
+    return by_record

@@ -247,9 +247,14 @@ def retired_idea_views(session: Session, numbers: list[int]) -> list[schemas.Ide
 
 
 def idea_detail(
-    session: Session, idea: models.Idea, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session,
+    idea: models.Idea,
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    parts: schemas.RecordParts | None = None,
 ) -> schemas.IdeaDetail:
+    """The idea whole, with `parts` where a batch read already read them beside its other items."""
     return schemas.IdeaDetail(
         **idea_view(session, idea, scores, needed).model_dump(),
-        **record_parts_if(needed, session, idea.number).model_dump(),
+        **(parts if parts is not None else record_parts_if(needed, session, idea.number)).model_dump(),
     )

@@ -67,6 +67,7 @@ READS: dict[str, tuple[str, ...]] = {
     'pursuits.read_roadmap': ('/pursuits/{pursuit}/roadmap',),
     'queue.board': ('/queue/board',),
     'queue.read': ('/queue',),
+    'records.read_batch': ('/records/batch?number={issue}&number={initiative}&number={idea}&number={pursuit}',),
     'records.read_changes': ('/records/{issue}/changes',),
     'records.read_checks': ('/records/{checked}/checks',),
     'records.read_many': ('/records',),

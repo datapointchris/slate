@@ -151,6 +151,9 @@ These routes answer untagged:
 - **`/issues/ready`** answers 410 Gone, naming the route that replaced it.
 - **`/upkeep/pending`, `/upkeep/passes`, `/upkeep/passes/{pass_id}` and its
   `brief`** answer findings or a lease, which leave no trail row.
+- **`/records/batch`** declares `SELDOM_UNCHANGED`. It reads several records,
+  so a write to any of them, a minute or a claim that ends moves its version.
+  The replay below found such a version rarely held for one record.
 - **`/records/{number}`, `/issues`, `/issues/{id}`, `/queue`, `/pursuits/{ref}`
   and `/initiatives/progress`** declare `SELDOM_UNCHANGED`. Every audited write,
   each minute and each claim that ends move their versions. The replay of

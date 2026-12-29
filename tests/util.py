@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy import update
 from sqlalchemy.sql import select
 
+from slate.api.endpoints import records
 from slate.config import Settings
 from slate.database.session import create_session
 from slate.models.record import Record
@@ -66,3 +67,18 @@ def verify_page_title(response, title):
     if match := re.search(pattern, response.text):
         found_title = match.group(0).removeprefix('<title>').removesuffix('</title>').strip()
     assert title == found_title, f'expected title: {title}, found: {found_title}'
+
+
+def break_batch_composers_on(monkeypatch, failing: int) -> None:
+    """Break both of the batch read's composers on one record, as a record that its read cannot compose."""
+
+    def breaking(compose):
+        def composed(session, record, *args, **kwargs):
+            if record.number == failing:
+                raise RuntimeError('a composer broke on this record')
+            return compose(session, record, *args, **kwargs)
+
+        return composed
+
+    for name in ('record_read', 'record_resource'):
+        monkeypatch.setattr(records, name, breaking(getattr(records, name)))

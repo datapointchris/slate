@@ -96,7 +96,10 @@ def live_claim_numbers(session: Session, now: dt.datetime) -> frozenset[int]:
     return frozenset(session.scalars(query).all())
 
 
-def claim_history(session: Session, number: int, now: dt.datetime) -> list[schemas.Claim]:
-    """Every claim the record has had, ended ones included, oldest first."""
-    query = select(models.Claim).where(models.Claim.record_number == number).order_by(models.Claim.started_ts, models.Claim.id)
-    return [claim_view(claim, now) for claim in session.scalars(query).all()]
+def claim_histories(session: Session, numbers: Iterable[int], now: dt.datetime) -> dict[int, list[schemas.Claim]]:
+    """Every claim each record has had, ended ones included, oldest first, in one query for all of them."""
+    query = select(models.Claim).where(models.Claim.record_number.in_(list(numbers))).order_by(models.Claim.started_ts, models.Claim.id)
+    histories: dict[int, list[schemas.Claim]] = {}
+    for claim in session.scalars(query).all():
+        histories.setdefault(claim.record_number, []).append(claim_view(claim, now))
+    return histories

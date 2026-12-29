@@ -38,6 +38,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/upkeep/passes/{{pass_id}}/brief'),
             ('GET', f'{API_PREFIX}/records'),
             ('GET', f'{API_PREFIX}/records/placed-scores'),
+            ('GET', f'{API_PREFIX}/records/batch'),
             ('GET', f'{API_PREFIX}/records/{{number}}'),
             ('GET', f'{API_PREFIX}/records/{{number}}/changes'),
             ('GET', f'{API_PREFIX}/records/{{number}}/checks'),

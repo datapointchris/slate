@@ -43,10 +43,13 @@ from slate.schemas.record_read import IdeaRecord
 from slate.schemas.record_read import InitiativeRecord
 from slate.schemas.record_read import IssueRecord
 from slate.schemas.record_read import PursuitRecord
+from slate.schemas.record_read import RecordBatch
 from slate.schemas.record_read import RecordRead
 from slate.schemas.resource import RecordResource
+from slate.schemas.resource import RecordResourceBatch
 from slate.schemas.resource import RecordResourceList
 from slate.schemas.resource import RecordResourceWritten
+from slate.services.batch_derivations import BatchDerivations
 from slate.services.estimates import record_estimates
 from slate.services.idea_views import idea_detail
 from slate.services.idea_views import idea_view
@@ -54,9 +57,12 @@ from slate.services.initiative_views import counted
 from slate.services.initiative_views import initiative_detail
 from slate.services.issue_views import calendar_now
 from slate.services.issue_views import fresh_issue_detail
+from slate.services.issue_views import issue_detail
 from slate.services.placed_score_days import placed_score_days
 from slate.services.pursuits import pursuit_detail
 from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.record_batches import MOST_NUMBERS
+from slate.services.record_batches import compose_batch
 from slate.services.record_benefits import judge
 from slate.services.record_changes import record_changes
 from slate.services.record_checks import add_check
@@ -70,11 +76,13 @@ from slate.services.record_dependencies import add_issue_dependency
 from slate.services.record_dependencies import remove_initiative_wait
 from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_lists import listed_records
+from slate.services.record_lookup import record_number
 from slate.services.record_lookup import resolve_issue_or_initiative
 from slate.services.record_lookup import resolve_record
 from slate.services.record_scores import Scores
 from slate.services.record_scores import score_all
 from slate.services.record_scores import score_view
+from slate.services.resources import kind_row
 from slate.services.resources import listed_record_resources
 from slate.services.resources import record_resource
 from slate.services.row_limit import RowLimit
@@ -138,6 +146,46 @@ def read_placed_scores(
     return selection.answer(placed_score_days(session, zone, window.since, window.until or dt.datetime.now(dt.UTC)))
 
 
+@router.get('/batch', response_model=RecordBatch, status_code=status.HTTP_200_OK)
+@serves_resource(RecordResourceBatch)
+@selects_resource_fields(*RECORD_KINDS)
+@answers_untagged(because=SELDOM_UNCHANGED)
+def read_batch(
+    number: Annotated[
+        list[str],
+        Query(description=f'Each record to read, as `N` or `#N`, the parameter repeated once for each, up to {MOST_NUMBERS}'),
+    ],
+    session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
+    selection: Fields,
+    changes: ChangesQuery = None,
+) -> RecordBatch | Response:
+    """Several records in one request, each as `GET /records/{number}` answers it, in the order asked.
+
+    `items` holds each record found, under the resource media type as its resource cut to `fields`.
+    A retired number answers the record it leads to, whose item names the number as `asked_as`.
+    `missing` names each number that holds no record, and `failed` each whose record failed to
+    compose, with the error its read of one would have answered. A number asked twice answers once.
+    More than the bound answers 422.
+    """
+    if shape.asked:
+
+        def resource(record: models.Record, asked_as: int | None, batch: BatchDerivations | None) -> RecordResource:
+            return RecordResource(record_resource(session, record, zone, changes, selection.needs, batch, asked_as))
+
+        resources = compose_batch(session, number, zone, selection.needs, resource)
+        return shape.resource(RecordResourceBatch(items=resources.items, missing=resources.missing, failed=resources.failed))
+
+    def default(
+        record: models.Record, asked_as: int | None, batch: BatchDerivations | None
+    ) -> IssueRecord | InitiativeRecord | IdeaRecord | PursuitRecord:
+        return record_read(session, record, zone, batch, asked_as)
+
+    reads = compose_batch(session, number, zone, EVERY_DERIVATION, default)
+    return RecordBatch(items=reads.items, missing=reads.missing, failed=reads.failed)
+
+
 def scored(session: Session, record: models.Record, scores: Scores) -> dict[str, Any]:
     """The record's score and estimates, which every kind but a pursuit carries beside its read."""
     return {'score': score_view(scores, record.number), 'estimate': record_estimates(session, record.number)}
@@ -167,33 +215,42 @@ def read_one(
     """
     record = resolve_record(session, number)
     name_record(record.number)
+    asked_as = None if record_number(number) == record.number else record_number(number)
     if shape.asked:
-        resource = RecordResource(record_resource(session, record, zone, changes, selection.needs))
+        resource = RecordResource(record_resource(session, record, zone, changes, selection.needs, asked_as=asked_as))
         return with_feed_cursor(shape.resource(resource), response, cursor)
-    return with_feed_cursor(record_read(session, record, zone), response, cursor)
+    return with_feed_cursor(record_read(session, record, zone, asked_as=asked_as), response, cursor)
 
 
-def record_read(session: Session, record: models.Record, zone: str) -> RecordRead:
-    """The record as its kind's own route reads it, with its score and estimate where its kind has them."""
+def record_read(
+    session: Session, record: models.Record, zone: str, batch: BatchDerivations | None = None, asked_as: int | None = None
+) -> IssueRecord | InitiativeRecord | IdeaRecord | PursuitRecord:
+    """The record as its kind's own route reads it, with its score and estimate where its kind has them.
+
+    A batch read hands each item the `batch` it derived once for every item.
+    """
+    if record.kind == Kind.PURSUIT:
+        pursuit = kind_row(session, models.Pursuit, record, batch)
+        parts = None if batch is None else batch.parts[record.number]
+        return PursuitRecord(number=record.number, record=pursuit_detail(session, pursuit, parts=parts), asked_as=asked_as)
+    scores = batch.scores if batch is not None else score_all(session, calendar_now(zone)[1], zone)
+    beside = scored(session, record, scores) | {'asked_as': asked_as}
     match record.kind:
         case Kind.ISSUE:
-            scores = score_all(session, calendar_now(zone)[1], zone)
-            issue = session.scalars(select(models.Issue).where(models.Issue.number == record.number)).one()
-            detail = fresh_issue_detail(session, issue, zone, scores)
-            return IssueRecord(number=record.number, record=detail, **scored(session, record, scores))
+            if batch is None:
+                issue = session.scalars(select(models.Issue).where(models.Issue.number == record.number)).one()
+                detail = fresh_issue_detail(session, issue, zone, scores)
+            else:
+                detail = issue_detail(session, kind_row(session, models.Issue, record, batch), zone, scores, batch=batch)
+            return IssueRecord(number=record.number, record=detail, **beside)
         case Kind.INITIATIVE:
-            scores = score_all(session, calendar_now(zone)[1], zone)
-            initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
-            return InitiativeRecord(
-                number=record.number, record=initiative_detail(session, initiative, scores), **scored(session, record, scores)
-            )
+            initiative = kind_row(session, models.Initiative, record, batch)
+            return InitiativeRecord(number=record.number, record=initiative_detail(session, initiative, scores, batch=batch), **beside)
         case Kind.IDEA:
-            scores = score_all(session, calendar_now(zone)[1], zone)
-            idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
-            return IdeaRecord(number=record.number, record=idea_detail(session, idea, scores), **scored(session, record, scores))
-        case Kind.PURSUIT:
-            pursuit = session.scalars(select(models.Pursuit).where(models.Pursuit.number == record.number)).one()
-            return PursuitRecord(number=record.number, record=pursuit_detail(session, pursuit))
+            idea = kind_row(session, models.Idea, record, batch)
+            parts = None if batch is None else batch.parts[record.number]
+            return IdeaRecord(number=record.number, record=idea_detail(session, idea, scores, parts=parts), **beside)
+    raise ValueError(f'record {record.number} is of kind {record.kind}, which has no read')
 
 
 @router.get('/{number}/changes', response_model=list[schemas.RecordChange], status_code=status.HTTP_200_OK)

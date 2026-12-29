@@ -84,6 +84,8 @@ SHAPE_COPY = json.loads((Path(shape.__file__).parent / 'fleet_library_copies' / 
 REQUIRED_KEYS: tuple[str, ...] = tuple(SHAPE_COPY['required'])
 REQUIRED_METADATA_KEYS: tuple[str, ...] = tuple(SHAPE_COPY['properties']['metadata']['required'])
 SECTIONS = ('metadata', 'spec', 'status')
+# The status key naming the retired number that led a read to its record, which every cut keeps where it is set.
+ASKED_AS = 'asked_as'
 
 # The media type under which a route with only a default answer answers it cut, where `Accept` names it.
 SELECTED_FIELDS_MEDIA_TYPE = 'application/vnd.slate.selected-fields+json'
@@ -237,7 +239,7 @@ ONE_RECORD_READS = (
         'status.changes': frozenset({Derivation.CHANGES}),
         'status.children': frozenset({Derivation.PULL_REQUESTS}),
     }
-    | stored('placed_score', 'state', 'id', 'rank', 'pinned_ts', 'pinned_by', 'pinned_session', 'claim')
+    | stored('placed_score', 'state', 'id', 'rank', 'pinned_ts', 'pinned_by', 'pinned_session', 'claim', 'asked_as')
 )
 
 # What an issue's read measures from readiness: its Ready condition, and each field that the open graph decides.
@@ -306,7 +308,7 @@ PURSUIT = FieldSpace(
         'status.changes': frozenset({Derivation.CHANGES}),
         'status.initiatives': frozenset({Derivation.INITIATIVES, Derivation.SCORE}),
     }
-    | stored('state', 'state_reason', 'conditions', 'id', 'closed_ts', 'ideas', 'issues', 'roadmap'),
+    | stored('state', 'state_reason', 'conditions', 'id', 'closed_ts', 'ideas', 'issues', 'roadmap', 'asked_as'),
 )
 WORKLOG = FieldSpace(
     'worklog',
@@ -478,7 +480,10 @@ def is_resource(value: Any) -> bool:
 
 
 def cut_resource(resource: dict[str, Any], tree: SelectedTree) -> dict[str, Any]:
-    """The resource with its required keys, and with only the selected keys in each section."""
+    """The resource with its required keys, and with only the selected keys in each section.
+
+    A set `status.asked_as` stays too, because without it a reader cannot tell which retired number led to the record.
+    """
     if tree is WHOLE:
         return resource
     kept: dict[str, Any] = {}
@@ -490,6 +495,8 @@ def cut_resource(resource: dict[str, Any], tree: SelectedTree) -> dict[str, Any]
         section = cut(value, selected) if selected is not None else {}
         if key == 'metadata' and selected is not WHOLE:
             section = {required: value[required] for required in REQUIRED_METADATA_KEYS if required in value} | section
+        if key == 'status' and selected is not WHOLE and value.get(ASKED_AS) is not None:
+            section = section | {ASKED_AS: value[ASKED_AS]}
         kept[key] = section
     return kept
 

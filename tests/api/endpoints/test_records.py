@@ -5,9 +5,16 @@ import pytest
 from fastapi import status
 
 from slate import models
+from slate.api.callers import FOLLOW_REDIRECTS_HEADER
+from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
+from slate.services.record_batches import MOST_NUMBERS
 from tests.session_database import insert_test_data_transactional
+from tests.util import break_batch_composers_on
 from tests.util import place_scores
 from tests.util import show_status_and_response
+
+FOLLOW = {FOLLOW_REDIRECTS_HEADER: 'true'}
+RESOURCE = {'Accept': RESOURCE_MEDIA_TYPE}
 
 
 @pytest.fixture
@@ -38,6 +45,46 @@ def test_the_record_read_answers_each_kind_with_its_claim_history(client):
     assert [(claim['holder'], claim['ending']) for claim in read[idea]['record']['claims']] == [('agent-a', 'released')]
     assert read[initiative]['record']['claims'] == []
     assert ok(client.get('/records/999999'), status.HTTP_404_NOT_FOUND)['message'] == 'record 999999 not found'
+
+
+def test_the_batch_read_answers_several_records_names_a_missing_number_a_retired_number_and_a_failed_item(client, monkeypatch):
+    initiative = ok(client.get('/initiatives/Ship the issue tracker'))['number']
+    issue = next(row['number'] for row in ok(client.get('/issues')) if row['title'] == 'Ready bug with high priority')
+    retired = ok(client.post('/ideas', json={'title': 'Narrate the fleet'}), status.HTTP_201_CREATED)['idea']['number']
+    ok(client.post(f'/ideas/{retired}/fold', json={'into': initiative}))
+    failing = ok(client.post('/ideas', json={'title': 'Read the fleet each morning'}), status.HTTP_201_CREATED)['idea']['number']
+
+    break_batch_composers_on(monkeypatch, failing)
+    # The issue is asked twice and answers once. `#N` names a number as a read of one takes it.
+    asked = [('number', ref) for ref in (str(issue), f'#{retired}', '999999', str(failing), str(issue))]
+    elsewhere = {'missing': [999999], 'failed': [{'number': failing, 'error': 'Internal server error: RuntimeError'}]}
+
+    batch = ok(client.get('/records/batch', params=asked))
+    assert [(item['number'], item['asked_as']) for item in batch['items']] == [(issue, None), (initiative, retired)]
+    assert {key: batch[key] for key in elsewhere} == elsewhere
+    assert batch['items'] == [ok(client.get(f'/records/{issue}')), ok(client.get(f'/records/{retired}', headers=FOLLOW))]
+
+    resources = ok(client.get('/records/batch', params=asked, headers=RESOURCE))
+    assert [item['status']['asked_as'] for item in resources['items']] == [None, retired]
+    assert {key: resources[key] for key in elsewhere} == elsewhere
+    singles = [client.get(f'/records/{issue}', headers=RESOURCE), client.get(f'/records/{retired}', headers=RESOURCE | FOLLOW)]
+    assert resources['items'] == [ok(single) for single in singles]
+
+    header = client.get('/records/batch', params=[*asked, ('fields', 'header')], headers=RESOURCE)
+    cut = ok(header)
+    assert header.headers['slate-fields'] == 'spec.title,status.state,status.conditions,status.claim,metadata.owners'
+    assert [sorted(item['status']) for item in cut['items']] == [
+        ['claim', 'conditions', 'state'],
+        ['asked_as', 'claim', 'conditions', 'state'],
+    ]
+    assert cut['items'][0] == ok(client.get(f'/records/{issue}', params={'fields': 'header'}, headers=RESOURCE))
+    assert {key: cut[key] for key in elsewhere} == elsewhere
+
+    too_many = client.get('/records/batch', params=[('number', str(number)) for number in range(1, MOST_NUMBERS + 2)])
+    assert ok(too_many, status.HTTP_422_UNPROCESSABLE_CONTENT)['message'].startswith(f'a batch reads at most {MOST_NUMBERS} records')
+    assert ok(client.get('/records/batch', params={'number': 'batch'}), status.HTTP_422_UNPROCESSABLE_CONTENT)['message'] == (
+        "'batch' is not a record number"
+    )
 
 
 def test_the_changes_read_every_write_to_an_issue_and_its_rows_with_imported_history_beside(

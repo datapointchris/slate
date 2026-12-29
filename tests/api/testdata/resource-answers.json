@@ -176,6 +176,7 @@
           "older": true
         },
         "children": [],
+        "asked_as": null,
         "score": {
           "benefit_reason": null,
           "unit": "units",
@@ -461,6 +462,7 @@
           "older": true
         },
         "children": [],
+        "asked_as": null,
         "score": {
           "benefit_reason": null,
           "unit": "units",
@@ -890,6 +892,7 @@
         "redirected_from": [],
         "changes": null,
         "children": [],
+        "asked_as": null,
         "score": {
           "benefit_reason": null,
           "unit": "units",
@@ -1134,7 +1137,8 @@
             }
           }
         ],
-        "changes": null
+        "changes": null,
+        "asked_as": null
       }
     }
   },
@@ -1191,6 +1195,7 @@
         "redirected_from": [],
         "changes": null,
         "children": [],
+        "asked_as": null,
         "score": {
           "benefit_reason": null,
           "unit": "units",
@@ -7912,6 +7917,7 @@
           "redirected_from": [],
           "changes": null,
           "children": null,
+          "asked_as": null,
           "score": null,
           "estimate": null,
           "benefit_per_week": null,
@@ -8299,6 +8305,7 @@
           "redirected_from": [],
           "changes": null,
           "children": null,
+          "asked_as": null,
           "score": null,
           "estimate": null,
           "benefit_per_week": null,
@@ -8461,6 +8468,7 @@
           "redirected_from": [],
           "changes": null,
           "children": null,
+          "asked_as": null,
           "score": null,
           "estimate": null,
           "benefit_per_week": 0.5,
@@ -8632,6 +8640,7 @@
           "redirected_from": [],
           "changes": null,
           "children": null,
+          "asked_as": null,
           "score": null,
           "estimate": null,
           "benefit_per_week": null,
@@ -8795,6 +8804,156 @@
           "status": "active"
         }
       }
+    }
+  },
+  {
+    "row": "several records",
+    "request": "GET /records/batch",
+    "schema": "RecordResourceBatch",
+    "content_type": "application/vnd.fleet.resource+json",
+    "body": {
+      "items": [
+        {
+          "schema_version": 1,
+          "name": "slate/records/20",
+          "metadata": {
+            "identifiers": {
+              "slate-record": 20,
+              "flow": "00000000000000000000000000000000",
+              "repo": "synthetic"
+            },
+            "owners": []
+          },
+          "kind": "issue",
+          "spec": {
+            "title": "Claimed and waiting on a person 0"
+          },
+          "status": {
+            "state": "open",
+            "conditions": [
+              {
+                "type": "Ready",
+                "status": "False",
+                "reason": "Claimed",
+                "message": "held by synthetic-holder"
+              },
+              {
+                "type": "Held",
+                "status": "True",
+                "reason": "LiveClaim",
+                "message": "held by synthetic-holder until 2026-01-01T00:00:00Z"
+              },
+              {
+                "type": "NeedsPerson",
+                "status": "True",
+                "reason": "ClaimWaitsOnPerson",
+                "message": "waits on a person to pick the schema"
+              },
+              {
+                "type": "FitsOneSession",
+                "status": "Unknown",
+                "reason": "NoEstimate",
+                "message": "too little history: 0 records like it"
+              }
+            ],
+            "claim": {
+              "id": 3,
+              "record_number": 20,
+              "holder": "synthetic-holder",
+              "session": null,
+              "host": null,
+              "directory": null,
+              "started_ts": "2026-01-01T00:00:00Z",
+              "expires_ts": "2026-01-01T00:00:00Z",
+              "ended_ts": null,
+              "ending": null,
+              "ended_by": null,
+              "flow_id": "00000000000000000000000000000000",
+              "state": "live",
+              "worklog": null,
+              "waiting": {
+                "waiting_on": "a person to pick the schema",
+                "kind": "person",
+                "started_ts": "2026-01-01T00:00:00Z",
+                "ended_ts": null,
+                "ended_by": null
+              }
+            }
+          }
+        },
+        {
+          "schema_version": 1,
+          "name": "slate/records/6",
+          "metadata": {
+            "identifiers": {
+              "slate-record": 6,
+              "flow": "00000000000000000000000000000000"
+            },
+            "owners": [
+              "slate/records/13"
+            ]
+          },
+          "kind": "initiative",
+          "spec": {
+            "title": "Home initiative 0"
+          },
+          "status": {
+            "state": "active",
+            "conditions": [
+              {
+                "type": "Ready",
+                "status": "False",
+                "reason": "Claimed",
+                "message": "held by test-person"
+              },
+              {
+                "type": "Held",
+                "status": "True",
+                "reason": "LiveClaim",
+                "message": "held by test-person until 2026-01-01T00:00:00Z"
+              },
+              {
+                "type": "StillHolds",
+                "status": "Unknown",
+                "reason": "Unclear",
+                "message": "checked 2026-01-01 by synthetic-holder"
+              },
+              {
+                "type": "NeedsPerson",
+                "status": "False",
+                "reason": "NothingAsked"
+              }
+            ],
+            "claim": {
+              "id": 5,
+              "record_number": 6,
+              "holder": "test-person",
+              "session": null,
+              "host": null,
+              "directory": null,
+              "started_ts": "2026-01-01T00:00:00Z",
+              "expires_ts": "2026-01-01T00:00:00Z",
+              "ended_ts": null,
+              "ending": null,
+              "ended_by": null,
+              "flow_id": "00000000000000000000000000000000",
+              "state": "live",
+              "worklog": "6.1",
+              "waiting": null
+            },
+            "asked_as": 25
+          }
+        }
+      ],
+      "missing": [
+        999999
+      ],
+      "failed": [
+        {
+          "number": 22,
+          "error": "Internal server error: RuntimeError"
+        }
+      ]
     }
   }
 ]

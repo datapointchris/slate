@@ -146,15 +146,19 @@ def list_documents(session: Session, record: int | None, record_limit: int, limi
     return listed, total
 
 
-def record_documents(session: Session, number: int) -> list[schemas.DocumentSummary]:
-    """The record's documents in the order they were started."""
+def records_documents(session: Session, numbers: Iterable[int]) -> dict[int, list[schemas.DocumentSummary]]:
+    """Each record's documents in the order they were started, read together."""
     query = (
         select(models.Document)
         .options(*DOCUMENT_LOAD_OPTIONS)
-        .where(models.Document.record_number == number)
+        .where(models.Document.record_number.in_(list(numbers)))
         .order_by(models.Document.created_ts, models.Document.id)
     )
-    return document_summaries(session, session.scalars(query).all())
+    documents = session.scalars(query).all()
+    by_record: dict[int, list[schemas.DocumentSummary]] = defaultdict(list)
+    for document, summary in zip(documents, document_summaries(session, documents), strict=True):
+        by_record[document.record_number].append(summary)
+    return dict(by_record)
 
 
 def worklog_document_versions(session: Session, worklog_ids: Iterable[int]) -> dict[int, list[schemas.DocumentVersionRef]]:
