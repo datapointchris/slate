@@ -60,10 +60,77 @@ adds a `conditions:` line read from the record's resource. Its `--json` prints
 the record's resource, as `§ Under the resource media type, every record
 answers as a resource` gives it, and each kind's own show prints the same.
 `slate show 1501 412` prints each record in turn, whatever their kinds, so one
-call reads an initiative and an issue.
+call reads an initiative and an issue, through the batch read the next section
+gives.
 `slate show <number>.<seq>` prints a worklog with its `conditions:` line, and
 its `--json` is the worklog's resource, named `slate/worklogs/<number>.<seq>`. A worklog is not a record, so
 `slate search --kind` does not take `worklog`.
+
+## Several numbers read in one request, and each record answers as its read of one
+
+`GET /records/batch?number=4943&number=6524&number=4086` answers
+`{items, missing, failed}`:
+
+- **`items` holds each record that answered, in the order asked**, as its read
+  of one answers it: `{kind, number, record, score, estimate, asked_as}` under
+  plain JSON, and its resource under the resource media type. `fields` cuts
+  each item as it cuts one record's read, and `Slate-Fields` names the paths.
+  A number is `N` or `#N`, and a number asked twice answers once.
+- **A retired number answers the record it leads to, with or without
+  `Slate-Follow-Redirects`.** `asked_as` names the number asked for: at the top
+  of a default item, and at `status.asked_as` in a resource. It is null where
+  the number asked for is the record's own. A read of one that followed a
+  redirect carries it too. A cut keeps a set `status.asked_as` whatever its
+  `fields`, because without it a reader cannot tell which number led to the
+  record. The header guards a client from before folds, which writes by the
+  `id` its read answered. Only a client that reads `asked_as` sends the batch.
+- **`missing` lists each number that holds no record and leads to none.**
+- **`failed` lists `{number, error}` for each record that failed to compose**,
+  and the others still answer. `error` is what its read of one answers with
+  500, such as `Internal server error: RuntimeError`, and the API logs the
+  traceback as `record_batch_item_failed`. A database error fails the whole
+  request, as it fails a read of one. Postgres aborts the transaction on the
+  first, so every item after it would fail for the same reason.
+- **One request reads at most 100 numbers.** A 101st answers 422 `a batch
+  reads at most 100 records, and 101 were asked for; send the rest in another
+  batch`, and a number that is not one answers 422 `'x' is not a record
+  number`. The items compose in turn on the request's one connection, so the
+  bound keeps one request from holding it for a whole list of initiatives.
+- **The batch derives once for all its items**: one score derivation, one
+  readiness measure, each part as one query over every number, and each kind's
+  rows as one query. Its statements grow with the kinds among the items more
+  than with their count.
+- **It answers untagged**, as `conditional-reads.md` gives, and names no record
+  on its span. Its `record_batch_read` log line names the numbers asked, the
+  redirects it followed, and the missing and failed ones.
+
+Five records read on the replay's scale-600 seed of 2026-12-29, as five reads
+of one and as one batch read. Each time is the median of five, with statement
+logging off. Each statement count is Postgres's `log_statement = 'all'` lines
+for the read, once its scores were memoized:
+
+| Records | Answer | Reads of one: statements, ms, bytes | Batch: statements, ms, bytes |
+| --- | --- | --- | --- |
+| initiative 6990, its issues 6987 and 6989, issues 4367 and 4368 | default | 203, 1,902, 9,182 | 56, 481, 9,223 |
+| the same | resource | 224, 2,353, 14,695 | 79, 588, 14,736 |
+| the same | `fields=header` | 157, 1,880, 2,747 | 45, 549, 2,788 |
+| issues 4367, 4368, 4369, 4370 and 4384 | default | 227, 2,295, 9,878 | 49, 352, 9,919 |
+| the same | resource | 218, 2,238, 11,421 | 54, 403, 11,462 |
+| the same | `fields=header` | 177, 2,375, 2,724 | 38, 482, 2,765 |
+
+The seed holds about 9,600 unclosed issues, against production's 1,250, so its
+times run long. The statement counts carry over.
+
+`slate show <n> <n>...` sends the batch read for two or more numbers, 100 to a
+request, and prints each record as its read of one prints it. Text sends two:
+the records, and the same numbers cut to `status.conditions` for each
+`conditions:` line. A number that holds no record prints
+`error: record <n> not found` to stderr in its place, and one that failed
+prints `error: record <n> failed to read: <error>`. The rest still print, and
+the command exits 1. Each line carries no recovery hints, which a read of one
+adds. Against an API older than the batch read, the route answers 404, or 422
+with no `code` because that API reads `batch` as a record number. The CLI then
+reads each number alone and prints the same.
 
 ## A retired number answers the record it leads to for a client that asks, and refuses a write
 
