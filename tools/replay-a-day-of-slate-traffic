@@ -488,6 +488,8 @@ ROUTE_KINDS = {
 }
 RECORD_PARAMETERS = frozenset({'number', 'id', 'ref', 'record', 'dep_id'})
 QUERY_NUMBERS = frozenset({'record', 'initiative', 'for_record'})
+# The batch read names each record it reads in `number`, repeated.
+BATCH_READ = f'{API_PREFIX}/records/batch'
 QUERY_INSTANTS = frozenset({'since', 'until', 'changed_since'})
 
 
@@ -531,6 +533,8 @@ def mapped_query(request: dict[str, Any], path: str, seeded: Seeded, caller: Cal
     for name, value in parse_qsl(request['query'] or '', keep_blank_values=True):
         if name in QUERY_NUMBERS:
             value = str(seeded.record(value, 'initiative' if name == 'initiative' else None))
+        elif name == 'number' and path == BATCH_READ:
+            value = str(seeded.record(value))
         elif name in QUERY_INSTANTS:
             value = (instant(value) + shift).isoformat()
         elif name == 'after' and path == f'{API_PREFIX}/changes':
