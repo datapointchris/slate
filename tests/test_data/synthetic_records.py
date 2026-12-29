@@ -3,8 +3,8 @@
 Each unit holds every `Ready` reason, a dependency chain, a merge-only edge, a shelved initiative, a
 deferral, a live claim, an expired claim, a claim waiting on a person, a check of each verdict, an
 estimate under the size gate and one over it, an idea, a pursuit and an ended worklog with a pull
-request. Each unit writes seventeen issues, so a
-scale of 600 writes 10,200.
+request. Each unit writes 18 issues, so a scale
+of 600 writes 10,800.
 """
 
 import datetime as dt
