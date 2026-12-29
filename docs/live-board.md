@@ -124,12 +124,18 @@ query in `docs/tracing.md`.
 
 **A read of a route that answers no resource asks for only the keys that a tab draws.** It
 sends `fields` under `application/vnd.slate.selected-fields+json`, through
-`transport.CutAnswer`. Each list in `cli/internal/cli/tui_tab_reads.go` comes from the answer's
-Go type: every key but the paths that no frame, panel or key reads. A key that the API adds
-later is therefore read. Only a listed key can draw blank, so drawing one means taking it off
-its list. A cut answer keeps its nesting, so it decodes into the same types, and each key it
-left out decodes as zero. An API older than `fields` answers whole, and the read decodes that as
-it always did.
+`transport.CutAnswer`. Its `Accept` also names `application/json; spec=2` at a lower weight, so
+the API logs the CLI's `client_spec` on a cut read as on a whole one. Each tab's board file holds
+its list, built from the answer's Go type: every key but the paths that no frame, panel or key
+reads. So a key that the generated type gains is asked for at the next build. Only a key left
+out can draw blank. Each tab's tests serve their answers cut by the list, so a drawn key left out
+fails them.
+
+A cut answer keeps its nesting, so it decodes into the same types, and each key it left out
+decodes as zero. An API older than `fields` answers whole, and the whole answer decodes into the
+same types. An API that lacks a listed key refuses the cut with `unknown_field`, as the release
+before a new key does. The read is then sent again whole, so a CLI a key ahead of its API still
+draws.
 
 Each route below was read whole and cut once, against production on 2026-12-29, in bytes:
 

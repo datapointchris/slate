@@ -21,6 +21,13 @@ import (
 
 const tabDocuments = "documents"
 
+// documentListFields is what the tab reads of each listed document: every key but those that it
+// never draws. Each version's fields are most of the list's bytes.
+var documentListFields = fieldsExcept[api.ListedDocument](
+	"created_ts", "record.status",
+	"latest.fields", "latest.flow_id", "latest.line_count", "latest.session", "latest.written_by",
+)
+
 // documentsSchemaVersion is the shape tui-documents.schema.json describes, which --json prints.
 const documentsSchemaVersion = 1
 

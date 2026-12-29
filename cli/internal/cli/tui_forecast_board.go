@@ -17,6 +17,12 @@ import (
 
 const tabForecast = "forecast"
 
+// forecastFields is what the tab reads of the forecast: every key but those that it never draws.
+var forecastFields = fieldsExcept[api.Forecast](
+	"by", "generated_ts", "groups", "zone",
+	"lanes.no_finish", "lanes.too_little_history", "lanes.slots.pursuits", "lanes.weeks.week_start",
+)
+
 // forecastSchemaVersion versions what --json prints, whose shape tui-forecast.schema.json describes.
 const forecastSchemaVersion = 1
 

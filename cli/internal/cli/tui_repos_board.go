@@ -17,6 +17,9 @@ import (
 
 const tabRepos = "repos"
 
+// repoBoardFields is what the tab reads of the repo board: every key but those that it never draws.
+var repoBoardFields = fieldsExcept[api.RepoBoard]("days", "zone", "repos.ready.effective_band")
+
 // repoSort is one order of the repos. A nil compare keeps the API's, by name.
 type repoSort struct {
 	label   string

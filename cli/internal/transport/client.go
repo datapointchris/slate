@@ -216,7 +216,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	case askedForResource:
 		req.Header.Set("Accept", namingSpec(answer.mediaType))
 	case cutAnswer:
-		req.Header.Set("Accept", SelectedFieldsMediaType)
+		req.Header.Set("Accept", cutAccept)
 	default:
 		req.Header.Set("Accept", namingSpec("application/json"))
 	}
@@ -237,7 +237,12 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, decodeAPIError(resp)
+		refusal := decodeAPIError(resp)
+		if cutAnswer && refusesAListedKey(refusal) {
+			_ = resp.Body.Close()
+			return c.exchange(answeringWhole(ctx), method, path, body, out)
+		}
+		return nil, refusal
 	}
 	if selectsFields(ctx, method) && !cutAnswer && resp.Header.Get(FieldsHeader) == "" {
 		_, _ = io.Copy(io.Discard, resp.Body)
@@ -326,15 +331,33 @@ type cutAnswerKey struct{}
 // CutAnswer returns a context under which each GET asks a route that serves no resource for only
 // the fields named, under SelectedFieldsMediaType, and decodes the cut answer into the request's
 // own result. A key the cut leaves out decodes as its zero value. An API older than `fields`
-// answers whole, which decodes as it always did, so a rollback never fails the read.
+// answers whole, and the whole answer decodes into the same result. An API that lacks a listed
+// key refuses the cut, and the read is sent again whole. So neither a rollback nor a CLI a key
+// ahead of its API fails the read.
 func CutAnswer(ctx context.Context, fields string) context.Context {
 	return context.WithValue(SelectFields(ctx, fields), cutAnswerKey{}, true)
 }
+
+// cutAccept asks for the cut answer and names AnswerSpec on plain JSON, which weighs less. The API
+// reads `spec` from plain JSON alone, and an API older than `fields` answers that type.
+var cutAccept = SelectedFieldsMediaType + ", " + namingSpec("application/json") + "; q=0.9"
 
 // cutsAnswer reports whether ctx cuts the default answer of a request sent with method.
 func cutsAnswer(ctx context.Context, method string) bool {
 	cut, _ := ctx.Value(cutAnswerKey{}).(bool)
 	return cut && selectsFields(ctx, method)
+}
+
+// answeringWhole is ctx with its cut and its fields taken off.
+func answeringWhole(ctx context.Context) context.Context {
+	return context.WithValue(SelectFields(ctx, ""), cutAnswerKey{}, false)
+}
+
+// refusesAListedKey reports whether err is the API's refusal of a `fields` path that its answer
+// lacks.
+func refusesAListedKey(err error) bool {
+	var refusal *APIError
+	return errors.As(err, &refusal) && refusal.StatusCode == http.StatusUnprocessableEntity && refusal.Code == "unknown_field"
 }
 
 // FieldsHeader names the paths that a cut answer holds. An API older than `fields` answers whole

@@ -164,7 +164,7 @@ func press(model *gotermboard.Model, key string) {
 
 func TestTheQueueTabDrawsTheClaimedApartSaysWhyEachRowSitsThereAndMovesWhereTheBoardSays(t *testing.T) {
 	stand := &queueStandIn{pinned: map[int]bool{3148: true}}
-	server := httptest.NewServer(http.HandlerFunc(stand.serve))
+	server := httptest.NewServer(cuttingByFields(stand.serve))
 	t.Cleanup(server.Close)
 	client := api.New(server.URL, server.Client())
 	writer := newRankAndPinWriter(client)

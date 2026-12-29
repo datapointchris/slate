@@ -135,7 +135,7 @@ func TestTheWorklogsTabReadsEachStateBoundedAndUnfoldsAWorklogIntoItsWork(t *tes
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	stand := &worklogsStandIn{}
-	server := httptest.NewServer(http.HandlerFunc(stand.serve))
+	server := httptest.NewServer(cuttingByFields(stand.serve))
 	t.Cleanup(server.Close)
 	board := newWorklogsBoard(api.New(server.URL, server.Client()))
 	model := gotermboard.NewModel(board, gotermstyle.NewPalette(false))

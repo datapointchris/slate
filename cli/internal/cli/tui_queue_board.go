@@ -20,6 +20,24 @@ import (
 
 const tabQueue = "queue"
 
+// queueBoardFields is what the tab reads of the queue board: every key but those that no frame,
+// panel or key of the tab reads, under both the queue's rows and the claimed ones.
+var queueBoardFields = fieldsExcept[api.QueueBoard](append(eachQueueBoardList(
+	"initiative.autofix", "initiative.id", "initiative.status", "open_count", "ready_overlaps",
+	"overlaps.expires_ts", "overlaps.kind", "waiting.ended_by",
+), "read_ts")...)
+
+// eachQueueBoardList is each path under both the queue's rows and the claimed ones.
+func eachQueueBoardList(paths ...string) []string {
+	var both []string
+	for _, list := range []string{"queue", "claimed"} {
+		for _, path := range paths {
+			both = append(both, list+"."+path)
+		}
+	}
+	return both
+}
+
 // queueSchemaVersion versions what --json prints, whose shape tui-queue.schema.json describes.
 const queueSchemaVersion = 1
 

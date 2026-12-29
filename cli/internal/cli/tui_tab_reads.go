@@ -8,7 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/datapointchris/slate/cli/internal/api"
 	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
@@ -42,46 +41,12 @@ func cutTo(ctx context.Context, fields drawnFields) context.Context {
 	return transport.CutAnswer(ctx, string(fields))
 }
 
-// drawnFields is a `fields` list naming every key of an answer but those that no tab draws.
+// drawnFields is a `fields` list naming every key of an answer but those that no tab draws. Each
+// tab's board file holds its list beside the read that sends it. A list names keys by leaving the
+// undrawn ones out, so a key that the generated type gains is asked for at the next build. Only a
+// key left out can draw blank. Each tab's tests serve their answers cut by its list, so a drawn
+// key left out fails them.
 type drawnFields string
-
-// The field list of each read that a tab cuts. Each names every key of the answer's type but the
-// paths listed, which no tab's frame, panel or key reads. A key the API adds later is read, so
-// only a key listed here can draw blank. Drawing one means taking it off its list.
-var (
-	initiativeBoardFields = fieldsExcept[api.InitiativeBoard](
-		"days", "zone",
-		"initiatives.closed_ts", "initiatives.stage", "initiatives.tags", "initiatives.touched_ts",
-		"initiatives.claim.directory", "initiatives.claim.ended_by", "initiatives.claim.flow_id", "initiatives.claim.host",
-		"initiatives.claim.id", "initiatives.claim.record_number", "initiatives.claim.started_ts", "initiatives.claim.worklog",
-		"initiatives.claim.waiting.ended_by",
-		"initiatives.issues.benefit_per_week", "initiatives.issues.benefit_unit", "initiatives.issues.cost",
-		"initiatives.issues.cost_basis", "initiatives.issues.cost_unit", "initiatives.issues.effective_score",
-		"initiatives.issues.placed_score", "initiatives.issues.footprint.joined_by", "initiatives.issues.footprint.joined_ts",
-	)
-	queueBoardFields = fieldsExcept[api.QueueBoard](append(eachQueueBoardList(
-		"initiative.autofix", "initiative.id", "initiative.status", "open_count", "ready_overlaps",
-		"overlaps.expires_ts", "overlaps.kind", "waiting.ended_by",
-	), "read_ts")...)
-	repoBoardFields    = fieldsExcept[api.RepoBoard]("days", "zone", "repos.ready.effective_band")
-	forecastFields     = fieldsExcept[api.Forecast]("by", "generated_ts", "groups", "zone", "lanes.no_finish", "lanes.too_little_history", "lanes.slots.pursuits", "lanes.weeks.week_start")
-	documentListFields = fieldsExcept[api.ListedDocument](
-		"created_ts", "record.status",
-		"latest.fields", "latest.flow_id", "latest.line_count", "latest.session", "latest.written_by",
-	)
-	recordTotalsFields = fieldsExcept[api.WorkTotals]("amounts_outside_worklogs", "by_step", "link_counts", "message_count", "scope", "tokens_by_model")
-)
-
-// eachQueueBoardList is each path under both the queue's rows and the claimed ones.
-func eachQueueBoardList(paths ...string) []string {
-	var both []string
-	for _, list := range []string{"queue", "claimed"} {
-		for _, path := range paths {
-			both = append(both, list+"."+path)
-		}
-	}
-	return both
-}
 
 // fieldsExcept is every JSON key of T but the paths undrawn names, as few paths as name them: a
 // key holding none of undrawn is named whole. It panics where a path names no key of T, so a

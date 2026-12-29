@@ -25,7 +25,7 @@ import (
 // boardFromServer is a board that has read initiatives from a stand-in for the API.
 func boardFromServer(t *testing.T, read api.InitiativeBoard, scope boardScope) *initiativesBoard {
 	t.Helper()
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewServer(cuttingByFields(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/api/v1/initiatives/board":

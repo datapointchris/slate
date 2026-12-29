@@ -22,6 +22,10 @@ import (
 
 const tabWorklogs = "worklogs"
 
+// recordTotalsFields is what the tab reads of a record's totals: every key but those that its
+// panel never draws.
+var recordTotalsFields = fieldsExcept[api.WorkTotals]("amounts_outside_worklogs", "by_step", "link_counts", "message_count", "scope", "tokens_by_model")
+
 // worklogsSchemaVersion versions what --json prints, whose shape tui-worklogs.schema.json describes.
 const worklogsSchemaVersion = 1
 

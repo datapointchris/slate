@@ -26,6 +26,19 @@ const (
 	cursorRowReadEvery = time.Minute
 )
 
+// initiativeBoardFields is what the tab reads of the board: every key but those that no frame,
+// panel or key of the tab reads.
+var initiativeBoardFields = fieldsExcept[api.InitiativeBoard](
+	"days", "zone",
+	"initiatives.closed_ts", "initiatives.stage", "initiatives.tags", "initiatives.touched_ts",
+	"initiatives.claim.directory", "initiatives.claim.ended_by", "initiatives.claim.flow_id", "initiatives.claim.host",
+	"initiatives.claim.id", "initiatives.claim.record_number", "initiatives.claim.started_ts", "initiatives.claim.worklog",
+	"initiatives.claim.waiting.ended_by",
+	"initiatives.issues.benefit_per_week", "initiatives.issues.benefit_unit", "initiatives.issues.cost",
+	"initiatives.issues.cost_basis", "initiatives.issues.cost_unit", "initiatives.issues.effective_score",
+	"initiatives.issues.placed_score", "initiatives.issues.footprint.joined_by", "initiatives.issues.footprint.joined_ts",
+)
+
 // The counts the scopes open at, and how far + and - move each.
 const (
 	defaultBoardPerBand = 5
