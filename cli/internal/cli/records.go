@@ -44,8 +44,11 @@ func newShowCommand() *cobra.Command {
 			"A record prints what its kind's own show prints: `slate show 412` and\n" +
 			"`slate issues show 412` read the same. Several numbers or names print each in\n" +
 			"turn, whatever their kinds, so `slate show 1501 412` reads an initiative and an\n" +
-			"issue in one call. Each is checked before any is read, and the first that\n" +
-			"fails to read ends the command. With --json each prints as its own resource.\n" +
+			"issue in one call. Each is checked before any is read, and the records among\n" +
+			"them are read together, up to 100 to a request. A number that holds no record\n" +
+			"prints `error: record <n> not found` to stderr in its place, as one whose\n" +
+			"record failed to read prints its error, and the rest still print. The command\n" +
+			"then exits 1. With --json each prints as its own resource.\n" +
 			"An issue, initiative or idea shows its\n" +
 			"score, each factor with its weight, its payback band, and its cost estimate.\n" +
 			"Every record's header names its documents and their latest versions, or none,\n" +
@@ -98,15 +101,7 @@ func newShowCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if len(targets) > 1 {
-				for i, target := range targets {
-					if i > 0 && !asJSON {
-						_, _ = fmt.Fprintln(cmd.OutOrStdout())
-					}
-					if _, err := showOnce(cmd, client, target, asJSON, changeCount); err != nil {
-						return err
-					}
-				}
-				return nil
+				return showSeveral(cmd, client, targets, asJSON, changeCount)
 			}
 			target := targets[0]
 			watch := &feedWatch{cmd: cmd, client: client, target: target, asJSON: asJSON}
@@ -194,8 +189,15 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 	if err != nil {
 		return "", handleArgumentAPIError(err)
 	}
+	return printRecordShown(cmd, client, target.ref, record, func() []api.Condition { return readConditions(cmd, client, record.Number) }, changeCount)
+}
+
+// printRecordShown prints a record read as asked as its kind's show prints it, with the
+// conditions that conditions reads, and answers its name.
+func printRecordShown(cmd *cobra.Command, client *api.Client, asked string, record api.Record, conditions func() []api.Condition, changeCount int) (string, error) {
+	out, now := cmd.OutOrStdout(), time.Now()
 	name := recordResourceName(record.Number)
-	if line := leadsToLine(target.ref, record); line != "" {
+	if line := leadsToLine(asked, record); line != "" {
 		_, _ = fmt.Fprintln(out, line)
 	}
 	changes, err := readChanges(cmd, client, record.Number, changeCount)
@@ -206,7 +208,7 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 	scoring := recordScoring{Score: record.Score, Estimate: record.Estimate}
 	switch record.Kind {
 	case api.RecordKindIdea:
-		printIdeaDetail(out, *record.Idea, readConditions(cmd, client, record.Number), now)
+		printIdeaDetail(out, *record.Idea, conditions(), now)
 		printScoring(out, scoring)
 		printChanges(out, changes, now)
 	case api.RecordKindInitiative:
@@ -216,16 +218,16 @@ func showOnce(cmd *cobra.Command, client *api.Client, target shown, asJSON bool,
 		}
 		initiative.Changes = changes
 		initiative.recordScoring = scoring
-		printInitiativeShown(cmd, initiative, readConditions(cmd, client, record.Number))
+		printInitiativeShown(cmd, initiative, conditions())
 	case api.RecordKindIssue:
-		printIssueDetail(out, *record.Issue, readConditions(cmd, client, record.Number), now)
+		printIssueDetail(out, *record.Issue, conditions(), now)
 		printScoring(out, scoring)
 		printChanges(out, changes, now)
 	case api.RecordKindPursuit:
 		pursuit := readPursuitShown(cmd, client, *record.Pursuit)
 		defer noteInitiativeRows(cmd, pursuit)
 		pursuit.Changes = changes
-		printPursuitShown(out, pursuit, readConditions(cmd, client, record.Number), now)
+		printPursuitShown(out, pursuit, conditions(), now)
 	default:
 		return "", fmt.Errorf("#%d is of kind %q, which slate show cannot print", record.Number, record.Kind)
 	}

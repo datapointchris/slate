@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/datapointchris/goselfupdate/autoupdate"
@@ -29,17 +30,30 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 		"/api/v1/worklogs/412.2": `{"name":"412.2","record_number":412,"sequence":2,"record":{"number":412,"kind":"issue","title":"Routing drops issues"},"opened_by":"claude-code/s","started_ts":"2026-10-01T00:00:00Z","state":"live","stage":"build"}`,
 	}
 	// Only the resource carries the conditions, so the show reads it again for its conditions line.
-	conditions := `{"status":{"conditions":[` +
+	conditions := `[` +
 		`{"type":"Ready","status":"False","reason":"DependencyOpen","message":"#411 is open","last_transition_time":"2026-10-01T00:00:00Z"},` +
-		`{"type":"Held","status":"False","reason":"NotHeld","last_transition_time":"2026-10-01T00:00:00Z"}]}}`
+		`{"type":"Held","status":"False","reason":"NotHeld","last_transition_time":"2026-10-01T00:00:00Z"}]`
+	var batches, recordReads atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		answerAsAsked(w, r)
+		resource := strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType)
+		if r.URL.Path == "/api/v1/records/batch" {
+			batches.Add(1)
+			if fields := r.URL.Query().Get("fields"); fields != "" {
+				w.Header().Set(transport.FieldsHeader, fields)
+			}
+			_, _ = w.Write([]byte(batchOf(records, r.URL.Query()["number"], resource, conditions)))
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/records/") {
+			recordReads.Add(1)
+		}
 		body, ok := records[r.URL.Path]
 		if !ok {
 			body = `[]`
 		}
-		if strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
-			body = conditions
+		if resource {
+			body = `{"status":{"conditions":` + conditions + `}}`
 		}
 		_, _ = w.Write([]byte(body))
 	}))
@@ -59,20 +73,47 @@ func TestShowReadsEachKindByItsNumber(t *testing.T) {
 		}
 	}
 	args := []string{"show"}
+	var shows []string
 	for _, c := range cases {
 		out, err := runService(t, "show", c.arg)
 		if err != nil || !strings.Contains(out, c.want) || !strings.Contains(out, "conditions: ") {
 			t.Errorf("slate show %s = %q, %v; want it to print %q and its conditions", c.arg, out, err, c.want)
 		}
 		args = append(args, c.arg)
+		shows = append(shows, out)
 	}
-	// Several numbers read every kind in one call, each as its own show prints it.
-	out, err := runService(t, args...)
-	for _, c := range cases {
-		if err != nil || !strings.Contains(out, c.want) {
-			t.Errorf("slate %s = %q, %v; want it to print %q", strings.Join(args, " "), out, err, c.want)
+	// Several numbers read every kind in one call: the records in one batch read and their
+	// conditions in another, each printed as its own show prints it. A number holding no record
+	// prints its error line in its place, and the rest still print.
+	args = slices.Insert(args, 3, "999999")
+	batches.Store(0)
+	recordReads.Store(0)
+	out, errs, err := runCapturing(t, args...)
+	if want := strings.Join(shows, "\n"); out != want || errs != "error: record 999999 not found\n" || exitCodeFor(err) != 1 {
+		t.Errorf("slate %s = %q, stderr %q, exit %d; want %q, the missing number's error line and exit 1",
+			strings.Join(args, " "), out, errs, exitCodeFor(err), want)
+	}
+	if batches.Load() != 2 || recordReads.Load() != 0 {
+		t.Errorf("slate %s sent %d batch reads and %d reads of one record; want 2 and 0", strings.Join(args, " "), batches.Load(), recordReads.Load())
+	}
+}
+
+// batchOf answers a batch read from the reads of one that records holds: each default read, or a
+// resource holding only its number and conditions, and each number it lacks as missing.
+func batchOf(records map[string]string, numbers []string, resource bool, conditions string) string {
+	items, missing := []string{}, []string{}
+	for _, number := range numbers {
+		read, ok := records["/api/v1/records/"+number]
+		switch {
+		case !ok:
+			missing = append(missing, number)
+		case resource:
+			items = append(items, `{"metadata":{"identifiers":{"slate-record":`+number+`}},"status":{"conditions":`+conditions+`}}`)
+		default:
+			items = append(items, read)
 		}
 	}
+	return `{"items":[` + strings.Join(items, ",") + `],"missing":[` + strings.Join(missing, ",") + `],"failed":[]}`
 }
 
 // A folded idea's number and worklog names answer the record its rows went to,

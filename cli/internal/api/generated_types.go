@@ -110,6 +110,7 @@ type (
 	QueueRowMoves                 = slateclient.QueueRowMoves
 	ReadyIssue                    = slateclient.ReadyIssue
 	ReadyOverlap                  = slateclient.ReadyOverlap
+	RecordBatchFailure            = slateclient.RecordBatchFailure
 	RecordChange                  = slateclient.RecordChange
 	RecordCheck                   = slateclient.RecordCheck
 	RecordCheckWritten            = slateclient.RecordCheckWritten

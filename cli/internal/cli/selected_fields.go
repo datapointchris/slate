@@ -176,20 +176,30 @@ type selectedEntry struct {
 }
 
 func printSelectedResource(out io.Writer, resource *jsonObject, items []string, now time.Time) {
-	var entries []selectedEntry
+	var (
+		entries []selectedEntry
+		asked   any
+	)
 	for _, section := range []string{"spec", "status", "metadata"} {
 		object, _ := resource.values[section].(*jsonObject)
 		if object == nil {
 			continue
 		}
 		for _, key := range object.keys {
-			if section == "metadata" && key == "identifiers" && !namesIdentifiers(items) {
+			switch {
+			case section == "metadata" && key == "identifiers" && !namesIdentifiers(items):
+				continue
+			case section == "status" && key == "asked_as":
+				asked = object.values[key]
 				continue
 			}
 			entries = append(entries, selectedEntry{section, key, object.values[key]})
 		}
 	}
 	heading := resourceHeading(resource)
+	if asked, ok := asked.(json.Number); ok {
+		_, _ = fmt.Fprintf(out, "#%s leads to %s.\n", asked, heading)
+	}
 	var lines, sections []selectedEntry
 	for _, entry := range entries {
 		switch {
