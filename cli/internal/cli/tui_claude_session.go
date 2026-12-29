@@ -83,11 +83,12 @@ func takesASession(kind string) bool {
 // sessionTelemetry joins the session C opens to its record and to the flow slate runs in, through
 // resource attributes, because an interactive Claude session ignores an incoming trace. The
 // record goes under the name slate's spans give it, and each member of the baggage slate
-// inherited goes on as it came, so slate names no key of its caller's. The attributes slate
+// inherited goes on as it came, so slate names no key of its caller's. The caller that named
+// slate stays behind, because the session's own calls are not that caller's. The attributes slate
 // inherited stay ahead of them, less each pair whose key slate sets.
 func sessionTelemetry(number int) []string {
 	set := []resourceAttribute{{key: "slate.record.number", value: strconv.Itoa(number)}}
-	flow := os.Getenv("BAGGAGE")
+	flow := withoutCaller(os.Getenv("BAGGAGE"))
 	carried, _ := baggage.Parse(flow)
 	members := carried.Members()
 	slices.SortFunc(members, func(a, b baggage.Member) int { return strings.Compare(a.Key(), b.Key()) })
@@ -99,6 +100,17 @@ func sessionTelemetry(number int) []string {
 		env = append(env, "BAGGAGE="+flow)
 	}
 	return env
+}
+
+// withoutCaller is a BAGGAGE value less its callerBaggageKey member, each other member as it came.
+func withoutCaller(flow string) string {
+	var kept []string
+	for member := range strings.SplitSeq(flow, ",") {
+		if key, _, _ := strings.Cut(member, "="); strings.TrimSpace(key) != callerBaggageKey {
+			kept = append(kept, member)
+		}
+	}
+	return strings.Join(kept, ",")
 }
 
 type resourceAttribute struct{ key, value string }
