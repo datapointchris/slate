@@ -18,13 +18,16 @@ from __future__ import annotations
 
 import datetime as dt
 import re
+from collections.abc import Iterator
 from collections.abc import Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import structlog
 from fastapi import HTTPException
 from fastapi import status
 from sqlalchemy import ColumnElement
+from sqlalchemy import Engine
 from sqlalchemy import Select
 from sqlalchemy import cast
 from sqlalchemy import func
@@ -82,22 +85,43 @@ def server_next_xact() -> ColumnElement:
     return func.pg_snapshot_xmax(func.pg_current_snapshot())
 
 
+def newest_epoch(session: Session) -> models.FeedEpoch:
+    return session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
+
+
 def current_epoch(session: Session) -> models.FeedEpoch:
     """The trail's current epoch, after opening a new one where the trail is ahead of its server."""
-    epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
+    epoch = newest_epoch(session)
     if not trail_is_ahead(session, epoch):
         return epoch
-    session.execute(select(func.pg_advisory_xact_lock(func.hashtext(EPOCH_LOCK))))
-    epoch = session.scalars(select(models.FeedEpoch).order_by(models.FeedEpoch.id.desc()).limit(1)).one()
-    if not trail_is_ahead(session, epoch):
-        return epoch
-    ahead = Change.xact_id >= server_next_xact()
-    newest_ahead = session.scalar(select(func.max(Change.id)).where(Change.id > epoch.after_row_id, ahead))
-    restored = models.FeedEpoch(after_row_id=newest_ahead, reason='restore')
-    session.add(restored)
-    session.commit()
+    with epoch_opener(session) as opener:
+        opener.execute(select(func.pg_advisory_xact_lock(func.hashtext(EPOCH_LOCK))))
+        epoch = newest_epoch(opener)
+        if not trail_is_ahead(opener, epoch):
+            return epoch
+        ahead = Change.xact_id >= server_next_xact()
+        newest_ahead = opener.scalar(select(func.max(Change.id)).where(Change.id > epoch.after_row_id, ahead))
+        restored = models.FeedEpoch(after_row_id=newest_ahead, reason='restore')
+        opener.add(restored)
+        opener.commit()
     logger.warning('feed_epoch_opened', epoch=restored.id, after_row_id=restored.after_row_id, previous_epoch=epoch.id)
     return restored
+
+
+@contextmanager
+def epoch_opener(session: Session) -> Iterator[Session]:
+    """A READ COMMITTED session of its own, so its read under the epoch lock sees the epoch the lock's last holder committed.
+
+    The reader's own transaction may read at REPEATABLE READ, whose snapshot predates the lock. A
+    session bound to a connection already open, as a test's shared transaction is, opens the epoch
+    itself.
+    """
+    bind = session.get_bind()
+    if not isinstance(bind, Engine):
+        yield session
+        return
+    with Session(bind.execution_options(isolation_level='READ COMMITTED'), autoflush=False, expire_on_commit=False) as opener:
+        yield opener
 
 
 def trail_is_ahead(session: Session, epoch: models.FeedEpoch) -> bool:
