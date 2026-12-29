@@ -23,6 +23,7 @@ from slate.api.resource_answers import RESOURCE_ROUTES
 from tests.test_data.synthetic_records import HOLDER
 from tests.test_data.synthetic_records import SyntheticRecords
 from tests.test_data.synthetic_records import write_synthetic_records
+from tests.util import break_batch_composers_on
 from tests.util import show_status_and_response
 
 COPIES = Path(__file__).parents[2] / 'src' / 'slate' / 'schemas' / 'fleet_library_copies'
@@ -380,7 +381,11 @@ def declared_schema(document: dict[str, Any], method: str, template: str, code: 
     return reference.rsplit('/', 1)[1]
 
 
-def test_each_answer_in_the_table_reads_under_the_resource_media_type_and_defaults_stay_json(api, committed_api):
+# A number that the synthetic records never reach, which a batch answers as missing.
+MISSING_NUMBER = 999999
+
+
+def test_each_answer_in_the_table_reads_under_the_resource_media_type_and_defaults_stay_json(api, committed_api, monkeypatch):
     client = committed_api.client
     with Session(committed_api.engine) as session:
         records = write_synthetic_records(session, scale=1)
@@ -436,6 +441,12 @@ def test_each_answer_in_the_table_reads_under_the_resource_media_type_and_defaul
     assert held == ok(client.post('/claims', json=hold, headers=RESOURCE))
     assert [effect['code'] for effect in held['warnings']] == ['already_held']
     assert set(held['claim']['record']) == {'number', 'kind', 'title', 'status'}
+    # Last, so the fold and the broken composer leave every row above as it was.
+    retired = ok(client.post('/ideas', json={'title': 'An idea folded away'}), status.HTTP_201_CREATED)['idea']['number']
+    ok(client.post(f'/ideas/{retired}/fold', json={'into': initiative}))
+    break_batch_composers_on(monkeypatch, free)
+    batch = '&'.join(f'number={number}' for number in (records.waiting_on_person[0], retired, MISSING_NUMBER, free))
+    answer('several records', 'GET', '/records/batch', f'/records/batch?{batch}&fields=header')
 
     document_text = json.dumps(rows, indent=2) + '\n'
     if not ANSWERS_DOCUMENT.exists() or ANSWERS_DOCUMENT.read_text() != document_text:

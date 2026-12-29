@@ -80,6 +80,7 @@ from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
 from slate.services.record_lists import word_matches
+from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_lookup import resolve_issue
 from slate.services.record_pins import clear_pin_on_close
@@ -407,10 +408,22 @@ def read_ready():
 @serves_resource(IssueResource)
 @selects_resource_fields(ISSUE)
 @answers_untagged(because=SELDOM_UNCHANGED)
-def read_one(issue: IssueFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None):
+def read_one(
+    id: str,
+    issue: IssueFromPath,
+    session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
+    selection: Fields,
+    changes: ChangesQuery = None,
+):
     """Under the resource media type, the issue whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, issue.number), zone, changes, selection.needs))
+        return shape.resource(
+            record_resource(
+                session, record_of(session, issue.number), zone, changes, selection.needs, asked_as=number_asked(session, id, issue.number)
+            )
+        )
     return fresh_issue_detail(session, issue, zone)
 
 

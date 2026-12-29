@@ -109,6 +109,21 @@ def redirect_named(session: Session, ref: str | int | UUID) -> models.RecordRedi
     return redirect_of(session, record_number(ref))
 
 
+def number_asked(session: Session, ref: str, number: int) -> int | None:
+    """The retired number that `ref` names, where a read followed its redirect to record `number`, else None.
+
+    A number names itself, and an idea's old UUID names the number that its fold retired. A name
+    names no retired number.
+    """
+    asked = record_number(ref)
+    if asked is not None:
+        return None if asked == number else asked
+    if parse_uuid(ref) is None:
+        return None
+    redirect = redirect_named(session, ref)
+    return redirect.number if redirect is not None and redirect.to_number == number else None
+
+
 def redirect_sentence(session: Session, redirect: models.RecordRedirect, target_kind: str) -> str:
     """Where the number leads and since when, as `#4086 was folded into initiative #2356 on 2026-11-24`, on the reader's calendar."""
     how = 'folded into' if redirect.reason == FOLDED else 'promoted to'

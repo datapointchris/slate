@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from slate import models
 from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
+from slate.services.batch_derivations import BatchDerivations
 from slate.services.claim_views import unended_claim_views
 from slate.services.footprint import repos_of_grouped_issues
 from slate.services.initiative_waits import waited_on
@@ -176,9 +177,18 @@ def counted_initiatives(
 
 
 def initiative_detail(
-    session: Session, initiative: models.Initiative, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session,
+    initiative: models.Initiative,
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    batch: BatchDerivations | None = None,
 ) -> schemas.InitiativeDetail:
-    """The initiative counted, with every claim, comment and document it has, as an idea's and an issue's reads carry theirs."""
+    """The initiative counted, with every claim, comment and document it has, as an idea's and an issue's reads carry theirs.
+
+    A batch read counted it and read its parts beside the batch's other items, so `batch` holds both.
+    """
+    if batch is not None:
+        return schemas.InitiativeDetail(**batch.initiatives[initiative.number].model_dump(), **batch.parts[initiative.number].model_dump())
     return schemas.InitiativeDetail(
         **counted(session, initiative, scores, needed).model_dump(),
         **record_parts_if(needed, session, initiative.number).model_dump(),

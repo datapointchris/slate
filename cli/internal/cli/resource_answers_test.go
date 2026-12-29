@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -263,6 +264,129 @@ func TestJSONPrintsEachAnswerAsTheAPIServesIt(t *testing.T) {
 	if err != nil || decodeErr != nil || !bytes.Equal(printed, served) || !strings.Contains(errs, "Warning: #5's benefit was judged before.") {
 		t.Errorf("issues edit with a judgment --json = %q, stderr %q, %v, %v; want the judgment's answer %s and its warning", out, errs, err, decodeErr, served)
 	}
+}
+
+// batchAnswers serves the recorded batch read with its bytes unchanged, as the API answers a cut,
+// and keeps what the request asked for. Where unserved is set, the batch route answers it, as an
+// API older than the batch read does.
+type batchAnswers struct {
+	recordedAnswers
+	asked    *slateclient.RecordsReadBatchParams
+	unserved *rawAnswer
+}
+
+func (a batchAnswers) RecordsReadBatch(_ context.Context, r slateclient.RecordsReadBatchRequestObject) (slateclient.RecordsReadBatchResponseObject, error) {
+	if a.unserved != nil {
+		return *a.unserved, nil
+	}
+	*a.asked = r.Params
+	return rawAnswer{http.StatusOK, transport.ResourceMediaType, a.answers["GET /records/batch"]}, nil
+}
+
+type rawAnswer struct {
+	status      int
+	contentType string
+	body        json.RawMessage
+}
+
+func (a rawAnswer) VisitRecordsReadBatchResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", a.contentType)
+	w.Header().Set(transport.FieldsHeader, "spec.title,status.state,status.conditions,status.claim,metadata.owners")
+	w.WriteHeader(a.status)
+	_, err := w.Write(a.body)
+	return err
+}
+
+// Several numbers read in one batch print each record that answered as its own resource, cut as
+// asked, with a retired number's record under the number it leads to. Each number that answered
+// no record prints its error line to stderr in its place, and the command exits 1.
+func TestShowSeveralReadsThemInOneBatch(t *testing.T) {
+	answers := readRecordedAnswers(t)
+	var asked slateclient.RecordsReadBatchParams
+	server := slatefake.Serve(t, batchAnswers{recordedAnswers: answers, asked: &asked})
+	handToken(t, server.URL, "handed-access-token")
+
+	out, errs, err := runCapturing(t, "show", "20", "25", "999999", "22", "--json", "--fields", "header")
+	var served struct {
+		Items  []json.RawMessage
+		Failed []struct{ Error string }
+	}
+	if err := json.Unmarshal(answers.answers["GET /records/batch"], &served); err != nil || len(served.Items) != 2 || len(served.Failed) != 1 {
+		t.Fatalf("the recorded batch holds %d items and %d failed, %v; want the issue, the folded idea's initiative and one failed", len(served.Items), len(served.Failed), err)
+	}
+	var want bytes.Buffer
+	for _, item := range served.Items {
+		if err := printBody(&want, item); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !linesName(errs, []string{"999999"}, []string{"22", served.Failed[0].Error}) || out != want.String() || exitCodeFor(err) != 1 {
+		t.Errorf("show 20 25 999999 22 --json --fields header = %q, stderr %q, exit %d; want %q, a line naming 999999, one naming 22 and its error, exit 1", out, errs, exitCodeFor(err), want.String())
+	}
+	if !slices.Equal(asked.Number, []string{"20", "25", "999999", "22"}) || asked.Fields == nil || *asked.Fields != "header" {
+		t.Errorf("the batch read asked for %v with fields %v; want the four numbers in order and header", asked.Number, asked.Fields)
+	}
+}
+
+// An API older than the batch read answers its route 422, reading `batch` as a record number, or
+// 404 where no route answers it. Each reads several numbers one at a time, and each record still prints.
+func TestShowSeveralReadsEachAloneFromAnAPIWithNoBatchRead(t *testing.T) {
+	answers := readRecordedAnswers(t)
+	var want []string
+	for _, key := range []string{"GET /records/{number} issue", "GET /records/{number} initiative"} {
+		served, _ := strictly[slateclient.RecordResource](answers.answers[key])
+		want = append(want, string(served))
+	}
+	refused := func(status int, body string) slateclient.StrictServerInterface {
+		return batchAnswers{recordedAnswers: answers, unserved: &rawAnswer{status, "application/json", json.RawMessage(body)}}
+	}
+	for status, fake := range map[int]slateclient.StrictServerInterface{
+		http.StatusUnprocessableEntity: refused(http.StatusUnprocessableEntity, `{"error":"Unprocessable Content","message":"'batch' is not a record number"}`),
+		http.StatusNotFound:            refused(http.StatusNotFound, `{"error":"Not Found","message":"no route answers /api/v1/records/batch"}`),
+	} {
+		server := slatefake.Serve(t, fake)
+		handToken(t, server.URL, "handed-access-token")
+		out, errs, err := runCapturing(t, "show", "20", "6", "--json")
+		if printed := documentsAs[slateclient.RecordResource](t, out); err != nil || errs != "" || !slices.Equal(printed, want) {
+			t.Errorf("show 20 6 --json where the batch route answers %d = %q, stderr %q, %v; want both records from reads of one", status, out, errs, err)
+		}
+	}
+}
+
+// linesName reports whether errs holds one line for each entry of named, in turn, and each line names
+// every value of its entry.
+func linesName(errs string, named ...[]string) bool {
+	lines := strings.Split(strings.TrimSuffix(errs, "\n"), "\n")
+	if len(lines) != len(named) {
+		return false
+	}
+	for i, values := range named {
+		for _, value := range values {
+			if !strings.Contains(lines[i], value) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// documentsAs is each JSON document that out holds in turn, decoded as T and written again.
+func documentsAs[T any](t *testing.T, out string) []string {
+	t.Helper()
+	var documents []string
+	decoder := json.NewDecoder(strings.NewReader(out))
+	for decoder.More() {
+		var document json.RawMessage
+		if err := decoder.Decode(&document); err != nil {
+			t.Fatalf("printed what is not JSON: %v", err)
+		}
+		written, err := strictly[T](document)
+		if err != nil {
+			t.Fatalf("printed what its generated type refuses: %v", err)
+		}
+		documents = append(documents, string(written))
+	}
+	return documents
 }
 
 func runCapturing(t *testing.T, args ...string) (string, string, error) {

@@ -488,6 +488,8 @@ ROUTE_KINDS = {
 }
 RECORD_PARAMETERS = frozenset({'number', 'id', 'ref', 'record', 'dep_id'})
 QUERY_NUMBERS = frozenset({'record', 'initiative', 'for_record'})
+# The batch read names each record it reads in `number`, repeated.
+BATCH_READ = f'{API_PREFIX}/records/batch'
 QUERY_INSTANTS = frozenset({'since', 'until', 'changed_since'})
 
 
@@ -531,6 +533,8 @@ def mapped_query(request: dict[str, Any], path: str, seeded: Seeded, caller: Cal
     for name, value in parse_qsl(request['query'] or '', keep_blank_values=True):
         if name in QUERY_NUMBERS:
             value = str(seeded.record(value, 'initiative' if name == 'initiative' else None))
+        elif name == 'number' and path == BATCH_READ:
+            value = str(seeded.record(value))
         elif name in QUERY_INSTANTS:
             value = (instant(value) + shift).isoformat()
         elif name == 'after' and path == f'{API_PREFIX}/changes':
@@ -853,7 +857,7 @@ def main() -> None:
     exported.add_argument('--end', default=WINDOW_END, help=f'RFC 3339, default {WINDOW_END}')
     exported.set_defaults(handler=export)
     seeded = verbs.add_parser('seed', help='start a Postgres in Docker and write the synthetic records into it')
-    seeded.add_argument('--scale', type=int, default=600, help='synthetic units; 600 writes 10,200 issues')
+    seeded.add_argument('--scale', type=int, default=600, help='synthetic units; 600 writes 10,800 issues')
     seeded.set_defaults(handler=seed)
     served = verbs.add_parser('serve', help="build a checkout's image and serve it over a copy of the seed")
     served.add_argument('--checkout', required=True, help='a directory holding the slate code to serve')

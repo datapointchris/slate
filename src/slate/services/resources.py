@@ -31,11 +31,13 @@ from slate.schemas.queue import IssueRow
 from slate.schemas.resource_collections import PULL_REQUEST_NAME_TEMPLATE
 from slate.schemas.resource_collections import RECORD_NAME_TEMPLATE
 from slate.schemas.resource_collections import WORKLOG_NAME_TEMPLATE
+from slate.services.batch_derivations import BatchDerivations
 from slate.services.estimates import record_estimates
 from slate.services.footprint import first_repo
 from slate.services.idea_views import idea_detail
 from slate.services.initiative_views import counted_initiatives
 from slate.services.initiative_views import initiative_detail
+from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.issue_views import ISSUE_LOAD_OPTIONS
 from slate.services.issue_views import calendar_now
@@ -104,6 +106,7 @@ class ReadOfOne:
     estimate: schemas.RecordEstimates | None = None
     changes: shape.RecordChangesRead | None = None
     children: list[str] | None = None
+    asked_as: int | None = None
 
 
 NOT_READ = ReadOfOne()
@@ -269,7 +272,10 @@ def pursuit_listed_resource(pursuit: schemas.Pursuit) -> shape.PursuitListedReso
 
 
 def pursuit_resource(
-    pursuit: schemas.PursuitDetail, initiatives: list[shape.InitiativeListedResource], changes: shape.RecordChangesRead | None
+    pursuit: schemas.PursuitDetail,
+    initiatives: list[shape.InitiativeListedResource],
+    changes: shape.RecordChangesRead | None,
+    asked_as: int | None = None,
 ) -> shape.PursuitResource:
     status = carried(
         shape.PursuitStatus,
@@ -279,6 +285,7 @@ def pursuit_resource(
         conditions=record_conditions('pursuit', None, None),
         initiatives=initiatives,
         changes=changes,
+        asked_as=asked_as,
     )
     return shape.PursuitResource(
         name=record_name(pursuit.number), metadata=pursuit_metadata(pursuit), spec=pursuit_spec(pursuit), status=status
@@ -433,7 +440,12 @@ def read_score(score: schemas.RecordScore | None) -> shape.ReadScore | None:
 
 
 def scored_read(
-    session: Session, record: models.Record, scores: Scores, changes: int | None, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session,
+    record: models.Record,
+    scores: Scores,
+    changes: int | None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    asked_as: int | None = None,
 ) -> ReadOfOne:
     """What a read of one record composes beside its kind's read, each part only where `needed` holds it."""
     return ReadOfOne(
@@ -441,13 +453,19 @@ def scored_read(
         estimate=record_estimates(session, record.number) if Derivation.ESTIMATE in needed else None,
         changes=latest_changes(session, record, changes) if Derivation.CHANGES in needed else None,
         children=linked_pull_requests(session, record.number) if Derivation.PULL_REQUESTS in needed else None,
+        asked_as=asked_as,
     )
 
 
-def unclosed_issue_resources(session: Session, initiative: models.Initiative, zone: str, scores: Scores) -> list[shape.IssueListedResource]:
-    """Each unclosed issue in the initiative, in queue order, as `GET /issues?initiative=` lists them."""
-    now = calendar_now(zone)[1]
-    readiness = measure_readiness(session, now, zone)
+def unclosed_issue_resources(
+    session: Session, initiative: models.Initiative, zone: str, scores: Scores, readiness: IssueReadiness | None = None
+) -> list[shape.IssueListedResource]:
+    """Each unclosed issue in the initiative, in queue order, as `GET /issues?initiative=` lists them.
+
+    `readiness` is the batch's where a batch read measured it once for every item.
+    """
+    if readiness is None:
+        readiness = measure_readiness(session, calendar_now(zone)[1], zone)
     query = (
         select(models.Issue)
         .options(*ISSUE_LOAD_OPTIONS)
@@ -458,46 +476,80 @@ def unclosed_issue_resources(session: Session, initiative: models.Initiative, zo
 
 
 def pursuit_initiative_resources(
-    session: Session, pursuit: schemas.PursuitDetail, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session, pursuit: schemas.PursuitDetail, needed: Collection[Derivation] = EVERY_DERIVATION, scores: Scores | None = None
 ) -> list[shape.InitiativeListedResource]:
     """Each initiative in the pursuit, of every status, in number order as the pursuit lists them."""
     numbers = [summary.number for summary in pursuit.initiatives]
     by_number = {row.number: row for row in session.scalars(select(models.Initiative).where(models.Initiative.number.in_(numbers))).all()}
     initiatives = [by_number[number] for number in numbers]
-    return [initiative_listed_resource(view) for view in counted_initiatives(session, initiatives, needed=needed)]
+    return [initiative_listed_resource(view) for view in counted_initiatives(session, initiatives, scores, needed)]
+
+
+type KindRow = models.Issue | models.Initiative | models.Idea | models.Pursuit
+
+
+def rows_of[M: KindRow](session: Session, model: type[M], records: Collection[models.Record], kind: Kind, *options: Any) -> dict[int, M]:
+    numbers = [record.number for record in records if record.kind == kind]
+    if not numbers:
+        return {}
+    return {row.number: row for row in session.scalars(select(model).options(*options).where(model.number.in_(numbers))).all()}
+
+
+def kind_rows(session: Session, records: Collection[models.Record]) -> dict[int, KindRow]:
+    """Each record's row of its kind, one query per kind for all of them, an issue's loaded as every issue read loads it."""
+    return (
+        rows_of(session, models.Issue, records, Kind.ISSUE, *ISSUE_LOAD_OPTIONS)
+        | rows_of(session, models.Initiative, records, Kind.INITIATIVE)
+        | rows_of(session, models.Idea, records, Kind.IDEA)
+        | rows_of(session, models.Pursuit, records, Kind.PURSUIT)
+    )
+
+
+def kind_row[M: KindRow](session: Session, model: type[M], record: models.Record, batch: BatchDerivations | None = None) -> M:
+    """The record's row of its kind, from `batch` where a batch read loaded it beside its other items."""
+    row = batch.rows[record.number] if batch is not None else kind_rows(session, [record])[record.number]
+    if not isinstance(row, model):
+        raise TypeError(f'#{record.number} is held by {type(row).__name__}, and its {record.kind} read asked for {model.__name__}')
+    return row
 
 
 def record_resource(
-    session: Session, record: models.Record, zone: str, changes: int | None, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session,
+    record: models.Record,
+    zone: str,
+    changes: int | None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    batch: BatchDerivations | None = None,
+    asked_as: int | None = None,
 ) -> shape.IssueResource | shape.InitiativeResource | shape.IdeaResource | shape.PursuitResource:
     """The record whole, as the resource media type answers a read of one record: its kind's read and everything composed beside it.
 
     A read that selects fields composes only the derivations `needed` names. Each part it skips
-    reads empty, and the selection leaves it out of the answer.
+    reads empty, and the selection leaves it out of the answer. A batch read hands each item the
+    `batch` it derived once for every item. `asked_as` is the retired number that led the read here.
     """
+    parts = None if batch is None else batch.parts[record.number]
+    if record.kind == Kind.PURSUIT:
+        detail = pursuit_detail(session, kind_row(session, models.Pursuit, record, batch), needed, parts)
+        initiatives = (
+            pursuit_initiative_resources(session, detail, needed, None if batch is None else batch.scores)
+            if Derivation.INITIATIVES in needed
+            else []
+        )
+        changed = latest_changes(session, record, changes) if Derivation.CHANGES in needed else None
+        return pursuit_resource(detail, initiatives, changed, asked_as)
+    scores = batch.scores if batch is not None else scores_if(needed, session, calendar_now(zone)[1], zone)
+    read = scored_read(session, record, scores, changes, needed, asked_as)
     match record.kind:
         case Kind.ISSUE:
-            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
-            issue = session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.number == record.number)).one()
-            return issue_resource(issue_detail(session, issue, zone, scores, needed), scored_read(session, record, scores, changes, needed))
+            return issue_resource(issue_detail(session, kind_row(session, models.Issue, record, batch), zone, scores, needed, batch), read)
         case Kind.INITIATIVE:
-            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
-            initiative = session.scalars(select(models.Initiative).where(models.Initiative.number == record.number)).one()
-            return initiative_resource(
-                initiative_detail(session, initiative, scores, needed),
-                scored_read(session, record, scores, changes, needed),
-                unclosed_issue_resources(session, initiative, zone, scores) if Derivation.ISSUES in needed else None,
-            )
+            initiative = kind_row(session, models.Initiative, record, batch)
+            readiness = None if batch is None else batch.readiness
+            issues = unclosed_issue_resources(session, initiative, zone, scores, readiness) if Derivation.ISSUES in needed else None
+            return initiative_resource(initiative_detail(session, initiative, scores, needed, batch), read, issues)
         case Kind.IDEA:
-            scores = scores_if(needed, session, calendar_now(zone)[1], zone)
-            idea = session.scalars(select(models.Idea).where(models.Idea.number == record.number)).one()
-            return idea_resource(idea_detail(session, idea, scores, needed), scored_read(session, record, scores, changes, needed))
-        case Kind.PURSUIT:
-            pursuit = session.scalars(select(models.Pursuit).where(models.Pursuit.number == record.number)).one()
-            detail = pursuit_detail(session, pursuit, needed)
-            initiatives = pursuit_initiative_resources(session, detail, needed) if Derivation.INITIATIVES in needed else []
-            changed = latest_changes(session, record, changes) if Derivation.CHANGES in needed else None
-            return pursuit_resource(detail, initiatives, changed)
+            return idea_resource(idea_detail(session, kind_row(session, models.Idea, record, batch), scores, needed, parts), read)
     raise ValueError(f'record {record.number} is of kind {record.kind}, which has no resource')
 
 

@@ -4,7 +4,8 @@
 one a filter narrows a list to, or the one it created. A route names it once, where it resolves it,
 and never for a record it only references, such as a dependency's target or the parent an issue
 files under. Every other record a write changed reaches the span as an event, from
-`WriteEffects.answer`.
+`WriteEffects.answer`. The batch read names each record it reads on a child span of its own, in
+`record_batches.compose_batch`.
 
 Each setter writes to the current span and to the dict `open_named_work` gave the request. The
 request line reads the dict, because a span the sampler dropped records nothing. A sync handler runs

@@ -39,6 +39,7 @@ from slate.services.pursuits import pursuit_view
 from slate.services.pursuits import pursuit_views
 from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.record_lifecycle import PURSUIT_LIFECYCLE
+from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_pursuit
 from slate.services.resources import record_of
 from slate.services.resources import record_resource
@@ -130,11 +131,26 @@ def write_roadmap(
 @selects_resource_fields(PURSUIT)
 @answers_untagged(because=SELDOM_UNCHANGED)
 def read_one(
-    pursuit: PursuitFromPath, session: DbSession, zone: RequestZone, shape: Shape, selection: Fields, changes: ChangesQuery = None
+    ref: str,
+    pursuit: PursuitFromPath,
+    session: DbSession,
+    zone: RequestZone,
+    shape: Shape,
+    selection: Fields,
+    changes: ChangesQuery = None,
 ):
     """Under the resource media type, the pursuit whole, as `GET /records/{number}` answers it, or the fields that `fields` names."""
     if shape.asked:
-        return shape.resource(record_resource(session, record_of(session, pursuit.number), zone, changes, selection.needs))
+        return shape.resource(
+            record_resource(
+                session,
+                record_of(session, pursuit.number),
+                zone,
+                changes,
+                selection.needs,
+                asked_as=number_asked(session, ref, pursuit.number),
+            )
+        )
     return pursuit_detail(session, pursuit)
 
 

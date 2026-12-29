@@ -27,6 +27,7 @@ from slate import models
 from slate import schemas
 from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import DependencyHolds
+from slate.services.batch_derivations import BatchDerivations
 from slate.services.claim_views import unended_claim_views
 from slate.services.estimates import estimate_view
 from slate.services.estimates import latest_estimates
@@ -304,18 +305,34 @@ def label_views(session: Session, slug: str | None = None) -> list[schemas.Issue
 
 
 def issue_detail(
-    session: Session, issue: models.Issue, zone: str, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+    session: Session,
+    issue: models.Issue,
+    zone: str,
+    scores: Scores | None = None,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    batch: BatchDerivations | None = None,
 ) -> schemas.IssueDetail:
-    view = issue_views(session, [issue], zone, scores=scores, needed=needed)[0]
-    children = session.scalars(select(models.Issue).where(models.Issue.parent_id == issue.id).order_by(models.Issue.rank)).all()
-    detail = schemas.IssueDetail(
-        **view.model_dump(),
-        **record_parts_if(needed, session, issue.number).model_dump(),
-        children=[schemas.IssueSummary(id=c.id, number=c.number, title=c.title, status=c.status) for c in children],
-    )
+    """The issue whole, with its child issues and its parts, each read from `batch` where a batch read derived it."""
+    if batch is None:
+        view = issue_views(session, [issue], zone, scores=scores, needed=needed)[0]
+        children = child_issues(session, [issue.id])[issue.id]
+        parts = record_parts_if(needed, session, issue.number)
+    else:
+        view, children, parts = batch.issues[issue.number], batch.children[issue.number], batch.parts[issue.number]
+    detail = schemas.IssueDetail(**view.model_dump(), **parts.model_dump(), children=children)
     detail._ready_reason = view._ready_reason
     detail._latest_estimate = view._latest_estimate
     return detail
+
+
+def child_issues(session: Session, issue_ids: Collection[UUID]) -> dict[UUID, list[schemas.IssueSummary]]:
+    """Each issue's child issues in rank order, read together, keyed by the parent's id."""
+    children: dict[UUID, list[schemas.IssueSummary]] = {issue_id: [] for issue_id in issue_ids}
+    query = select(models.Issue).where(models.Issue.parent_id.in_(list(issue_ids))).order_by(models.Issue.rank)
+    for child in session.scalars(query).all():
+        if child.parent_id is not None:
+            children[child.parent_id].append(schemas.IssueSummary(id=child.id, number=child.number, title=child.title, status=child.status))
+    return children
 
 
 def load_issue(session: Session, issue_id: UUID) -> models.Issue:

@@ -243,6 +243,9 @@ type ServerInterface interface {
 	// RecordsReadMany Read Many
 	// (GET /api/v1/records)
 	RecordsReadMany(w http.ResponseWriter, r *http.Request, params RecordsReadManyParams)
+	// RecordsReadBatch Read Batch
+	// (GET /api/v1/records/batch)
+	RecordsReadBatch(w http.ResponseWriter, r *http.Request, params RecordsReadBatchParams)
 	// RecordsReadPlacedScores Read Placed Scores
 	// (GET /api/v1/records/placed-scores)
 	RecordsReadPlacedScores(w http.ResponseWriter, r *http.Request, params RecordsReadPlacedScoresParams)
@@ -4320,6 +4323,78 @@ func (siw *ServerInterfaceWrapper) RecordsReadMany(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// RecordsReadBatch operation middleware
+func (siw *ServerInterfaceWrapper) RecordsReadBatch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RecordsReadBatchParams
+
+	// ------------- Required query parameter "number" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "number", r.URL.Query(), &params.Number, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "number"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "changes" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changes", r.URL.Query(), &params.Changes, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changes"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changes", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "fields" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fields", r.URL.Query(), &params.Fields, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fields"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fields", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordsReadBatch(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RecordsReadPlacedScores operation middleware
 func (siw *ServerInterfaceWrapper) RecordsReadPlacedScores(w http.ResponseWriter, r *http.Request) {
 
@@ -6237,6 +6312,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/queue/board", wrapper.QueueBoard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/records", wrapper.RecordsReadMany)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/records/placed-scores", wrapper.RecordsReadPlacedScores)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/records/batch", wrapper.RecordsReadBatch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/records/{number}", wrapper.RecordsReadOne)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/records/{number}/changes", wrapper.RecordsReadChanges)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/records/{ref}/dependencies", wrapper.RecordsAddDependency)
@@ -9975,6 +10051,56 @@ func (response RecordsReadMany422JSONResponse) VisitRecordsReadManyResponse(w ht
 	return err
 }
 
+type RecordsReadBatchRequestObject struct {
+	Params RecordsReadBatchParams
+}
+
+type RecordsReadBatchResponseObject interface {
+	VisitRecordsReadBatchResponse(w http.ResponseWriter) error
+}
+
+type RecordsReadBatch200JSONResponse RecordBatch
+
+func (response RecordsReadBatch200JSONResponse) VisitRecordsReadBatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordsReadBatch200ApplicationVndFleetResourcePlusJSONResponse RecordResourceBatch
+
+func (response RecordsReadBatch200ApplicationVndFleetResourcePlusJSONResponse) VisitRecordsReadBatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordsReadBatch422JSONResponse HTTPValidationError
+
+func (response RecordsReadBatch422JSONResponse) VisitRecordsReadBatchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RecordsReadPlacedScoresRequestObject struct {
 	Params RecordsReadPlacedScoresParams
 }
@@ -12025,6 +12151,9 @@ type StrictServerInterface interface {
 	// RecordsReadMany Read Many
 	// (GET /api/v1/records)
 	RecordsReadMany(ctx context.Context, request RecordsReadManyRequestObject) (RecordsReadManyResponseObject, error)
+	// RecordsReadBatch Read Batch
+	// (GET /api/v1/records/batch)
+	RecordsReadBatch(ctx context.Context, request RecordsReadBatchRequestObject) (RecordsReadBatchResponseObject, error)
 	// RecordsReadPlacedScores Read Placed Scores
 	// (GET /api/v1/records/placed-scores)
 	RecordsReadPlacedScores(ctx context.Context, request RecordsReadPlacedScoresRequestObject) (RecordsReadPlacedScoresResponseObject, error)
@@ -14425,6 +14554,32 @@ func (sh *strictHandler) RecordsReadMany(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RecordsReadManyResponseObject); ok {
 		if err := validResponse.VisitRecordsReadManyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordsReadBatch operation middleware
+func (sh *strictHandler) RecordsReadBatch(w http.ResponseWriter, r *http.Request, params RecordsReadBatchParams) {
+	var request RecordsReadBatchRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordsReadBatch(ctx, request.(RecordsReadBatchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordsReadBatch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordsReadBatchResponseObject); ok {
+		if err := validResponse.VisitRecordsReadBatchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

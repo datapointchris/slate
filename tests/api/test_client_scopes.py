@@ -63,6 +63,7 @@ SCOPED_BODIES_DOCUMENT = Path(__file__).parent / 'testdata' / 'scoped-bodies.jso
 SCOPED_URLS = {
     f'{API_PREFIX}/records': '/records?search=scheduler',
     f'{API_PREFIX}/records/placed-scores': '/records/placed-scores?since=2026-11-01T00:00:00Z',
+    f'{API_PREFIX}/records/batch': '/records/batch?number={issue}&number={neighbor}&number={idea}',
     f'{API_PREFIX}/records/{{number}}': '/records/{issue}',
     f'{API_PREFIX}/records/{{number}}/changes': '/records/{issue}/changes',
     f'{API_PREFIX}/records/{{number}}/checks': '/records/{issue}/checks',

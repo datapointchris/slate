@@ -6453,6 +6453,113 @@
         }
       }
     },
+    "/api/v1/records/batch": {
+      "get": {
+        "summary": "Read Batch",
+        "description": "Several records in one request, each as `GET /records/{number}` answers it, in the order asked.\n\n`items` holds each record found, under the resource media type as its resource cut to `fields`.\nA retired number answers the record it leads to, whose item names the number as `asked_as`.\n`missing` names each number that holds no record, and `failed` each whose record failed to\ncompose, with the error its read of one would have answered. A number asked twice answers once.\nMore than the bound answers 422 `too_many_records`, and a ref naming no number 422 `not_a_record_number`.",
+        "operationId": "records_read_batch",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Each record to read, as `N` or `#N`, the parameter repeated once for each, up to 100",
+              "maxItems": 100,
+              "title": "Number"
+            },
+            "description": "Each record to read, as `N` or `#N`, the parameter repeated once for each, up to 100"
+          },
+          {
+            "name": "changes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Under the resource media type, this many of the record's latest changes as `status.changes`",
+              "title": "Changes"
+            },
+            "description": "Under the resource media type, this many of the record's latest changes as `status.changes`"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
+              "title": "Fields"
+            },
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBatch"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordResourceBatch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/records/{number}": {
       "get": {
         "summary": "Read One",
@@ -14456,6 +14563,17 @@
       },
       "IdeaRecord": {
         "properties": {
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -14492,6 +14610,7 @@
         },
         "type": "object",
         "required": [
+          "asked_as",
           "score",
           "estimate",
           "kind",
@@ -15992,6 +16111,17 @@
       },
       "InitiativeRecord": {
         "properties": {
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -16028,6 +16158,7 @@
         },
         "type": "object",
         "required": [
+          "asked_as",
           "score",
           "estimate",
           "kind",
@@ -18080,6 +18211,17 @@
       },
       "IssueRecord": {
         "properties": {
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -18116,6 +18258,7 @@
         },
         "type": "object",
         "required": [
+          "asked_as",
           "score",
           "estimate",
           "kind",
@@ -19749,6 +19892,17 @@
       },
       "PursuitRecord": {
         "properties": {
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "kind": {
             "type": "string",
             "const": "pursuit",
@@ -19765,6 +19919,7 @@
         },
         "type": "object",
         "required": [
+          "asked_as",
           "kind",
           "number",
           "record"
@@ -20607,6 +20762,80 @@
         ],
         "title": "ReadyOverlap",
         "description": "Another free ready issue changing paths this free issue changes, and each path the two share, as `<repo>:<path>`."
+      },
+      "RecordBatch": {
+        "properties": {
+          "items": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/IssueRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/InitiativeRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/IdeaRecord"
+                },
+                {
+                  "$ref": "#/components/schemas/PursuitRecord"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "idea": "#/components/schemas/IdeaRecord",
+                  "initiative": "#/components/schemas/InitiativeRecord",
+                  "issue": "#/components/schemas/IssueRecord",
+                  "pursuit": "#/components/schemas/PursuitRecord"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "missing": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchFailure"
+            },
+            "type": "array",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "missing",
+          "failed"
+        ],
+        "title": "RecordBatch",
+        "description": "Several records read in one request, in the order asked.\n\n`missing` names each number that holds no record, and `failed` each whose record failed to compose."
+      },
+      "RecordBatchFailure": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "error"
+        ],
+        "title": "RecordBatchFailure",
+        "description": "A number whose record failed to compose, with the error that its single read would have answered."
       },
       "RecordChange": {
         "properties": {
@@ -26014,6 +26243,17 @@
             ],
             "title": "Children"
           },
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -26232,6 +26472,7 @@
           "redirected_from",
           "changes",
           "children",
+          "asked_as",
           "score",
           "estimate",
           "benefit_per_week",
@@ -27145,6 +27386,17 @@
             ],
             "title": "Children"
           },
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -27463,6 +27715,7 @@
           "redirected_from",
           "changes",
           "children",
+          "asked_as",
           "score",
           "estimate",
           "benefit_per_week",
@@ -28393,6 +28646,17 @@
             ],
             "title": "Children"
           },
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
+          },
           "score": {
             "anyOf": [
               {
@@ -28753,6 +29017,7 @@
           "redirected_from",
           "changes",
           "children",
+          "asked_as",
           "score",
           "estimate",
           "benefit_per_week",
@@ -29161,6 +29426,17 @@
                 "type": "null"
               }
             ]
+          },
+          "asked_as": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asked As"
           }
         },
         "type": "object",
@@ -29178,7 +29454,8 @@
           "issues",
           "roadmap",
           "initiatives",
-          "changes"
+          "changes",
+          "asked_as"
         ],
         "title": "PursuitStatus",
         "description": "A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number."
@@ -29477,6 +29754,39 @@
             "pursuit": "#/components/schemas/PursuitResource"
           }
         }
+      },
+      "RecordResourceBatch": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecordResource"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "missing": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/RecordBatchFailure"
+            },
+            "type": "array",
+            "title": "Failed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "missing",
+          "failed"
+        ],
+        "title": "RecordResourceBatch",
+        "description": "Several records read in one request, each as its read by number answers it, in the order asked.\n\n`missing` names each number that holds no record, and `failed` each whose record failed to compose."
       },
       "RecordResourceList": {
         "properties": {

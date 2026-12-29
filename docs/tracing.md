@@ -86,6 +86,13 @@ attribute with one value is what a filter can match, and a span answering "who
 touched #12" should not also answer for every record #12 points at. A list
 that no filter narrows to one record names none, and a search names none.
 
+`GET /records/batch` reads each record it names in full, so each is a record
+it is about. Its server span names none, because one attribute holds one value.
+Each item composes under a child span, `compose batch record`, that names its
+record as `slate.record.number`. A filter on that attribute then finds the batch
+among the requests that read #12. Each item's statements nest under its span, so
+the trace times each item.
+
 `src/slate/tracing/named_work.py` holds the setters. A path's record is named
 in the dependency that resolves it, so each route under it is covered once.
 

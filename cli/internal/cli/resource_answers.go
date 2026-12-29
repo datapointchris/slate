@@ -46,6 +46,13 @@ func printResource(cmd *cobra.Command, send func(context.Context) error) error {
 	if err != nil {
 		return handleArgumentAPIError(fieldsRefusal(err))
 	}
+	return printResourceAnswer(cmd, body)
+}
+
+// printResourceAnswer prints a resource answer as --json and --fields ask: the JSON indented, or
+// the fields selected as text.
+func printResourceAnswer(cmd *cobra.Command, body json.RawMessage) error {
+	fields := selectedFields(cmd)
 	if fields == "" || asksForJSON(cmd) {
 		return printBody(cmd.OutOrStdout(), body)
 	}

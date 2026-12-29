@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strconv"
 )
 
 // The kinds of record that share one number sequence.
@@ -38,9 +39,12 @@ var Bands = []string{"week", "month", "quarter", "longer", "no_benefit", "unscor
 // Initiative, Issue and Pursuit holds it, and the others are nil. Score is nil
 // on a pursuit and on a closed or shelved record. Estimate is nil on a pursuit,
 // on a record no estimate was written for, and from an API that predates both.
+// AskedAs is the retired number a read followed to the record, and nil where
+// the number asked for is the record's own.
 type Record struct {
 	Kind       string
 	Number     int
+	AskedAs    *int
 	Idea       *IdeaDetail
 	Initiative *InitiativeDetail
 	Issue      *IssueDetail
@@ -71,6 +75,7 @@ func (r *Record) UnmarshalJSON(data []byte) error {
 	var envelope struct {
 		Kind     string           `json:"kind"`
 		Number   int              `json:"number"`
+		AskedAs  *int             `json:"asked_as"`
 		Record   json.RawMessage  `json:"record"`
 		Score    *RecordScore     `json:"score"`
 		Estimate *RecordEstimates `json:"estimate"`
@@ -78,7 +83,7 @@ func (r *Record) UnmarshalJSON(data []byte) error {
 	if err := json.Unmarshal(data, &envelope); err != nil {
 		return err
 	}
-	*r = Record{Kind: envelope.Kind, Number: envelope.Number, Score: envelope.Score, Estimate: envelope.Estimate}
+	*r = Record{Kind: envelope.Kind, Number: envelope.Number, AskedAs: envelope.AskedAs, Score: envelope.Score, Estimate: envelope.Estimate}
 	var target any
 	switch envelope.Kind {
 	case RecordKindIdea:
@@ -107,6 +112,34 @@ func (c *Client) GetRecord(ctx context.Context, ref string, zone DayZone, change
 		return Record{}, err
 	}
 	return record, nil
+}
+
+// MostRecordsInABatch is the most numbers that one batch read takes: maxItems on its `number` in
+// openapi.json, which slate's MOST_NUMBERS sets. TestMostRecordsInABatchIsTheAPIsBound holds the two level.
+const MostRecordsInABatch = 100
+
+// RecordBatch is a batch read's answer: each record that answered, in the order
+// asked, each number that holds no record, and each whose record failed to
+// compose, with the error its read of one would have answered.
+type RecordBatch struct {
+	Items   []Record             `json:"items"`
+	Missing []int                `json:"missing"`
+	Failed  []RecordBatchFailure `json:"failed"`
+}
+
+// GetRecords reads the records holding up to MostRecordsInABatch numbers in one
+// request, following each retired number to the record it leads to. Its
+// resource answer is each record's resource, each cut to the fields selected.
+func (c *Client) GetRecords(ctx context.Context, numbers []int, zone DayZone, changes *int) (RecordBatch, error) {
+	query := changesQuery(zoneQuery(zone), changes)
+	for _, number := range numbers {
+		query.Add("number", strconv.Itoa(number))
+	}
+	var batch RecordBatch
+	if err := c.Get(ctx, withQuery("/records/batch", query), &batch); err != nil {
+		return RecordBatch{}, err
+	}
+	return batch, nil
 }
 
 // RecordFilter narrows a list across kinds. A zero field narrows nothing.

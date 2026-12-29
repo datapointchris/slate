@@ -129,9 +129,17 @@ def pursuit_view(session: Session, pursuit: models.Pursuit) -> schemas.Pursuit:
     return pursuit_views(session, [pursuit])[0]
 
 
-def pursuit_detail(session: Session, pursuit: models.Pursuit, needed: Collection[Derivation] = EVERY_DERIVATION) -> schemas.PursuitDetail:
-    """The pursuit with every claim, comment and document it has, as every kind's read carries them, where `needed` holds them."""
+def pursuit_detail(
+    session: Session,
+    pursuit: models.Pursuit,
+    needed: Collection[Derivation] = EVERY_DERIVATION,
+    parts: schemas.RecordParts | None = None,
+) -> schemas.PursuitDetail:
+    """The pursuit with every claim, comment and document it has, as every kind's read carries them, where `needed` holds them.
+
+    `parts` holds them where a batch read already read them beside its other items.
+    """
     return schemas.PursuitDetail(
         **pursuit_view(session, pursuit).model_dump(),
-        **record_parts_if(needed, session, pursuit.number).model_dump(),
+        **(parts if parts is not None else record_parts_if(needed, session, pursuit.number)).model_dump(),
     )
