@@ -12,9 +12,10 @@ counts, and on a spend route the rows that `mark_table` counts for `agent_sessio
 whose `If-None-Match` names a tag with the current prefix, whose marks show nothing committed
 since, answers 304 with no body and composes nothing.
 
-The version and the answer read in one REPEATABLE READ snapshot, which `callers.request_session`
-opens. So a write landing between them costs the next read a whole answer, never a stale 304. A
-version that fails to read answers 200 untagged, and so does a transaction that has written.
+The version reads first, in a REPEATABLE READ transaction that ends before the request waits on
+anything. The answer then reads in one snapshot of its own, at the tag's version or after it. So a
+write landing between them costs the next read a whole answer, never a stale 304. A version that
+fails to read answers 200 untagged, and so does a transaction that has written.
 
 A miss takes the answer that `answer_memo` holds at the same version, or boards the composition
 at it. The leader composes. `ConditionalReadAnswers` tags its 200, holds its bytes, and hands them
@@ -194,9 +195,7 @@ def request_prefix(request: Request, caller: OIDCIdentity | ScopedClient, databa
 def current_tag(
     session: Session, request: Request, declared: ReadDeclaration, caller: OIDCIdentity | ScopedClient, now: dt.datetime
 ) -> ReadTag | None:
-    """The request's version now, or None where it answers untagged: a transaction that has written, or a zone that does not exist."""
-    if trail_marks.has_written(session):
-        return None
+    """The request's version now, or None where it answers untagged, for a zone that does not exist."""
     inputs = version_inputs(declared, WHOLE_ANSWER)
     try:
         clocks = clock_readings(session, inputs.clocks, request.query_params.get('timezone') or CALENDAR_FALLBACK_ZONE, now)
@@ -281,16 +280,32 @@ def held_answer_response(session: Session, request: Request, current: ReadTag, h
 def read_the_version(
     session: Session, request: Request, declared: ReadDeclaration, caller: OIDCIdentity | ScopedClient
 ) -> tuple[ReadTag | None, Response | None]:
-    """The current tag and the answer that needs no composition, or None for both where the version fails to read."""
+    """The current tag and the answer that needs no composition, or None for both where the version fails to read.
+
+    It ends the transaction it read in, so the request holds no pooled connection while it waits
+    for the handler's thread or for a composition. The handler then reads in a transaction of its
+    own, whose snapshot holds every commit this one saw. So the answer sits at the tag's version or
+    after it. A commit between the two only sends a later reader a 200 it did not need, never a
+    stale 304. A transaction that has written is left open, and its request answers untagged.
+    """
     try:
-        current = current_tag(session, request, declared, caller, dt.datetime.now(dt.UTC))
-        if current is None:
+        if trail_marks.has_written(session):
             return None, None
-        return current, unchanged_answer(session, request, current)
+        current = current_tag(session, request, declared, caller, dt.datetime.now(dt.UTC))
+        answered = None if current is None else unchanged_answer(session, request, current)
     except SQLAlchemyError as error:
         logger.warning('read_version_failed', path=request.url.path, error=str(error))
         session.rollback()
         return None, None
+    session.rollback()
+    return current, answered
+
+
+def boarded_answer(session: Session, request: Request, current: ReadTag, held: HeldAnswer) -> Response:
+    """The held 200 a reader aboard takes, after which it ends the transaction its feed cursor read in."""
+    answer = held_answer_response(session, request, current, held)
+    session.rollback()
+    return answer
 
 
 async def answer_unchanged_reads(request: Request, session: DbSession, caller: CurrentCaller) -> None:
@@ -317,7 +332,7 @@ async def answer_unchanged_reads(request: Request, session: DbSession, caller: C
         held = await composition.wait()
         if held is not None:
             request.state.read_answer = ReadAnswer.BOARDED
-            raise AnsweredWithoutComposing(await run_in_threadpool(held_answer_response, session, request, current, held))
+            raise AnsweredWithoutComposing(await run_in_threadpool(boarded_answer, session, request, current, held))
     request.state.read_answer = ReadAnswer.COMPOSED
     if leads:
         request.state.read_composition = composition

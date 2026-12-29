@@ -1,7 +1,7 @@
 """Each tagged answer composed, held as its encoded bytes, so one composition serves every caller at its version.
 
-slate runs one replica, so the memo is in-process. It holds one answer per tag prefix: the
-request's path, query, `Accept`, caller's scopes and clocks. Beside the answer it holds the version
+slate runs one replica, so the memo is in-process. It holds one answer per tag prefix, which
+`conditional_reads.request_prefix` builds. Beside the answer it holds the version
 it was composed at. A read whose version check finds nothing committed since takes the held bytes
 and composes nothing. Readers that miss at one version board one composition, as
 `record_scores.ScoresMemo` boards its readers, and each takes the bytes it answers.
@@ -9,7 +9,8 @@ and composes nothing. Readers that miss at one version board one composition, as
 The memo is one bounded pool that every client shares, so its total never grows with clients. It
 admits an answer up to `ADMITS_UP_TO` encoded. A larger one keeps only its headers, which a 304
 carries. Past `HOLDS_UP_TO` the answer served longest ago leaves first. A reader waiting aboard
-holds no worker thread, so a crowd of waiting readers never starves the composition it waits on.
+holds no worker thread and no pooled connection, so a crowd of waiting readers never starves the
+composition it waits on.
 """
 
 from __future__ import annotations

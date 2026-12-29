@@ -35,20 +35,21 @@ FOLLOW_REDIRECTS_HEADER = 'Slate-Follow-Redirects'
 
 logger = structlog.get_logger()
 
-# The level a tagged GET reads at, so its version and its answer read one snapshot.
+# The level a tagged GET reads at, so its version and its answer each read one snapshot.
 ONE_SNAPSHOT = 'REPEATABLE READ'
 
 
 def request_session(request: Request, session: Annotated[Session, Depends(get_sqlalchemy_session)]) -> Session:
-    """The request's session, which a GET on a tagged route opens at REPEATABLE READ before its first statement.
+    """The request's session, whose every transaction a GET on a tagged route reads at REPEATABLE READ.
 
-    Every other request keeps the engine's READ COMMITTED. A write there waits on a row another
-    transaction changed and then goes through, where REPEATABLE READ would fail it with a
-    serialization error. A session bound to a connection already open, as a test's shared
-    transaction is, reads at that connection's level.
+    The level rides on the session's engine, so no connection is checked out here. The first
+    statement takes one, after the token is verified. Every other request keeps the engine's READ
+    COMMITTED. A write there waits on a row another transaction changed and then goes through,
+    where REPEATABLE READ would fail it with a serialization error. A session bound to a
+    connection already open, as a test's shared transaction is, reads at that connection's level.
     """
     if reads_at_one_snapshot(request) and isinstance(session.bind, Engine):
-        session.connection(execution_options={'isolation_level': ONE_SNAPSHOT})
+        session.bind = session.bind.execution_options(isolation_level=ONE_SNAPSHOT)
     return session
 
 
