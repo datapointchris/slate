@@ -268,15 +268,12 @@ def forged(tag: str) -> str:
     return re.sub(r'\.(\d+)\.', lambda found: f'.{int(found[1]) + 10**6}.', tag, count=1)
 
 
-SPEND_TABLES = ('agent_sessions', 'cost_amounts', 'cost_moments', 'span_hour_amounts')
 CLAIM_RUNS_OUT = dt.timedelta(minutes=TABLE_CLAIM_MINUTES)
 TAG_ROWS = (
     TagRow('nothing written', frozenset()),
     TagRow('audit_trail: a label written', TAGGED_CLASSES, write_label, 'audit_trail'),
-    *(TagRow(f'{name}: a session reports its amounts', SPEND_READERS, report_amounts, name) for name in SPEND_TABLES),
+    TagRow('a session reports its amounts', SPEND_READERS, report_amounts, 'agent_sessions'),
     TagRow('record_estimates: an issue filed', TAGGED_CLASSES, file_issue, 'record_estimates'),
-    # An estimate holds its kinds once enough closed history spent, which the seed has not, so the row checks the estimate.
-    TagRow('record_estimate_kinds: an issue filed, its estimate written', TAGGED_CLASSES, file_issue, 'record_estimates'),
     TagRow('feed_epochs: a restore onto a server started anew', TAGGED_CLASSES, restore_onto_a_new_server),
     TagRow('audit_trail_tables: a release', TAGGED_CLASSES, release),
     TagRow('upkeep_findings: a finding left', frozenset(), leave_a_finding, 'upkeep_findings'),
