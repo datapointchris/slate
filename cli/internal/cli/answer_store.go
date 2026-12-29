@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -144,13 +145,24 @@ func (b *keepingBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// answerKey names the entry a read is kept under. The Accept header is in it because one URL
-// answers a resource and plain JSON, and the login because one person's answer is never another's.
+// answerKey names the entry a read is kept under. It holds every header the request carries here,
+// so a header the CLI starts sending, as Accept chooses between a resource and plain JSON, keys
+// apart what it selects. The headers set below the store, the bearer token, the trace, the
+// baggage and the user agent, select no answer to a GET, and the login stands for the token.
 func answerKey(req *http.Request, login string) string {
 	sum := sha256.New()
-	for _, part := range []string{req.Method, req.URL.String(), req.Header.Get("Accept"), login} {
-		sum.Write([]byte(part))
+	part := func(s string) {
+		sum.Write([]byte(s))
 		sum.Write([]byte{0})
+	}
+	part(req.Method)
+	part(req.URL.String())
+	part(login)
+	for _, name := range slices.Sorted(maps.Keys(req.Header)) {
+		part("header " + name)
+		for _, value := range req.Header[name] {
+			part("value " + value)
+		}
 	}
 	return hex.EncodeToString(sum.Sum(nil))
 }

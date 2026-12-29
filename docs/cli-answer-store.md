@@ -3,8 +3,7 @@
 fleet runs slate's CLI as a process for every read, so nothing that a read returned survives the
 process. One coordinator read 4,584 records over 46 hours, most of them again and again. So the CLI
 keeps each answer that the API tagged with an `ETag`, and the next run of the same read sends the
-tag back. Where the API answers 304, the CLI prints the kept body, and the API composes and sends
-nothing.
+tag back. Where the API answers 304, the CLI prints the kept body.
 
 ```go
 // cli/internal/cli/client.go
@@ -15,7 +14,7 @@ httpClient.Transport = retryingTransport{next: revalidating{
 }, pause: randomPause}
 
 // revalidating.RoundTrip(req), for a GET only, in cli/internal/cli/answer_store.go:
-//   key := sha256(method, URL, Accept, login)
+//   key := sha256(method, URL, login, each header the request carries at the store)
 //   an entry kept under key sends its tag as If-None-Match
 //   a 304 answers the kept body as a 200, under the 304's headers laid over the kept ones
 //   a 200 with an ETag is kept once its body is read whole
@@ -26,10 +25,15 @@ httpClient.Transport = retryingTransport{next: revalidating{
 Every read revalidates, so the store never answers without asking the API. An RFC 9111 caching
 library was rejected for that reason: slate wants no freshness lifetime.
 
-## Each entry belongs to one login
+## Each entry belongs to one login and one set of request headers
 
-The key holds the login, so an answer kept under one login is never read under another. The login
-is read from the credential path that the request goes out on:
+The key holds every header that the request carries when it reaches the store, such as `Accept`,
+which chooses between a resource and plain JSON. So when the CLI starts sending a header, the
+answers that header selects are kept apart with no change to the store. The headers set below the
+store select no answer to a GET: the bearer token, the trace, the baggage and the user agent.
+
+The key also holds the login, so an answer kept under one login is never read under another. The
+login is read from the credential path that the request goes out on:
 
 | Credential | Login in the key |
 | --- | --- |
@@ -47,7 +51,12 @@ The store is `$XDG_CACHE_HOME/slate/answers`, else `~/.cache/slate/answers`, on 
 alike. Its directory has mode 0700. Each entry is one file named for its key. The file's first line
 is a JSON head with the tag, the URL, the 200's header and the body's size, and the body follows.
 Each file is written to a temporary name and renamed into place, so a reader never meets half of
-one. A head whose size the body does not match counts as no entry.
+one. When a 304 answers the tag of an entry whose body is not the size its head names, the CLI
+serves nothing from it, and sends the read once more with no tag.
+
+The store trusts whoever can write its directory. Where several runs share one `~/.cache`, one
+run's session could edit an entry that a later run prints as slate's answer. So a host that runs
+sessions with a shell gives each run a cache of its own.
 
 Past 256 MiB, the entries read longest ago leave first. A 304 marks its entry as read. Counting the
 store stats every entry, so it runs at most once a minute across every process, and the store may
