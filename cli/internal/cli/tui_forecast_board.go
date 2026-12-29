@@ -47,15 +47,15 @@ type forecastBoard struct {
 }
 
 func newForecastBoard(client *api.Client) *forecastBoard {
-	b := &forecastBoard{sparks: newPlacedScoreSparks(client)}
-	b.forecast = gotermboard.NewSource("forecast", forecastReadEvery, func(ctx context.Context) (api.Forecast, string, error) {
-		read, err := client.GetForecast(ctx, api.ForecastFilter{}, issueZone())
+	b := &forecastBoard{sparks: newPlacedScoreSparks(client, tabForecast)}
+	b.forecast = gotermboard.NewSource("forecast", forecastReadEvery, readsAs(tabForecast, func(ctx context.Context) (api.Forecast, string, error) {
+		read, err := client.GetForecast(cutTo(ctx, forecastFields), api.ForecastFilter{}, issueZone())
 		if noRouteFor(err) {
 			err = errForecastsUnanswered
 		}
 		b.forecastFailure = err
 		return read, "", err
-	})
+	}))
 	return b
 }
 

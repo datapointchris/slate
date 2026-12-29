@@ -182,19 +182,19 @@ func newInitiativesBoard(client *api.Client, writer *rankAndPinWriter, status st
 	b := &initiativesBoard{client: client, writer: writer, scope: scope, opensAt: cmp.Or(grouping, groupingBand), described: map[int]bool{}}
 	b.reading.Store(&boardReading{status: status})
 	b.markdown = markdown.New(b.colorRecordNumbers)
-	b.initiatives = gotermboard.NewSource("initiatives", boardReadEvery, func(ctx context.Context) (api.InitiativeBoard, string, error) {
+	b.initiatives = gotermboard.NewSource("initiatives", boardReadEvery, readsAs(tabInitiatives, func(ctx context.Context) (api.InitiativeBoard, string, error) {
 		read, err := b.readBoard(ctx, zone)
 		b.readFailure = err
 		return read, "", err
-	})
-	b.text = gotermboard.NewSource("long text", boardTextReadEvery, func(ctx context.Context) (api.InitiativeBoardText, string, error) {
+	}))
+	b.text = gotermboard.NewSource("long text", boardTextReadEvery, readsAs(tabInitiatives, func(ctx context.Context) (api.InitiativeBoardText, string, error) {
 		read, err := client.ReadInitiativeBoardText(ctx, b.readStatus())
 		return read, "", err
-	})
-	b.cursorRow = gotermboard.NewSource("cursor's row", cursorRowReadEvery, func(ctx context.Context) (cursorRowReads, string, error) {
+	}))
+	b.cursorRow = gotermboard.NewSource("cursor's row", cursorRowReadEvery, readsAs(tabInitiatives, func(ctx context.Context) (cursorRowReads, string, error) {
 		read, err := b.readCursorRow(ctx, client, zone)
 		return read, "", err
-	})
+	}))
 	return b
 }
 
@@ -246,6 +246,7 @@ func (b *initiativesBoard) soughtRecord() *gotermboard.EntityRef {
 // or a hide changes the reading while a read is out, the answer is checked against the new
 // one, and read again where its status changed.
 func (b *initiativesBoard) readBoard(ctx context.Context, zone api.DayZone) (api.InitiativeBoard, error) {
+	ctx = cutTo(ctx, initiativeBoardFields)
 	status := b.reading.Load().status
 	read, err := b.client.ReadInitiativeBoard(ctx, status, zone)
 	for err == nil {

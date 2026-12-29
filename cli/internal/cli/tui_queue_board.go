@@ -144,21 +144,21 @@ type queueLine struct {
 
 func newQueueBoard(client *api.Client, writer *rankAndPinWriter) *queueBoard {
 	zone := issueZone()
-	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil), sparks: newPlacedScoreSparks(client)}
-	b.board = gotermboard.NewSource("queue", boardReadEvery, func(ctx context.Context) (api.QueueBoard, string, error) {
-		read, err := client.GetQueueBoard(ctx, zone)
+	b := &queueBoard{client: client, writer: writer, markdown: markdown.New(nil), sparks: newPlacedScoreSparks(client, tabQueue)}
+	b.board = gotermboard.NewSource("queue", boardReadEvery, readsAs(tabQueue, func(ctx context.Context) (api.QueueBoard, string, error) {
+		read, err := client.GetQueueBoard(cutTo(ctx, queueBoardFields), zone)
 		if noRouteFor(err) {
 			err = errQueueBoardUnanswered
 		}
 		b.boardFailure = err
 		return read, "", err
-	})
-	b.focus = gotermboard.NewSource("focus", boardReadEvery, func(ctx context.Context) (api.FocusStanding, string, error) {
+	}))
+	b.focus = gotermboard.NewSource("focus", boardReadEvery, readsAs(tabQueue, func(ctx context.Context) (api.FocusStanding, string, error) {
 		standing, err := client.GetFocusStanding(ctx, zone)
 		b.focusFailure = err
 		return standing, "", err
-	})
-	b.records = gotermboard.NewSource("cursor's record", cursorRowReadEvery, b.readCursorRecord)
+	}))
+	b.records = gotermboard.NewSource("cursor's record", cursorRowReadEvery, readsAs(tabQueue, b.readCursorRecord))
 	return b
 }
 

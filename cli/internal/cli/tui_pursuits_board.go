@@ -81,25 +81,25 @@ type pursuitsBoard struct {
 func newPursuitsBoard(client *api.Client) *pursuitsBoard {
 	zone := issueZone()
 	b := &pursuitsBoard{}
-	b.standing = gotermboard.NewSource("focus", boardReadEvery, func(ctx context.Context) (api.FocusStanding, string, error) {
+	b.standing = gotermboard.NewSource("focus", boardReadEvery, readsAs(tabPursuits, func(ctx context.Context) (api.FocusStanding, string, error) {
 		standing, err := client.GetFocusStanding(ctx, zone)
 		b.standingFailure = err
 		if err == nil {
 			b.forceUsageWhereStale(standing)
 		}
 		return standing, "", err
-	})
-	b.pursuits = gotermboard.NewSource("pursuits", boardTextReadEvery, func(ctx context.Context) ([]api.Pursuit, string, error) {
+	}))
+	b.pursuits = gotermboard.NewSource("pursuits", boardTextReadEvery, readsAs(tabPursuits, func(ctx context.Context) ([]api.Pursuit, string, error) {
 		pursuits, err := client.ListPursuits(ctx, "all", nil)
 		b.pursuitsFailure = err
 		return pursuits, "", err
-	})
-	b.history = gotermboard.NewSource("focus history", boardTextReadEvery, func(ctx context.Context) ([]api.Focus, string, error) {
+	}))
+	b.history = gotermboard.NewSource("focus history", boardTextReadEvery, readsAs(tabPursuits, func(ctx context.Context) ([]api.Focus, string, error) {
 		focuses, err := client.ListFocuses(ctx, zone, nil)
 		b.historyFailure = err
 		return focuses, "", err
-	})
-	b.usage = gotermboard.NewSource("usage by day", boardTextReadEvery, func(ctx context.Context) (usageRead, string, error) {
+	}))
+	b.usage = gotermboard.NewSource("usage by day", boardTextReadEvery, readsAs(tabPursuits, func(ctx context.Context) (usageRead, string, error) {
 		asked := int(b.viewing.Load())
 		var id *int
 		if asked != 0 {
@@ -108,7 +108,7 @@ func newPursuitsBoard(client *api.Client) *pursuitsBoard {
 		usage, err := focusUsageRead(ctx, client, id)
 		b.usageFailure = err
 		return usageRead{asked: asked, usage: usage}, "", err
-	})
+	}))
 	return b
 }
 

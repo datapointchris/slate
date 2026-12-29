@@ -61,7 +61,7 @@ type plansBoard struct {
 func newPlansBoard(client *api.Client, pursuit string) *plansBoard {
 	b := &plansBoard{}
 	b.pursuit.Store(&pursuit)
-	b.shared = gotermboard.NewSource("shared paths", boardTextReadEvery, func(ctx context.Context) (api.SharedPaths, string, error) {
+	b.shared = gotermboard.NewSource("shared paths", boardTextReadEvery, readsAs(tabPlans, func(ctx context.Context) (api.SharedPaths, string, error) {
 		read, err := client.GetSharedPaths(ctx, *b.pursuit.Load())
 		var apiErr *transport.APIError
 		if errors.As(err, &apiErr) && apiErr.NotFound() {
@@ -69,11 +69,11 @@ func newPlansBoard(client *api.Client, pursuit string) *plansBoard {
 		}
 		b.sharedFailure = err
 		return read, "", err
-	})
-	b.pursuits = gotermboard.NewSource("pursuits", boardTextReadEvery, func(ctx context.Context) ([]api.Pursuit, string, error) {
+	}))
+	b.pursuits = gotermboard.NewSource("pursuits", boardTextReadEvery, readsAs(tabPlans, func(ctx context.Context) ([]api.Pursuit, string, error) {
 		read, err := client.ListPursuits(ctx, "", nil)
 		return read, "", err
-	})
+	}))
 	return b
 }
 

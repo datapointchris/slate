@@ -51,11 +51,11 @@ type ideasBoard struct {
 
 func newIdeasBoard(client *api.Client) *ideasBoard {
 	b := &ideasBoard{markdown: markdown.New(nil)}
-	b.ideas = gotermboard.NewSource("ideas", boardTextReadEvery, func(ctx context.Context) ([]api.Idea, string, error) {
+	b.ideas = gotermboard.NewSource("ideas", boardTextReadEvery, readsAs(tabIdeas, func(ctx context.Context) ([]api.Idea, string, error) {
 		read, err := client.ListIdeas(ctx, api.IdeaFilter{}, nil)
 		b.readFailure = err
 		return read, "", err
-	})
+	}))
 	return b
 }
 

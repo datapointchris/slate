@@ -63,11 +63,11 @@ func newRoundsBoard(client *api.Client, plan int, pursuit string) *roundsBoard {
 		}
 		return read, err
 	}
-	b.cut = gotermboard.NewSource("plans", boardTextReadEvery, func(ctx context.Context) (api.SharedPaths, string, error) {
+	b.cut = gotermboard.NewSource("plans", boardTextReadEvery, readsAs(tabRounds, func(ctx context.Context) (api.SharedPaths, string, error) {
 		read, err := sharedPaths(ctx)
 		return read, "", err
-	})
-	b.rounds = gotermboard.NewSource("rounds", boardReadEvery, func(ctx context.Context) (roundsRead, string, error) {
+	}))
+	b.rounds = gotermboard.NewSource("rounds", boardReadEvery, readsAs(tabRounds, func(ctx context.Context) (roundsRead, string, error) {
 		if b.plan.Load() == nil {
 			cut, err := sharedPaths(ctx)
 			if err != nil || len(cut.Plans) == 0 {
@@ -80,7 +80,7 @@ func newRoundsBoard(client *api.Client, plan int, pursuit string) *roundsBoard {
 		read, err := client.GetQueue(ctx, api.QueueFilter{For: plan}, issueZone())
 		b.roundsFailure = err
 		return roundsRead{plan: plan, queue: read}, "", err
-	})
+	}))
 	return b
 }
 

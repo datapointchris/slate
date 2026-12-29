@@ -211,9 +211,13 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		return nil, err
 	}
 	answer, askedForResource := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
-	if askedForResource {
+	cutAnswer := cutsAnswer(ctx, method)
+	switch {
+	case askedForResource:
 		req.Header.Set("Accept", namingSpec(answer.mediaType))
-	} else {
+	case cutAnswer:
+		req.Header.Set("Accept", SelectedFieldsMediaType)
+	default:
 		req.Header.Set("Accept", namingSpec("application/json"))
 	}
 	req.Header.Set(FollowRedirectsHeader, "true")
@@ -235,7 +239,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, decodeAPIError(resp)
 	}
-	if selectsFields(ctx, method) && resp.Header.Get(FieldsHeader) == "" {
+	if selectsFields(ctx, method) && !cutAnswer && resp.Header.Get(FieldsHeader) == "" {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil, &FieldsIgnoredError{BaseURL: c.baseURL}
 	}
@@ -316,6 +320,22 @@ func SelectFields(ctx context.Context, fields string) context.Context {
 // SelectedFieldsMediaType is the media type under which a route that serves no resource answers
 // its default answer cut to the fields selected.
 const SelectedFieldsMediaType = "application/vnd.slate.selected-fields+json"
+
+type cutAnswerKey struct{}
+
+// CutAnswer returns a context under which each GET asks a route that serves no resource for only
+// the fields named, under SelectedFieldsMediaType, and decodes the cut answer into the request's
+// own result. A key the cut leaves out decodes as its zero value. An API older than `fields`
+// answers whole, which decodes as it always did, so a rollback never fails the read.
+func CutAnswer(ctx context.Context, fields string) context.Context {
+	return context.WithValue(SelectFields(ctx, fields), cutAnswerKey{}, true)
+}
+
+// cutsAnswer reports whether ctx cuts the default answer of a request sent with method.
+func cutsAnswer(ctx context.Context, method string) bool {
+	cut, _ := ctx.Value(cutAnswerKey{}).(bool)
+	return cut && selectsFields(ctx, method)
+}
 
 // FieldsHeader names the paths that a cut answer holds. An API older than `fields` answers whole
 // and sends none.

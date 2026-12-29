@@ -227,7 +227,9 @@ change.
   caller out of the `BAGGAGE` it hands the Claude session that C opens.
 - **Code inside the binary can name the caller for its own requests** with
   `withCallerName(ctx, "<program>/<part>")`. The requests sent under that
-  context name it, over any caller the context inherited.
+  context name it, over any caller the context inherited. slate tui names each
+  tab's reads `slate-tui/<tab>`, after the name that `--view` takes, so a
+  tab's load reads apart from the others'.
 - **Where nothing names a caller, the CLI names its parent process**, as
   `parent:<name>`: `parent:zsh`, `parent:claude` or `parent:python3`. The name
   is the kernel's, from `/proc/<ppid>/comm` on Linux and `kern.proc.pid` on
