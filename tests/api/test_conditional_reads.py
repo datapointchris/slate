@@ -15,6 +15,7 @@ from fastapi import status
 from sqlalchemy import event
 from sqlalchemy import func
 from sqlalchemy import text
+from structlog.testing import capture_logs
 
 from slate.api import conditional_reads
 from slate.api.answer_memo import ANSWER_MEMO
@@ -102,8 +103,11 @@ def test_an_unchanged_read_answers_304_and_the_same_tag_after_a_write_answers_20
     first = ok(client.get(f'/records/{number}'))
     tag = first.headers['etag']
 
-    unchanged = client.get(f'/records/{number}', headers={'If-None-Match': tag})
+    with capture_logs() as lines:
+        unchanged = client.get(f'/records/{number}', headers={'If-None-Match': tag})
     assert unchanged.status_code == status.HTTP_304_NOT_MODIFIED, show_status_and_response(unchanged)
+    logged = next(line for line in lines if line['event'] == 'request_completed')
+    assert (logged['read_answer'], logged['read_version']) == ('not_modified', tag)
     assert unchanged.content == b''
     assert unchanged.headers['etag'] == tag
     assert unchanged.headers['slate-feed-cursor'] == first.headers['slate-feed-cursor']

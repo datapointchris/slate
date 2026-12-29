@@ -30,6 +30,7 @@ import json
 import re
 import time
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 from zoneinfo import ZoneInfo
 from zoneinfo import ZoneInfoNotFoundError
@@ -94,9 +95,21 @@ CACHE_CONTROL = 'private, no-cache'
 
 TAG_SHAPE = re.compile(r'(?:W/)?"(?P<prefix>[0-9a-f]{32})\.(?P<watermark>\d{1,20})\.(?P<rows>\d{1,20})(?:\.(?P<spend>\d{1,20}))?"')
 
-# The keys of `request.state` that the dependency sets and the middleware reads.
+# The keys of `request.state` that the dependency sets, and the middleware and the request log read.
 READ_TAG_STATE = 'read_tag'
 COMPOSITION_STATE = 'read_composition'
+READ_ANSWER_STATE = 'read_answer'
+
+
+class ReadAnswer(StrEnum):
+    """How a GET on a tagged route was answered, as its `request_completed` line names it."""
+
+    NOT_MODIFIED = 'not_modified'
+    HELD = 'held'
+    BOARDED = 'boarded'
+    COMPOSED = 'composed'
+    UNTAGGED = 'untagged'
+
 
 # The headers of a 200 that belong to its one request or its transport, which no held answer carries.
 HEADERS_NOT_HELD = frozenset({'content-length', 'content-type', 'etag', 'cache-control', 'date', 'server', 'x-request-id'})
@@ -292,16 +305,20 @@ async def answer_unchanged_reads(request: Request, session: DbSession, caller: C
         return
     current, answered = await run_in_threadpool(read_the_version, session, request, declared, caller)
     if current is None:
+        request.state.read_answer = ReadAnswer.UNTAGGED
         return
+    request.state.read_tag = current
     if answered is not None:
+        request.state.read_answer = ReadAnswer.NOT_MODIFIED if answered.status_code == 304 else ReadAnswer.HELD
         raise AnsweredWithoutComposing(answered)
     marks = current.marks(current.database)
     composition, leads = ANSWER_MEMO.board(current.prefix, marks)
     if not leads:
         held = await composition.wait()
         if held is not None:
+            request.state.read_answer = ReadAnswer.BOARDED
             raise AnsweredWithoutComposing(await run_in_threadpool(held_answer_response, session, request, current, held))
-    request.state.read_tag = current
+    request.state.read_answer = ReadAnswer.COMPOSED
     if leads:
         request.state.read_composition = composition
 
@@ -325,7 +342,8 @@ class ConditionalReadAnswers:
                 headers = MutableHeaders(scope=message)
                 headers['ETag'] = str(tag)
                 headers['Cache-Control'] = CACHE_CONTROL
-                sent.start(headers)
+                if COMPOSITION_STATE in state:
+                    sent.start(headers)
             elif message['type'] == 'http.response.body':
                 sent.add(message.get('body', b''), message.get('more_body', False))
             await send(message)
