@@ -661,12 +661,16 @@ type ClientInterface interface {
 
 	// IdeasUpdateWithBody Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/ideas/{id} (the `IdeasUpdate` operationId).
 	IdeasUpdateWithBody(ctx context.Context, id string, params *IdeasUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IdeasUpdate Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -877,12 +881,16 @@ type ClientInterface interface {
 
 	// InitiativesUpdateWithBody Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/initiatives/{id} (the `InitiativesUpdate` operationId).
 	InitiativesUpdateWithBody(ctx context.Context, id string, params *InitiativesUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InitiativesUpdate Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1060,12 +1068,16 @@ type ClientInterface interface {
 
 	// IssuesUpdateWithBody Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PATCH /api/v1/issues/{id} (the `IssuesUpdate` operationId).
 	IssuesUpdateWithBody(ctx context.Context, id string, params *IssuesUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// IssuesUpdate Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2980,6 +2992,8 @@ func (c *Client) IdeasReadOne(ctx context.Context, id string, params *IdeasReadO
 
 // IdeasUpdateWithBody Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/ideas/{id} (the `IdeasUpdate` operationId).
@@ -2996,6 +3010,8 @@ func (c *Client) IdeasUpdateWithBody(ctx context.Context, id string, params *Ide
 }
 
 // IdeasUpdate Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3396,6 +3412,8 @@ func (c *Client) InitiativesReadOne(ctx context.Context, id string, params *Init
 
 // InitiativesUpdateWithBody Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/initiatives/{id} (the `InitiativesUpdate` operationId).
@@ -3412,6 +3430,8 @@ func (c *Client) InitiativesUpdateWithBody(ctx context.Context, id string, param
 }
 
 // InitiativesUpdate Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -3759,6 +3779,8 @@ func (c *Client) IssuesReadOne(ctx context.Context, id string, params *IssuesRea
 
 // IssuesUpdateWithBody Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PATCH /api/v1/issues/{id} (the `IssuesUpdate` operationId).
@@ -3775,6 +3797,8 @@ func (c *Client) IssuesUpdateWithBody(ctx context.Context, id string, params *Is
 }
 
 // IssuesUpdate Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7846,6 +7870,18 @@ func NewIdeasUpdateRequestWithBody(server string, id string, params *IdeasUpdate
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -8940,6 +8976,18 @@ func NewInitiativesUpdateRequestWithBody(server string, id string, params *Initi
 
 		}
 
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -9986,6 +10034,18 @@ func NewIssuesUpdateRequestWithBody(server string, id string, params *IssuesUpda
 		if params.Timezone != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -14946,12 +15006,16 @@ type ClientWithResponsesInterface interface {
 
 	// IdeasUpdateWithBodyWithResponse Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/ideas/{id} (the `IdeasUpdate` operationId).
 	IdeasUpdateWithBodyWithResponse(ctx context.Context, id string, params *IdeasUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IdeasUpdateResponse, error)
 
 	// IdeasUpdateWithResponse Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15178,12 +15242,16 @@ type ClientWithResponsesInterface interface {
 
 	// InitiativesUpdateWithBodyWithResponse Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/initiatives/{id} (the `InitiativesUpdate` operationId).
 	InitiativesUpdateWithBodyWithResponse(ctx context.Context, id string, params *InitiativesUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*InitiativesUpdateResponse, error)
 
 	// InitiativesUpdateWithResponse Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15373,12 +15441,16 @@ type ClientWithResponsesInterface interface {
 
 	// IssuesUpdateWithBodyWithResponse Update
 	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /api/v1/issues/{id} (the `IssuesUpdate` operationId).
 	IssuesUpdateWithBodyWithResponse(ctx context.Context, id string, params *IssuesUpdateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IssuesUpdateResponse, error)
 
 	// IssuesUpdateWithResponse Update
+	//
+	// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24196,6 +24268,8 @@ func (c *ClientWithResponses) IdeasReadOneWithResponse(ctx context.Context, id s
 
 // IdeasUpdateWithBodyWithResponse Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/ideas/{id} (the `IdeasUpdate` operationId).
@@ -24208,6 +24282,8 @@ func (c *ClientWithResponses) IdeasUpdateWithBodyWithResponse(ctx context.Contex
 }
 
 // IdeasUpdateWithResponse Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24548,6 +24624,8 @@ func (c *ClientWithResponses) InitiativesReadOneWithResponse(ctx context.Context
 
 // InitiativesUpdateWithBodyWithResponse Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/initiatives/{id} (the `InitiativesUpdate` operationId).
@@ -24560,6 +24638,8 @@ func (c *ClientWithResponses) InitiativesUpdateWithBodyWithResponse(ctx context.
 }
 
 // InitiativesUpdateWithResponse Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24851,6 +24931,8 @@ func (c *ClientWithResponses) IssuesReadOneWithResponse(ctx context.Context, id 
 
 // IssuesUpdateWithBodyWithResponse Update
 //
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PATCH /api/v1/issues/{id} (the `IssuesUpdate` operationId).
@@ -24863,6 +24945,8 @@ func (c *ClientWithResponses) IssuesUpdateWithBodyWithResponse(ctx context.Conte
 }
 
 // IssuesUpdateWithResponse Update
+//
+// Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

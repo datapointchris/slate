@@ -879,6 +879,14 @@ declares what it cuts:
   `/initiatives/progress`, `/ideas`, `/ideas/{id}`, `/pursuits`,
   `/pursuits/{ref}`, `/queue`, `/worklogs`, `/worklogs/{name}` and
   `/worklogs/current`.
+- **An edit of an issue, initiative or idea cuts the record it wrote**, as
+  the read at its path does: `PATCH /issues/{id}`, `/initiatives/{id}` and
+  `/ideas/{id}`. Its `{"resource", "side_effects", "warnings"}` answer keeps
+  both lists whole. slate's CLI edits name only what they print, such as
+  `spec.title,status.state`, so a plain edit derives no score, readiness or
+  estimate. A PATCH naming no `fields` composes whole, and `--json` asks for
+  that. `GET /vocabulary` lists the read at each path, and the edit takes the
+  same paths.
 - **A route with only a default answer cuts that answer's own keys**, under
   `application/vnd.slate.selected-fields+json` where `Accept` names it. These
   are `/initiatives/board`, `/queue/board`, `/repos/board`,

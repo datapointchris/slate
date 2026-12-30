@@ -564,6 +564,7 @@ def refuse_a_scoped_filing(issue: schemas.IssueCreate, scopes: frozenset[str]) -
 
 @router.patch('/{id}', response_model=schemas.IssueWritten, status_code=status.HTTP_200_OK)
 @serves_resource(IssueResourceWritten)
+@selects_resource_fields(ISSUE)
 def update(
     issue: IssueFromPath,
     update: schemas.IssueUpdate,
@@ -572,7 +573,9 @@ def update(
     caller: CurrentCaller,
     effects: Effects,
     shape: Shape,
+    selection: Fields,
 ):
+    """Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names."""
     update_data = update.model_dump(exclude_unset=True)
     logger.debug('issue_update', number=issue.number, fields=sorted(update_data))
     now = dt.datetime.now(dt.UTC)
@@ -638,7 +641,7 @@ def update(
     if change.closing:
         end_with_record(session, issue.number, issue.status, now, issue.closed_by, effects)
     session.commit()
-    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone)))
+    return shape.answer(effects.answer(schemas.IssueWritten, issue=fresh_issue_detail(session, issue, zone, needed=selection.needs)))
 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)

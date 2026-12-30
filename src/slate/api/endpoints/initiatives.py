@@ -424,6 +424,7 @@ def apply_status_transition(
 
 @router.patch('/{id:path}', response_model=schemas.InitiativeWritten, status_code=status.HTTP_200_OK)
 @serves_resource(InitiativeResourceWritten)
+@selects_resource_fields(INITIATIVE)
 def update(
     initiative: InitiativeFromPath,
     update: schemas.InitiativeUpdate,
@@ -431,7 +432,9 @@ def update(
     caller: CurrentCaller,
     effects: Effects,
     shape: Shape,
+    selection: Fields,
 ):
+    """Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names."""
     update_data = update.model_dump(exclude_unset=True)
     if 'name' in update_data:
         refuse_number_shaped_name(update_data['name'])
@@ -450,7 +453,7 @@ def update(
         setattr(initiative, attr, value)
     session.commit()
     session.refresh(initiative)
-    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative)))
+    return shape.answer(effects.answer(schemas.InitiativeWritten, initiative=counted(session, initiative, needed=selection.needs)))
 
 
 @router.delete('/{id:path}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)

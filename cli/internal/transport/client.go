@@ -244,7 +244,9 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		}
 		return nil, refusal
 	}
-	if selectsFields(ctx, method) && !cutAnswer && resp.Header.Get(FieldsHeader) == "" {
+	// A whole answer to a PATCH still holds every field selected, and the write has taken effect, so
+	// only a read is refused for lacking the header.
+	if method == http.MethodGet && selectsFields(ctx, method) && !cutAnswer && resp.Header.Get(FieldsHeader) == "" {
 		_, _ = io.Copy(io.Discard, resp.Body)
 		return nil, &FieldsIgnoredError{BaseURL: c.baseURL}
 	}
@@ -315,9 +317,11 @@ func AskForMediaType(ctx context.Context, mediaType string) (context.Context, *R
 
 type selectedFieldsKey struct{}
 
-// SelectFields returns a context under which each GET asks the API for only the fields named, as
-// the `fields` query parameter takes them: paths, field groups and sets, comma-separated. It rides
-// the context as AskForResource does, so every read method in api sends it.
+// SelectFields returns a context under which each GET and each PATCH asks the API for only the
+// fields named, as the `fields` query parameter takes them: paths, field groups and sets,
+// comma-separated. A PATCH on a record answers the record it wrote, so the API composes only what
+// those fields read. It rides the context as AskForResource does, so every read and edit method in
+// api sends it.
 func SelectFields(ctx context.Context, fields string) context.Context {
 	return context.WithValue(ctx, selectedFieldsKey{}, fields)
 }
@@ -342,10 +346,11 @@ func CutAnswer(ctx context.Context, fields string) context.Context {
 // reads `spec` from plain JSON alone, and an API older than `fields` answers that type.
 var cutAccept = SelectedFieldsMediaType + ", " + namingSpec("application/json") + "; q=0.9"
 
-// cutsAnswer reports whether ctx cuts the default answer of a request sent with method.
+// cutsAnswer reports whether ctx cuts the default answer of a request sent with method, which only
+// a GET does.
 func cutsAnswer(ctx context.Context, method string) bool {
 	cut, _ := ctx.Value(cutAnswerKey{}).(bool)
-	return cut && selectsFields(ctx, method)
+	return cut && method == http.MethodGet && selectsFields(ctx, method)
 }
 
 // answeringWhole is ctx with its cut and its fields taken off.
@@ -378,10 +383,11 @@ func (e *FieldsIgnoredError) Error() string {
 // selectsFields reports whether ctx selects fields for a request sent with method.
 func selectsFields(ctx context.Context, method string) bool {
 	fields, _ := ctx.Value(selectedFieldsKey{}).(string)
-	return fields != "" && method == http.MethodGet
+	return fields != "" && (method == http.MethodGet || method == http.MethodPatch)
 }
 
-// selectingFields is path with the fields that ctx selects added to its query, on a GET alone.
+// selectingFields is path with the fields that ctx selects added to its query, on a GET or a PATCH
+// alone.
 func selectingFields(ctx context.Context, method, path string) string {
 	if !selectsFields(ctx, method) {
 		return path

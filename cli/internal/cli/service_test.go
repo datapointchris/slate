@@ -571,6 +571,10 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 	judged := func(number int) string {
 		return fmt.Sprintf(`{"number":%d,"benefit_per_week":2,"benefit_reason":"r","side_effects":[],"warnings":[]}`, number)
 	}
+	// An edit reads its line and checks from the written resource, cut to what it prints.
+	edited := func(number int, spec string) string {
+		return fmt.Sprintf(`{"resource":{"metadata":{"identifiers":{"slate-record":%d}},"spec":%s},"side_effects":[],"warnings":[]}`, number, spec)
+	}
 	const benefit = "--benefit-per-week=2"
 	const reason = "--benefit-reason=Every sync after it starts clean"
 	calls := []struct {
@@ -673,7 +677,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			openIssue,
 			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","footprint":[{"repo":"slate","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-01-01T00:00:00Z"}]}`},
 		},
-		{[]string{"issues", "edit", "412", "--tag", "security"}, `{"issue":{"number":412,"tags":["security"]}}`, nil},
+		{[]string{"issues", "edit", "412", "--tag", "security"}, edited(412, `{"tags":["security"]}`), nil},
 		{
 			[]string{"issues", "edit", "412", benefit, reason},
 			openIssue,
@@ -681,7 +685,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		},
 		{
 			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", benefit, reason},
-			`{"issue":` + openIssue + `}`,
+			edited(412, `{"title":"t"}`),
 			map[string]string{"/api/v1/records/412/benefit": judged(412)},
 		},
 		{[]string{"weights", "show", "--json"}, `{}`, nil},
@@ -757,7 +761,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"initiatives", "edit", "Practical help guides", "--summary", "A person finds the guide they need"}, `{}`, nil},
 		{
 			[]string{"initiatives", "edit", "Practical help guides", "--pursuit", "Data Warehouse"},
-			`{"initiative":{"number":398,"pursuits":[{"number":2950,"name":"Data Warehouse"}]}}`,
+			edited(398, `{"pursuits":[{"number":2950,"name":"Data Warehouse"}]}`),
 			map[string]string{"/api/v1/pursuits/Data Warehouse": pursuit},
 		},
 		{
@@ -767,7 +771,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		},
 		{
 			[]string{"initiatives", "edit", "398", "--summary", "A person finds the guide they need", benefit, reason},
-			`{"initiative":{"number":398}}`,
+			edited(398, `{"title":"Practical help guides"}`),
 			map[string]string{"/api/v1/records/398/benefit": judged(398)},
 		},
 		{

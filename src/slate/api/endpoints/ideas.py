@@ -192,7 +192,9 @@ def read_one(
 
 @router.patch('/{id}', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResourceWritten)
-def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, effects: Effects, shape: Shape):
+@selects_resource_fields(IDEA)
+def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, effects: Effects, shape: Shape, selection: Fields):
+    """Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names."""
     update_data = changes.model_dump(exclude_unset=True)
     if 'tags' in update_data:
         set_record_tags(session, idea.number, resolve_tags(session, update_data.pop('tags')))
@@ -203,7 +205,7 @@ def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, 
     idea.updated_ts = dt.datetime.now(dt.UTC)
     session.commit()
     session.refresh(idea)
-    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea, needed=selection.needs)))
 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
