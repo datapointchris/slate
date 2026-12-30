@@ -185,9 +185,17 @@ kinds. `openapi.json` publishes `kind` as an open string, because upkeep adds
 kinds as it learns to find more. A reader keeps a kind it does not know. The
 kinds:
 
-- **`overlap`**: each plan that a change touched, where it shares paths with
-  another plan or with an issue that another holder claims. Its `detail`
-  holds `kind`, `paths`, and either both plans' titles or the issue's `holder`.
+- **`overlap`**: two open issues that share paths. One sits in a plan that a
+  change touched. The other sits in another plan, or under another holder's
+  claim. The finding names the two issues rather than their plans, so the
+  edge that settles it holds one issue. Every other issue of either plan stays
+  ready, because an overlap never shows that one initiative waits on another.
+  Its `detail` holds `paths`, and `issues` with each side's `number`, `title`,
+  `initiative`, `holder` and `held_through`. `holder` names the claim that
+  holds the issue, its own or its initiative's, as the holds below read it.
+  `held_through` is the record that the claim is on. An issue's own `Held`
+  condition reads only its own claim, so it reads `False` under a claimed
+  initiative, and `holder` is what says which side is held.
 - **`duplicate`**: two open records that read alike
 - **`missing_edge`**: an issue whose text names another open issue, as `#123`
   or `issue 123`, with no edge, parent or duplicate between them

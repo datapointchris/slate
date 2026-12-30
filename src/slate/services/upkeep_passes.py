@@ -2,7 +2,7 @@
 
 This is a Kubernetes-style reconciler. A runner opens a pass only when `pending` says something
 waits, starts an agent with the pass id, and finishes the pass once the agent exits. slate
-computes each finding that needs no judgment: plan overlaps, likely duplicates, numbers named without an
+computes each finding that needs no judgment: issues sharing paths, likely duplicates, numbers named without an
 edge, clusters of free issues, records due for a check, issues naming no paths, and free issues
 reaching no pursuit. The agent judges them with slate's ordinary verbs, each write stamped with the
 pass. A finding stays owed until a stamped write to one of its records settles it, or the agent
@@ -86,6 +86,7 @@ from slate.services.likely_duplicates import open_records
 from slate.services.open_records import is_open
 from slate.services.plan_overlaps import PathIssue
 from slate.services.plan_overlaps import held_work
+from slate.services.plan_overlaps import issue_pairs
 from slate.services.plan_overlaps import open_issues_naming_paths
 from slate.services.plan_overlaps import overlaps_with_held
 from slate.services.plan_overlaps import plan_pairs
@@ -545,36 +546,59 @@ def summarize_by_record(session: Session, rows: Sequence[Any], reached: dict[int
 
 
 def overlap_findings(session: Session, touched: set[int], issues: list[PathIssue], now: dt.datetime) -> list[Computed]:
-    """Each plan a change touched, against each other plan and each claimed issue, where they share paths."""
+    """Each pair of open issues sharing paths, one in a plan a change touched, the other in another plan or another holder's claim.
+
+    A finding names the two issues rather than their plans. So the edge that settles it holds one
+    issue, and every other issue of either plan stays ready.
+    """
     plans = plans_of(issues)
     by_number = {issue.number: issue for issue in issues}
     asking = {number for number in touched if number in plans} | {
         issue.initiative for number in touched if (issue := by_number.get(number)) is not None and issue.initiative is not None
     }
-    names = record_summaries(session, asking | set(plans))
-    found = [
-        Computed(
-            key=f'overlap:{a}:{b}:{hash_of_sorted(paths)}',
-            kind='overlap',
-            numbers=[a, b],
-            summary=f'initiative {a} × {b} change {", ".join(paths)}',
-            detail={'kind': Kind.INITIATIVE, 'titles': {str(n): names[n].title for n in (a, b) if n in names}, 'paths': paths},
-        )
-        for a, b, paths in plan_pairs(plans, sorted(asking))
-    ]
+    pairs: dict[tuple[int, int], list[str]] = {}
+    for a, b, _ in plan_pairs(plans, sorted(asking)):
+        for mine, theirs, paths in issue_pairs(plans[a], plans[b]):
+            pairs[min(mine.number, theirs.number), max(mine.number, theirs.number)] = paths
     work = held_work(session, live_claims_on_every_record(session, now), issues)
     for number in sorted(asking):
-        for overlap in overlaps_with_held(plans.get(number, []), set(work.plans) | {number}, work, {}):
-            found.append(
-                Computed(
-                    key=f'overlap:{number}:{overlap.number}:{hash_of_sorted(overlap.paths)}',
-                    kind='overlap',
-                    numbers=[number, overlap.number],
-                    summary=f'initiative {number} × issue {overlap.number}, held by {overlap.holder}, change {", ".join(overlap.paths)}',
-                    detail={'kind': Kind.ISSUE, 'holder': overlap.holder, 'paths': overlap.paths},
-                )
-            )
-    return found
+        for overlap in overlaps_with_held(plans[number], set(work.plans) | {number}, work, {}):
+            for mine, theirs, paths in issue_pairs(plans[number], [work.issues[overlap.number]]):
+                pairs.setdefault((min(mine.number, theirs.number), max(mine.number, theirs.number)), paths)
+    holding = holding_claims(session, now)
+    return [issue_overlap(by_number[a], by_number[b], paths, holding) for (a, b), paths in sorted(pairs.items())]
+
+
+def issue_overlap(first: PathIssue, second: PathIssue, paths: list[str], holding: Mapping[int, models.Claim]) -> Computed:
+    """Two issues sharing paths, each with the claim that holds it, its own or its initiative's, as the pass's holds read it."""
+    sides = [(issue, holding.get(issue.number)) for issue in (first, second)]
+    return Computed(
+        key=f'overlap:{first.number}:{second.number}:{hash_of_sorted(paths)}',
+        kind='overlap',
+        numbers=[first.number, second.number],
+        summary=f'{" × ".join(overlap_side(issue, claim) for issue, claim in sides)} change {", ".join(paths)}',
+        detail={
+            'issues': [
+                {
+                    'number': issue.number,
+                    'title': issue.title,
+                    'initiative': issue.initiative,
+                    'holder': None if claim is None else claim.holder,
+                    'held_through': None if claim is None else claim.record_number,
+                }
+                for issue, claim in sides
+            ],
+            'paths': paths,
+        },
+    )
+
+
+def overlap_side(issue: PathIssue, claim: models.Claim | None) -> str:
+    named = f'issue {issue.number}' if issue.initiative is None else f'issue {issue.number} of initiative {issue.initiative}'
+    if claim is None:
+        return named
+    through = '' if claim.record_number == issue.number else f' through the claim on {claim.record_number}'
+    return f'{named}, held by {claim.holder}{through},'
 
 
 def duplicate_findings(session: Session, touched: set[int]) -> list[Computed]:
