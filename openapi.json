@@ -1102,7 +1102,7 @@
       },
       "put": {
         "summary": "Set ",
-        "description": "Set each rate the push names, keeping every rate it leaves out.\n\nA rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push\nchanging no rate warns `cost_rates_unchanged`.",
+        "description": "Set each rate the push names, keeping every rate it leaves out unless `replace` is set.\n\nA rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A\nrate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard\nyields once the rate's window ends a whole held window after the held one's. A push changing no rate warns\n`cost_rates_unchanged`.\n\n`replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and\nreports `cost_rate_removed` for each.",
         "operationId": "cost_rates_set",
         "parameters": [
           {

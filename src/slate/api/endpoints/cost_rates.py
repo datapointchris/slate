@@ -24,10 +24,15 @@ def read_in_force(session: DbSession) -> schemas.CostRates:
 
 @router.put('', response_model=schemas.CostRatesWritten, status_code=status.HTTP_200_OK)
 def set_(body: schemas.CostRatesSet, session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas.CostRatesWritten:
-    """Set each rate the push names, keeping every rate it leaves out.
+    """Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 
-    A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-    changing no rate warns `cost_rates_unchanged`.
+    A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+    rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+    yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+    `cost_rates_unchanged`.
+
+    `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+    reports `cost_rate_removed` for each.
     """
     set_cost_rates(session, body, caller_actor(caller), effects)
     session.commit()

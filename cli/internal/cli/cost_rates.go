@@ -77,7 +77,7 @@ func newCostRatesSetCommand() *cobra.Command {
 	)
 	cmd := &cobra.Command{
 		Use:   "set --file <path|->",
-		Short: "Set each rate a push names, keeping every rate it leaves out",
+		Short: "Set each rate a push names, keeping each one it leaves out unless --replace",
 		Long: "Sends the JSON object --file holds, or stdin, as the push:\n" +
 			"{\"rates\": [{\"event\", \"run_kind\", \"window_start_ts\", \"window_end_ts\", \"count\", \"p50\", \"p90\"}]}.\n" +
 			"event is session_start, compaction or review_round. run_kind is null or absent for\n" +

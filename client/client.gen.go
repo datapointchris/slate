@@ -431,10 +431,15 @@ type ClientInterface interface {
 
 	// CostRatesSetWithBody Set
 	//
-	// Set each rate the push names, keeping every rate it leaves out.
+	// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 	//
-	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-	// changing no rate warns `cost_rates_unchanged`.
+	// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+	// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+	// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+	// `cost_rates_unchanged`.
+	//
+	// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+	// reports `cost_rate_removed` for each.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -443,10 +448,15 @@ type ClientInterface interface {
 
 	// CostRatesSet Set
 	//
-	// Set each rate the push names, keeping every rate it leaves out.
+	// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 	//
-	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-	// changing no rate warns `cost_rates_unchanged`.
+	// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+	// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+	// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+	// `cost_rates_unchanged`.
+	//
+	// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+	// reports `cost_rate_removed` for each.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2487,10 +2497,15 @@ func (c *Client) CostRatesReadInForce(ctx context.Context, reqEditors ...Request
 
 // CostRatesSetWithBody Set
 //
-// Set each rate the push names, keeping every rate it leaves out.
+// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 //
-// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-// changing no rate warns `cost_rates_unchanged`.
+// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+// `cost_rates_unchanged`.
+//
+// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+// reports `cost_rate_removed` for each.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2509,10 +2524,15 @@ func (c *Client) CostRatesSetWithBody(ctx context.Context, params *CostRatesSetP
 
 // CostRatesSet Set
 //
-// Set each rate the push names, keeping every rate it leaves out.
+// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 //
-// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-// changing no rate warns `cost_rates_unchanged`.
+// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+// `cost_rates_unchanged`.
+//
+// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+// reports `cost_rate_removed` for each.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14441,10 +14461,15 @@ type ClientWithResponsesInterface interface {
 
 	// CostRatesSetWithBodyWithResponse Set
 	//
-	// Set each rate the push names, keeping every rate it leaves out.
+	// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 	//
-	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-	// changing no rate warns `cost_rates_unchanged`.
+	// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+	// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+	// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+	// `cost_rates_unchanged`.
+	//
+	// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+	// reports `cost_rate_removed` for each.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -14453,10 +14478,15 @@ type ClientWithResponsesInterface interface {
 
 	// CostRatesSetWithResponse Set
 	//
-	// Set each rate the push names, keeping every rate it leaves out.
+	// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 	//
-	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-	// changing no rate warns `cost_rates_unchanged`.
+	// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+	// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+	// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+	// `cost_rates_unchanged`.
+	//
+	// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+	// reports `cost_rate_removed` for each.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -23358,10 +23388,15 @@ func (c *ClientWithResponses) CostRatesReadInForceWithResponse(ctx context.Conte
 
 // CostRatesSetWithBodyWithResponse Set
 //
-// Set each rate the push names, keeping every rate it leaves out.
+// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 //
-// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-// changing no rate warns `cost_rates_unchanged`.
+// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+// `cost_rates_unchanged`.
+//
+// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+// reports `cost_rate_removed` for each.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -23376,10 +23411,15 @@ func (c *ClientWithResponses) CostRatesSetWithBodyWithResponse(ctx context.Conte
 
 // CostRatesSetWithResponse Set
 //
-// Set each rate the push names, keeping every rate it leaves out.
+// Set each rate the push names, keeping every rate it leaves out unless `replace` is set.
 //
-// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
-// changing no rate warns `cost_rates_unchanged`.
+// A rate measured over a window ending before the held one's keeps the held rate and warns `cost_rate_stale`. A
+// rate counting under half the held one's events a day keeps the held rate and warns `cost_rate_kept`. That guard
+// yields once the rate's window ends a whole held window after the held one's. A push changing no rate warns
+// `cost_rates_unchanged`.
+//
+// `replace` sets exactly the rates the push names, past both guards. It removes each other rate in force and
+// reports `cost_rate_removed` for each.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
