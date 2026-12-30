@@ -188,29 +188,21 @@ func serviceTokenSource(cmd *cobra.Command, d goclilogin.Deployment, grant servi
 	case len(grant.scopes) == 0:
 		return nil, fmt.Errorf("no service scope reaches %#q, so only a person can run it", cmd.CommandPath())
 	case len(grant.orElse) > 0:
-		return &firstHeldScope{cmd: cmd, d: d, scopes: grant.anyOne()}, nil
+		return firstHeldScopeSource(cmd, d, grant.anyOne())
 	}
 	return scopedTokenSource(cmd, d, grant.scopes)
 }
 
-// firstHeldScope asks the provider for each of scopes alone, in order, and
-// keeps the first it grants. It builds each scope's source only once the one
-// before is refused, so a client holding the first pays no second discovery
-// read. Every scope refused is one scopesRefused naming them all.
-type firstHeldScope struct {
-	cmd    *cobra.Command
-	d      goclilogin.Deployment
-	scopes []string
-	held   oauth2.TokenSource
-}
-
-func (s *firstHeldScope) Token() (*oauth2.Token, error) {
-	if s.held != nil {
-		return s.held.Token()
-	}
+// firstHeldScopeSource asks the provider for each of scopes alone, in order,
+// and returns the source of the first it grants, holding that token. It builds
+// each scope's source only once the one before is refused, so a client holding
+// the first pays no second discovery read. It asks before any request exists,
+// so a provider failure reads as one rather than as the API's lost answer.
+// Every scope refused is one scopesRefused naming them all.
+func firstHeldScopeSource(cmd *cobra.Command, d goclilogin.Deployment, scopes []string) (oauth2.TokenSource, error) {
 	var cause error
-	for _, scope := range s.scopes {
-		source, err := scopedTokenSource(s.cmd, s.d, []string{scope})
+	for _, scope := range scopes {
+		source, err := scopedTokenSource(cmd, d, []string{scope})
 		if err != nil {
 			return nil, err
 		}
@@ -223,12 +215,9 @@ func (s *firstHeldScope) Token() (*oauth2.Token, error) {
 		if err != nil {
 			return nil, err
 		}
-		s.held = source
-		return token, nil
+		return oauth2.ReuseTokenSource(token, source), nil
 	}
-	return nil, &scopesRefused{
-		clientID: s.d.ClientID.Value, issuer: s.d.Issuer.Value, command: s.cmd.CommandPath(), scopes: s.scopes, anyOne: true, cause: cause,
-	}
+	return nil, &scopesRefused{clientID: d.ClientID.Value, issuer: d.Issuer.Value, command: cmd.CommandPath(), scopes: scopes, anyOne: true, cause: cause}
 }
 
 func scopedTokenSource(cmd *cobra.Command, d goclilogin.Deployment, scopes []string) (oauth2.TokenSource, error) {

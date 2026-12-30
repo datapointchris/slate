@@ -1092,3 +1092,26 @@ func TestHandedToken_AClaimedRecordRefusalPrintsItsCodeAndBlamesNoToken(t *testi
 		t.Errorf("exit %d, %v: a refusal of the record blames no token and exits 1", exitCodeFor(err), err)
 	}
 }
+
+func TestService_CommentsAddWhileTheProviderDropsItsConnectionsSendsNothingAndExitsNoAnswer(t *testing.T) {
+	var sent int
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(api.Close)
+	// The provider accepts each connection and drops it unanswered.
+	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err == nil {
+			_ = conn.Close()
+		}
+	}))
+	t.Cleanup(idp.Close)
+	asService(t, idp.URL, api.URL, serviceSecret)
+
+	_, err := runService(t, "comments", "add", "412", "Opened pull request 12")
+	if exitCodeFor(err) != statusNoAnswer || sent != 0 || strings.Contains(err.Error(), "POST") {
+		t.Errorf("exit %d, %d requests, %v: want %d, none sent, and no word of a POST whose answer was lost", exitCodeFor(err), sent, err, statusNoAnswer)
+	}
+}
