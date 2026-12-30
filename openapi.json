@@ -12615,6 +12615,11 @@
             ],
             "title": "Due Because"
           },
+          "due_since": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Due Since"
+          },
           "last_check": {
             "anyOf": [
               {
@@ -12653,12 +12658,13 @@
           "footprint",
           "repo",
           "due_because",
+          "due_since",
           "last_check",
           "check_request",
           "likely_duplicates"
         ],
         "title": "DueCheck",
-        "description": "One record due a check, and why. `footprint` is an issue's, and empty on an initiative. `repo` is its first declared member's.\n\n`likely_duplicates` is each open record whose title reads like this one's, most alike first, so\nwhoever checks it starts from the candidates."
+        "description": "One record due a check, why, and since when. `footprint` is an issue's, and `repo` is its first declared member's.\n\n`likely_duplicates` is each open record whose title reads like this one's, most alike first, so\nwhoever checks it starts from the candidates."
       },
       "Estimate": {
         "properties": {
@@ -23866,6 +23872,22 @@
             "type": "boolean",
             "title": "Waiting"
           },
+          "waiting_records": {
+            "type": "integer",
+            "title": "Waiting Records"
+          },
+          "waiting_since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Waiting Since"
+          },
           "changes": {
             "type": "integer",
             "title": "Changes"
@@ -23898,22 +23920,6 @@
             "type": "integer",
             "title": "Rescorings"
           },
-          "due_read_ts": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date-time"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Read Ts"
-          },
-          "due_every_hours": {
-            "type": "number",
-            "title": "Due Every Hours"
-          },
           "open_pass": {
             "anyOf": [
               {
@@ -23936,6 +23942,8 @@
         "type": "object",
         "required": [
           "waiting",
+          "waiting_records",
+          "waiting_since",
           "changes",
           "filings",
           "due",
@@ -23944,14 +23952,12 @@
           "pathless",
           "pursuitless",
           "rescorings",
-          "due_read_ts",
-          "due_every_hours",
           "open_pass",
           "from_cursor",
           "watermark_age_seconds"
         ],
         "title": "UpkeepPending",
-        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check once `due_every_hours` has\npassed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a\nclaim stopped holding since the last finished pass opened, where no live claim holds them now.\nThat pass may have been refused their judgment. `waiting` is true where `changes`, `due` or\n`claims_ended` is above zero and no pass is live. The other counts leave `waiting` alone, because\nnone needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`\ncounts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no\npursuit, that no finding named before and no live claim holds. A runner opens a pass with\n`--pathless` or `--pursuitless` to raise them. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
+        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check, less those set aside.\n`claims_ended` counts the unscored slots that a claim stopped holding since the last finished\npass opened, where no live claim holds them now. That pass may have been refused their judgment.\n`waiting_records` counts each record that is due, changed or let go by a claim, and\n`waiting_since` is when the longest of them started waiting. `waiting` is true where no pass is\nlive and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`\nalone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`\ncounts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no\npursuit, that no finding named before and no live claim holds. A runner opens a pass with\n`--pathless` or `--pursuitless` to raise them. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
       },
       "UpkeepRun": {
         "properties": {

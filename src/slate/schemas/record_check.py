@@ -88,7 +88,7 @@ DUE_BECAUSE: list[DueBecause] = list(get_args(DueBecause))
 
 
 class DueCheck(WireModel):
-    """One record due a check, and why. `footprint` is an issue's, and empty on an initiative. `repo` is its first declared member's.
+    """One record due a check, why, and since when. `footprint` is an issue's, and `repo` is its first declared member's.
 
     `likely_duplicates` is each open record whose title reads like this one's, most alike first, so
     whoever checks it starts from the candidates.
@@ -101,6 +101,7 @@ class DueCheck(WireModel):
     footprint: list[FootprintMember] = []
     repo: str | None = None
     due_because: DueBecause
+    due_since: dt.datetime
     last_check: LastCheck | None = None
     check_request: CheckRequest | None = None
     likely_duplicates: list[RecordSummary] = []

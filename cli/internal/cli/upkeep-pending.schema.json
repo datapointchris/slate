@@ -7,6 +7,8 @@
   "additionalProperties": false,
   "required": [
     "waiting",
+    "waiting_records",
+    "waiting_since",
     "changes",
     "filings",
     "due",
@@ -15,16 +17,27 @@
     "pathless",
     "pursuitless",
     "rescorings",
-    "due_read_ts",
-    "due_every_hours",
     "open_pass",
     "from_cursor",
     "watermark_age_seconds"
   ],
   "properties": {
     "waiting": {
-      "description": "Something waits and no pass is open under a live lease.",
+      "description": "No pass is open under a live lease, and 20 records wait or one has waited 12 hours.",
       "type": "boolean"
+    },
+    "waiting_records": {
+      "description": "Each record that is due a check, that a counted change reached, or that a claim let go, less those set aside.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "waiting_since": {
+      "description": "When the longest of the waiting records started waiting, or null where none waits.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
     },
     "changes": {
       "type": "integer",
@@ -36,25 +49,14 @@
       "minimum": 0
     },
     "due": {
-      "description": "The records due for a check, counted once every due_every_hours; 0 between.",
+      "description": "The records due for a check, less each one that two passes left unsettled in the past day.",
       "type": "integer",
       "minimum": 0
     },
     "claims_ended": {
-      "description": "Each unscored slot whose claim stopped holding it since the last finished pass opened, where no live claim holds it now. That pass may have been refused its judgment, so the next brief lists it as claim_ended. A claim on an issue counts for the issue's slot. It turns `waiting` true.",
+      "description": "Each unscored slot whose claim stopped holding it since the last finished pass opened, where no live claim holds it now. That pass may have been refused its judgment, so the next brief lists it as claim_ended. A claim on an issue counts for the issue's slot. It counts toward `waiting_records`.",
       "type": "integer",
       "minimum": 0
-    },
-    "due_read_ts": {
-      "description": "When a pass last read the records due, or null where none has.",
-      "type": [
-        "string",
-        "null"
-      ],
-      "format": "date-time"
-    },
-    "due_every_hours": {
-      "type": "number"
     },
     "open_pass": {
       "description": "The pass open now, lapsed or not, or null.",

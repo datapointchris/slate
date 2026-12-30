@@ -39,12 +39,30 @@ Constants in `services/upkeep_passes.py` set each limit of a pass:
 
 - `LEASE`: how long a pass stays open with no stamped write
 - `BRIEF_CHANGES`: the trail rows one pass covers
-- `DUE_EVERY`: how often a pass reads the records due for a check
-- `INCOMING_BATCH`: how many incoming filings it reads, oldest first
-- `RECHECK_BATCH`: how many other due records it reads
+- `WAITING_RECORDS` and `LONGEST_WAIT`: when a pass has work
+- `DUE_BATCH`: how many records due for a check one pass reads
+- `SET_ASIDE_FOR`: how long a `due` finding that two passes left unsettled stays out
 - `CLUSTER_SIZE` and `CLUSTER_SHARED_STEMS`: what makes a cluster of free issues
 
-## `pending` counts only what a brief would read, so a quiet tracker starts no agent
+## A pass has work once 20 records wait, or once one has waited 12 hours
+
+A waiting record is one that is due a check, one that a counted change reached
+since the last finished pass, or an unscored slot that a claim let go.
+`pending` answers them as `waiting_records`, and the longest wait as
+`waiting_since`. `waiting` turns true at `WAITING_RECORDS` of them, or once one
+has waited `LONGEST_WAIT`, while no pass is open under a live lease.
+
+This is size-or-time batching, as a Kafka producer sends a batch once
+`batch.size` fills or `linger.ms` passes. A runner starts one pass after
+another while `waiting` stays true, so a backlog drains in batches of
+`DUE_BATCH`. A large batch costs more per record, because each turn of the
+agent's session reads its whole context again. A quiet tracker starts no agent.
+
+A `due` finding that two passes briefed and neither settled is set aside for
+`SET_ASIDE_FOR`. It leaves the count, the next briefs and the batch, so a
+record that no pass can check does not keep a runner starting passes.
+
+## `pending` counts only the changes a brief would read
 
 `pending` counts the trail rows after the last finished pass's cursor that a
 brief acts on:
@@ -58,8 +76,7 @@ brief acts on:
   member, which holds an issue's repos and paths
 
 `pending` never counts a write stamped with a pass. So no pass wakes the next
-one. A worklog or a comment is never counted either. Records due for a check
-count once each `DUE_EVERY`, as `due`.
+one. A worklog or a comment is never counted either.
 
 A claim counts only when it stops holding an unscored slot, as `claims_ended`.
 While the claim lives, slate refuses a pass's judgment of its record. No later
@@ -70,8 +87,7 @@ counts for the issue's slot, as a change to it does. Every other claim event
 stays uncounted, because claims, worklogs and session reports are written all
 day. Claims end on unscored slots rarely.
 
-`waiting` is true when something counted and no pass is open under a live
-lease. Four more counts leave `waiting` alone, because none needs an agent:
+Four more counts leave `waiting` alone, because none needs an agent:
 
 - **`unscored`** counts the open slots with no benefit judged in the unit in
   force. To judge them, a runner opens a pass when `unscored` is above 0, with
@@ -90,9 +106,9 @@ The CLI commits a JSON Schema of each `--json` answer:
 `upkeep-passes.schema.json`.
 
 ```json
-{"waiting": true, "changes": 14, "filings": 3, "due": 2, "claims_ended": 1, "unscored": 40,
+{"waiting": true, "waiting_records": 24, "waiting_since": "2026-11-30T18:00:00Z",
+ "changes": 14, "filings": 3, "due": 12, "claims_ended": 1, "unscored": 40,
  "pathless": 593, "pursuitless": 519, "rescorings": 1,
- "due_read_ts": "2026-11-30T18:00:00Z", "due_every_hours": 6,
  "open_pass": null, "from_cursor": "1.48211.9071", "watermark_age_seconds": 0.0}
 ```
 
@@ -178,8 +194,8 @@ kinds:
 - **`cluster`**: at least `CLUSTER_SIZE` free issues on one repo, each sharing
   a path and `CLUSTER_SHARED_STEMS` title stems with another, toward an
   initiative
-- **`due`**: up to `INCOMING_BATCH` incoming filings, oldest first, and once
-  each `DUE_EVERY` up to `RECHECK_BATCH` other records due for a check
+- **`due`**: up to `DUE_BATCH` records due for a check, in the order they come
+  due, so incoming filings are first
 - **`missing_paths`**: an open issue naming no paths, so the overlap check
   above never reads it. Its `detail` holds `repo`, the checkout the agent
   reads to name them, or null where the issue names no repo either. The agent

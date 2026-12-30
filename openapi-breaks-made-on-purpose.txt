@@ -1,0 +1,7 @@
+# One line per change to openapi.json that breaks a reader on purpose: the date, then the method,
+# path and text that `oasdiff breaking` prints. A line goes inert once a release holds its change.
+#
+# Passes read due records whenever they wait, so the pending answer has no interval to report.
+# slate's CLI printed both fields, and fleet's runner reads neither.
+2026-12-30 GET /api/v1/upkeep/pending removed the required property `due_every_hours` from the response with the `200` status
+2026-12-30 GET /api/v1/upkeep/pending removed the required property `due_read_ts` from the response with the `200` status

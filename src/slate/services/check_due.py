@@ -151,21 +151,29 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
     marked: list[tuple[Any, Candidate]] = []
     never: list[tuple[Any, Candidate]] = []
     in_order: list[tuple[Any, DueBecause, Candidate]] = []
+    since: dict[int, dt.datetime] = {}
+    head_age, age = now - head_cutoff, now - cutoff
     for candidate in candidates:
         last = checks.get(candidate.number)
         request = candidate.check_request
         if candidate.kind == 'issue' and candidate.status == INCOMING and (last is None or last.checked_ts < head_cutoff):
             incoming.append(((candidate.created_ts, candidate.number), candidate))
+            since[candidate.number] = candidate.created_ts if last is None else last.checked_ts + head_age
         elif request is not None and not request.requested_by.startswith(service):
             marked.append(((request.requested_ts, candidate.number), candidate))
+            since[candidate.number] = request.requested_ts
         elif last is None:
             never.append((candidate.queue_key, candidate))
+            since[candidate.number] = candidate.created_ts
         elif request is not None:
             in_order.append((candidate.queue_key, 'requested', candidate))
+            since[candidate.number] = request.requested_ts
         elif candidate.number in head_place and last.checked_ts < head_cutoff:
             in_order.append((candidate.queue_key, 'queue_head', candidate))
+            since[candidate.number] = last.checked_ts + head_age
         elif last.checked_ts < cutoff:
             in_order.append((candidate.queue_key, 'stale', candidate))
+            since[candidate.number] = last.checked_ts + age
 
     def first_of(placed: list[tuple[Any, Candidate]]) -> list[Candidate]:
         return [candidate for _, candidate in sorted(placed, key=lambda pair: pair[0])]
@@ -189,6 +197,7 @@ def due_checks(session: Session, zone: str, settings: CheckSettings, limit: int 
             footprint=footprint_views(members.get(candidate.number, ())),
             repo=first_repo(members.get(candidate.number, ())),
             due_because=rung,
+            due_since=since[candidate.number],
             last_check=checks.get(candidate.number),
             check_request=candidate.check_request,
             likely_duplicates=[

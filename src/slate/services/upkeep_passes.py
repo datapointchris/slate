@@ -11,6 +11,10 @@ that only one kind of write settles. A `due` finding settles only once its recor
 checked, closed or accepted. The cursor moves only at a finish, so the changes are read once while
 their findings carry.
 
+`pending` answers `waiting` once `WAITING_RECORDS` records wait or one has waited `LONGEST_WAIT`,
+as a producer sends a batch on its size or its linger time. A runner can then start passes one
+after another until `waiting` turns false.
+
 One pass is open at a time, under a lease that each stamped write renews. `assemble_brief` builds
 what the agent reads, and `docs/upkeep.md` says why each part is there.
 """
@@ -114,11 +118,13 @@ Finding = models.UpkeepFinding
 LEASE = dt.timedelta(minutes=90)
 # The trail rows one pass covers, whatever they hold. `more_waiting` counts what waits past them.
 BRIEF_CHANGES = 2000
-# How often a pass reads the records due for a check. Incoming filings are read on each pass.
-DUE_EVERY = dt.timedelta(hours=6)
-# The incoming filings one pass reads, oldest first, and the other records due for a check.
-INCOMING_BATCH = 20
-RECHECK_BATCH = 20
+# A pass has work once this many records wait, or once one of them has waited this long.
+WAITING_RECORDS = 20
+LONGEST_WAIT = dt.timedelta(hours=12)
+# The records due for a check that one pass reads, incoming filings first.
+DUE_BATCH = 20
+# How long a `due` finding that two passes left unsettled stays out of the next ones.
+SET_ASIDE_FOR = dt.timedelta(days=1)
 # A cluster of free issues holds at least this many, each sharing a path and this many title stems with another.
 CLUSTER_SIZE = 3
 CLUSTER_SHARED_STEMS = 2
@@ -352,35 +358,44 @@ def renew(session: Session, pass_id: int, actor: str, now: dt.datetime) -> Pass:
     return admit(session, str(pass_id), actor, now)
 
 
-def due_read_ts(session: Session) -> dt.datetime | None:
-    return session.scalar(select(func.max(Pass.opened_ts)).where(Pass.read_due))
-
-
-def reads_due(session: Session, now: dt.datetime) -> bool:
-    last = due_read_ts(session)
-    return last is None or now - last >= DUE_EVERY
+def set_aside(session: Session, now: dt.datetime) -> set[int]:
+    """Each record whose `due` finding two passes briefed and neither settled, for `SET_ASIDE_FOR` after the last."""
+    query = (
+        select(Finding.numbers)
+        .join(Pass, Pass.id == Finding.briefed_pass_id)
+        .where(
+            Finding.kind == 'due',
+            Finding.state == 'owed',
+            Finding.found_pass_id != Finding.briefed_pass_id,
+            Pass.opened_ts > now - SET_ASIDE_FOR,
+        )
+    )
+    return {numbers[0] for numbers in session.scalars(query)}
 
 
 def unscored_slots_a_claim_let_go(
     session: Session, records: Mapping[int, OpenRecord], unscored: Sequence[int], now: dt.datetime
-) -> list[int]:
+) -> dict[int, dt.datetime]:
     """Each unscored slot whose claim stopped holding since the last finished pass opened, where no live claim holds it now.
 
     That pass may have been refused the slot's judgment while the claim held it. A claim on an issue
     counts for the issue's slot, as a change to it does. Every other claim event counts nothing.
+    Each answers with when its latest claim stopped.
     """
     if not unscored:
-        return []
+        return {}
     stopped = models.Claim.stopped_holding_at(now)
-    query = select(models.Claim.record_number).where(stopped.is_not(None)).distinct()
+    query = select(models.Claim.record_number, func.max(stopped)).where(stopped.is_not(None)).group_by(models.Claim.record_number)
     if (finished := last_finished(session)) is not None:
         query = query.where(stopped > finished.opened_ts)
-    let_go = {records[number].slot_without_own_score for number in session.scalars(query) if number in records}
+    let_go = {
+        records[number].slot_without_own_score: at for number, at in session.execute(query).all() if number in records and at is not None
+    }
     candidates = [number for number in unscored if number in let_go]
     if not candidates:
-        return []
+        return {}
     held = holding_claims(session, now)
-    return [number for number in candidates if number not in held]
+    return {number: let_go[number] for number in candidates if number not in held}
 
 
 def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -> schemas.UpkeepPending:
@@ -391,24 +406,34 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
     changes = session.scalar(waiting_rows.where(counted_change())) or 0
     filings = session.scalar(waiting_rows.where(filed_change())) or 0
     rescorings = session.scalar(waiting_rows.where(rescoring_change())) or 0
-    due = len(due_checks(session, zone, settings.checks, None)) if reads_due(session, now) else 0
+    aside = set_aside(session, now)
+    due = [row for row in due_checks(session, zone, settings.checks, None) if row.number not in aside]
+    covered = session.scalars(
+        select(Change)
+        .where(in_epoch(epoch), after(start), Change.xact_id < watermark(), counted_change())
+        .order_by(Change.xact_id, Change.id)
+        .limit(BRIEF_CHANGES)
+    ).all()
+    changed = set().union(*records_of_rows(session, covered).values())
     records = scorable_records(session)
     unscored = unscored_slots(records, weights_in_force(session).unit)
-    claims_ended = len(unscored_slots_a_claim_let_go(session, records, unscored, now))
+    claims_ended = unscored_slots_a_claim_let_go(session, records, unscored, now)
+    waiting_numbers = {row.number for row in due} | changed | set(claims_ended)
+    since = min(chain((row.due_since for row in due), (row.changed_ts for row in covered), claims_ended.values()), default=None)
     held = open_pass_row(session)
     live = held is not None and held.lease_until_ts > now
     return schemas.UpkeepPending(
-        waiting=not live and (changes > 0 or due > 0 or claims_ended > 0),
+        waiting=not live and (len(waiting_numbers) >= WAITING_RECORDS or (since is not None and now - since >= LONGEST_WAIT)),
+        waiting_records=len(waiting_numbers),
+        waiting_since=since,
         changes=changes,
         filings=filings,
-        due=due,
-        claims_ended=claims_ended,
+        due=len(due),
+        claims_ended=len(claims_ended),
         unscored=len(unscored),
         pathless=len(unraised(session, 'missing_paths', pathless_issues(session), now)),
         pursuitless=len(unraised(session, 'no_pursuit', pursuitless_issues(session), now)),
         rescorings=rescorings,
-        due_read_ts=due_read_ts(session),
-        due_every_hours=DUE_EVERY.total_seconds() / 3600,
         open_pass=pass_read(session, held) if held is not None else None,
         from_cursor=str(start),
         watermark_age_seconds=watermark_age(session, now).total_seconds(),
@@ -456,7 +481,6 @@ def open_pass(
         to_xact_id=end.xact,
         to_row_id=end.row,
         restored=restored,
-        read_due=reads_due(session, now),
     )
     session.add(upkeep)
     try:
@@ -696,13 +720,11 @@ def ended_due_findings(session: Session, findings: Iterable[Finding]) -> set[int
     return ended
 
 
-def due_findings(session: Session, zone: str, settings: Settings, read_due: bool) -> list[Computed]:
-    """Up to `INCOMING_BATCH` incoming filings, and where the interval passed, up to `RECHECK_BATCH` other due records."""
-    due = due_checks(session, zone, settings.checks, None)
-    incoming = [row for row in due if row.due_because == 'incoming'][:INCOMING_BATCH]
-    others = [row for row in due if row.due_because != 'incoming'][:RECHECK_BATCH] if read_due else []
+def due_findings(session: Session, zone: str, settings: Settings, aside: set[int]) -> list[Computed]:
+    """Up to `DUE_BATCH` records due for a check, in the order they come due, leaving out those set aside."""
+    due = [row for row in due_checks(session, zone, settings.checks, None) if row.number not in aside]
     found = []
-    for row in [*incoming, *others]:
+    for row in due[:DUE_BATCH]:
         found.append(
             Computed(
                 key=due_key(row.number, row.due_because, row.last_check),
@@ -836,7 +858,9 @@ def no_pursuit_findings(
     return found
 
 
-def persist_findings(session: Session, upkeep: Pass, computed: list[Computed], now: dt.datetime) -> tuple[list[Finding], list[Finding]]:
+def persist_findings(
+    session: Session, upkeep: Pass, computed: list[Computed], aside: set[int], now: dt.datetime
+) -> tuple[list[Finding], list[Finding]]:
     """Match each computed finding to one owed by its key, and store each new one. Answer the new ones and those carried.
 
     A key settled before is not raised again, so a finding judged and left stays left. A `due` key is
@@ -865,7 +889,11 @@ def persist_findings(session: Session, upkeep: Pass, computed: list[Computed], n
         )
         session.add(stored)
         new.append(stored)
-    carried_over = session.scalars(select(Finding).where(Finding.state == 'owed').order_by(Finding.id)).all()
+    carried_over = [
+        finding
+        for finding in session.scalars(select(Finding).where(Finding.state == 'owed').order_by(Finding.id))
+        if finding.kind != 'due' or finding.numbers[0] not in aside
+    ]
     for carried_finding in carried_over:
         carried_finding.briefed_pass_id = upkeep.id
     session.flush()
@@ -994,7 +1022,8 @@ def assemble_brief(
     touched = changed | open_record_numbers(session) if upkeep.restored else changed
     issues = open_issues_naming_paths(session)
     order = TodayOrder(session, now, zone)
-    due = due_findings(session, zone, settings, upkeep.read_due)
+    aside = set_aside(session, now)
+    due = due_findings(session, zone, settings, aside)
     rechecked = {number for finding in due for number in finding.numbers}
     computed = [
         *overlap_findings(session, touched, issues, now),
@@ -1005,7 +1034,7 @@ def assemble_brief(
         *missing_paths_findings(session, changed, rechecked, asked.pathless, now, order),
         *no_pursuit_findings(session, changed, rechecked, asked.pursuitless, now, order),
     ]
-    new, carried = persist_findings(session, upkeep, computed, now)
+    new, carried = persist_findings(session, upkeep, computed, aside, now)
     held_by_person = person_holds(session, touched)
     held_by_claim = claim_holds(session, touched | set(chain.from_iterable(finding.numbers for finding in carried)), now)
     upkeep.summary = {

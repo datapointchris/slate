@@ -180,12 +180,13 @@ class UpkeepPending(WireModel):
     """What a pass would act on now, read before any model starts.
 
     `changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`
-    the new records among them. `due` counts records due for a check once `due_every_hours` has
-    passed since a pass last read them, and 0 before. `claims_ended` counts the unscored slots that a
-    claim stopped holding since the last finished pass opened, where no live claim holds them now.
-    That pass may have been refused their judgment. `waiting` is true where `changes`, `due` or
-    `claims_ended` is above zero and no pass is live. The other counts leave `waiting` alone, because
-    none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
+    the new records among them. `due` counts records due for a check, less those set aside.
+    `claims_ended` counts the unscored slots that a claim stopped holding since the last finished
+    pass opened, where no live claim holds them now. That pass may have been refused their judgment.
+    `waiting_records` counts each record that is due, changed or let go by a claim, and
+    `waiting_since` is when the longest of them started waiting. `waiting` is true where no pass is
+    live and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`
+    alone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
     in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`
     counts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no
     pursuit, that no finding named before and no live claim holds. A runner opens a pass with
@@ -196,6 +197,8 @@ class UpkeepPending(WireModel):
     """
 
     waiting: bool
+    waiting_records: int
+    waiting_since: dt.datetime | None
     changes: int
     filings: int
     due: int
@@ -204,8 +207,6 @@ class UpkeepPending(WireModel):
     pathless: int
     pursuitless: int
     rescorings: int
-    due_read_ts: dt.datetime | None
-    due_every_hours: float
     open_pass: UpkeepPassRead | None
     from_cursor: str
     watermark_age_seconds: float

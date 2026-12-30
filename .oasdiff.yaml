@@ -1,0 +1,4 @@
+# oasdiff reads this from the working directory, which tools/openapi-breaking runs it in.
+# Each line of the err-ignore file names one change to openapi.json that a release makes on
+# purpose, as `oasdiff breaking` prints it, so the comparison with the base passes it.
+err-ignore: openapi-breaks-made-on-purpose.txt

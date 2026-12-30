@@ -80,12 +80,15 @@ func newUpkeepPendingCommand() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "pending",
-		Short: "Say whether a pass has anything to do: the changes, filings and due records waiting",
-		Long: "Counts only writes to the fields and edges a brief reads, and filings. Worklogs,\n" +
+		Short: "Say whether a pass is due: the records waiting, and since when",
+		Long: "A pass has work once 20 records wait, or once one has waited 12 hours. A waiting\n" +
+			"record is one that is due a check, or one that a change reached. A due record\n" +
+			"that two passes left unsettled is set aside for a day.\n" +
+			"\n" +
+			"A change counts only as a write to the fields and edges a brief reads. Worklogs,\n" +
 			"sessions and a pass's own writes never count. A claim counts only once it\n" +
 			"stops holding an unscored slot, as claims_ended, because the last pass may\n" +
-			"have been refused that slot's judgment. Records due for a check\n" +
-			"count once per due_every_hours, a value the API sets. A pass open under a live lease reads as nothing to do,\n" +
+			"have been refused that slot's judgment. A pass open under a live lease reads as nothing to do,\n" +
 			"so a second runner starts no agent. The watermark's age is how long the oldest\n" +
 			"committed change has waited behind a transaction still open.\n" +
 			"\n" +
@@ -118,11 +121,17 @@ func newUpkeepPendingCommand() *cobra.Command {
 }
 
 func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time) {
-	verdict := "nothing waits"
+	verdict := "no pass is due"
 	if pending.Waiting {
 		verdict = "a pass has work"
 	}
-	_, _ = fmt.Fprintf(out, "%s: %d %s, %d %s, %d due\n", verdict,
+	oldest := ""
+	if pending.WaitingSince != nil {
+		oldest = ", the oldest for " + humanAge(now.Sub(*pending.WaitingSince))
+	}
+	_, _ = fmt.Fprintf(out, "%s: %d %s waiting%s\n", verdict,
+		pending.WaitingRecords, plural(pending.WaitingRecords, "record", "records"), oldest)
+	_, _ = fmt.Fprintf(out, "%d %s, %d %s, %d due\n",
 		pending.Changes, plural(pending.Changes, "change", "changes"), pending.Filings, plural(pending.Filings, "filing", "filings"), pending.Due)
 	if pending.ClaimsEnded > 0 {
 		_, _ = fmt.Fprintf(out, "%d unscored %s let go by a claim since the last pass\n",
@@ -148,11 +157,6 @@ func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time)
 		open := pending.OpenPass
 		_, _ = fmt.Fprintf(out, "pass %d is open, held by %s until %s\n", open.ID, open.OpenedBy, open.LeaseUntilTS.Local().Format("15:04 MST"))
 	}
-	read := "never"
-	if pending.DueReadTS != nil {
-		read = humanAge(now.Sub(*pending.DueReadTS)) + " ago"
-	}
-	_, _ = fmt.Fprintf(out, "due records read every %gh, last %s\n", pending.DueEveryHours, read)
 	_, _ = fmt.Fprintf(out, "watermark %s behind\n", humanAge(time.Duration(pending.WatermarkAgeSeconds*float64(time.Second))))
 }
 

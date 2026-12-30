@@ -88,7 +88,7 @@ def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes
     person = committed_api.call_as(PERSON)
     first = file(person, 'Retry the upload when the network drops', repo='sync', paths=['src/upload.py'])
     waiting = ok(person.get('/upkeep/pending'))
-    assert (waiting['waiting'], waiting['filings']) == (True, 1)
+    assert (waiting['waiting'], waiting['waiting_records'], waiting['filings']) == (False, 1, 1)
 
     brief = opened(committed_api)
     upkeep = brief['upkeep_pass']['id']
@@ -99,6 +99,22 @@ def test_an_upkeep_pass_reads_each_change_once_and_skips_only_its_stamped_writes
 
     assert ok(committed_api.client.get('/upkeep/pending'))['filings'] == 1
     assert [change['number'] for change in opened(committed_api)['changes']] == [second]
+
+
+def test_a_pass_has_work_once_20_records_wait_or_one_has_waited_12_hours(committed_api):
+    person = committed_api.call_as(PERSON)
+    filed = file(person, 'Trim log line 0', repo='sync')
+    assert ok(person.get('/upkeep/pending'))['waiting'] is False
+    with committed_api.engine.begin() as connection:
+        connection.execute(text("UPDATE issues SET created_ts = created_ts - interval '13 hours' WHERE number = :n"), {'n': filed})
+    assert ok(person.get('/upkeep/pending'))['waiting'] is True
+
+    finished(committed_api, opened(committed_api)['upkeep_pass']['id'])
+    person = committed_api.call_as(PERSON)
+    for n in range(1, 20):
+        file(person, f'Trim log line {n}', repo='sync')
+    waiting = ok(person.get('/upkeep/pending'))
+    assert (waiting['waiting'], waiting['waiting_records']) == (True, 20)
 
 
 def test_a_lapsed_pass_cannot_write_or_finish_and_the_next_finish_takes_its_writes_and_undo(committed_api):
@@ -228,6 +244,18 @@ def test_an_incoming_filing_stays_owed_until_it_is_checked_or_accepted(committed
     assert numbers(finished(committed_api, upkeep)['written']) == [[filed]]
 
 
+def test_a_due_record_two_passes_leave_unchecked_is_set_aside(committed_api):
+    filed = file(committed_api.call_as(PERSON), 'Retry the upload when the network drops', repo='sync', status='incoming')
+    for _ in range(2):
+        brief = opened(committed_api)
+        finished(committed_api, brief['upkeep_pass']['id'])
+
+    person = committed_api.call_as(PERSON)
+    assert (ok(person.get('/upkeep/pending'))['due'], numbers(owed_of_kind(brief, 'due'))) == (0, [[filed]])
+    brief = opened(committed_api)
+    assert (of_kind(brief, 'due'), owed_of_kind(brief, 'due')) == ([], [])
+
+
 def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_backlog_counts_what_is_owed(committed_api):
     person = committed_api.call_as(PERSON)
     filed = file(person, 'Retry the upload when the network drops', repo='sync')
@@ -243,6 +271,7 @@ def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_bac
 
     person = committed_api.call_as(PERSON)
     ok(person.post(f'/claims/{held}/release', json={'released_by': 'river'}, headers=under()))
+    ok(person.post(f'/records/{held}/checks', json={'verdict': 'holds', 'evidence': 'The queue still grows'}))
     assert ok(person.get('/upkeep/pending'))['pathless'] == 1
     asked = ok(committed_api.call_as(AGENT).post('/upkeep/passes', json={'pathless': 1}, headers=under(AGENT_SESSION)))['brief']
     assert (ids(owed_of_kind(asked, 'missing_paths')), of_kind(asked, 'missing_paths')) == ([finding['id']], [])
@@ -254,7 +283,7 @@ def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_bac
     assert [(found['numbers'], found['detail']['listed_because']) for found in of_kind(asked, 'missing_paths')] == [([held], 'asked')]
 
 
-def test_a_pass_that_reads_due_raises_each_due_issues_missing_paths_and_pursuit(committed_api):
+def test_a_pass_raises_each_due_issues_missing_paths_and_pursuit(committed_api):
     person = committed_api.call_as(PERSON)
     ok(person.post('/pursuits', json={'name': 'Sync', 'summary': 'Uploads finish'}, headers=under()))
     held = file(person, 'Drop the stale upload queue', repo='sync')
@@ -264,9 +293,6 @@ def test_a_pass_that_reads_due_raises_each_due_issues_missing_paths_and_pursuit(
     finished(committed_api, first['upkeep_pass']['id'])
     person = committed_api.call_as(PERSON)
     ok(person.post(f'/claims/{held}/release', json={'released_by': 'river'}, headers=under()))
-    with committed_api.engine.begin() as connection:
-        connection.execute(text("UPDATE upkeep_passes SET opened_ts = opened_ts - interval '7 hours'"))
-
     brief = opened(committed_api)
     assert numbers(of_kind(brief, 'due')) == [[held]]
     assert [
@@ -485,7 +511,7 @@ def test_an_unscored_slot_a_claim_held_against_a_pass_is_listed_once_when_the_cl
 
     ok(committed_api.call_as(PERSON).post(f'/claims/{filed}/release', json={'released_by': 'river'}, headers=under()))
     waiting = ok(committed_api.client.get('/upkeep/pending'))
-    assert (waiting['waiting'], waiting['changes'], waiting['claims_ended']) == (True, 0, 1)
+    assert (waiting['waiting_records'], waiting['changes'], waiting['claims_ended']) == (1, 0, 1)
     brief = opened(committed_api)
     assert [(slot['number'], slot['listed_because']) for slot in brief['unscored']] == [(filed, 'claim_ended')]
     finished(committed_api, brief['upkeep_pass']['id'])
