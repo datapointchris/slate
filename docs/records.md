@@ -947,6 +947,13 @@ A list route composes every derivation. Its order and its filters read scores
 and readiness, so `fields` cuts its bytes and leaves its composition whole.
 `conditional-reads.md` says how a selection narrows the tag.
 
+`GET /issues` composes one part only where `fields` asks for it:
+`status.estimate`, every estimate of each issue on the page. The route reads
+them in one query. A list read whole leaves the key out, because each row would
+carry every estimate its issue was ever given. The handler tests
+`selection.selects('status.estimate')`, since its `always` puts every
+derivation in `selection.needs`. A row with no estimate leaves the key out.
+
 ## Each growing list answers one page and links the next
 
 `GET /issues`, `GET /initiatives`, `GET /queue` and `GET /worklogs` list

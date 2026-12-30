@@ -7006,6 +7006,10 @@ type IssueListedResource struct {
 	Spec IssueSpec `json:"spec"`
 
 	// Status What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
+	//
+	// A list composes `estimate` only where its `fields` selected it. Each row's estimate holds every
+	// estimate of the issue, so a whole list leaves it out. A row leaves the key out where the read
+	// did not select it or the issue has no estimate.
 	Status IssueListedStatus `json:"status"`
 }
 
@@ -7016,30 +7020,39 @@ type IssueListedResourceKind string
 type IssueListedResourceSchemaVersion int
 
 // IssueListedStatus What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
+//
+// A list composes `estimate` only where its `fields` selected it. Each row's estimate holds every
+// estimate of the issue, so a whole list leaves it out. A row leaves the key out where the read
+// did not select it or the issue has no estimate.
 type IssueListedStatus struct {
-	BenefitPerWeek    *float64                       `json:"benefit_per_week"`
-	BenefitUnit       *string                        `json:"benefit_unit"`
-	BlockedBy         []Blocker                      `json:"blocked_by"`
-	Blocks            []IssueDependencySummary       `json:"blocks"`
-	CheckRequest      *CheckRequest                  `json:"check_request"`
-	ChildCount        int                            `json:"child_count"`
-	Claim             *Claim                         `json:"claim"`
-	ClosedBy          *string                        `json:"closed_by"`
-	ClosedTS          *time.Time                     `json:"closed_ts"`
-	CommentCount      int                            `json:"comment_count"`
-	Conditions        []Condition                    `json:"conditions"`
-	Cost              *float64                       `json:"cost"`
-	CostBasis         *IssueListedStatusCostBasis    `json:"cost_basis"`
-	CostUnit          *string                        `json:"cost_unit"`
-	EffectiveBand     IssueListedStatusEffectiveBand `json:"effective_band"`
-	EffectiveScore    *float64                       `json:"effective_score"`
-	EffectiveTags     []string                       `json:"effective_tags"`
-	EstimateID        *int                           `json:"estimate_id"`
-	ID                string                         `json:"id"`
-	InitiativeWaitsOn []RecordSummary                `json:"initiative_waits_on"`
-	IsAutofixable     bool                           `json:"is_autofixable"`
-	IsBlocked         bool                           `json:"is_blocked"`
-	IsReady           bool                           `json:"is_ready"`
+	BenefitPerWeek *float64                       `json:"benefit_per_week"`
+	BenefitUnit    *string                        `json:"benefit_unit"`
+	BlockedBy      []Blocker                      `json:"blocked_by"`
+	Blocks         []IssueDependencySummary       `json:"blocks"`
+	CheckRequest   *CheckRequest                  `json:"check_request"`
+	ChildCount     int                            `json:"child_count"`
+	Claim          *Claim                         `json:"claim"`
+	ClosedBy       *string                        `json:"closed_by"`
+	ClosedTS       *time.Time                     `json:"closed_ts"`
+	CommentCount   int                            `json:"comment_count"`
+	Conditions     []Condition                    `json:"conditions"`
+	Cost           *float64                       `json:"cost"`
+	CostBasis      *IssueListedStatusCostBasis    `json:"cost_basis"`
+	CostUnit       *string                        `json:"cost_unit"`
+	EffectiveBand  IssueListedStatusEffectiveBand `json:"effective_band"`
+	EffectiveScore *float64                       `json:"effective_score"`
+	EffectiveTags  []string                       `json:"effective_tags"`
+
+	// Estimate A record's first estimate, which stays, and its latest, which a score reads. One estimate is both.
+	//
+	// `series` is every estimate, oldest first, so a reader sees what each step's estimate said.
+	Estimate          *RecordEstimates `json:"estimate,omitempty"`
+	EstimateID        *int             `json:"estimate_id"`
+	ID                string           `json:"id"`
+	InitiativeWaitsOn []RecordSummary  `json:"initiative_waits_on"`
+	IsAutofixable     bool             `json:"is_autofixable"`
+	IsBlocked         bool             `json:"is_blocked"`
+	IsReady           bool             `json:"is_ready"`
 
 	// Landing How an issue lands, read from the last `Lands:` line of its description.
 	//

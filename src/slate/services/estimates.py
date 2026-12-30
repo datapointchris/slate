@@ -772,16 +772,30 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
     )
 
 
+def estimates_by_record(session: Session, numbers: Collection[int]) -> dict[int, schemas.RecordEstimates]:
+    """Each record's first and latest estimates, and every estimate oldest first, by its number, for each of `numbers` that has one.
+
+    One query reads every estimate of every record named, so a list composes its page's estimates at once.
+    """
+    estimates = session.scalars(
+        select(models.RecordEstimate)
+        .where(models.RecordEstimate.record_number.in_(numbers))
+        .order_by(models.RecordEstimate.record_number, models.RecordEstimate.id)
+    ).all()
+    series: dict[int, list[schemas.Estimate]] = {}
+    for estimate in estimates:
+        series.setdefault(estimate.record_number, []).append(estimate_view(estimate))
+    return {
+        number: schemas.RecordEstimates(
+            first=next((view for view in views if view.first), views[0]), latest=views[-1], count=len(views), series=views
+        )
+        for number, views in series.items()
+    }
+
+
 def record_estimates(session: Session, number: int) -> schemas.RecordEstimates | None:
     """A record's first and latest estimates, and every estimate oldest first, or None where it has none."""
-    estimates = session.scalars(
-        select(models.RecordEstimate).where(models.RecordEstimate.record_number == number).order_by(models.RecordEstimate.id)
-    ).all()
-    if not estimates:
-        return None
-    series = [estimate_view(estimate) for estimate in estimates]
-    first = next((view for view in series if view.first), series[0])
-    return schemas.RecordEstimates(first=first, latest=series[-1], count=len(series), series=series)
+    return estimates_by_record(session, [number]).get(number)
 
 
 def likeness_changed(issue: models.Issue) -> bool:

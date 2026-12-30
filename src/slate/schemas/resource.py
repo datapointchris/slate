@@ -10,6 +10,7 @@ A kind's `ListedResource` is what a list answers: the fields that its default li
 its conditions. A kind's `Resource` is what a read by number answers, and what a write answers where
 its default answer carries the record whole. `score`, `estimate`, `changes`, `issues`,
 `initiatives` and `children` are read only by a read of one record, and are null in a write.
+An issue list carries `estimate` too, on each row that has one, where its `fields` selected it.
 """
 
 import datetime as dt
@@ -230,7 +231,12 @@ class IssueSpec(WireModel):
 
 
 class IssueListedStatus(ScoreStanding):
-    """What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change."""
+    """What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.
+
+    A list composes `estimate` only where its `fields` selected it. Each row's estimate holds every
+    estimate of the issue, so a whole list leaves it out. A row leaves the key out where the read
+    did not select it or the issue has no estimate.
+    """
 
     state: str
     state_reason: str | None
@@ -259,6 +265,7 @@ class IssueListedStatus(ScoreStanding):
     is_autofixable: bool
     landing: Landing
     estimate_id: int | None
+    estimate: RecordEstimates | SkipJsonSchema[None] = absent_unless_set()
     closed_ts: dt.datetime | None
     closed_by: str | None
 
@@ -266,6 +273,7 @@ class IssueListedStatus(ScoreStanding):
 class IssueStatus(IssueListedStatus, ScoredReadOfOneRecord):
     """An issue's status read whole. `child_issues` is its default answer's `children`."""
 
+    estimate: RecordEstimates | None = None
     child_issues: list[IssueSummary]
 
 

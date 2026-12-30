@@ -26,6 +26,7 @@ from slate.schemas.record_parts import RecordParts
 from slate.schemas.record_ref import RecordRef
 from slate.schemas.record_ref import RefText
 from slate.schemas.record_scores import Estimate
+from slate.schemas.record_scores import RecordEstimates
 from slate.schemas.record_scores import ScoreStanding
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.wire_model import WireModel
@@ -321,6 +322,9 @@ class Issue(InPursuits, ScoreStanding):
     # The latest estimate, whose compactions the resource's `FitsOneSession` condition prices. No
     # default answer carries it beyond `estimate_id`.
     _latest_estimate: Estimate | None = PrivateAttr(default=None)
+    # Every estimate of the issue, which a list's resource carries as `status.estimate` where its
+    # `fields` selected that path. No default answer carries it.
+    _estimates: RecordEstimates | None = PrivateAttr(default=None)
     # The cost rates and weights that the same condition prices at. No answer carries them.
     _pricing: Pricing | None = PrivateAttr(default=None)
 

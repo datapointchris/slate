@@ -1021,6 +1021,8 @@ type ClientInterface interface {
 	// The order and every filter read only light columns, so only the page's issues load whole.
 	// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 	//
+	// Each resource carries every estimate of its issue only where `fields` selects `status.estimate`.
+	//
 	// Corresponds with GET /api/v1/issues (the `IssuesReadMany` operationId).
 	IssuesReadMany(ctx context.Context, params *IssuesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3669,6 +3671,8 @@ func (c *Client) InitiativesWriteStepOutcome(ctx context.Context, id string, ste
 //
 // The order and every filter read only light columns, so only the page's issues load whole.
 // `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
+//
+// Each resource carries every estimate of its issue only where `fields` selects `status.estimate`.
 //
 // Corresponds with GET /api/v1/issues (the `IssuesReadMany` operationId).
 func (c *Client) IssuesReadMany(ctx context.Context, params *IssuesReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15328,6 +15332,8 @@ type ClientWithResponsesInterface interface {
 	// The order and every filter read only light columns, so only the page's issues load whole.
 	// `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
 	//
+	// Each resource carries every estimate of its issue only where `fields` selects `status.estimate`.
+	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /api/v1/issues (the `IssuesReadMany` operationId).
@@ -24775,6 +24781,8 @@ func (c *ClientWithResponses) InitiativesWriteStepOutcomeWithResponse(ctx contex
 //
 // The order and every filter read only light columns, so only the page's issues load whole.
 // `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
+//
+// Each resource carries every estimate of its issue only where `fields` selects `status.estimate`.
 //
 // Returns a wrapper object for the known response body format(s).
 //

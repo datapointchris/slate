@@ -325,6 +325,8 @@ def read_many(
 
     The order and every filter read only light columns, so only the page's issues load whole.
     `X-Total-Count` counts every match, and `Link` rel="next" reads the next page.
+
+    Each resource carries every estimate of its issue only where `fields` selects `status.estimate`.
     """
     query = select(
         models.Issue.id,
@@ -376,7 +378,8 @@ def read_many(
     ids = [row.id for row in listed[page.start : page.end]]
     loaded = session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.id.in_(ids))).all() if ids else ()
     issues = in_key_order(ids, loaded, key=lambda issue: issue.id)
-    return with_page(shape.answer(issue_views(session, issues, zone, readiness, scores)), request, response, page)
+    views = issue_views(session, issues, zone, readiness, scores, with_estimates=selection.selects('status.estimate'))
+    return with_page(shape.answer(views), request, response, page)
 
 
 @router.post('', response_model=schemas.IssueWritten, status_code=status.HTTP_201_CREATED)

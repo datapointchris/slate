@@ -30,6 +30,7 @@ from slate.models.issue import DependencyHolds
 from slate.services.batch_derivations import BatchDerivations
 from slate.services.claim_views import unended_claim_views
 from slate.services.estimates import estimate_view
+from slate.services.estimates import estimates_by_record
 from slate.services.estimates import latest_estimates
 from slate.services.footprint import footprint_views
 from slate.services.initiative_waits import waited_on
@@ -250,8 +251,12 @@ def issue_views(
     readiness: IssueReadiness | None = None,
     scores: Scores | None = None,
     needed: Collection[Derivation] = EVERY_DERIVATION,
+    with_estimates: bool = False,
 ) -> list[schemas.Issue]:
-    """Each issue as its read answers it, measuring readiness and scoring only where the caller passed neither and `needed` holds it."""
+    """Each issue as its read answers it, measuring readiness and scoring only where the caller passed neither and `needed` holds it.
+
+    `with_estimates` reads every estimate of each issue in one query, for a resource that carries them.
+    """
     now = calendar_now(zone)[1]
     if readiness is None:
         readiness = measure_readiness(session, now, zone) if Derivation.READINESS in needed else IssueReadiness.not_measured()
@@ -268,7 +273,8 @@ def issue_views(
     refs = refs_of(session, numbers)
     estimates = latest_estimates(session, numbers)
     pricing = pricing_in_force(session)
-    return [
+    every_estimate = estimates_by_record(session, numbers) if with_estimates else {}
+    views = [
         issue_view(
             issue,
             readiness,
@@ -287,6 +293,9 @@ def issue_views(
         )
         for issue in issues
     ]
+    for view in views:
+        view._estimates = every_estimate.get(view.number)
+    return views
 
 
 def label_views(session: Session, slug: str | None = None) -> list[schemas.IssueLabel]:

@@ -4595,7 +4595,7 @@
     "/api/v1/issues": {
       "get": {
         "summary": "Read Many",
-        "description": "List issues, unclosed work first in queue order, closed work after it, a page at a time.\n\nQueue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an\nunscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.\n\nThe order and every filter read only light columns, so only the page's issues load whole.\n`X-Total-Count` counts every match, and `Link` rel=\"next\" reads the next page.",
+        "description": "List issues, unclosed work first in queue order, closed work after it, a page at a time.\n\nQueue order sorts a roadmap's current phase first, then by placed score. Off the roadmap, an\nunscored issue lists after every scored one. Completed and canceled issues accumulate without bound, so the\ndefault leaves them out. The window narrows on `closed_ts`, the one date that\nrecords an issue finishing rather than being edited. Blocked and the band are\nderived on every read, so each narrows after the query and before the limit.\nA closed issue has no score, so it reads `unscored`.\n\n`closed_by` matches a prefix because an actor's prefix is its kind, so\n`claude-code/` reads every attended session's closes.\n\nThe order and every filter read only light columns, so only the page's issues load whole.\n`X-Total-Count` counts every match, and `Link` rel=\"next\" reads the next page.\n\nEach resource carries every estimate of its issue only where `fields` selects `status.estimate`.",
         "operationId": "issues_read_many",
         "parameters": [
           {
@@ -29144,6 +29144,10 @@
             ],
             "title": "Estimate Id"
           },
+          "estimate": {
+            "$ref": "#/components/schemas/RecordEstimates",
+            "title": "Estimate"
+          },
           "closed_ts": {
             "anyOf": [
               {
@@ -29210,7 +29214,7 @@
           "closed_by"
         ],
         "title": "IssueListedStatus",
-        "description": "What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change."
+        "description": "What slate derives of an issue. `state` is its status, and `state_reason` is the reason given with a status change.\n\nA list composes `estimate` only where its `fields` selected it. Each row's estimate holds every\nestimate of the issue, so a whole list leaves it out. A row leaves the key out where the read\ndid not select it or the issue has no estimate."
       },
       "IssueQueueRowResource": {
         "properties": {

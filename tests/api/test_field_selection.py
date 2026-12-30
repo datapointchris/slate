@@ -21,6 +21,7 @@ from tests.api.get_route_reads import AGENT_SESSION
 from tests.api.get_route_reads import seed
 from tests.api.test_resource_answers import SHAPE
 from tests.api.test_resource_answers import invalid
+from tests.api.test_resource_answers import number_of
 from tests.test_data.synthetic_records import SyntheticRecords
 from tests.test_data.synthetic_records import write_synthetic_records
 from tests.util import show_status_and_response
@@ -138,6 +139,16 @@ def test_a_set_and_a_group_spell_out_their_paths_and_a_list_cuts_each_resource(s
     assert listed['items'] and all(item['spec'].keys() == {'title'} and item['status'] == {} for item in listed['items'])
     queue = ok(client.get('/queue?fields=spec.title', headers=RESOURCE))
     assert all(row['resource']['spec'].keys() == {'title'} for row in queue['queue'])
+
+
+def test_an_issue_list_cut_to_status_estimate_carries_each_issue_s_estimates_as_its_read_does(synthetic):
+    """A row of an issue with no estimate leaves the key out, where a read of the issue answers null."""
+    client, _, _ = synthetic
+    listed = ok(client.get('/issues?fields=status.estimate', headers=RESOURCE))['items']
+    assert any(item['status'] for item in listed)
+    for item in listed:
+        read = ok(client.get(f'/records/{number_of(item["name"])}?fields=status.estimate', headers=RESOURCE))
+        assert item['status'].get('estimate') == read['status']['estimate'], item['name']
 
 
 def test_a_count_of_changes_selects_them_and_status_changes_alone_is_refused(synthetic):

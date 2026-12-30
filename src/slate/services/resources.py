@@ -134,7 +134,12 @@ def issue_metadata(issue: schemas.Issue) -> shape.ResourceMetadata:
 
 def issue_listed_resource(issue: schemas.Issue) -> shape.IssueListedResource:
     status = carried(
-        shape.IssueListedStatus, issue, state=issue.status, state_reason=issue.status_reason, conditions=issue_conditions(issue)
+        shape.IssueListedStatus,
+        issue,
+        state=issue.status,
+        state_reason=issue.status_reason,
+        conditions=issue_conditions(issue),
+        estimate=issue._estimates,
     )
     return shape.IssueListedResource(
         name=record_name(issue.number), metadata=issue_metadata(issue), spec=carried(shape.IssueSpec, issue), status=status

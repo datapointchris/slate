@@ -602,6 +602,18 @@ class FieldSelection:
     def needs(self) -> frozenset[Derivation]:
         return EVERY_DERIVATION if self.selection is None else self.selection.needs
 
+    def selects(self, path: str) -> bool:
+        """True where the request cut its answer to `path`, a path under it, or a section above it.
+
+        A route that composes a part only when asked reads this rather than `needs`, which its
+        `always` fills whatever the request selects.
+        """
+        if self.selection is None:
+            return False
+        return any(
+            path == selected or path.startswith(selected + '.') or selected.startswith(path + '.') for selected in self.selection.paths
+        )
+
     def answer[T](self, default: T, headers_from: Response | None = None) -> T | Response:
         """`default` unchanged, or cut to the selection, for a route whose default answer is its only answer.
 
