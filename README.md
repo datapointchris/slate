@@ -56,6 +56,32 @@ That starts Postgres, runs the migrations to head and serves the API at
 ready, and each request answers 503 until Postgres is back. The API's routes
 are under `/api/v1`, and its OpenAPI page is `/api/v1/docs`.
 
+### A local API signs its callers in through the test suite's stub issuer
+
+`tests/identity_provider_stub.py` serves a discovery document and a JWKS, and
+signs tokens with one RSA key. Its issuer URL has to be one that the API's
+container reaches, such as Docker's bridge gateway on Linux:
+
+```bash
+uv run python tests/identity_provider_stub.py serve --key-file /path/to/stub-key.pem \
+    --host 0.0.0.0 --port 9400 --issuer http://172.17.0.1:9400
+OIDC_ISSUER=http://172.17.0.1:9400 docker compose up --build
+```
+
+`serve` creates the key file where none exists. The CLI then takes a person's
+token from the stub's `token` verb, through `$XDG_CONFIG_HOME/slate/config.toml`:
+
+```toml
+api = "http://localhost:8000"
+client_id = "slate-cli-local"
+token_command = ["uv", "run", "--project", "/path/to/slate", "python",
+  "/path/to/slate/tests/identity_provider_stub.py", "token",
+  "--key-file", "/path/to/stub-key.pem", "--issuer", "http://172.17.0.1:9400",
+  "--client-id", "slate-cli-local", "--username", "river"]
+```
+
+A `slate-svc-` client id with `--scope` flags signs a service's token instead.
+
 ### Settings
 
 Every setting is an environment variable. A `.env` file in the working
