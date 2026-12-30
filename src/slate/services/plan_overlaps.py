@@ -92,6 +92,14 @@ def shared_paths(mine: Iterable[PathIssue], theirs: Iterable[PathIssue]) -> list
     return sorted(shared)
 
 
+def issue_pairs(mine: Iterable[PathIssue], theirs: Iterable[PathIssue]) -> list[tuple[PathIssue, PathIssue, list[str]]]:
+    """Each issue of `mine` beside each other issue of `theirs` that it shares paths with, and the paths they share."""
+    theirs = list(theirs)
+    return [
+        (own, other, paths) for own in mine for other in theirs if own.number != other.number and (paths := shared_paths([own], [other]))
+    ]
+
+
 def warn_open_issues_sharing_paths(session: Session, issue: models.Issue, effects: WriteEffects) -> None:
     """Warn of each other open issue that names a path `issue` names, claimed or not, ready or blocked.
 

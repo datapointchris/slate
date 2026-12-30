@@ -356,6 +356,43 @@ def test_picking_a_plan_while_another_is_held_names_their_shared_paths(txn_api_l
     assert all(path in warning['message'] for path in shared)
 
 
+def test_an_overlap_names_the_two_issues_that_share_a_path_so_its_edge_holds_one_issue(committed_api):
+    person = committed_api.call_as(PERSON)
+
+    def initiative(name: str) -> int:
+        return ok(person.post('/initiatives', json={'name': name, 'summary': 'It is done.'}, headers=under()))['initiative']['number']
+
+    held, waiting = initiative('Count every turn end'), initiative('Score the turn-end models')
+    schema = 'templates/clickhouse/otel-schema.sql.j2'
+    widen = file(person, 'Widen the otel schema', initiative=held, repo='deploys', paths=[schema])
+    file(person, 'Rebuild the gold models', initiative=held, repo='warehouse', paths=['transforms/models/gold'])
+    columns = file(person, 'Add the score columns', initiative=waiting, repo='deploys', paths=[schema])
+    others = [
+        file(person, 'Score the silver error lines', initiative=waiting, repo='warehouse', paths=['transforms/models/silver']),
+        file(person, 'Chart the turn-end scores', initiative=waiting, repo='dashboards', paths=['panels/turn_ends.json']),
+    ]
+    ok(person.post('/claims', json={'record': held, 'holder': 'claude-code/worker', 'session': 'worker'}, headers=under('worker')))
+
+    brief = opened(committed_api)
+    (overlap,) = of_kind(brief, 'overlap')
+    assert overlap['numbers'] == [widen, columns]
+    assert [(side['number'], side['holder'], side['held_through']) for side in overlap['detail']['issues']] == [
+        (widen, 'claude-code/worker', held),
+        (columns, None, None),
+    ]
+    assert overlap['detail']['paths'] == [f'deploys:{schema}']
+
+    upkeep = brief['upkeep_pass']['id']
+    ok(as_agent(committed_api, 'POST', f'/issues/{columns}/dependencies', upkeep, depends_on=widen))
+    assert overlap['id'] in ids(finished(committed_api, upkeep)['written'])
+
+    def resource(number: int) -> dict:
+        return ok(person.get(f'/records/{number}', headers={'Accept': 'application/vnd.fleet.resource+json'}))
+
+    assert resource(waiting)['spec']['depends_on'] == []
+    assert [resource(number)['status']['is_ready'] for number in (columns, *others)] == [False, True, True]
+
+
 def test_the_brief_names_a_duplicate_a_missing_edge_and_a_cluster(committed_api):
     # A description names a record as `#` and two digits or more.
     with committed_api.superuser.begin() as connection:
