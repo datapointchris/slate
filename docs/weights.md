@@ -158,6 +158,11 @@ then prints `too little history: <count> records like it`.
   `history_records_with_compactions`. So a backfill of compactions draws every
   open issue again, and steady growth draws one again each time the count
   doubles.
+- **One finish draws at most `FIRST_ESTIMATES_PER_FINISH` estimates, newest
+  first, and the next finishes draw the rest.** An estimate takes about 50 ms,
+  so 200 keep the finish near 10 s, under the slate CLI's 30 s request
+  timeout. On 2026-12-30 a backfill made one finish draw 1,241 estimates in
+  65.8 s, by slate's `request_completed` log line. The CLI gave up first.
 - **Each kind keeps a second set of percentiles, of each record's largest
   single session.** `session_p10`, `session_p50` and `session_p90` are the
   deciles of the largest worklog span across everything each record's work

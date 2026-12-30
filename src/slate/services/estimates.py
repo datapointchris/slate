@@ -136,8 +136,9 @@ EDITED_ISSUES = 'estimates_edited_issues'
 STEP_OPENINGS = 'estimates_step_openings'
 # The steps whose estimate of an initiative sums its issues', because design has drafted them by then.
 SUMMED_STEPS: tuple[str, ...] = tuple(WORKLOG_STEPS[WORKLOG_STEPS.index(PREFLIGHT) :])
-# The open records holding no estimate that one upkeep finish estimates, newest first.
-FIRST_ESTIMATES_PER_FINISH = 2000
+# The most estimates one upkeep finish draws, newest first. An estimate takes about 50 ms, so the
+# finish stays near 10 s, under the slate CLI's 30 s request timeout, and later finishes draw the rest.
+FIRST_ESTIMATES_PER_FINISH = 200
 # How far the records holding compactions grow before an open issue's estimate is drawn again.
 COUNTED_HISTORY_GROWTH = 2
 
