@@ -5064,6 +5064,27 @@
             "description": "A repo name, or an empty string for issues on no repo"
           },
           {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A file or directory in `repo`, repeatable: the issues whose footprint there names a path that meets one. A directory meets everything under it, and a member naming no path meets nothing",
+              "title": "Path"
+            },
+            "description": "A file or directory in `repo`, repeatable: the issues whose footprint there names a path that meets one. A directory meets everything under it, and a member naming no path meets nothing"
+          },
+          {
             "name": "type",
             "in": "query",
             "required": false,

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -133,6 +134,7 @@ func newIssuesCommand() *cobra.Command {
 type issueFilterFlags struct {
 	status      string
 	repo        string
+	paths       []string
 	issueType   string
 	label       string
 	tag         string
@@ -152,6 +154,7 @@ func (v *issueFilterFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.status, "status", "", "One of: "+strings.Join(api.IssueStatuses, ", ")+" (default unclosed)")
 	withFlagValues(cmd, "status", api.IssueStatuses...)
 	f.StringVar(&v.repo, "repo", "", "Only issues on this repo (empty string for issues on no repo)")
+	f.StringArrayVar(&v.paths, "path", nil, "Only issues whose footprint in --repo names a path meeting this file or directory, repeatable")
 	f.StringVar(&v.issueType, "type", "", "One of: "+strings.Join(api.IssueTypes, ", "))
 	withFlagValues(cmd, "type", api.IssueTypes...)
 	f.StringVar(&v.label, "label", "", "Only issues carrying this label (see: slate labels list)")
@@ -186,9 +189,13 @@ func (v *issueFilterFlags) filter(cmd *cobra.Command) (api.IssueFilter, error) {
 	if err != nil {
 		return api.IssueFilter{}, err
 	}
+	if len(v.paths) > 0 && (repo == nil || *repo == "") {
+		return api.IssueFilter{}, goclikit.UsageError(errors.New("--path names a file or directory in one repo, so it needs --repo"))
+	}
 	filter := api.IssueFilter{
 		Status:     v.status,
 		Repo:       repo,
+		Paths:      v.paths,
 		Type:       v.issueType,
 		Label:      v.label,
 		Tag:        v.tag,
@@ -221,6 +228,30 @@ func honoredAutofixable(want *bool, issues []api.Issue) error {
 		}
 	}
 	return nil
+}
+
+// honoredPaths refuses a reply an API that predates the filter answered
+// unfiltered, which would list every issue on the repo as one that meets a path.
+func honoredPaths(repo *string, paths []string, issues []api.Issue) error {
+	if len(paths) == 0 || repo == nil {
+		return nil
+	}
+	meets := func(member api.FootprintMember) bool {
+		return member.Repo == *repo && slices.ContainsFunc(member.Paths, func(held string) bool {
+			return slices.ContainsFunc(paths, func(asked string) bool { return pathsMeet(held, strings.Trim(asked, "/")) })
+		})
+	}
+	for _, issue := range issues {
+		if !slices.ContainsFunc(issue.Footprint, meets) {
+			return fmt.Errorf("the API ignored --path: #%d came back naming no path that meets one asked for, so it predates the filter", issue.Number)
+		}
+	}
+	return nil
+}
+
+// pathsMeet says two repo paths name the same code: equal, or one a directory holding the other.
+func pathsMeet(a, b string) bool {
+	return a == b || strings.HasPrefix(a, b+"/") || strings.HasPrefix(b, a+"/")
 }
 
 // honoredBand refuses a reply an API that predates the filter answered
@@ -286,6 +317,7 @@ func newIssuesListCommand() *cobra.Command {
 			"issue filed from an inbox capture.",
 		Example: "  slate issues list\n" +
 			"  slate issues list --repo webapp\n" +
+			"  slate issues list --repo webapp --path src/routes --path src/app.py\n" +
 			"  slate issues list --search routing --repo webapp --status all\n" +
 			"  slate issues list --type decision\n" +
 			"  slate issues list --status incoming\n" +
@@ -324,6 +356,9 @@ func newIssuesListCommand() *cobra.Command {
 				return handleArgumentAPIError(err)
 			}
 			if err := honoredAutofixable(filter.Autofixable, issues); err != nil {
+				return err
+			}
+			if err := honoredPaths(filter.Repo, filter.Paths, issues); err != nil {
 				return err
 			}
 			if err := honoredBand(filter.Band, issues); err != nil {

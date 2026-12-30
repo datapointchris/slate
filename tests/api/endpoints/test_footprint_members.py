@@ -69,6 +69,31 @@ def test_footprint_members(txn_api_logged_in):
     assert sharing(respread) == [split['issue']['number']]
 
 
+def test_issues_listed_by_the_paths_their_footprint_meets(txn_api_logged_in):
+    client, _ = txn_api_logged_in
+
+    def filed(title: str, footprint: list[dict]) -> int:
+        return ok(client.post('/issues', json={'autofix': False, 'title': title, 'footprint': footprint}), status.HTTP_201_CREATED)[
+            'issue'
+        ]['number']
+
+    directory = filed('Move the audit tables', [{'repo': 'fleet', 'paths': ['audit/findings']}])
+    file = filed('Plan each row', [{'repo': 'fleet', 'paths': ['audit/findings/rows.go']}])
+    filed('Name the repo alone', [{'repo': 'fleet'}])
+    filed('Same path in another repo', [{'repo': 'slate', 'paths': ['audit/findings/rows.go']}])
+
+    def listed(*paths: str, repo: str | None = 'fleet') -> list[int]:
+        return sorted(row['number'] for row in ok(client.get('/issues', params={'repo': repo, 'path': list(paths)})))
+
+    assert listed('audit/findings/rows.go') == sorted([directory, file])
+    assert listed('./audit/findings/') == sorted([directory, file])
+    assert listed('audit/findings/schema.sql') == [directory]
+    assert listed('cmd/root.go') == []
+
+    refused = client.get('/issues', params={'path': 'audit/findings/rows.go'})
+    assert refused.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(refused)
+
+
 def test_commit_link_grows_footprint(committed_api):
     person = committed_api.call_as(TEST_PERSON)
     issue = ok(
