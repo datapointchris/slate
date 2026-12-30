@@ -13,6 +13,7 @@ from slate.models.document import DocumentVersion
 from slate.models.document_redirect import DocumentRedirect
 from slate.models.estimate import RecordEstimate
 from slate.models.estimate import RecordEstimateKind
+from slate.models.estimate_params import EstimateParams
 from slate.models.feed_epoch import FeedEpoch
 from slate.models.focus import Focus
 from slate.models.focus import FocusShare
@@ -104,6 +105,7 @@ __all__ = [
     'RecordCheck',
     'RecordEstimate',
     'RecordEstimateKind',
+    'EstimateParams',
     'RecordKind',
     'RecordPursuit',
     'RecordRedirect',

@@ -6,6 +6,7 @@ from sqlalchemy import text
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.upkeep_pass_header import UPKEEP_PASS_HEADER
+from slate.services.estimate_fit import FIT_LINE_LABEL
 from tests.util import show_status_and_response
 
 PERSON = OIDCIdentity(subject='person-subject', client_id='slate-cli-test', username='river')
@@ -394,7 +395,7 @@ def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(co
         ('footprint_members', moved),
         ('issue_dependencies', moved),
     ]
-    assert [(line['label'], line['text']) for line in summary['lines']] == [
+    assert [(line['label'], line['text']) for line in summary['lines'] if line['label'] != FIT_LINE_LABEL] == [
         ('edited', f'{kept} paths in api'),
         ('edited', f'{moved} paths in api'),
         ('edge', f'{moved} waits on {kept}'),

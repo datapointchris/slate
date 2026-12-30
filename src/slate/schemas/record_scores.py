@@ -144,6 +144,8 @@ class Estimate(WireModel):
     largest-session p50 compactions, which the size gate prices against the whole, and null where
     the estimate counts no compactions. `history_records_with_compactions` counts the records whose
     work held a compaction in the history it drew on, and is null where none had reported one.
+    `params_id` is the fitted set of constants that drew `like_numbers`, as `slate estimate-params
+    list` lists them, and null for the code's constants.
     """
 
     id: int
@@ -153,6 +155,7 @@ class Estimate(WireModel):
     step: StepName | None
     unit: str
     weights_id: int | None
+    params_id: int | None = None
     records_like_it: int
     like_numbers: list[int]
     summed_issues: list[int] | None

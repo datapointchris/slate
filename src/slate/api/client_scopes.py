@@ -28,7 +28,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # plans share paths and each record's placed score by day, of the
     # focus and each pursuit's standing against it, of the weights in force and those applied
     # before, of the cost rates in force and each grouping of an initiative's issues priced at them,
-    # and of the values each flag accepts. An issue in a
+    # of the estimate's constants in force and each set fitted before, and of the values each flag accepts. An issue in a
     # series often has no description of its own, so a reader judging it needs its initiative's.
     'slate.records.read': frozenset(
         {
@@ -52,6 +52,8 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}/roadmap'),
             ('GET', f'{API_PREFIX}/documents'),
             ('GET', f'{API_PREFIX}/documents/{{record}}/{{name}}'),
+            ('GET', f'{API_PREFIX}/estimate-params'),
+            ('GET', f'{API_PREFIX}/estimate-params/history'),
             ('GET', f'{API_PREFIX}/focus'),
             ('GET', f'{API_PREFIX}/focus/history'),
             ('GET', f'{API_PREFIX}/focus/usage'),

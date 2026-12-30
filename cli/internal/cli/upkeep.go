@@ -407,7 +407,13 @@ func newUpkeepFinishCommand() *cobra.Command {
 			"the size gate reads, and an estimated line counts both. It places each open\n" +
 			"slot whose effective score moved more than\n" +
 			"the weights' replace_threshold from where it was placed, stamped with the pass.\n" +
-			"A judgment or a placement alone settles no finding.",
+			"A judgment or a placement alone settles no finding.\n" +
+			"\n" +
+			"Once the finish commits, it fits the estimate's constants where none was fitted,\n" +
+			"where the newest set is a week old, or where the weights changed since it. That\n" +
+			"fit runs under slate.upkeep.run, as `slate estimate-params fit` describes, and an\n" +
+			"estimate fit line says how it ended. Each warning the finish answers, such as a\n" +
+			"failed fit, prints on stderr.",
 		Example:     "  slate upkeep finish 12\n  slate upkeep finish 12 --json | jq .summary.lines",
 		Args:        cobra.ExactArgs(1),
 		Annotations: scopesForService(scopeUpkeepRun),
@@ -426,6 +432,9 @@ func newUpkeepFinishCommand() *cobra.Command {
 			}
 			if asJSON {
 				return encodeJSON(cmd.OutOrStdout(), finished)
+			}
+			for _, warning := range finished.Warnings {
+				_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Warning: "+warning.Message)
 			}
 			printUpkeepSummary(cmd.OutOrStdout(), finished.Summary)
 			return nil

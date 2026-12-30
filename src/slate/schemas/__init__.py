@@ -42,6 +42,8 @@ from slate.schemas.document import DocumentVersionSummary
 from slate.schemas.document import DocumentWrite
 from slate.schemas.document import DocumentWritten
 from slate.schemas.document import ListedDocument
+from slate.schemas.estimate_params import EstimateParamsFitted
+from slate.schemas.estimate_params import EstimateParamsRead
 from slate.schemas.focus import Focus
 from slate.schemas.focus import FocusEnd
 from slate.schemas.focus import FocusSet
@@ -252,6 +254,8 @@ __all__ = [
     'CostRateSet',
     'CostRatesSet',
     'CostRatesWritten',
+    'EstimateParamsFitted',
+    'EstimateParamsRead',
     'Pricing',
     'AgentSession',
     'Blocker',

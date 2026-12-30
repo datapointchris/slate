@@ -78,6 +78,15 @@ type ServerInterface interface {
 	// DocumentsWrite Write
 	// (PUT /api/v1/documents/{record}/{name})
 	DocumentsWrite(w http.ResponseWriter, r *http.Request, record string, name string, params DocumentsWriteParams)
+	// EstimateParamsReadInForce Read In Force
+	// (GET /api/v1/estimate-params)
+	EstimateParamsReadInForce(w http.ResponseWriter, r *http.Request)
+	// EstimateParamsFit Fit
+	// (POST /api/v1/estimate-params/fit)
+	EstimateParamsFit(w http.ResponseWriter, r *http.Request, params EstimateParamsFitParams)
+	// EstimateParamsReadHistory Read History
+	// (GET /api/v1/estimate-params/history)
+	EstimateParamsReadHistory(w http.ResponseWriter, r *http.Request, params EstimateParamsReadHistoryParams)
 	// FocusReadStanding Read Standing
 	// (GET /api/v1/focus)
 	FocusReadStanding(w http.ResponseWriter, r *http.Request, params FocusReadStandingParams)
@@ -1254,6 +1263,86 @@ func (siw *ServerInterfaceWrapper) DocumentsWrite(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DocumentsWrite(w, r, record, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EstimateParamsReadInForce operation middleware
+func (siw *ServerInterfaceWrapper) EstimateParamsReadInForce(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EstimateParamsReadInForce(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EstimateParamsFit operation middleware
+func (siw *ServerInterfaceWrapper) EstimateParamsFit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EstimateParamsFitParams
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EstimateParamsFit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EstimateParamsReadHistory operation middleware
+func (siw *ServerInterfaceWrapper) EstimateParamsReadHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params EstimateParamsReadHistoryParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EstimateParamsReadHistory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6360,6 +6449,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/documents", wrapper.DocumentsReadMany)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/documents/{record}/{name}", wrapper.DocumentsReadOne)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/documents/{record}/{name}", wrapper.DocumentsWrite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/estimate-params", wrapper.EstimateParamsReadInForce)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/estimate-params/history", wrapper.EstimateParamsReadHistory)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/estimate-params/fit", wrapper.EstimateParamsFit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/focus", wrapper.FocusReadStanding)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/focus", wrapper.FocusSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/focus/usage", wrapper.FocusReadUsage)
@@ -7304,6 +7396,99 @@ func (response DocumentsWrite200JSONResponse) VisitDocumentsWriteResponse(w http
 type DocumentsWrite422JSONResponse HTTPValidationError
 
 func (response DocumentsWrite422JSONResponse) VisitDocumentsWriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateParamsReadInForceRequestObject struct {
+}
+
+type EstimateParamsReadInForceResponseObject interface {
+	VisitEstimateParamsReadInForceResponse(w http.ResponseWriter) error
+}
+
+type EstimateParamsReadInForce200JSONResponse EstimateParamsRead
+
+func (response EstimateParamsReadInForce200JSONResponse) VisitEstimateParamsReadInForceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateParamsFitRequestObject struct {
+	Params EstimateParamsFitParams
+}
+
+type EstimateParamsFitResponseObject interface {
+	VisitEstimateParamsFitResponse(w http.ResponseWriter) error
+}
+
+type EstimateParamsFit200JSONResponse EstimateParamsFitted
+
+func (response EstimateParamsFit200JSONResponse) VisitEstimateParamsFitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateParamsFit422JSONResponse HTTPValidationError
+
+func (response EstimateParamsFit422JSONResponse) VisitEstimateParamsFitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateParamsReadHistoryRequestObject struct {
+	Params EstimateParamsReadHistoryParams
+}
+
+type EstimateParamsReadHistoryResponseObject interface {
+	VisitEstimateParamsReadHistoryResponse(w http.ResponseWriter) error
+}
+
+type EstimateParamsReadHistory200JSONResponse []EstimateParamsRead
+
+func (response EstimateParamsReadHistory200JSONResponse) VisitEstimateParamsReadHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EstimateParamsReadHistory422JSONResponse HTTPValidationError
+
+func (response EstimateParamsReadHistory422JSONResponse) VisitEstimateParamsReadHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -12196,6 +12381,15 @@ type StrictServerInterface interface {
 	// DocumentsWrite Write
 	// (PUT /api/v1/documents/{record}/{name})
 	DocumentsWrite(ctx context.Context, request DocumentsWriteRequestObject) (DocumentsWriteResponseObject, error)
+	// EstimateParamsReadInForce Read In Force
+	// (GET /api/v1/estimate-params)
+	EstimateParamsReadInForce(ctx context.Context, request EstimateParamsReadInForceRequestObject) (EstimateParamsReadInForceResponseObject, error)
+	// EstimateParamsFit Fit
+	// (POST /api/v1/estimate-params/fit)
+	EstimateParamsFit(ctx context.Context, request EstimateParamsFitRequestObject) (EstimateParamsFitResponseObject, error)
+	// EstimateParamsReadHistory Read History
+	// (GET /api/v1/estimate-params/history)
+	EstimateParamsReadHistory(ctx context.Context, request EstimateParamsReadHistoryRequestObject) (EstimateParamsReadHistoryResponseObject, error)
 	// FocusReadStanding Read Standing
 	// (GET /api/v1/focus)
 	FocusReadStanding(ctx context.Context, request FocusReadStandingRequestObject) (FocusReadStandingResponseObject, error)
@@ -13141,6 +13335,82 @@ func (sh *strictHandler) DocumentsWrite(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DocumentsWriteResponseObject); ok {
 		if err := validResponse.VisitDocumentsWriteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EstimateParamsReadInForce operation middleware
+func (sh *strictHandler) EstimateParamsReadInForce(w http.ResponseWriter, r *http.Request) {
+	var request EstimateParamsReadInForceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EstimateParamsReadInForce(ctx, request.(EstimateParamsReadInForceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EstimateParamsReadInForce")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EstimateParamsReadInForceResponseObject); ok {
+		if err := validResponse.VisitEstimateParamsReadInForceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EstimateParamsFit operation middleware
+func (sh *strictHandler) EstimateParamsFit(w http.ResponseWriter, r *http.Request, params EstimateParamsFitParams) {
+	var request EstimateParamsFitRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EstimateParamsFit(ctx, request.(EstimateParamsFitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EstimateParamsFit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EstimateParamsFitResponseObject); ok {
+		if err := validResponse.VisitEstimateParamsFitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EstimateParamsReadHistory operation middleware
+func (sh *strictHandler) EstimateParamsReadHistory(w http.ResponseWriter, r *http.Request, params EstimateParamsReadHistoryParams) {
+	var request EstimateParamsReadHistoryRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.EstimateParamsReadHistory(ctx, request.(EstimateParamsReadHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EstimateParamsReadHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EstimateParamsReadHistoryResponseObject); ok {
+		if err := validResponse.VisitEstimateParamsReadHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

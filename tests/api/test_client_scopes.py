@@ -79,6 +79,8 @@ SCOPED_URLS = {
     f'{API_PREFIX}/focus': '/focus',
     f'{API_PREFIX}/weights': '/weights',
     f'{API_PREFIX}/weights/history': '/weights/history',
+    f'{API_PREFIX}/estimate-params': '/estimate-params',
+    f'{API_PREFIX}/estimate-params/history': '/estimate-params/history',
     f'{API_PREFIX}/cost-rates': '/cost-rates',
     f'{API_PREFIX}/focus/history': '/focus/history',
     f'{API_PREFIX}/focus/usage': '/focus/usage',

@@ -196,7 +196,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits and each pursuit's roadmap, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, the cost rates in force, each record's score and estimate, each grouping of an initiative's open issues priced, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits and each pursuit's roadmap, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, the cost rates in force, the estimate's fitted set in force with every earlier set, each record's score and estimate, each grouping of an initiative's open issues priced, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
@@ -211,7 +211,7 @@ reaches only the routes its scopes list:
 | `slate.worklogs.write` | starting and linking a worklog under the service's own client id, and joining, editing and finishing one it opened |
 | `slate.worklogs.observe` | joining a session that commits nothing, such as a pull request's reviewer, to a live worklog another client opened |
 | `slate.sessions.write` | reporting the tokens an agent session spent, which replaces that session's last report |
-| `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it |
+| `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it, which fits the estimate's constants once the newest fitted set is a week old or the weights changed since it |
 | `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
 | `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
 | `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |
