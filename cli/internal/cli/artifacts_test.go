@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -29,6 +30,9 @@ type storedArtifact struct {
 	bytes    [][]byte
 	// tagsSent is the If-None-Match each content read sent.
 	tagsSent []string
+	// gzippedByEdge answers each content read as an edge such as Cloudflare does by default, for
+	// a client that accepts gzip: compressed, with its ETag weakened.
+	gzippedByEdge bool
 }
 
 func (s *storedArtifact) artifact(record, name string) slateclient.Artifact {
@@ -68,23 +72,37 @@ func (s *storedArtifact) ArtifactsRead(_ context.Context, r slateclient.Artifact
 func (s *storedArtifact) ArtifactsReadContent(ctx context.Context, r slateclient.ArtifactsReadContentRequestObject) (slateclient.ArtifactsReadContentResponseObject, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.tagsSent = append(s.tagsSent, slatefake.RequestHeader(ctx).Get("If-None-Match"))
+	header := slatefake.RequestHeader(ctx)
+	s.tagsSent = append(s.tagsSent, header.Get("If-None-Match"))
 	held := s.versions[r.Version-1]
-	return taggedContent{held, s.bytes[r.Version-1]}, nil
+	gzipped := s.gzippedByEdge && strings.Contains(header.Get("Accept-Encoding"), "gzip")
+	return taggedContent{held, s.bytes[r.Version-1], gzipped}, nil
 }
 
-// taggedContent answers a version's bytes under its own type, tagged with its digest, as the API does.
+// taggedContent answers a version's bytes under its own type, tagged with its digest, as the API
+// does, or as an edge that gzipped them passes them on.
 type taggedContent struct {
 	version slateclient.ArtifactVersionSummary
 	content []byte
+	gzipped bool
 }
 
 func (c taggedContent) VisitArtifactsReadContentResponse(w http.ResponseWriter) error {
-	w.Header().Set("ETag", `"`+c.version.ContentDigest+`"`)
 	w.Header().Set("Content-Type", c.version.ContentType)
+	if !c.gzipped {
+		w.Header().Set("ETag", `"`+c.version.ContentDigest+`"`)
+		w.WriteHeader(http.StatusOK)
+		_, err := w.Write(c.content)
+		return err
+	}
+	w.Header().Set("ETag", `W/"`+c.version.ContentDigest+`"`)
+	w.Header().Set("Content-Encoding", "gzip")
 	w.WriteHeader(http.StatusOK)
-	_, err := w.Write(c.content)
-	return err
+	compressor := gzip.NewWriter(w)
+	if _, err := compressor.Write(c.content); err != nil {
+		return err
+	}
+	return compressor.Close()
 }
 
 // Two PNGs written under one name read back byte for byte at their versions, a repeat of the
@@ -133,6 +151,29 @@ func TestArtifactsWriteAndGetCarryEachVersionsBytesWhole(t *testing.T) {
 		if tag != "" {
 			t.Errorf("a content read sent If-None-Match %q, want none: the answer store keeps no artifact bytes", tag)
 		}
+	}
+}
+
+// `slate artifacts get` of an SVG sketch through slate.ichrisbirch.com's Cloudflare edge, which
+// gzips a compressible type for a client that accepts gzip and weakens the ETag to W/"sha256:…".
+func TestArtifactsGetOfAnSVGThatTheEdgeGzippedWritesItsBytes(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	stored := &storedArtifact{gzippedByEdge: true}
+	handToken(t, slatefake.Serve(t, stored).URL, "person-token")
+	dir := t.TempDir()
+	sketch, got := filepath.Join(dir, "sketch.svg"), filepath.Join(dir, "got.svg")
+	svg := []byte(`<svg xmlns="http://www.w3.org/2000/svg">` + strings.Repeat(`<rect width="10" height="10"/>`, 400) + `</svg>`)
+	if err := os.WriteFile(sketch, svg, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	_, _, writeErr := runCapturing(t, "artifacts", "write", "412", "sketch", "--file", sketch)
+	_, _, getErr := runCapturing(t, "artifacts", "get", "412", "sketch", "--out", got)
+	if err := errors.Join(writeErr, getErr); err != nil {
+		t.Fatal(err)
+	}
+	if read := mustRead(t, got); !bytes.Equal(read, svg) {
+		t.Errorf("%s holds %d bytes that differ from the %d the sketch sent", got, len(read), len(svg))
 	}
 }
 

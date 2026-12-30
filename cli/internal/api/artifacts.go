@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/datapointchris/slate/cli/internal/transport"
 )
@@ -24,7 +25,9 @@ type ArtifactWriteInput struct {
 type ArtifactContent struct {
 	Bytes       []byte
 	ContentType string
-	// Digest is the answer's ETag without its quotes, the version's content_digest.
+	// Digest is the answer's ETag without its quotes or a weak W/ prefix, the version's
+	// content_digest. A proxy that compressed the answer weakened the tag, and the client
+	// decompressed the bytes, so the digest still names them.
 	Digest string
 }
 
@@ -83,7 +86,7 @@ func (c *Client) GetArtifactContent(ctx context.Context, record, name string, ve
 	if err := c.Get(ctx, ArtifactContentPath(record, name, version), &answer); err != nil {
 		return ArtifactContent{}, err
 	}
-	tag := answer.Header.Get("ETag")
+	tag := strings.TrimPrefix(answer.Header.Get("ETag"), "W/")
 	if unquoted, err := strconv.Unquote(tag); err == nil {
 		tag = unquoted
 	}

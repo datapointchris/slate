@@ -204,10 +204,19 @@ type RawBody struct {
 }
 
 // RawAnswer keeps a 2xx answer's body as its bytes, with the header it came under, where every
-// other answer decodes as JSON. Its request accepts any media type.
+// other answer decodes as JSON. Its request accepts any media type, and AnswersRawBytes marks it.
 type RawAnswer struct {
 	Bytes  []byte
 	Header http.Header
+}
+
+type rawAnswerKey struct{}
+
+// AnswersRawBytes is whether req reads its answer as a RawAnswer, so a round tripper that keeps
+// answers can leave out bytes that may run to megabytes.
+func AnswersRawBytes(req *http.Request) bool {
+	raw, _ := req.Context().Value(rawAnswerKey{}).(bool)
+	return raw
 }
 
 func (c *Client) exchange(ctx context.Context, method, path string, body, out any) (http.Header, error) {
@@ -225,8 +234,12 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 		reader = bytes.NewReader(encoded)
 	}
 	raw, answersRaw := out.(*RawAnswer)
+	requestCtx := ctx
+	if answersRaw {
+		requestCtx = context.WithValue(ctx, rawAnswerKey{}, true)
+	}
 
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+prefix+selectingFields(ctx, method, path), reader)
+	req, err := http.NewRequestWithContext(requestCtx, method, c.baseURL+prefix+selectingFields(ctx, method, path), reader)
 	if err != nil {
 		return nil, err
 	}

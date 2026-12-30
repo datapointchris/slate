@@ -97,7 +97,7 @@ func newArtifactsWriteCommand() *cobra.Command {
 				Session:     place.Session,
 				Host:        place.Host,
 			}
-			client, err := newAPIClient(cmd)
+			client, err := newTransferClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
@@ -265,7 +265,7 @@ func newArtifactsGetCommand() *cobra.Command {
 		Args:        cobra.ExactArgs(2),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			client, err := newAPIClient(cmd)
+			client, err := newTransferClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}

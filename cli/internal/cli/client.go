@@ -43,6 +43,16 @@ func loadDeployment(cmd *cobra.Command) (goclilogin.Deployment, error) {
 // Every error after the deployment loads carries it, so handleAPIError words
 // a credential failure from what the client was built from.
 func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
+	return newAPIClientWithin(cmd, apiRequestTimeout)
+}
+
+// newTransferClient is newAPIClient for a command whose request carries an artifact version's
+// bytes, bounded by artifactTransferTimeout.
+func newTransferClient(cmd *cobra.Command) (*api.Client, error) {
+	return newAPIClientWithin(cmd, artifactTransferTimeout)
+}
+
+func newAPIClientWithin(cmd *cobra.Command, timeout time.Duration) (*api.Client, error) {
 	deployment, err := loadDeployment(cmd)
 	if err != nil {
 		return nil, err
@@ -65,7 +75,7 @@ func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
 		login: loginKey(deployment, source),
 		next:  namingCaller(carryingUpkeepPass(carryingTrace(cmd, httpClient.Transport))),
 	}, pause: randomPause}
-	httpClient.Timeout = apiRequestTimeout
+	httpClient.Timeout = timeout
 	return api.New(deployment.API.Value, httpClient, transport.WrapErrors(carry)), nil
 }
 
@@ -73,6 +83,15 @@ func newAPIClient(cmd *cobra.Command) (*api.Client, error) {
 // accepts a connection and never answers fails the command, or a tui read, rather than holding
 // it. The slowest read answers in seconds, and goclilogin bounds the token fetch on its own.
 const apiRequestTimeout = 30 * time.Second
+
+// artifactTransferTimeout bounds a request that carries an artifact version's bytes. It gives
+// the largest version that the API takes, ARTIFACT_MAX_BYTES in its services/artifacts.py, the
+// time to cross a link as slow as transferFloorRate, on top of apiRequestTimeout's answer.
+const (
+	artifactMaxBytes        = 8 << 20
+	transferFloorRate       = 64 << 10
+	artifactTransferTimeout = apiRequestTimeout + artifactMaxBytes/transferFloorRate*time.Second
+)
 
 // builtFrom is an error from building or using an API client, carrying the
 // deployment it was built from and whether it authenticated as a service.
