@@ -141,9 +141,9 @@ func TestIdeasFold_NamesWhatMovedOrWhatRefusedIt(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			var sent map[string]any
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
+				answerAsAsked(w, r)
 				if r.Method == http.MethodGet {
-					_, _ = w.Write([]byte(`{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5d","number":4086,"title":"Neutral title 1"}`))
+					_, _ = w.Write([]byte(`{"metadata":{"identifiers":{"slate-record":4086}},"spec":{"title":"Neutral title 1"},"status":{}}`))
 					return
 				}
 				request, _ := io.ReadAll(r.Body)

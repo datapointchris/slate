@@ -85,13 +85,14 @@ func newIdeasDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				idea, err := client.GetIdea(cmd.Context(), args[0], nil)
+				idea, err := readIdeaResource(cmd, client, args[0], "spec.title,spec.refs")
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
-				if !answeredAnother(args[0], idea.Number) {
+				if number := recordNumber(idea.Metadata); !answeredAnother(args[0], number) {
+					refs := len(idea.Spec.Refs)
 					question := fmt.Sprintf("Delete idea #%d %q and its %d %s?",
-						idea.Number, idea.Title, len(idea.Refs), plural(len(idea.Refs), "ref", "refs"))
+						number, idea.Spec.Title, refs, plural(refs, "ref", "refs"))
 					ok, err := confirm(cmd, question)
 					if err != nil {
 						return err
@@ -338,9 +339,9 @@ func newIdeasEditCommand() *cobra.Command {
 				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--tag/--pursuit/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
-					idea, err := client.GetIdea(ctx, args[0], nil)
-					return idea.Number, err
+				return runJudgment(cmd, *judgment, asJSON, func(_ context.Context, client *api.Client) (int, error) {
+					idea, err := readIdeaResource(cmd, client, args[0], "metadata.identifiers")
+					return recordNumber(idea.Metadata), err
 				})
 			default:
 				// No scope reaches an idea's other fields, so a service is refused before any grant.
@@ -359,7 +360,7 @@ func newIdeasEditCommand() *cobra.Command {
 					return err
 				})
 			}
-			written, err := cutWrittenResource[api.IdeaResourceWritten](cmd, editedIdeaFields, func(ctx context.Context) error {
+			written, err := cutResource[api.IdeaResourceWritten](cmd, editedIdeaFields, func(ctx context.Context) error {
 				_, err := client.UpdateIdea(ctx, args[0], in, clear)
 				return err
 			})
@@ -673,7 +674,7 @@ func newIdeasFoldCommand() *cobra.Command {
 					return err
 				})
 			}
-			idea, err := client.GetIdea(cmd.Context(), args[0], nil)
+			idea, err := readIdeaResource(cmd, client, args[0], "spec.title")
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -685,7 +686,7 @@ func newIdeasFoldCommand() *cobra.Command {
 				}
 				return handleArgumentAPIError(err)
 			}
-			summary, err := foldedLine(idea.Number, idea.Title, written)
+			summary, err := foldedLine(recordNumber(idea.Metadata), idea.Spec.Title, written)
 			if err != nil {
 				return fmt.Errorf("%w; `slate show %s` reads what the fold made", err, into)
 			}

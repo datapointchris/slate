@@ -16,34 +16,45 @@ import (
 	"github.com/datapointchris/slate/cli/internal/workforest"
 )
 
+// forestIssueFields are the paths that the forest verbs read of the issue they carry. Each is
+// stored on the record, so the API composes none of its scores, readiness or estimate.
+const forestIssueFields = "spec.title,spec.description,spec.footprint,status.claim,status.landing"
+
+// carriedIssue is the issue a forest verb carries, with its number read out of its metadata.
+type carriedIssue struct {
+	api.IssueResource
+	Number int
+}
+
 // forestIssue reads the issue a forest verb carries, refusing one with no member.
-func forestIssue(cmd *cobra.Command, client *api.Client, ref string) (api.IssueDetail, error) {
-	issue, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
+func forestIssue(cmd *cobra.Command, client *api.Client, ref string) (carriedIssue, error) {
+	resource, err := readIssueResource(cmd, client, ref, forestIssueFields)
 	if err != nil {
-		return api.IssueDetail{}, handleArgumentAPIError(err)
+		return carriedIssue{}, handleArgumentAPIError(err)
 	}
-	if len(issue.Footprint) == 0 {
-		return api.IssueDetail{}, fmt.Errorf("%d has no members; add one with slate issues edit --repo", issue.Number)
+	issue := carriedIssue{IssueResource: resource, Number: recordNumber(resource.Metadata)}
+	if len(issue.Spec.Footprint) == 0 {
+		return carriedIssue{}, fmt.Errorf("%d has no members; add one with slate issues edit --repo", issue.Number)
 	}
 	return issue, nil
 }
 
 // forestLabel is the label slate writes into an issue's footprint file, which finds its forest again.
-func forestLabel(issue api.IssueDetail) string { return strconv.Itoa(issue.Number) }
+func forestLabel(issue carriedIssue) string { return strconv.Itoa(issue.Number) }
 
 // issueForest is the forest slate issues start laid out for the issue, or nil where none stands.
-func issueForest(issue api.IssueDetail) (*workforest.Root, error) {
+func issueForest(issue carriedIssue) (*workforest.Root, error) {
 	return workforest.Find(forestLabel(issue))
 }
 
 // noForest is the refusal of a verb that needs the forest standing.
-func noForest(issue api.IssueDetail) error {
+func noForest(issue carriedIssue) error {
 	return fmt.Errorf("%d has no forest; run slate issues start %d", issue.Number, issue.Number)
 }
 
 // requireTrees refuses an issue whose member has no tree under the root.
-func requireTrees(issue api.IssueDetail, root *workforest.Root) error {
-	for _, member := range issue.Footprint {
+func requireTrees(issue carriedIssue, root *workforest.Root) error {
+	for _, member := range issue.Spec.Footprint {
 		if !root.Has(member.Repo) {
 			return fmt.Errorf("%s has no tree in %s; run slate issues start %d", member.Repo, root.Path, issue.Number)
 		}
@@ -62,12 +73,12 @@ type forestChange struct {
 // issue member with no tree. It also refuses a member that the forest holds
 // with commits and the issue's footprint leaves out, because worktree forest
 // push and land carry every member the forest holds.
-func readForestChange(ctx context.Context, issue api.IssueDetail, root *workforest.Root) (forestChange, error) {
+func readForestChange(ctx context.Context, issue carriedIssue, root *workforest.Root) (forestChange, error) {
 	if err := requireTrees(issue, root); err != nil {
 		return forestChange{}, err
 	}
 	named := map[string]bool{}
-	for _, member := range issue.Footprint {
+	for _, member := range issue.Spec.Footprint {
 		named[member.Repo] = true
 	}
 	for _, name := range root.Names() {
@@ -124,7 +135,7 @@ type issueLinks struct {
 	added    []api.WorklogLink
 }
 
-func readIssueLinks(cmd *cobra.Command, client *api.Client, issue api.IssueDetail) (*issueLinks, error) {
+func readIssueLinks(cmd *cobra.Command, client *api.Client, issue carriedIssue) (*issueLinks, error) {
 	filter := api.WorklogFilter{Record: forestLabel(issue), State: api.WorklogStateAll}
 	worklogs, err := client.ListWorklogs(cmd.Context(), filter, nil)
 	if err != nil {
@@ -175,7 +186,7 @@ func (l *issueLinks) refs(kind string) []string {
 
 // target is the worklog a new link goes to: the live one whose claim this
 // session holds, else the newest live one, else the newest.
-func (l *issueLinks) target(issue api.IssueDetail) (string, error) {
+func (l *issueLinks) target(issue carriedIssue) (string, error) {
 	session := os.Getenv(claudeCodeSessionEnv)
 	newestLive := ""
 	for _, worklog := range l.worklogs {

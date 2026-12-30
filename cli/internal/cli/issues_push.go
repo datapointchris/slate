@@ -98,11 +98,11 @@ func readOpeningBody(path string) (string, error) {
 // recordNumbersInDescription is each number in the issue's description that
 // reads as a record's, in the order it appears. A body becomes the merge
 // commit, and a record's number resolves for nobody who clones the repo.
-func recordNumbersInDescription(issue api.IssueDetail) []string {
-	if issue.Description == nil {
+func recordNumbersInDescription(issue carriedIssue) []string {
+	if issue.Spec.Description == nil {
 		return nil
 	}
-	text := *issue.Description
+	text := *issue.Spec.Description
 	var found []string
 	for _, match := range numberInProse.FindAllStringIndex(text, -1) {
 		number := text[match[0]:match[1]]
@@ -127,7 +127,7 @@ type memberChange struct {
 
 func (m memberChange) name() string { return m.member + "#" + strconv.Itoa(m.number) }
 
-func push(cmd *cobra.Command, client *api.Client, issue api.IssueDetail, change forestChange, draft bool, opening string) error {
+func push(cmd *cobra.Command, client *api.Client, issue carriedIssue, change forestChange, draft bool, opening string) error {
 	ctx := cmd.Context()
 	root, members := change.root, change.order.Members
 	var all []*memberChange
@@ -315,15 +315,15 @@ func memberBlock(change *memberChange, carried []*memberChange) string {
 
 // pullRequestBody is the body a member's pull request opens with: opening, else
 // the issue's description, then the member block, and the line naming this session.
-func pullRequestBody(issue api.IssueDetail, opening, block, session string) string {
+func pullRequestBody(issue carriedIssue, opening, block, session string) string {
 	var body strings.Builder
 	switch {
 	case opening != "":
 		body.WriteString(opening)
-	case issue.Description != nil && strings.TrimSpace(*issue.Description) != "":
-		body.WriteString(strings.TrimSpace(*issue.Description))
+	case issue.Spec.Description != nil && strings.TrimSpace(*issue.Spec.Description) != "":
+		body.WriteString(strings.TrimSpace(*issue.Spec.Description))
 	default:
-		body.WriteString(issue.Title)
+		body.WriteString(issue.Spec.Title)
 	}
 	body.WriteString("\n")
 	if block != "" {
@@ -406,7 +406,7 @@ var conventionalSubject = regexp.MustCompile(`^([a-z]+)(\([^)]*\))?!?: `)
 // pullRequestTitle is the issue's title under a conventional type: feat where
 // a member's commit is one, else fix where one is, else its first commit's,
 // else chore.
-func pullRequestTitle(issue api.IssueDetail, subjects []string) string {
+func pullRequestTitle(issue carriedIssue, subjects []string) string {
 	kind := ""
 	for _, subject := range subjects {
 		found := conventionalSubject.FindStringSubmatch(subject)
@@ -425,7 +425,7 @@ func pullRequestTitle(issue api.IssueDetail, subjects []string) string {
 	if kind == "" {
 		kind = "chore"
 	}
-	return kind + ": " + lowerFirstWord(issue.Title)
+	return kind + ": " + lowerFirstWord(issue.Spec.Title)
 }
 
 // lowerFirstWord lowercases a title's first letter where the word is not an

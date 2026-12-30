@@ -19,9 +19,9 @@ import (
 func TestPathFlagForms(t *testing.T) {
 	t.Setenv("SLATE_REPOS_REGISTRY", filepath.Join(t.TempDir(), "repos.json"))
 	issueWith := func(webJoinedBy string) string {
-		return `{"number":412,"title":"t","status":"open","repo":"api","paths":["src/x.py"],"footprint":[` +
-			`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"},` +
-			`{"repo":"web","paths":["ui/y.ts"],"joined_by":"` + webJoinedBy + `","is_declared":` + strconv.FormatBool(webJoinedBy == "declared") + `,"joined_ts":"2026-12-02T00:00:00Z"}]}`
+		return issueResource(`{"footprint":[`+
+			`{"repo":"api","paths":["src/x.py"],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"},`+
+			`{"repo":"web","paths":["ui/y.ts"],"joined_by":"`+webJoinedBy+`","is_declared":`+strconv.FormatBool(webJoinedBy == "declared")+`,"joined_ts":"2026-12-02T00:00:00Z"}]}`, `{}`)
 	}
 	committedWeb, declaredWeb := issueWith("a1b2c3d"), issueWith("declared")
 	cases := []struct {
@@ -72,7 +72,8 @@ func TestPathFlagForms(t *testing.T) {
 				w.Header().Set("Content-Type", "application/json")
 				switch {
 				case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/412":
-					_, _ = w.Write([]byte(c.issue))
+					answerAsAsked(w, r)
+					_, _ = w.Write([]byte(cutAsAsked(r, c.issue)))
 				case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/issues/412":
 					_ = json.NewDecoder(r.Body).Decode(&sent)
 					answerAsAsked(w, r)

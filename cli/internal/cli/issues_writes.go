@@ -619,9 +619,9 @@ func newIssuesEditCommand() *cobra.Command {
 			switch edits := in != (api.IssueUpdateInput{}) || len(clear) > 0 || v.footprint != nil; {
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
-					issue, err := client.GetIssue(ctx, args[0], issueZone(), nil)
-					return issue.Number, err
+				return runJudgment(cmd, *judgment, asJSON, func(_ context.Context, client *api.Client) (int, error) {
+					issue, err := readIssueResource(cmd, client, args[0], "metadata.identifiers")
+					return recordNumber(issue.Metadata), err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, append(v.grant(in, clear), scopeRecordsJudge)...)
@@ -777,7 +777,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 		return handleAPIError(err)
 	}
 	if footprint != nil {
-		issue, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
+		issue, err := readIssueResource(cmd, client, ref, "spec.footprint")
 		if err != nil {
 			return handleArgumentAPIError(err)
 		}
@@ -785,7 +785,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 		if err != nil {
 			return err
 		}
-		if err := footprint.apply(issue.Footprint, registry, &in); err != nil {
+		if err := footprint.apply(issue.Spec.Footprint, registry, &in); err != nil {
 			return err
 		}
 	}
@@ -802,7 +802,7 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 			return err
 		})
 	}
-	written, err := cutWrittenResource[api.IssueResourceWritten](cmd, editedIssueFields, func(ctx context.Context) error {
+	written, err := cutResource[api.IssueResourceWritten](cmd, editedIssueFields, func(ctx context.Context) error {
 		_, err := client.UpdateIssue(ctx, ref, in, clear, issueZone())
 		return err
 	})
@@ -851,12 +851,12 @@ func newIssuesDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				issue, err := client.GetIssue(cmd.Context(), args[0], issueZone(), nil)
+				issue, err := readIssueResource(cmd, client, args[0], "spec.title")
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
-				if !answeredAnother(args[0], issue.Number) {
-					ok, err := confirm(cmd, fmt.Sprintf("Delete #%d %q? This cannot be undone.", issue.Number, issue.Title))
+				if number := recordNumber(issue.Metadata); !answeredAnother(args[0], number) {
+					ok, err := confirm(cmd, fmt.Sprintf("Delete #%d %q? This cannot be undone.", number, issue.Spec.Title))
 					if err != nil {
 						return err
 					}
@@ -888,13 +888,13 @@ func runIssueTransition(cmd *cobra.Command, ref string, from []string, in api.Is
 	if err != nil {
 		return handleAPIError(err)
 	}
-	current, err := client.GetIssue(cmd.Context(), ref, issueZone(), nil)
+	current, err := readIssueResource(cmd, client, ref, "status.state")
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	if !slices.Contains(from, current.Status) {
+	if state := current.Status.State; !slices.Contains(from, state) {
 		return fmt.Errorf("#%d is %s — %s applies to an issue that is %s",
-			current.Number, current.Status, cmd.Name(), strings.Join(from, " or "))
+			recordNumber(current.Metadata), state, cmd.Name(), strings.Join(from, " or "))
 	}
 	if asJSON {
 		return printWrittenResource(cmd, func(ctx context.Context) error {
@@ -902,7 +902,7 @@ func runIssueTransition(cmd *cobra.Command, ref string, from []string, in api.Is
 			return err
 		})
 	}
-	written, err := cutWrittenResource[api.IssueResourceWritten](cmd, issueLineFields, func(ctx context.Context) error {
+	written, err := cutResource[api.IssueResourceWritten](cmd, issueLineFields, func(ctx context.Context) error {
 		_, err := client.UpdateIssue(ctx, ref, in, nil, issueZone())
 		return err
 	})

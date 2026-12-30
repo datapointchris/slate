@@ -25,7 +25,10 @@ func TestFields_TextPrintsEachSelectedPartOrOnePathsBareValue(t *testing.T) {
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fields := r.URL.Query().Get("fields")
 		asked = append(asked, r.URL.Path+" "+fields)
-		if !older {
+		if older {
+			// An API older than fields ignores the parameter, so it answers as a read asking for none.
+			r.URL.RawQuery = ""
+		} else {
 			w.Header().Set(transport.FieldsHeader, fields)
 		}
 		switch {

@@ -73,6 +73,7 @@ type (
 	HeldRecord                    = slateclient.HeldRecord
 	Idea                          = slateclient.Idea
 	IdeaDetail                    = slateclient.IdeaDetail
+	IdeaResource                  = slateclient.IdeaResource
 	IdeaResourceWritten           = slateclient.IdeaResourceWritten
 	IdeaWritten                   = slateclient.IdeaWritten
 	Initiative                    = slateclient.Initiative
@@ -80,6 +81,7 @@ type (
 	InitiativeBoardText           = slateclient.InitiativeBoardText
 	InitiativeDetail              = slateclient.InitiativeDetail
 	InitiativeProgress            = slateclient.InitiativeProgress
+	InitiativeResource            = slateclient.InitiativeResource
 	InitiativeResourceWritten     = slateclient.InitiativeResourceWritten
 	InitiativeScenarios           = slateclient.InitiativeScenarios
 	InitiativeStepRecommendations = slateclient.InitiativeStepRecommendations
@@ -91,6 +93,7 @@ type (
 	IssueLabel                    = slateclient.IssueLabel
 	IssueLabelDeleted             = slateclient.IssueLabelDeleted
 	IssueLabelWritten             = slateclient.IssueLabelWritten
+	IssueResource                 = slateclient.IssueResource
 	IssueResourceWritten          = slateclient.IssueResourceWritten
 	IssueStateCounts              = slateclient.IssueStateCounts
 	IssueSteps                    = slateclient.IssueSteps

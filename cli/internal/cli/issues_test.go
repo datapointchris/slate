@@ -158,7 +158,7 @@ func TestIssues_CompleteAndCancelSendWhoIsClosingInTheirPatch(t *testing.T) {
 						_ = json.NewDecoder(r.Body).Decode(&patch)
 					}
 					answerAsAsked(w, r)
-					_, _ = w.Write([]byte(`{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open"}`))
+					_, _ = w.Write([]byte(issueResource(`{"title":"t"}`, `{"state":"open"}`)))
 				}))
 				t.Cleanup(api.Close)
 				handToken(t, api.URL, "handed-access-token")

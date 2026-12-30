@@ -68,7 +68,7 @@ func newIssuesLandCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			route := issue.Landing.Kind
+			route := issue.Status.Landing.Kind
 			switch route {
 			case landsOnMain, landsAsPullRequest, landsAsPullRequestAndRound:
 			case landsNoCommit:
@@ -111,7 +111,7 @@ func newIssuesLandCommand() *cobra.Command {
 type landing struct {
 	cmd    *cobra.Command
 	client *api.Client
-	issue  api.IssueDetail
+	issue  carriedIssue
 	root   *workforest.Root
 	order  workforest.Order
 	links  *issueLinks
@@ -264,7 +264,7 @@ func (l *landing) pullRequests() error {
 // as a review-round document naming the pull request, and a round on the bare
 // pull request as a comment opening with reviewRoundMarker.
 func (l *landing) requireRound(repo pullrequests.Repo, member, name string, pr pullrequests.PullRequest) error {
-	if l.issue.Landing.Kind != landsAsPullRequestAndRound {
+	if l.issue.Status.Landing.Kind != landsAsPullRequestAndRound {
 		return nil
 	}
 	named, err := l.roundDocumentNames(pr.URL)

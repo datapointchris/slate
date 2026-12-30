@@ -394,9 +394,9 @@ func newInitiativesEditCommand() *cobra.Command {
 					"nothing to change — pass at least one of --name/--summary/--description/--autofix/--tag/--pursuit/--not-planned/--benefit-per-week"))
 			case !edits:
 				narrowGrant(cmd, judgmentGrant...)
-				return runJudgment(cmd, *judgment, asJSON, func(ctx context.Context, client *api.Client) (int, error) {
-					initiative, err := client.GetInitiative(ctx, args[0], nil)
-					return initiative.Number, err
+				return runJudgment(cmd, *judgment, asJSON, func(_ context.Context, client *api.Client) (int, error) {
+					initiative, err := readInitiativeResource(cmd, client, args[0], "metadata.identifiers")
+					return recordNumber(initiative.Metadata), err
 				})
 			case judgment != nil:
 				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
@@ -450,7 +450,7 @@ func writeInitiativeUpdate(
 			return err
 		})
 	}
-	written, err := cutWrittenResource[api.InitiativeResourceWritten](cmd, editedInitiativeFields, func(ctx context.Context) error {
+	written, err := cutResource[api.InitiativeResourceWritten](cmd, editedInitiativeFields, func(ctx context.Context) error {
 		_, err := client.UpdateInitiative(ctx, ref, in, clear, issueZone())
 		return err
 	})
@@ -582,13 +582,14 @@ func newInitiativesDeleteCommand() *cobra.Command {
 				return handleAPIError(err)
 			}
 			if !yes {
-				initiative, err := client.GetInitiative(cmd.Context(), args[0], nil)
+				initiative, err := readInitiativeResource(cmd, client, args[0], "spec.title,status.issue_count")
 				if err != nil {
 					return handleArgumentAPIError(err)
 				}
-				if !answeredAnother(args[0], initiative.Number) {
+				if number := recordNumber(initiative.Metadata); !answeredAnother(args[0], number) {
+					count := initiative.Status.IssueCount
 					question := fmt.Sprintf("Delete initiative #%d %q? Its %d %s will belong to none.",
-						initiative.Number, initiative.Name, initiative.IssueCount, plural(initiative.IssueCount, "issue", "issues"))
+						number, initiative.Spec.Title, count, plural(count, "issue", "issues"))
 					ok, err := confirm(cmd, question)
 					if err != nil {
 						return err

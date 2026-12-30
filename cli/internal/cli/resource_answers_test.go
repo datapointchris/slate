@@ -19,14 +19,53 @@ import (
 	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
-// answerAsAsked sets the media type that the request asked for, as the API answers on a route
-// that serves a resource.
+// answerAsAsked sets the media type that the request asked for, and names the fields it selected,
+// as the API answers on a route that serves a resource.
 func answerAsAsked(w http.ResponseWriter, r *http.Request) {
 	contentType := "application/json"
 	if strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
 		contentType = transport.ResourceMediaType
+		if fields := r.URL.Query().Get("fields"); fields != "" {
+			w.Header().Set(transport.FieldsHeader, fields)
+		}
 	}
 	w.Header().Set("Content-Type", contentType)
+}
+
+// cutAsAsked is body cut as the API cuts a resource that answers r: where r reads the resource
+// with fields, the keys every resource keeps and each path selected. Any other answer is body, so
+// a read that names too few paths finds the rest missing, as it would on a real API.
+func cutAsAsked(r *http.Request, body string) string {
+	fields := r.URL.Query().Get("fields")
+	if r.Method != http.MethodGet || fields == "" || !strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType) {
+		return body
+	}
+	return string(cutResourceBody([]byte(body), fields))
+}
+
+// cutResourceBody is resource cut to fields as the API cuts one: the keys every resource keeps,
+// and each path selected. A body that is no JSON object comes back as it is.
+func cutResourceBody(resource []byte, fields string) []byte {
+	var whole map[string]any
+	if json.Unmarshal(resource, &whole) != nil {
+		return resource
+	}
+	kept := keyTree{"schema_version": nil, "kind": nil, "name": nil, "spec": keyTree{}, "status": keyTree{}}
+	kept.add("metadata.identifiers")
+	for _, path := range strings.Split(fields, ",") {
+		kept.add(path)
+	}
+	cut, err := json.Marshal(kept.cut(whole))
+	if err != nil {
+		return resource
+	}
+	return cut
+}
+
+// issueResource is issue 412's resource as a cut read answers it: its number, and spec and status
+// holding only the keys given.
+func issueResource(spec, status string) string {
+	return `{"metadata":{"identifiers":{"slate-record":412}},"spec":` + spec + `,"status":` + status + `}`
 }
 
 // recordedAnswers serves each route from the answer the API's suite wrote to

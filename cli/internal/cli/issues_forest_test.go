@@ -2,7 +2,9 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -15,6 +17,7 @@ import (
 	slateclient "github.com/datapointchris/slate/client"
 	"github.com/datapointchris/slate/client/slatefake"
 
+	"github.com/datapointchris/slate/cli/internal/transport"
 	"github.com/datapointchris/slate/cli/internal/workforest"
 )
 
@@ -23,7 +26,8 @@ import (
 type forestAnswers struct {
 	slateclient.StrictServerInterface
 	mu        sync.Mutex
-	issue     slateclient.IssueDetail
+	number    int
+	issue     slateclient.IssueResource
 	worklog   slateclient.Worklog
 	holds     int
 	documents []slateclient.ListedDocument
@@ -32,22 +36,46 @@ type forestAnswers struct {
 func newForestAnswers(number int, landing string, repos ...string) *forestAnswers {
 	description := "Carry one change across two repos.\n\nLands: " + landing
 	answers := &forestAnswers{
-		issue: slateclient.IssueDetail{
-			Number: number, Title: "Carry the change across repos", Description: &description, Status: "open",
-			Landing: slateclient.Landing{Kind: landing},
+		number: number,
+		issue: slateclient.IssueResource{
+			Metadata: slateclient.ResourceMetadata{Identifiers: slateclient.ResourceIdentifiers{SlateRecord: &number}},
+			Spec:     slateclient.IssueSpec{Title: "Carry the change across repos", Description: &description},
+			Status:   slateclient.IssueStatus{State: "open", Landing: slateclient.Landing{Kind: landing}},
 		},
 		worklog: slateclient.Worklog{Name: "412.1", RecordNumber: number, State: "live", Links: []slateclient.WorklogLink{}},
 	}
 	for _, repo := range repos {
-		answers.issue.Footprint = append(answers.issue.Footprint, slateclient.FootprintMember{Repo: repo, Paths: []string{}, JoinedBy: "declared", IsDeclared: true})
+		answers.issue.Spec.Footprint = append(answers.issue.Spec.Footprint, slateclient.FootprintMember{Repo: repo, Paths: []string{}, JoinedBy: "declared", IsDeclared: true})
 	}
 	return answers
 }
 
-func (f *forestAnswers) IssuesReadOne(context.Context, slateclient.IssuesReadOneRequestObject) (slateclient.IssuesReadOneResponseObject, error) {
+func (f *forestAnswers) IssuesReadOne(_ context.Context, r slateclient.IssuesReadOneRequestObject) (slateclient.IssuesReadOneResponseObject, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return slateclient.IssuesReadOne200JSONResponse(f.issue), nil
+	if r.Params.Fields == nil {
+		return nil, fmt.Errorf("read #%d whole; a forest verb names the fields it reads", f.number)
+	}
+	whole, err := json.Marshal(f.issue)
+	if err != nil {
+		return nil, err
+	}
+	return cutIssueAnswer{body: cutResourceBody(whole, *r.Params.Fields), fields: *r.Params.Fields}, nil
+}
+
+// cutIssueAnswer answers an issue read under the resource media type, cut to the fields asked for
+// and naming them, as the API does.
+type cutIssueAnswer struct {
+	body   []byte
+	fields string
+}
+
+func (a cutIssueAnswer) VisitIssuesReadOneResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", transport.ResourceMediaType)
+	w.Header().Set(transport.FieldsHeader, a.fields)
+	w.WriteHeader(http.StatusOK)
+	_, err := w.Write(a.body)
+	return err
 }
 
 func (f *forestAnswers) ClaimsHoldClaim(_ context.Context, r slateclient.ClaimsHoldClaimRequestObject) (slateclient.ClaimsHoldClaimResponseObject, error) {
@@ -55,11 +83,11 @@ func (f *forestAnswers) ClaimsHoldClaim(_ context.Context, r slateclient.ClaimsH
 	defer f.mu.Unlock()
 	f.holds++
 	now := time.Now()
-	claim := slateclient.Claim{Holder: r.Body.Holder, Session: r.Body.Session, State: "live", RecordNumber: f.issue.Number, StartedTS: now, ExpiresTS: now.Add(time.Hour)}
-	f.issue.Claim, f.worklog.Claim = &claim, &claim
+	claim := slateclient.Claim{Holder: r.Body.Holder, Session: r.Body.Session, State: "live", RecordNumber: f.number, StartedTS: now, ExpiresTS: now.Add(time.Hour)}
+	f.issue.Status.Claim, f.worklog.Claim = &claim, &claim
 	return slateclient.ClaimsHoldClaim200JSONResponse{Claim: &slateclient.ClaimOnRecord{
-		Holder: claim.Holder, Session: claim.Session, State: "live", RecordNumber: f.issue.Number, StartedTS: now, ExpiresTS: claim.ExpiresTS,
-		Record: slateclient.RecordSummary{Number: f.issue.Number, Kind: "issue", Title: f.issue.Title},
+		Holder: claim.Holder, Session: claim.Session, State: "live", RecordNumber: f.number, StartedTS: now, ExpiresTS: claim.ExpiresTS,
+		Record: slateclient.RecordSummary{Number: f.number, Kind: "issue", Title: f.issue.Spec.Title},
 	}}, nil
 }
 
@@ -90,10 +118,10 @@ func (f *forestAnswers) writeRound(round int, finished string, prs ...*ghPullReq
 	for _, pr := range prs {
 		named = append(named, map[string]any{"repo": pr.Repo, "number": pr.Number, "url": pr.URL, "head": pr.HeadRefOid})
 	}
-	fields := map[string]any{"round": round, "issue": f.issue.Number, "finished": finished, "pull_requests": named}
+	fields := map[string]any{"round": round, "issue": f.number, "finished": finished, "pull_requests": named}
 	name := fmt.Sprintf("round-%d", round)
 	f.documents = append(f.documents, slateclient.ListedDocument{
-		Address: fmt.Sprintf("%d/%s", f.issue.Number, name), Name: name, Kind: "review-round", RecordNumber: f.issue.Number,
+		Address: fmt.Sprintf("%d/%s", f.number, name), Name: name, Kind: "review-round", RecordNumber: f.number,
 		Latest: slateclient.DocumentVersionSummary{Version: 1, Fields: &fields},
 	})
 }
@@ -117,7 +145,7 @@ func TestIssuesPushOpensADraftWithABodyFromAFileWhereTheDescriptionCitesARecord(
 	newForestFixture(t, "alpha")
 	answers := newForestAnswers(412, landsAsPullRequestAndRound, "alpha")
 	cites := "Carry one change, after 6236 lands."
-	answers.issue.Description = &cites
+	answers.issue.Spec.Description = &cites
 	handToken(t, slatefake.Serve(t, answers).URL, "handed-access-token")
 	out, _, err := runCapturing(t, "issues", "start", "412")
 	if err != nil {

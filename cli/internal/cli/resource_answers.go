@@ -84,19 +84,46 @@ const (
 	editedIdeaFields       = "spec.title,spec.tags,spec.pursuits"
 )
 
-// cutWrittenResource sends the edit that send sends, asking for its written resource cut to
-// fields, and decodes that answer into T. A key the cut leaves out decodes as its zero value. An
-// API older than `fields` on a write answers the whole resource, which decodes the same.
-func cutWrittenResource[T any](cmd *cobra.Command, fields string, send func(context.Context) error) (T, error) {
-	var written T
+// cutResource sends the read or the edit that send sends, asking for its resource cut to fields,
+// and decodes that answer into T. A key the cut leaves out decodes as its zero value. An API older
+// than `fields` on a write answers the whole resource, which decodes the same.
+func cutResource[T any](cmd *cobra.Command, fields string, send func(context.Context) error) (T, error) {
+	var answer T
 	body, err := askForResource(cmd, sendingFields(fields, send))
 	if err != nil {
-		return written, err
+		return answer, err
 	}
-	if err := json.Unmarshal(body, &written); err != nil {
-		return written, fmt.Errorf("decode the API's write answer: %w", err)
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return answer, fmt.Errorf("decode the API's resource answer: %w", err)
 	}
-	return written, nil
+	return answer, nil
+}
+
+// readIssueResource reads the issue that ref names as its resource, cut to fields. A write that
+// checks the issue first names only the paths it checks, so the API composes none of its scores,
+// readiness or estimate. metadata.identifiers answers in every cut, so the number always does.
+func readIssueResource(cmd *cobra.Command, client *api.Client, ref, fields string) (api.IssueResource, error) {
+	return cutResource[api.IssueResource](cmd, fields, func(ctx context.Context) error {
+		_, err := client.GetIssue(ctx, ref, issueZone(), nil)
+		return err
+	})
+}
+
+// readInitiativeResource is readIssueResource for an initiative, whose whole read composes every
+// issue it holds.
+func readInitiativeResource(cmd *cobra.Command, client *api.Client, ref, fields string) (api.InitiativeResource, error) {
+	return cutResource[api.InitiativeResource](cmd, fields, func(ctx context.Context) error {
+		_, err := client.GetInitiative(ctx, ref, nil)
+		return err
+	})
+}
+
+// readIdeaResource is readIssueResource for an idea.
+func readIdeaResource(cmd *cobra.Command, client *api.Client, ref, fields string) (api.IdeaResource, error) {
+	return cutResource[api.IdeaResource](cmd, fields, func(ctx context.Context) error {
+		_, err := client.GetIdea(ctx, ref, nil)
+		return err
+	})
 }
 
 // writtenResource is what the CLI reads out of a write's resource answer beside printing it.

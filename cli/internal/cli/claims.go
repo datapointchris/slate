@@ -196,11 +196,13 @@ func heldHonorsFilter(cmd *cobra.Command, client *api.Client, filter api.ReadyFi
 		return nil
 	}
 	number := strconv.Itoa(written.Claim.RecordNumber)
-	held, err := client.GetIssue(cmd.Context(), number, issueZone(), nil)
+	held, err := readIssueResource(cmd, client, number, "status.effective_tags,status.pursuits")
 	if err != nil {
 		return fmt.Errorf("#%s is held, but reading back whether it honors --tag and --pursuit failed: %w", number, handleAPIError(err))
 	}
-	refused := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, []api.Issue{api.Project[api.Issue](held)}, issueGrouped)
+	refused := honoredGroupings(groupingFilter{tag: filter.Tag, pursuit: filter.Pursuit}, []api.IssueResource{held}, func(issue api.IssueResource) grouped {
+		return grouped{number: recordNumber(issue.Metadata), tags: issue.Status.EffectiveTags, pursuits: issue.Status.Pursuits}
+	})
 	if refused == nil {
 		return nil
 	}

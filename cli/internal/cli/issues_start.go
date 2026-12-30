@@ -44,7 +44,7 @@ func newIssuesStartCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			slug, at := workforest.Slug(issue.Title), ""
+			slug, at := workforest.Slug(issue.Spec.Title), ""
 			standing, err := issueForest(issue)
 			if err != nil {
 				return err
@@ -73,14 +73,14 @@ func newIssuesStartCommand() *cobra.Command {
 
 // forestFootprint is the footprint file for the issue's forest: each member's
 // checkout from the repo registry, and the paths the issue names in it.
-func forestFootprint(issue api.IssueDetail) (workforest.Footprint, error) {
+func forestFootprint(issue carriedIssue) (workforest.Footprint, error) {
 	path := repos.DefaultPath()
 	registry, err := repos.Load(path)
 	if err != nil {
 		return workforest.Footprint{}, err
 	}
 	footprint := workforest.Footprint{Schema: workforest.FootprintSchema, Label: forestLabel(issue)}
-	for _, member := range issue.Footprint {
+	for _, member := range issue.Spec.Footprint {
 		checkout, named := registry.Checkout(member.Repo)
 		if !named {
 			return workforest.Footprint{}, fmt.Errorf("%s has no checkout in the repo registry at %s; name its path there", member.Repo, path)
@@ -96,9 +96,9 @@ func forestFootprint(issue api.IssueDetail) (workforest.Footprint, error) {
 }
 
 // holdForBuild holds the issue's claim at step build, unless this session holds it already.
-func holdForBuild(cmd *cobra.Command, client *api.Client, issue api.IssueDetail) error {
+func holdForBuild(cmd *cobra.Command, client *api.Client, issue carriedIssue) error {
 	session := os.Getenv(claudeCodeSessionEnv)
-	if claim := issue.Claim; claim != nil && claim.State == api.ClaimStateLive && session != "" && claim.Session != nil && *claim.Session == session {
+	if claim := issue.Status.Claim; claim != nil && claim.State == api.ClaimStateLive && session != "" && claim.Session != nil && *claim.Session == session {
 		return nil
 	}
 	lease, err := claimLease(cmd, actorIdentity(), defaultClaimMinutes)

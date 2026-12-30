@@ -884,8 +884,10 @@ declares what it cuts:
   `/ideas/{id}`. Its `{"resource", "side_effects", "warnings"}` answer keeps
   both lists whole. slate's CLI edits name only what they print, such as
   `spec.title,status.state`, so a plain edit derives no score, readiness or
-  estimate. A PATCH naming no `fields` composes whole, and `--json` asks for
-  that. `GET /vocabulary` lists the read at each path, and the edit takes the
+  estimate. A write that reads its record first reads it the same way, cut to
+  what it checks: `issues complete` asks for `status.state`, a footprint edit
+  for `spec.footprint`, and a delete's prompt for `spec.title`. A PATCH naming
+  no `fields` composes whole, and `--json` asks for that. `GET /vocabulary` lists the read at each path, and the edit takes the
   same paths.
 - **A route with only a default answer cuts that answer's own keys**, under
   `application/vnd.slate.selected-fields+json` where `Accept` names it. These

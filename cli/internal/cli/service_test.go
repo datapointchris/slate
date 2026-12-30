@@ -421,13 +421,22 @@ type scopeGate struct {
 }
 
 // servedStatus is the status of the record a fake API answers with, which a
-// narrowed body reads as the record's status before the write.
+// narrowed body reads as the record's status before the write: a default
+// answer's status, or a resource's status.state.
 func servedStatus(answer string) string {
 	var record struct {
-		Status string `json:"status"`
+		Status json.RawMessage `json:"status"`
 	}
 	_ = json.Unmarshal([]byte(answer), &record)
-	return record.Status
+	var status string
+	if json.Unmarshal(record.Status, &status) == nil {
+		return status
+	}
+	var resource struct {
+		State string `json:"state"`
+	}
+	_ = json.Unmarshal(record.Status, &resource)
+	return resource.State
 }
 
 type route struct {
@@ -505,9 +514,9 @@ type serviceRun struct {
 
 // forestVerbRuns runs each forest verb on a one-member forest, laid out as far as the verb needs.
 func forestVerbRuns(heldClaim, worklog, wroteWorklog string) []serviceRun {
-	issue := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"Carry the change","status":"open",` +
-		`"footprint":[{"repo":"alpha","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"}],` +
-		`"landing":{"kind":"pull-request","line":"a pull request"}}`
+	issue := issueResource(
+		`{"title":"Carry the change","footprint":[{"repo":"alpha","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-12-01T00:00:00Z"}]}`,
+		`{"state":"open","landing":{"kind":"pull-request","line":"a pull request"}}`)
 	linking := map[string]string{"/api/v1/worklogs": "[" + worklog + "]", "/api/v1/worklogs/412.1/links": wroteWorklog}
 	laid := func(t *testing.T) string {
 		return newForestFixture(t, "alpha").lay(t, "412", "carry-the-change").Dir("alpha")
@@ -551,7 +560,9 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 	idp := serviceIDP(t)
 
 	openIssue := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open"}`
-	incomingIssue := strings.Replace(openIssue, `"open"`, `"incoming"`, 1)
+	// A write that checks the issue before it sends reads it as its resource, cut to what it checks.
+	openResource := issueResource(`{"title":"t"}`, `{"state":"open"}`)
+	incomingResource := issueResource(`{"title":"t"}`, `{"state":"incoming"}`)
 	heldClaim := `{"claim":{"id":1,"record_number":412,"holder":"` + serviceClientID + `","started_ts":"2026-10-19T00:00:00Z",` +
 		`"expires_ts":"2026-10-20T00:00:00Z","state":"live","record":{"number":412,"kind":"issue","title":"t","status":"open"}},` +
 		`"side_effects":[],"warnings":[]}`
@@ -643,7 +654,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{
 			[]string{"claims", "hold", "--next", "--tag", "security"},
 			heldClaim,
-			map[string]string{"/api/v1/issues/412": `{"number":412,"tags":[],"effective_tags":["security"]}`},
+			map[string]string{"/api/v1/issues/412": issueResource(`{}`, `{"effective_tags":["security"]}`)},
 		},
 		{[]string{"claims", "extend", "412"}, heldClaim, nil},
 		{[]string{"claims", "wait", "412", "--on", "the review round", "--kind", "review"}, heldClaim, nil},
@@ -667,20 +678,20 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"sessions", "report", fixtureSession, "--file", "testdata/sessions/amounts-report.json"}, reportedSession, nil},
 		{[]string{"comments", "add", "412", "--body-file", plan}, `{"comment":{"id":1,"record_number":412}}`, nil},
 		{[]string{"documents", "write", "412", "plan", "--file", plan}, `{}`, nil},
-		{[]string{"issues", "complete", "412"}, openIssue, nil},
-		{[]string{"issues", "accept", "412"}, incomingIssue, nil},
-		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openIssue, nil},
+		{[]string{"issues", "complete", "412"}, openResource, nil},
+		{[]string{"issues", "accept", "412"}, incomingResource, nil},
+		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openResource, nil},
 		{[]string{"issues", "edit", "412", "--title", "the exporter gives up", "--description", "It gives up after one retry"}, openIssue, nil},
 		{[]string{"issues", "edit", "412", "--initiative", "Practical help guides"}, openIssue, nil},
 		{
 			[]string{"issues", "edit", "412", "--acceptance", "It answers 200", "--path", "src/slate"},
 			openIssue,
-			map[string]string{"/api/v1/issues/412": `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5b","number":412,"title":"t","status":"open","footprint":[{"repo":"slate","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-01-01T00:00:00Z"}]}`},
+			map[string]string{"/api/v1/issues/412": issueResource(`{"footprint":[{"repo":"slate","paths":[],"joined_by":"declared","is_declared":true,"joined_ts":"2026-01-01T00:00:00Z"}]}`, `{"state":"open"}`)},
 		},
 		{[]string{"issues", "edit", "412", "--tag", "security"}, edited(412, `{"tags":["security"]}`), nil},
 		{
 			[]string{"issues", "edit", "412", benefit, reason},
-			openIssue,
+			openResource,
 			map[string]string{"/api/v1/records/412/benefit": judged(412)},
 		},
 		{
@@ -766,7 +777,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		},
 		{
 			[]string{"initiatives", "edit", "Practical help guides", benefit, reason},
-			`{"number":398}`,
+			`{"metadata":{"identifiers":{"slate-record":398}}}`,
 			map[string]string{"/api/v1/records/398/benefit": judged(398)},
 		},
 		{
@@ -776,7 +787,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		},
 		{
 			[]string{"ideas", "edit", "1860", benefit, reason},
-			`{"number":1860}`,
+			`{"metadata":{"identifiers":{"slate-record":1860}}}`,
 			map[string]string{"/api/v1/records/1860/benefit": judged(1860)},
 		},
 		{[]string{"upkeep", "run", "--unscored", "5", "--json"}, `{"brief":{}}`, nil},
@@ -857,7 +868,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 				if !ok {
 					body = call.body
 				}
-				_, _ = w.Write([]byte(body))
+				_, _ = w.Write([]byte(cutAsAsked(r, body)))
 			}))
 			t.Cleanup(api.Close)
 			asService(t, idp.URL, api.URL, serviceSecret)
@@ -877,8 +888,9 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		})
 	}
 
-	completedIssue := strings.Replace(openIssue, `"open"`, `"completed"`, 1)
+	completedResource := issueResource(`{"title":"t"}`, `{"state":"completed"}`)
 	idea := `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5d","number":1860,"title":"t","status":"open"}`
+	ideaResource := `{"metadata":{"identifiers":{"slate-record":1860}},"spec":{"title":"t"},"status":{"state":"open"}}`
 	roadmapFile := filepath.Join(t.TempDir(), "roadmap.yaml")
 	if err := os.WriteFile(roadmapFile, []byte("phases:\n  - ends_when: the events land\n    records: [2653]\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -903,7 +915,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"pursuits", "roadmap", "set", "Data Warehouse", "--file", roadmapFile, "--version", "0"}, `{}`},
 		{[]string{"ideas", "edit", "1860", "--title", "Run review rounds weekly"}, idea},
 		{[]string{"ideas", "promote", "1860", "--summary", "Review rounds run on a schedule"}, idea},
-		{[]string{"ideas", "fold", "1860", "--into", "1501"}, idea},
+		{[]string{"ideas", "fold", "1860", "--into", "1501"}, ideaResource},
 		{[]string{"upkeep", "undo", "12"}, `{}`},
 		{[]string{"estimate-params", "fit"}, `{}`},
 		{[]string{"comments", "remove", "57", "--yes"}, `{}`},
@@ -917,7 +929,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"ideas", "pin", "1860"}, idea},
 		{[]string{"ideas", "unpin", "1860"}, idea},
 		{[]string{"ideas", "delete", "1860", "--yes"}, idea},
-		{[]string{"issues", "reopen", "412"}, completedIssue},
+		{[]string{"issues", "reopen", "412"}, completedResource},
 		{[]string{"initiatives", "delete", "Practical help guides", "--yes"}, `{"id":"019a2b3c-4d5e-7f60-8a9b-0c1d2e3f4a5c","name":"Practical help guides"}`},
 	}
 	ranAsPerson := map[string]bool{}
@@ -941,7 +953,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 					_, _ = w.Write([]byte(`{"message":"no scope reaches this"}`))
 					return
 				}
-				w.Header().Set("Content-Type", "application/json")
+				answerAsAsked(w, r)
 				_, _ = w.Write([]byte(call.body))
 			}))
 			t.Cleanup(api.Close)

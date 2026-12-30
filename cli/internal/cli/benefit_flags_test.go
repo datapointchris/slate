@@ -13,7 +13,8 @@ import (
 
 // The upkeep agent judges a benefit through an edit, so an edit that only
 // judges prints the judgment's own resource answer, which the API reads after
-// the judgment. The read before it only resolves the record's number.
+// the judgment. The read before it only resolves the record's number, so it asks for its
+// identifiers alone and the API composes none of its scores.
 func TestEdit_JudgingAlonePrintsTheJudgmentsResourceAnswer(t *testing.T) {
 	const judged = `{"side_effects":[],"warnings":[],"resource":{"schema_version":1,"name":"slate/records/412","status":{"benefit_per_week":2}}}`
 	for _, kind := range []string{"issue", "initiative", "idea"} {
@@ -22,12 +23,13 @@ func TestEdit_JudgingAlonePrintsTheJudgmentsResourceAnswer(t *testing.T) {
 				answerAsAsked(w, r)
 				asked := strings.HasPrefix(r.Header.Get("Accept"), transport.ResourceMediaType)
 				switch {
-				case r.Method == http.MethodGet && !asked:
-					_, _ = w.Write([]byte(`{"number":412}`))
+				case r.Method == http.MethodGet && asked && r.URL.Query().Get("fields") == "metadata.identifiers":
+					_, _ = w.Write([]byte(`{"metadata":{"identifiers":{"slate-record":412}}}`))
 				case r.Method == http.MethodPut && r.URL.Path == "/api/v1/records/412/benefit" && asked:
 					_, _ = w.Write([]byte(judged))
 				default:
-					t.Errorf("sent %s %s asking for the resource %t; want a plain read, then PUT /api/v1/records/412/benefit asking for it", r.Method, r.URL.Path, asked)
+					t.Errorf("sent %s %s?%s asking for the resource %t; want a resource read cut to metadata.identifiers, then PUT /api/v1/records/412/benefit asking for it",
+						r.Method, r.URL.Path, r.URL.RawQuery, asked)
 				}
 			}))
 			t.Cleanup(server.Close)
