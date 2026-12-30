@@ -22,6 +22,7 @@ from typing import get_args
 from sqlalchemy import BigInteger
 from sqlalchemy import Boolean
 from sqlalchemy import CheckConstraint
+from sqlalchemy import Column
 from sqlalchemy import DateTime
 from sqlalchemy import ForeignKey
 from sqlalchemy import Identity
@@ -83,8 +84,6 @@ class UpkeepPass(Base):
     to_row_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
     # The last finished pass read an older epoch, so this one opened at its epoch's start.
     restored: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
-    # Its brief read the records due for a check, which a pass does once the interval has passed.
-    read_due: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text('false'))
     ended_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ended_by: Mapped[str | None] = mapped_column(Text, nullable=True)
     # On an abandoned pass, the finished one whose finish counted its writes, so that pass's undo reverses them.
@@ -94,11 +93,15 @@ class UpkeepPass(Base):
     undone_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     undone_by: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # `read_due` is declared for `alembic check` and left out of the mapper, so the ORM neither selects
+    # nor inserts it. The migration that drops it then runs while this release still serves.
     __table_args__ = (
+        Column('read_due', Boolean, nullable=False, server_default=text('false')),
         CheckConstraint(checked_in('state', PASS_STATES), name='upkeep_pass_state_is_known'),
         CheckConstraint("(state = 'open') = (ended_ts IS NULL)", name='upkeep_pass_ending_is_whole'),
         Index(ONE_OPEN_PASS, text('(true)'), unique=True, postgresql_where=text("state = 'open'")),
     )
+    __mapper_args__ = {'exclude_properties': ['read_due']}
 
     @property
     def stamp(self) -> str:
