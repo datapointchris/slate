@@ -18,8 +18,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
-from slate.api.claimed_records import require_claimed_record
-from slate.api.client_scopes import DOCUMENT_WRITE
+from slate.api.claimed_records import ClaimedRecord
 from slate.api.field_selection import Fields
 from slate.api.field_selection import answer_space
 from slate.api.field_selection import selects_answer_fields
@@ -123,6 +122,7 @@ def write(
     response: Response,
     session: DbSession,
     caller: CurrentCaller,
+    claimed: ClaimedRecord,
     effects: Effects,
 ):
     """Write the document's next version, creating the document with 201 on its first.
@@ -137,7 +137,7 @@ def write(
     name_record(number)
     name_agent_session(request.session)
     now = dt.datetime.now(dt.UTC)
-    require_claimed_record(session, caller, DOCUMENT_WRITE, number, request.session, now)
+    claimed.require(number, request.session, now)
     document, created = write_version(session, number, name, request, caller_actor(caller), now, effects)
     session.commit()
     if created:

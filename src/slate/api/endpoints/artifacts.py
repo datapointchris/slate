@@ -27,8 +27,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
-from slate.api.claimed_records import require_claimed_record
-from slate.api.client_scopes import ARTIFACT_WRITE
+from slate.api.claimed_records import ClaimedRecord
 from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.models.document import DOCUMENT_NAME_PATTERN
@@ -107,6 +106,7 @@ def write(
     response: Response,
     session: DbSession,
     caller: CurrentCaller,
+    claimed: ClaimedRecord,
     effects: Effects,
     built_to: Annotated[
         str | None, Query(description='The version this one was built to, as <record>/<name>@<version>, the newest where it names none')
@@ -127,7 +127,7 @@ def write(
     name_record(number)
     name_agent_session(agent_session)
     now = dt.datetime.now(dt.UTC)
-    require_claimed_record(session, caller, ARTIFACT_WRITE, number, agent_session, now)
+    claimed.require(number, agent_session, now)
     request = ArtifactWrite(body.content, body.content_type, built_to, agent_session, host)
     artifact, created = write_artifact_version(session, number, name, request, caller_actor(caller), now, effects)
     session.commit()

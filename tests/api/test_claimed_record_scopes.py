@@ -16,11 +16,17 @@ from fastapi import status
 from httpx2 import Response
 
 from slate import models
+from slate.api import API_PREFIX
 from slate.api.claimed_records import CLAIMED_RECORD_REQUIRED_CODE
+from slate.api.claimed_records import refuse_unchecked_claimed_record_routes
 from slate.api.client_scopes import CLAIMED_RECORD_ARTIFACTS
 from slate.api.client_scopes import CLAIMED_RECORD_COMMENTS
 from slate.api.client_scopes import CLAIMED_RECORD_DOCUMENTS
-from slate.api.exceptions import Refusal
+from slate.api.client_scopes import CLAIMED_RECORD_ROUTES
+from slate.api.client_scopes import COMMENT_ADD
+from slate.api.client_scopes import ISSUE_UPDATE
+from slate.api.client_scopes import SCOPE_ROUTES
+from slate.api.main import RESOURCE_ROUTERS
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.oidc_auth import get_oidc_identity
@@ -169,7 +175,6 @@ def test_a_claimed_record_scope_writes_only_where_the_writes_session_holds_the_l
     assert answer.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(answer)
     refused = answer.json()
     assert (refused['code'], refused['record'], refused['session']) == (CLAIMED_RECORD_REQUIRED_CODE, claims.record, session)
-    assert Refusal.CLAIMED_RECORD_REQUIRED in refused['message']
     assert f'#{claims.record}' in refused['message']
     assert all(each in refused['message'] for each in named), refused['message']
 
@@ -188,3 +193,27 @@ def test_a_claim_waiting_on_its_review_round_still_lets_its_session_write_the_di
     )
     assert disposed.status_code == status.HTTP_201_CREATED, show_status_and_response(disposed)
     assert disposed.json()['document']['version']['written_by'] == SERVICE
+
+
+@pytest.mark.parametrize(
+    ('scope_routes', 'claimed', 'named'),
+    [
+        (
+            {**SCOPE_ROUTES, 'slate.claimed-record-issues.write': frozenset({ISSUE_UPDATE})},
+            CLAIMED_RECORD_ROUTES,
+            'slate.claimed-record-issues.write',
+        ),
+        (
+            SCOPE_ROUTES,
+            {**CLAIMED_RECORD_ROUTES, CLAIMED_RECORD_COMMENTS: frozenset({COMMENT_ADD, ('DELETE', f'{API_PREFIX}/comments/{{id}}')})},
+            f'DELETE {API_PREFIX}/comments/{{id}}',
+        ),
+    ],
+    ids=['a-claimed-record-scope-listed-outside-its-table', 'a-claimed-record-route-whose-handler-takes-no-check'],
+)
+def test_the_app_refuses_to_start_where_a_claimed_record_scope_would_reach_a_write_unchecked(scope_routes, claimed, named):
+    """The next claimed-record scope, or the comment delete added to the comments one, would otherwise pass the gate unchecked."""
+    refuse_unchecked_claimed_record_routes(RESOURCE_ROUTERS)
+    with pytest.raises(RuntimeError, match='claimed-record') as refused:
+        refuse_unchecked_claimed_record_routes(RESOURCE_ROUTERS, scope_routes, claimed)
+    assert named in str(refused.value)

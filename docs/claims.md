@@ -424,6 +424,13 @@ row records.
   refusal names the session that holds the claim.
 - **A caller naming another session's id on purpose still passes.** slate knows
   no run to tie a token to.
+- **`CLAIMED_RECORD_ROUTES` in `api/client_scopes.py` is the one table of
+  these scopes**, and `SCOPE_ROUTES` takes its rows. Each route in it takes
+  the `ClaimedRecord` dependency, and its handler calls `require` once it knows
+  the record and the session. `create_api` refuses to start where a scope
+  named `slate.claimed-record-*` sits outside that table, or where a route in
+  it takes no `ClaimedRecord`. Either mistake would let the gate admit a write
+  that nothing checks.
 
 The refusal is a 403 with the record and the session beside the sentence:
 
