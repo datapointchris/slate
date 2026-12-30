@@ -362,7 +362,8 @@ def report_fit(fitted: Fit, effects: WriteEffects) -> None:
         effects.warn(
             WriteEffectCode.ESTIMATE_PARAMS_UNSCORED,
             f'No completed issue closed from {effects.moment(fitted.window[0])} to {effects.moment(fitted.window[1])} with a '
-            f'recorded cost and {TOO_LITTLE_HISTORY} issues closed before it, so the set in force stays: {name_of(fitted.previous)}.',
+            f'recorded cost and {TOO_LITTLE_HISTORY} issues closed before it was filed, so the set in force stays: '
+            f'{name_of(fitted.previous)}.',
         )
         return
     effects.did(
