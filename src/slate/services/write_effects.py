@@ -140,7 +140,7 @@ class WriteEffectCode(enum.StrEnum):
     COST_RATES_UNCHANGED = 'cost_rates_unchanged'
 
     # A fit writing a set of the estimate's constants into force. A fit scoring no issue, so it writes none. A search
-    # stopped at its deadline before a round moved nothing. A weekly fit at an upkeep finish that raised.
+    # stopped by its deadline or its last round before a round moved nothing. A weekly fit at an upkeep finish that raised.
     ESTIMATE_PARAMS_FITTED = 'estimate_params_fitted'
     ESTIMATE_PARAMS_UNSCORED = 'estimate_params_unscored'
     ESTIMATE_FIT_CUT_SHORT = 'estimate_fit_cut_short'

@@ -211,7 +211,7 @@ reaches only the routes its scopes list:
 | `slate.worklogs.write` | starting and linking a worklog under the service's own client id, and joining, editing and finishing one it opened |
 | `slate.worklogs.observe` | joining a session that commits nothing, such as a pull request's reviewer, to a live worklog another client opened |
 | `slate.sessions.write` | reporting the tokens an agent session spent, which replaces that session's last report |
-| `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it |
+| `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it, which fits the estimate's constants once the newest fitted set is a week old or the weights changed since it |
 | `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
 | `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
 | `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |

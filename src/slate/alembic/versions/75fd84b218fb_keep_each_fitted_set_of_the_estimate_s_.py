@@ -6,9 +6,10 @@ Create Date: 2026-12-30 12:51:07.688212
 
 A fit writes one `estimate_params` row: the six distance weights and `nearest` it found, the window
 of completed issues it scored them over, and the score of the set in force before it over the same
-issues. The newest row is in force. No row is written here, so the code's constants hold until the
-first fit. Each estimate's new `params_id` names the set it drew with, and is null on every estimate
-written before it, as on each drawn with the code's constants.
+issues. The row names the weights file that weighed what each issue spent. The newest row is in
+force. No row is written here, so the code's constants hold until the first fit. Each estimate's
+new `params_id` names the set it drew with, and is null on every estimate written before it, as on
+each drawn with the code's constants.
 """
 
 import sqlalchemy as sa
@@ -27,6 +28,7 @@ def upgrade() -> None:
         sa.Column('id', sa.BigInteger(), sa.Identity(always=False), nullable=False),
         sa.Column('fitted_ts', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.Column('fitted_by', sa.Text(), nullable=False),
+        sa.Column('weights_id', sa.BigInteger(), nullable=True),
         sa.Column('nearest', sa.Integer(), nullable=False),
         sa.Column('other_type', sa.Double(), nullable=False),
         sa.Column('other_repo', sa.Double(), nullable=False),
@@ -60,6 +62,7 @@ def upgrade() -> None:
         sa.ForeignKeyConstraint(
             ['previous_params_id'], ['estimate_params.id'], name=op.f('fk_estimate_params_previous_params_id_estimate_params')
         ),
+        sa.ForeignKeyConstraint(['weights_id'], ['applied_weights.id'], name=op.f('fk_estimate_params_weights_id_applied_weights')),
         sa.PrimaryKeyConstraint('id', name=op.f('pk_estimate_params')),
     )
     op.add_column('record_estimates', sa.Column('params_id', sa.BigInteger(), nullable=True))

@@ -527,8 +527,9 @@ type ClientInterface interface {
 	// The search starts from the set in force, so the new set scores no worse over those issues. The
 	// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
 	// issues the new set carries. Where no issue can be scored, it writes nothing and warns
-	// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
-	// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+	// `estimate_params_unscored`. A search that stops before it converges, at its deadline or its
+	// last round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope
+	// reaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.
 	//
 	// Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
 	EstimateParamsFit(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1667,9 +1668,10 @@ type ClientInterface interface {
 	// stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 	// and a lapsed one answers 409 `upkeep_pass_lapsed`.
 	//
-	// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
-	// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
-	// finish still answers 200.
+	// Once the finish commits, it fits the estimate's constants where none was fitted, where the newest
+	// set is a week old, or where the weights changed since it. The fit runs in a transaction of its own
+	// under the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.
+	// A fit that raises warns `estimate_fit_failed`, and the finish still answers 200.
 	//
 	// Corresponds with POST /api/v1/upkeep/passes/{pass_id}/finish (the `UpkeepFinish` operationId).
 	UpkeepFinish(ctx context.Context, passID int, params *UpkeepFinishParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -2694,8 +2696,9 @@ func (c *Client) EstimateParamsReadInForce(ctx context.Context, reqEditors ...Re
 // The search starts from the set in force, so the new set scores no worse over those issues. The
 // answer gives the new set's score, and `previous` the set it replaced, whose score over the same
 // issues the new set carries. Where no issue can be scored, it writes nothing and warns
-// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
-// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+// `estimate_params_unscored`. A search that stops before it converges, at its deadline or its
+// last round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope
+// reaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.
 //
 // Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
 func (c *Client) EstimateParamsFit(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -5004,9 +5007,10 @@ func (c *Client) UpkeepReadBrief(ctx context.Context, passID int, params *Upkeep
 // stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 // and a lapsed one answers 409 `upkeep_pass_lapsed`.
 //
-// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
-// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
-// finish still answers 200.
+// Once the finish commits, it fits the estimate's constants where none was fitted, where the newest
+// set is a week old, or where the weights changed since it. The fit runs in a transaction of its own
+// under the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.
+// A fit that raises warns `estimate_fit_failed`, and the finish still answers 200.
 //
 // Corresponds with POST /api/v1/upkeep/passes/{pass_id}/finish (the `UpkeepFinish` operationId).
 func (c *Client) UpkeepFinish(ctx context.Context, passID int, params *UpkeepFinishParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -14790,8 +14794,9 @@ type ClientWithResponsesInterface interface {
 	// The search starts from the set in force, so the new set scores no worse over those issues. The
 	// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
 	// issues the new set carries. Where no issue can be scored, it writes nothing and warns
-	// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
-	// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+	// `estimate_params_unscored`. A search that stops before it converges, at its deadline or its
+	// last round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope
+	// reaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -16032,9 +16037,10 @@ type ClientWithResponsesInterface interface {
 	// stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 	// and a lapsed one answers 409 `upkeep_pass_lapsed`.
 	//
-	// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
-	// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
-	// finish still answers 200.
+	// Once the finish commits, it fits the estimate's constants where none was fitted, where the newest
+	// set is a week old, or where the weights changed since it. The fit runs in a transaction of its own
+	// under the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.
+	// A fit that raises warns `estimate_fit_failed`, and the finish still answers 200.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -23948,8 +23954,9 @@ func (c *ClientWithResponses) EstimateParamsReadInForceWithResponse(ctx context.
 // The search starts from the set in force, so the new set scores no worse over those issues. The
 // answer gives the new set's score, and `previous` the set it replaced, whose score over the same
 // issues the new set carries. Where no issue can be scored, it writes nothing and warns
-// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
-// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+// `estimate_params_unscored`. A search that stops before it converges, at its deadline or its
+// last round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope
+// reaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -25892,9 +25899,10 @@ func (c *ClientWithResponses) UpkeepReadBriefWithResponse(ctx context.Context, p
 // stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 // and a lapsed one answers 409 `upkeep_pass_lapsed`.
 //
-// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
-// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
-// finish still answers 200.
+// Once the finish commits, it fits the estimate's constants where none was fitted, where the newest
+// set is a week old, or where the weights changed since it. The fit runs in a transaction of its own
+// under the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.
+// A fit that raises warns `estimate_fit_failed`, and the finish still answers 200.
 //
 // Returns a wrapper object for the known response body format(s).
 //

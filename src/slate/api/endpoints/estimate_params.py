@@ -46,8 +46,9 @@ def fit_(session: DbSession, caller: CurrentCaller, effects: Effects) -> schemas
     The search starts from the set in force, so the new set scores no worse over those issues. The
     answer gives the new set's score, and `previous` the set it replaced, whose score over the same
     issues the new set carries. Where no issue can be scored, it writes nothing and warns
-    `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
-    A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+    `estimate_params_unscored`. A search that stops before it converges, at its deadline or its
+    last round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope
+    reaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.
     """
     began = time.monotonic()
     previous = newest_params(session)

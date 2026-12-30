@@ -8,7 +8,9 @@ every earlier one stays, as each weights file does. With no row, the code's cons
 A fit writes a row. `services/estimate_fit.py` scores candidate sets by a walk-forward backtest over
 the completed issues that closed in a window, each estimated only from the issues that closed
 before it. The row keeps the score of the set it fitted, and of the set in force before it over the
-same issues. The trail records each row, so a fit ends every held derivation that reads an estimate.
+same issues, and the weights file that weighed what each issue spent. A score therefore compares
+only with another under the same weights. The trail records each row, so a fit ends every held
+derivation that reads an estimate.
 """
 
 from __future__ import annotations
@@ -38,6 +40,8 @@ class EstimateParams(Base):
     fitted_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
     # The caller whose request ran the fit: a person's username, else their `sub`, or a service's client id.
     fitted_by: Mapped[str] = mapped_column(Text, nullable=False)
+    # The weights file in force when the fit ran, which weighed what each scored issue spent, null for slate's defaults.
+    weights_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('applied_weights.id'), nullable=True)
     # How many of the nearest completed records stand behind one estimate.
     nearest: Mapped[int] = mapped_column(Integer, nullable=False)
     # What each difference between two records adds to the distance between them.

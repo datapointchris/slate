@@ -112,10 +112,13 @@ defaults, no completed record has a recorded cost. Every estimate then reads
 
 The reference class is the completed records of the same kind. For an idea, it
 is the completed records promoted from one. Each candidate's distance from the
-record adds one weight for each way they differ. The weights and `nearest` are
-the set in force: the newest that a fit wrote, as the next section says, or
-else the code's constants in `services/estimates.py`. The code's constants are
-these:
+record adds one weight for each way they differ. For an issue, the weights
+and `nearest` are the set in force: the newest that a fit wrote, as the next
+section says, or else the code's constants in `services/estimates.py`. A fit
+scores only issues, so an initiative or an idea always draws with the code's
+constants. `ISSUE_DIFFERENCES` and `SIZE_RATIOS` in that file declare each
+difference and size once, and both the estimate and the fit read them. The
+code's constants are these:
 
 - `OTHER_TYPE` 1 for another type, and `OTHER_REPO` 1 for another repo
 - `OTHER_LANDING` 1 where two issues land differently.
@@ -130,7 +133,8 @@ these:
 
 The closest stand behind the estimate, as many as `nearest` allows, which is
 `NEAREST`, 20, in the code. The estimate names the set it drew with as
-`params_id`, null for the code's constants. The cost and each kind get deciles from
+`params_id`, null for the code's constants. An initiative's estimate summed
+from its issues names the set they drew with. The cost and each kind get deciles from
 `statistics.quantiles(n=10, method='inclusive')`, and the estimate keeps the
 first, fifth and ninth. With fewer records than `TOO_LITTLE_HISTORY` in
 `models/estimate.py`, it keeps their count and no percentiles. `slate show`
@@ -237,11 +241,13 @@ search: k is `nearest`, and the six weights are the metric.
 
 - **Each target is a completed issue that closed in the last 90 days**
   (`FIT_WINDOW`), up to the latest 1,000 (`FIT_TARGETS`). Its history is every
-  completed issue that closed before it, so the score never sees the future.
-  Only issues are scored, because six of the seven constants weigh a
-  difference between two issues. An issue with no close time is neither a
-  target nor history. A target needs `TOO_LITTLE_HISTORY` issues before it, and
-  a recorded cost.
+  completed issue that closed before it was filed, which is when its first
+  estimate was drawn. So the score never sees an issue that the estimate could
+  not have seen, such as a sibling closed while the target was worked. Only
+  issues are scored, because six of the seven constants weigh a difference
+  between two issues. An issue with no close time is neither a target nor
+  history. A target needs `TOO_LITTLE_HISTORY` issues in its history, and a
+  recorded cost.
 - **A set's score is its error, then its coverage.** The error is the median
   of |ln(p50 / spent)| over the targets, where `spent` is the weighted cost
   under the weights in force. An error of 0.69 is a factor of two. The
@@ -255,28 +261,38 @@ search: k is `nearest`, and the six weights are the metric.
   nearest the one held. So a fitted set never scores worse over its window
   than the set it replaces. A full grid of 233,280 sets was rejected as far
   too slow.
-- **Each pair of issues is scored in numpy arrays, built once per fit.** Over
-  a synthetic history of 4,475 completed issues on one 8-core desk, on
-  2026-12-30, the search converged in 4.6 s over 1,000 targets, scoring 54
-  sets. Over all 4,470 targets it took 17.7 s, scoring 78, and its arrays
-  peaked at 27 MiB.
+- **Each pair of issues is scored in numpy arrays, built once per fit.** The
+  arrays hold one bit for each of `ISSUE_DIFFERENCES` and one log2 size for
+  each of `SIZE_RATIOS`, so a new difference reaches the fit as it reaches the
+  estimate. Over a synthetic history of 4,475 completed issues on one 8-core
+  desk at load average 11, on 2026-12-30, the arrays built in 1.2 s, and the
+  search converged in 4.9 s over 1,000 targets, scoring 49 sets. Over all
+  4,077 targets with enough history it took 9.3 s, scoring 54, and its arrays
+  peaked at 28 MiB.
 - **The search stops 20 s after its request began** (`ANSWER_WITHIN_SECONDS`),
   because the CLI gives one request 30 s. A search cut short keeps its best set
   so far and warns `estimate_fit_cut_short`, and the next fit goes on from it.
 - **Each fit is an `estimate_params` row, and the newest is in force.** It
   keeps the set, its window, its target count, its error and coverage, the set
   it replaced and that set's score over the same targets, the sets scored, the
-  seconds, and whether the search converged. With no row, the code's constants
-  hold. A fit that finds no target writes no row and warns
+  seconds, and whether the search converged. Its `weights_id` names the
+  weights file that weighed what each issue spent, null for slate's defaults.
+  So two rows' errors compare only where they share it. With no row, the
+  code's constants hold. A fit that finds no target writes no row and warns
   `estimate_params_unscored`.
-- **An upkeep finish fits once the newest set is 7 days old** (`FIT_EVERY`), or
-  where none exists. It fits after the finish commits, in a transaction of its
-  own, and reports `estimate_params_fitted` among the finish's side effects. A
-  fit that raises is rolled back, logged and warned `estimate_fit_failed`, and
-  the finish still answers 200. A finish that leaves under 5 s of search
-  (`LEAST_SEARCH_SECONDS`) leaves the fit to the next finish.
+- **An upkeep finish fits once the newest set is 7 days old** (`FIT_EVERY`),
+  where none exists, or where the weights file in force is not the one the
+  newest set was scored under. It fits after the finish commits, in a
+  transaction of its own, under the runner's `slate.upkeep.run`. Its summary's
+  `estimate fit` line says how the fit ended. A fit that raises is rolled back,
+  logged and warned
+  `estimate_fit_failed`, and the finish still answers 200.
+  `slate upkeep finish` prints each warning on stderr. A finish that leaves
+  under 5 s of search (`LEAST_SEARCH_SECONDS`) leaves the fit to the next
+  finish, and its line says so.
 - **`slate estimate-params fit` runs a fit from a person's login**, through
-  `POST /estimate-params/fit`, which no service scope reaches. It prints the
+  `POST /estimate-params/fit`, which no service scope reaches. The weekly fit
+  reaches the same code only through the finish. It prints the
   new set beside the one it replaced, with both scores.
   `slate estimate-params show` reads the set in force from
   `GET /estimate-params`, and `slate estimate-params list` every set, newest

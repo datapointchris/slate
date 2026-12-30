@@ -19,7 +19,8 @@ class EstimateParamsRead(WireModel):
     |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
     factor of two at the median. `coverage` is the share of them whose weighted cost fell between
     the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
-    before it, `previous_params_id`, over the same issues.
+    before it, `previous_params_id`, over the same issues. `weights_id` names the weights file that
+    weighed what each issue spent, null for slate's defaults, so two scores compare only under one.
     """
 
     model_config = ConfigDict(extra='forbid')
@@ -28,6 +29,7 @@ class EstimateParamsRead(WireModel):
     fitted: bool
     fitted_ts: dt.datetime | None
     fitted_by: str | None
+    weights_id: int | None
     nearest: int
     other_type: float
     other_repo: float

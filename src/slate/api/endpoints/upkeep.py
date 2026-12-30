@@ -127,9 +127,10 @@ def finish(pass_id: int, session: DbSession, zone: RequestZone, caller: CurrentC
     stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
     and a lapsed one answers 409 `upkeep_pass_lapsed`.
 
-    Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
-    is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
-    finish still answers 200.
+    Once the finish commits, it fits the estimate's constants where none was fitted, where the newest
+    set is a week old, or where the weights changed since it. The fit runs in a transaction of its own
+    under the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.
+    A fit that raises warns `estimate_fit_failed`, and the finish still answers 200.
     """
     began = time.monotonic()
     actor = caller_actor(caller)
@@ -139,7 +140,9 @@ def finish(pass_id: int, session: DbSession, zone: RequestZone, caller: CurrentC
         effects.did(WriteEffectCode.FINDINGS_SETTLED, f'Settled {len(summary.written)} findings its writes reached.')
     if summary.placed:
         effects.did(WriteEffectCode.SLOTS_PLACED, f'Placed {len(summary.placed)} slots whose scores moved past the replace threshold.')
-    fit_when_due(session, actor, now(), began, effects)
+    fitted = fit_when_due(session, actor, now(), began, effects)
+    if fitted is not None:
+        summary.lines.append(fitted)
     return effects.answer(schemas.UpkeepPassFinished, summary=summary)
 
 

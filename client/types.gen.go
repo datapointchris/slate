@@ -5201,7 +5201,8 @@ type EstimateParamsFitted struct {
 	// |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
 	// factor of two at the median. `coverage` is the share of them whose weighted cost fell between
 	// the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
-	// before it, `previous_params_id`, over the same issues.
+	// before it, `previous_params_id`, over the same issues. `weights_id` names the weights file that
+	// weighed what each issue spent, null for slate's defaults, so two scores compare only under one.
 	EstimateParams EstimateParamsRead `json:"estimate_params"`
 
 	// Previous A set of the constants: a fitted row, or the code's constants where `fitted` is false.
@@ -5210,7 +5211,8 @@ type EstimateParamsFitted struct {
 	// |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
 	// factor of two at the median. `coverage` is the share of them whose weighted cost fell between
 	// the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
-	// before it, `previous_params_id`, over the same issues.
+	// before it, `previous_params_id`, over the same issues. `weights_id` names the weights file that
+	// weighed what each issue spent, null for slate's defaults, so two scores compare only under one.
 	Previous    EstimateParamsRead `json:"previous"`
 	SideEffects []WriteEffect      `json:"side_effects"`
 	Warnings    []WriteEffect      `json:"warnings"`
@@ -5222,7 +5224,8 @@ type EstimateParamsFitted struct {
 // |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
 // factor of two at the median. `coverage` is the share of them whose weighted cost fell between
 // the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
-// before it, `previous_params_id`, over the same issues.
+// before it, `previous_params_id`, over the same issues. `weights_id` names the weights file that
+// weighed what each issue spent, null for slate's defaults, so two scores compare only under one.
 type EstimateParamsRead struct {
 	Coverage         *float64   `json:"coverage"`
 	Error            *float64   `json:"error"`
@@ -5244,6 +5247,7 @@ type EstimateParamsRead struct {
 	SearchSeconds    *float64   `json:"search_seconds"`
 	SetsScored       *int       `json:"sets_scored"`
 	Targets          *int       `json:"targets"`
+	WeightsID        *int       `json:"weights_id"`
 	WindowEndTS      *time.Time `json:"window_end_ts"`
 	WindowStartTS    *time.Time `json:"window_start_ts"`
 }

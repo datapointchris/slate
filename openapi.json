@@ -1945,7 +1945,7 @@
     "/api/v1/estimate-params/fit": {
       "post": {
         "summary": "Fit ",
-        "description": "Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.\n\nThe search starts from the set in force, so the new set scores no worse over those issues. The\nanswer gives the new set's score, and `previous` the set it replaced, whose score over the same\nissues the new set carries. Where no issue can be scored, it writes nothing and warns\n`estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.\nA person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.",
+        "description": "Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.\n\nThe search starts from the set in force, so the new set scores no worse over those issues. The\nanswer gives the new set's score, and `previous` the set it replaced, whose score over the same\nissues the new set carries. Where no issue can be scored, it writes nothing and warns\n`estimate_params_unscored`. A search that stops before it converges, at its deadline or its\nlast round, warns `estimate_fit_cut_short`. A person runs this route, which no service scope\nreaches. The upkeep runner's finish fits weekly under `slate.upkeep.run`.",
         "operationId": "estimate_params_fit",
         "parameters": [
           {
@@ -8494,7 +8494,7 @@
     "/api/v1/upkeep/passes/{pass_id}/finish": {
       "post": {
         "summary": "Finish",
-        "description": "End the pass `finished`, settle each owed finding a stamped write reached, move the cursor to its end, and place each slot.\n\nEach open record whose effective score moved past the replace threshold is placed at it,\nstamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,\nand a lapsed one answers 409 `upkeep_pass_lapsed`.\n\nOnce the finish commits, it fits the estimate's constants where none was fitted or the newest set\nis a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the\nfinish still answers 200.",
+        "description": "End the pass `finished`, settle each owed finding a stamped write reached, move the cursor to its end, and place each slot.\n\nEach open record whose effective score moved past the replace threshold is placed at it,\nstamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,\nand a lapsed one answers 409 `upkeep_pass_lapsed`.\n\nOnce the finish commits, it fits the estimate's constants where none was fitted, where the newest\nset is a week old, or where the weights changed since it. The fit runs in a transaction of its own\nunder the caller's `slate.upkeep.run`, and an `estimate fit` line in the summary says how it ended.\nA fit that raises warns `estimate_fit_failed`, and the finish still answers 200.",
         "operationId": "upkeep_finish",
         "parameters": [
           {
@@ -13407,6 +13407,17 @@
             ],
             "title": "Fitted By"
           },
+          "weights_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights Id"
+          },
           "nearest": {
             "type": "integer",
             "title": "Nearest"
@@ -13566,6 +13577,7 @@
           "fitted",
           "fitted_ts",
           "fitted_by",
+          "weights_id",
           "nearest",
           "other_type",
           "other_repo",
@@ -13586,7 +13598,7 @@
           "search_converged"
         ],
         "title": "EstimateParamsRead",
-        "description": "A set of the constants: a fitted row, or the code's constants where `fitted` is false.\n\nEvery field about the fit is null on the code's constants. `error` is the median of\n|ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a\nfactor of two at the median. `coverage` is the share of them whose weighted cost fell between\nthe estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force\nbefore it, `previous_params_id`, over the same issues."
+        "description": "A set of the constants: a fitted row, or the code's constants where `fitted` is false.\n\nEvery field about the fit is null on the code's constants. `error` is the median of\n|ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a\nfactor of two at the median. `coverage` is the share of them whose weighted cost fell between\nthe estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force\nbefore it, `previous_params_id`, over the same issues. `weights_id` names the weights file that\nweighed what each issue spent, null for slate's defaults, so two scores compare only under one."
       },
       "FeedRestored": {
         "properties": {

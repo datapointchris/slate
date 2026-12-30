@@ -8,9 +8,10 @@ recorded cost and stands behind no estimate.
 The reference class is the completed records of the same kind, or for an idea the completed
 records promoted from one. Each is scored by how far it sits from the record. Another type, repo,
 landing or initiative membership each adds its weight. Description length and paths named each add
-their weight times the log2 of their ratio. The `nearest` closest stand behind the estimate. Those
-seven constants are the newest set that `services/estimate_fit.py` fitted, or the code's constants
-below where none was fitted, and each estimate names the set it drew with. Under
+their weight times the log2 of their ratio. The `nearest` closest stand behind the estimate. For an
+issue, those seven constants are the newest set that `services/estimate_fit.py` fitted, or the
+code's constants below where none was fitted. A fit scores only issues, so an initiative or an idea
+draws with the code's constants. Each estimate names the set it drew with. Under
 `TOO_LITTLE_HISTORY` of them, the estimate keeps their numbers and no percentiles.
 
 A record's first estimate is written as the transaction creating it commits, by a listener, so
@@ -58,6 +59,7 @@ import heapq
 import math
 import statistics
 from collections import defaultdict
+from collections.abc import Callable
 from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Mapping
@@ -217,26 +219,63 @@ def merged(first: Likeness, second: Likeness) -> Likeness:
     )
 
 
-def shares_a_repo(mine: frozenset[str], theirs: frozenset[str]) -> bool:
-    """Two issues sharing a footprint member are on the same repo, and so are two reaching none."""
+@dataclass(frozen=True)
+class IssueDifference:
+    """One way two issues may differ, which adds the constant `weight` names to the distance between two that differ in it.
+
+    Two issues are alike in it where their `traits` share a member, or where neither holds any.
+    """
+
+    weight: str
+    traits: Callable[[Likeness], frozenset[object]]
+
+
+@dataclass(frozen=True)
+class SizeRatio:
+    """A size two records may differ in, which adds the constant `weight` names times the log2 of the ratio of the sizes plus one."""
+
+    weight: str
+    size: Callable[[Likeness], int]
+    # True where the size counts only between two issues.
+    issues_only: bool
+
+
+# Each difference and size that `distance_from` adds, in its order. `services/estimate_fit.py` reads every
+# pair's differences and sizes from these same declarations, so a new one reaches each estimate and the fit together.
+# An issue with no `Lands:` line reads `unknown`, so it sits nearer another without one.
+ISSUE_DIFFERENCES = (
+    IssueDifference('other_type', lambda like: frozenset({like.type})),
+    IssueDifference('other_repo', lambda like: like.repos),
+    IssueDifference('other_landing', lambda like: frozenset({like.lands})),
+    IssueDifference('other_membership', lambda like: frozenset({like.in_initiative})),
+)
+SIZE_RATIOS = (
+    SizeRatio('paths_ratio', lambda like: like.paths, issues_only=True),
+    SizeRatio('length_ratio', lambda like: like.description_length, issues_only=False),
+)
+
+
+def shares_a_member(mine: frozenset[object], theirs: frozenset[object]) -> bool:
+    """Two issues are alike in a difference where their traits meet, or where neither holds any, as two reaching no repo are."""
     return bool(mine & theirs) or (not mine and not theirs)
 
 
-def distance(target: Likeness, other: Likeness, params: ReferenceClassParams) -> float:
-    """How far `other` sits from `target`, 0 for records alike in every way.
+def distance_from(target: Likeness, params: ReferenceClassParams) -> Callable[[Likeness], float]:
+    """How far each record sits from `target` under `params`, 0 for records alike in every way."""
+    differences = [(getattr(params, each.weight), each.traits, each.traits(target)) for each in ISSUE_DIFFERENCES]
+    ratios = [(getattr(params, each.weight), each.size, math.log2(each.size(target) + 1), each.issues_only) for each in SIZE_RATIOS]
 
-    Two issues land differently where `landing` reads different kinds from them. An issue with no
-    `Lands:` line reads `unknown`, so it sits nearer another without one.
-    `services/estimate_fit.py` computes the same distance over arrays, for every pair at once.
-    """
-    far = 0.0
-    if target.kind == Kind.ISSUE and other.kind == Kind.ISSUE:
-        far += params.other_type * (target.type != other.type)
-        far += params.other_repo * (not shares_a_repo(target.repos, other.repos))
-        far += params.other_landing * (target.lands != other.lands)
-        far += params.other_membership * (target.in_initiative != other.in_initiative)
-        far += params.paths_ratio * abs(math.log2((target.paths + 1) / (other.paths + 1)))
-    far += params.length_ratio * abs(math.log2((target.description_length + 1) / (other.description_length + 1)))
+    def far(other: Likeness) -> float:
+        both_issues = target.kind == Kind.ISSUE and other.kind == Kind.ISSUE
+        total = 0.0
+        if both_issues:
+            for weight, traits, mine in differences:
+                total += weight * (not shares_a_member(mine, traits(other)))
+        for weight, size, mine_logged, issues_only in ratios:
+            if both_issues or not issues_only:
+                total += weight * abs(mine_logged - math.log2(size(other) + 1))
+        return total
+
     return far
 
 
@@ -447,8 +486,17 @@ def reference_class(history: History, target: Likeness, kind: str | None = None)
     if kind in history.counted:
         measured = history.counted[kind].measured
         pool = [like for like in pool if like.number in measured]
-    params = history.params
-    return heapq.nsmallest(params.nearest, pool, key=lambda like: (distance(target, like, params), -like.number))
+    params = params_for(history, target)
+    far = distance_from(target, params)
+    return heapq.nsmallest(params.nearest, pool, key=lambda like: (far(like), -like.number))
+
+
+def params_for(history: History, target: Likeness) -> ReferenceClassParams:
+    """The set an estimate of `target` draws with: the fitted set for an issue, and the code's constants for any other kind.
+
+    A fit scores only issues, so a fitted set holds no evidence about an initiative or an idea.
+    """
+    return history.params if target.kind == Kind.ISSUE else code_params()
 
 
 def deciles(values: list[float]) -> tuple[float, float, float]:
@@ -481,7 +529,7 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
         first=first,
         record_kind=target.kind,
         weights_id=history.weights.id,
-        params_id=history.params.id,
+        params_id=params_for(history, target).id,
         unit=history.weights.unit,
         like_numbers=[record.number for record in like],
         history_records_with_compactions=history.counted[COMPACTIONS].holding if COMPACTIONS in history.counted else None,
@@ -544,7 +592,8 @@ def sum_estimates(own: models.RecordEstimate, step: str, issues: list[models.Rec
     """The initiative's estimate as its own steps' plus each issue's, each of p10, p50 and p90 kind by kind.
 
     None where its own steps, or every issue, has too little history. The sum keeps the own steps'
-    reference class as its `like_numbers`, and their counts as each kind's `records_with_it`.
+    reference class as its `like_numbers`, and their counts as each kind's `records_with_it`. Its
+    `params_id` names the set its issues drew with, because the own steps draw with the code's constants.
     """
     counted = [estimate for estimate in issues if estimate.cost_p50 is not None]
     if own.cost_p50 is None or not counted:
@@ -556,7 +605,7 @@ def sum_estimates(own: models.RecordEstimate, step: str, issues: list[models.Rec
         record_kind=own.record_kind,
         step=step,
         weights_id=own.weights_id,
-        params_id=own.params_id,
+        params_id=counted[0].params_id,
         unit=own.unit,
         like_numbers=list(own.like_numbers),
         summed_issues=[issue.record_number for issue in counted],

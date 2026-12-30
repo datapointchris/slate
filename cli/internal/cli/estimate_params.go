@@ -29,12 +29,17 @@ func newEstimateParamsCommand() *cobra.Command {
 			"of their paths.\n" +
 			"\n" +
 			"A fit scores candidate sets by a walk-forward backtest: each issue completed in the\n" +
-			"last 90 days is estimated only from the issues that closed before it, and its p50\n" +
-			"is compared with what it spent. The error is the median of |ln(p50 / spent)|, so\n" +
-			"0.69 is a p50 off by a factor of two at the median. Coverage is the share whose\n" +
-			"cost fell between p10 and p90. The newest set is in force, and each estimate names\n" +
-			"the set it drew with. With none fitted, the code's constants hold. An upkeep finish\n" +
-			"fits once the newest set is a week old.",
+			"last 90 days is estimated only from the issues that closed before it was filed,\n" +
+			"when its first estimate was drawn, and its p50 is compared with what it spent. The\n" +
+			"error is the median of |ln(p50 / spent)|, so 0.69 is a p50 off by a factor of two\n" +
+			"at the median. Coverage is the share whose cost fell between p10 and p90. Each set\n" +
+			"names the weights file that weighed what each issue spent.\n" +
+			"\n" +
+			"The newest set is in force for each issue's estimate, and each estimate names the\n" +
+			"set it drew with. With none fitted, the code's constants hold. An initiative or an\n" +
+			"idea always draws with the code's constants, because a fit scores only issues. The\n" +
+			"upkeep runner's finish fits under slate.upkeep.run once the newest set is a week\n" +
+			"old, or once the weights changed since it.",
 		Example: "  slate estimate-params show\n" +
 			"  slate estimate-params fit\n" +
 			"  slate estimate-params list",
@@ -113,11 +118,13 @@ func newEstimateParamsFitCommand() *cobra.Command {
 		Use:   "fit",
 		Short: "Fit the constants over the issues completed in the last 90 days, and put the best set in force",
 		Long: "The search starts from the set in force and moves one constant at a time while the\n" +
-			"move lowers the error, so the new set scores no worse over those issues. It prints\n" +
-			"each constant and the score of the new set beside the set it replaced, over the same\n" +
-			"issues. The search stops 20 seconds after the request began and keeps its best set,\n" +
-			"warning estimate_fit_cut_short. Where no issue can be scored it writes nothing and\n" +
-			"warns estimate_params_unscored. An upkeep finish runs the same fit once a week.",
+			"move ranks strictly better, by lower error and then wider coverage. So the new set\n" +
+			"scores no worse over those issues. It prints each constant and the score of the new\n" +
+			"set beside the set it replaced, over the same issues. The search stops 20 seconds\n" +
+			"after the request began, or after its sixth round, and keeps its best set. Either\n" +
+			"stop warns estimate_fit_cut_short. Where no issue can be scored it writes nothing\n" +
+			"and warns estimate_params_unscored. No service scope runs this command. The upkeep\n" +
+			"runner's finish runs the same fit once a week, under slate.upkeep.run.",
 		Example:     "  slate estimate-params fit\n  slate estimate-params fit --json | jq '{error: .estimate_params.error, before: .estimate_params.previous_error}'",
 		Args:        cobra.NoArgs,
 		Annotations: personOnly(),
@@ -162,9 +169,9 @@ func error3(value float64) string { return strconv.FormatFloat(value, 'f', 3, 64
 // printEstimateParams prints each constant of params, and beside it those of previous where a fit replaced it.
 func printEstimateParams(out io.Writer, params api.EstimateParams, previous *api.EstimateParams) {
 	if params.Fitted && params.FittedTS != nil && params.Targets != nil && params.WindowStartTS != nil && params.WindowEndTS != nil {
-		_, _ = fmt.Fprintf(out, "%s in force, fitted %s by %s over %s issues closed %s to %s.\n", estimateParamsName(params),
+		_, _ = fmt.Fprintf(out, "%s in force, fitted %s by %s over %s issues closed %s to %s, under %s.\n", estimateParamsName(params),
 			params.FittedTS.Local().Format("2006-01-02 15:04 MST"), strValue(params.FittedBy), groupedDigits(*params.Targets),
-			params.WindowStartTS.Local().Format("2006-01-02"), params.WindowEndTS.Local().Format("2006-01-02"))
+			params.WindowStartTS.Local().Format("2006-01-02"), params.WindowEndTS.Local().Format("2006-01-02"), weightsName(params.WeightsID))
 	} else {
 		_, _ = fmt.Fprintln(out, "The code's constants are in force: no set was fitted.")
 	}
@@ -223,7 +230,7 @@ func printEstimateParamsList(out io.Writer, rows []api.EstimateParams) {
 		return
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
-	_, _ = fmt.Fprintln(tw, "ID\tFITTED\tBY\tISSUES\tERROR\tBEFORE\tCOVERAGE\tBEFORE\tNEAREST\tTYPE\tREPO\tLANDING\tMEMBERSHIP\tLENGTH\tPATHS")
+	_, _ = fmt.Fprintln(tw, "ID\tFITTED\tBY\tWEIGHTS\tISSUES\tERROR\tBEFORE\tCOVERAGE\tBEFORE\tNEAREST\tTYPE\tREPO\tLANDING\tMEMBERSHIP\tLENGTH\tPATHS")
 	for _, row := range rows {
 		fitted, targets := "-", "-"
 		if row.FittedTS != nil {
@@ -232,12 +239,24 @@ func printEstimateParamsList(out io.Writer, rows []api.EstimateParams) {
 		if row.Targets != nil {
 			targets = groupedDigits(*row.Targets)
 		}
-		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", strconv.Itoa(intValue(row.ID)), fitted,
-			strValue(row.FittedBy), targets, scoreOrDash(row.Error, error3), scoreOrDash(row.PreviousError, error3),
+		weights := "defaults"
+		if row.WeightsID != nil {
+			weights = strconv.Itoa(*row.WeightsID)
+		}
+		_, _ = fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%d\t%s\t%s\t%s\t%s\t%s\t%s\n", strconv.Itoa(intValue(row.ID)), fitted,
+			strValue(row.FittedBy), weights, targets, scoreOrDash(row.Error, error3), scoreOrDash(row.PreviousError, error3),
 			scoreOrDash(row.Coverage, share), scoreOrDash(row.PreviousCoverage, share), row.Nearest, ratio(row.OtherType),
 			ratio(row.OtherRepo), ratio(row.OtherLanding), ratio(row.OtherMembership), ratio(row.LengthRatio), ratio(row.PathsRatio))
 	}
 	_ = tw.Flush()
+}
+
+// weightsName names the weights file a set was scored under, as `slate weights list` numbers them.
+func weightsName(id *int) string {
+	if id == nil {
+		return "slate's default weights"
+	}
+	return "weights " + strconv.Itoa(*id)
 }
 
 func intValue(value *int) int {

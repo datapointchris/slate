@@ -2,28 +2,32 @@
 
 The pattern is walk-forward validation, as Prophet's `cross_validation` and scikit-learn's
 `TimeSeriesSplit` run it for a forecast. Each completed issue that closed in the window is a
-target. Its history is every completed issue that closed before it, so the score never sees the
-future. Its estimate is drawn from that history as `reference_class` and `deciles` in
+target. Its history is every completed issue that closed before it was filed, which is when its
+first estimate was drawn. So the score never sees an issue that the estimate could not have seen.
+Its estimate is drawn from that history as `reference_class` and `deciles` in
 `services/estimates.py` draw one, and scored against the weighted cost the issue spent. The fit is
 a hyperparameter search for a k-nearest-neighbors model: k is `nearest`, and the six distance
 weights are the metric.
 
 A set's score is the median of |ln(p50 / spent)| over the targets, and the share of them whose cost
 fell between p10 and p90. Only issues are scored, because six of the seven constants weigh a
-difference between two issues. A completed issue with no close time cannot be ordered against
-another, so it is neither a target nor history.
+difference between two issues. So only an issue's estimate draws with a fitted set. A completed
+issue with no close time cannot be ordered against another, so it is neither a target nor history.
 
-Scoring one set compares each target with every issue that closed before it. The latest 1,000 of
-4,475 issues make about four million pairs. So `WalkForward` holds each pair's differences as
-arrays, built once and read by every set it scores. The search is coordinate descent: it tries each
-constant's candidates in turn while holding the others, keeps the best, and repeats until a round
-moves nothing. It starts from the set in force, so a fitted set never scores worse over its window
-than the set it replaces.
+Scoring one set compares each target with every issue in its history. The latest 1,000 of 4,475
+issues make about four million pairs. So `WalkForward` holds each pair's differences as arrays,
+built once and read by every set it scores. It reads each difference and size from
+`ISSUE_DIFFERENCES` and `SIZE_RATIOS` in `services/estimates.py`, which `distance_from` reads too.
+The search is coordinate descent: it tries each constant's candidates in turn while holding the
+others, keeps the best, and repeats for up to `SEARCH_ROUNDS` rounds while a round still moves one.
+It starts from the set in force, so a fitted set never scores worse over its window than the set it
+replaces.
 
 The CLI gives one request 30 seconds, so the search stops `ANSWER_WITHIN_SECONDS` after its request
 began and keeps its best set so far. `fit_when_due` runs a fit at an upkeep finish once the newest
-set is `FIT_EVERY` old, after the finish commits and in a transaction of its own. A fit that raises
-is logged and warned, and the finish still answers.
+set is `FIT_EVERY` old or the weights file has changed since it, after the finish commits and in a
+transaction of its own. The finish's summary carries a line saying how the fit ended. A fit that
+raises is logged and warned, and the finish still answers.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import replace
 from typing import Any
+from typing import NamedTuple
 
 import numpy as np
 import structlog
@@ -47,13 +52,16 @@ from slate import schemas
 from slate.models.estimate import TOO_LITTLE_HISTORY
 from slate.models.record import Kind
 from slate.services.cost_amounts import weighted_cost
+from slate.services.estimates import ISSUE_DIFFERENCES
 from slate.services.estimates import PARAM_NAMES
+from slate.services.estimates import SIZE_RATIOS
 from slate.services.estimates import History
 from slate.services.estimates import ReferenceClassParams
 from slate.services.estimates import code_params
 from slate.services.estimates import newest_params
 from slate.services.estimates import read_history
 from slate.services.row_limit import apply_row_limit
+from slate.services.weights import weights_in_force
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
 
@@ -62,8 +70,8 @@ logger = structlog.get_logger()
 # The span before the fit that a target closed in, so the fit follows how the work runs now.
 FIT_WINDOW = dt.timedelta(days=90)
 # The latest targets in the window that a fit scores, since a set's cost grows with targets times history. Over
-# a synthetic history of 4,475 issues on one desk on 2026-12-30, the search converged in 4.6 s over 1,000 targets
-# and in 17.7 s over all 4,470.
+# a synthetic history of 4,475 issues on one desk on 2026-12-30, at a load average near 11, the search converged
+# in 4.9 s over 1,000 targets and in 9.3 s over all 4,077 that had history, after 1.2 s building the arrays.
 FIT_TARGETS = 1000
 # How old the newest set grows before an upkeep finish fits again.
 FIT_EVERY = dt.timedelta(days=7)
@@ -72,6 +80,8 @@ FIT_EVERY = dt.timedelta(days=7)
 ANSWER_WITHIN_SECONDS = 20.0
 # A weekly fit that the finish left less search time than this waits for the next finish.
 LEAST_SEARCH_SECONDS = 5.0
+# The label of the line saying how a weekly fit ended, in the summary of the upkeep finish that ran it.
+FIT_LINE_LABEL = 'estimate fit'
 # The most rounds the search runs while each still moves a constant.
 SEARCH_ROUNDS = 6
 # The values the search tries for each distance weight, and for `nearest`. A distance ranks records
@@ -84,10 +94,17 @@ CHUNK_ROWS = 128
 QUANTILES = (0.1, 0.5, 0.9)
 # Takes the higher number first among records at one distance, as `reference_class` does, far below any real difference.
 TIE_BREAK = 1e-7
-# Each bit of a pair's discrete code, set where the two issues differ in that way.
-OTHER_TYPE_BIT, OTHER_REPO_BIT, OTHER_LANDING_BIT, OTHER_MEMBERSHIP_BIT = 1, 2, 4, 8
-# The code of a pair whose issue closed no earlier than the target, which every set draws at an infinite distance.
-NOT_BEFORE = 16
+# The code of a pair whose issue closed no earlier than the target was filed, which every set draws at an infinite
+# distance. It is the bit above each of `ISSUE_DIFFERENCES`' bits, which a pair's code sets where the two issues differ.
+NOT_BEFORE = 1 << len(ISSUE_DIFFERENCES)
+CODE_TYPE = np.min_scalar_type(NOT_BEFORE)
+
+
+class IssueSpan(NamedTuple):
+    """When a completed issue was filed, which is when its first estimate was drawn, and when it closed."""
+
+    filed: dt.datetime
+    closed: dt.datetime
 
 
 @dataclass(frozen=True)
@@ -102,72 +119,68 @@ class Score:
         return self.error, -self.coverage
 
 
-def codes_of(values: Sequence[object]) -> np.ndarray:
-    """Each value as a small integer, equal where the values are equal."""
-    seen: dict[object, int] = {}
-    return np.array([seen.setdefault(value, len(seen)) for value in values], dtype=np.int32)
+def incidence_of(traits: Sequence[frozenset[object]]) -> np.ndarray:
+    """Which traits each issue holds, one row per issue and one column per trait, so one product finds every pair sharing one."""
+    columns: dict[object, int] = {}
+    for held in traits:
+        for trait in held:
+            columns.setdefault(trait, len(columns))
+    incidence = np.zeros((len(traits), len(columns)), dtype=np.float32)
+    for row, held in enumerate(traits):
+        incidence[row, [columns[trait] for trait in held]] = 1
+    return incidence
 
 
 class WalkForward:
     """The completed issues that a backtest scores, held as arrays that no candidate set changes.
 
-    The issues are sorted by close time. Each target's history is the issues before the first
-    that closed when it did, so an issue closed at the same instant is never history. `pairs` holds,
-    for each chunk of targets, which of four discrete ways each target differs from each issue in
-    its history, and `NOT_BEFORE` against each issue outside it.
+    The issues are sorted by close time. Each target's history is the issues that closed before it
+    was filed, or before it closed where its record says it closed first. So an issue closed at the
+    same instant is never history. `pairs` holds, for each chunk of targets, a code whose bits say in
+    which of `ISSUE_DIFFERENCES` each target differs from each issue in its history, and
+    `NOT_BEFORE` against each issue outside it.
     """
 
     def __init__(
-        self, history: History, closed: Mapping[int, dt.datetime], window: tuple[dt.datetime, dt.datetime], limit: int = FIT_TARGETS
+        self, history: History, spans: Mapping[int, IssueSpan], window: tuple[dt.datetime, dt.datetime], limit: int = FIT_TARGETS
     ) -> None:
         issues = sorted(
-            (like for like in history.completed if like.kind == Kind.ISSUE and like.number in closed),
-            key=lambda like: (closed[like.number], like.number),
+            (like for like in history.completed if like.kind == Kind.ISSUE and like.number in spans),
+            key=lambda like: (spans[like.number].closed, like.number),
         )
-        closing = np.array([closed[like.number].timestamp() for like in issues], dtype=np.float64)
-        self.before = np.searchsorted(closing, closing, side='left')
+        closing = np.array([spans[like.number].closed.timestamp() for like in issues], dtype=np.float64)
+        filing = np.array([spans[like.number].filed.timestamp() for like in issues], dtype=np.float64)
+        self.before = np.searchsorted(closing, np.minimum(filing, closing), side='left')
         self.cost = np.array([weighted_cost(history.amounts[like.number], history.weights.kinds) for like in issues], dtype=np.float64)
-        self.log_paths = np.log2(np.array([like.paths for like in issues], dtype=np.float64) + 1)
-        self.log_length = np.log2(np.array([like.description_length for like in issues], dtype=np.float64) + 1)
+        # Each size's log2 plus one, by the constant that weighs it. Every issue is a target or history here, so each size counts.
+        self.log_sizes = [
+            (ratio.weight, np.log2(np.array([ratio.size(like) for like in issues], dtype=np.float64) + 1)) for ratio in SIZE_RATIOS
+        ]
         numbers = np.array([like.number for like in issues], dtype=np.float64)
         self.tie_break = numbers / (numbers.max(initial=0) + 1) * TIE_BREAK
         start, end = (moment.timestamp() for moment in window)
         eligible = (closing >= start) & (closing <= end) & (self.cost > 0) & (self.before >= TOO_LITTLE_HISTORY)
         self.targets = np.flatnonzero(eligible)[-limit:]
-        types = codes_of([like.type for like in issues])
-        lands = codes_of([like.lands for like in issues])
-        member = np.array([like.in_initiative for like in issues], dtype=bool)
-        # Which repos each issue reaches, one column per repo, so one product finds every pair sharing one.
-        columns = {repo: column for column, repo in enumerate(sorted({repo for like in issues for repo in like.repos}))}
-        incidence = np.zeros((len(issues), len(columns)), dtype=np.float32)
-        for row, like in enumerate(issues):
-            incidence[row, [columns[repo] for repo in like.repos]] = 1
-        no_repo = ~incidence.any(axis=1)
+        incidences = [incidence_of([difference.traits(like) for like in issues]) for difference in ISSUE_DIFFERENCES]
+        holding_none = [~incidence.any(axis=1) for incidence in incidences]
         self.pairs: list[tuple[np.ndarray, np.ndarray]] = []
         for first in range(0, len(self.targets), CHUNK_ROWS):
             rows = self.targets[first : first + CHUNK_ROWS]
             span = int(self.before[rows].max())
-            shares_a_repo = ((incidence[rows] @ incidence[:span].T) > 0) | (no_repo[rows, None] & no_repo[None, :span])
-            code = (types[rows, None] != types[None, :span]).astype(np.uint8) * OTHER_TYPE_BIT
-            code |= (~shares_a_repo).astype(np.uint8) * OTHER_REPO_BIT
-            code |= (lands[rows, None] != lands[None, :span]).astype(np.uint8) * OTHER_LANDING_BIT
-            code |= (member[rows, None] != member[None, :span]).astype(np.uint8) * OTHER_MEMBERSHIP_BIT
+            code = np.zeros((len(rows), span), dtype=CODE_TYPE)
+            for bit, (incidence, holds_none) in enumerate(zip(incidences, holding_none, strict=True)):
+                shares = ((incidence[rows] @ incidence[:span].T) > 0) | (holds_none[rows, None] & holds_none[None, :span])
+                code |= (~shares).astype(CODE_TYPE) << bit
             code[np.arange(span)[None, :] >= self.before[rows][:, None]] = NOT_BEFORE
             self.pairs.append((rows, code))
 
     def percentiles(self, params: ReferenceClassParams) -> np.ndarray:
         """Each target's p10, p50 and p90 weighted cost, drawn from its history with `params`, as three rows in target order."""
+        weights = [getattr(params, difference.weight) for difference in ISSUE_DIFFERENCES]
         discrete = np.full(NOT_BEFORE + 1, np.inf)
         for bits in range(NOT_BEFORE):
-            discrete[bits] = (
-                params.other_type * bool(bits & OTHER_TYPE_BIT)
-                + params.other_repo * bool(bits & OTHER_REPO_BIT)
-                + params.other_landing * bool(bits & OTHER_LANDING_BIT)
-                + params.other_membership * bool(bits & OTHER_MEMBERSHIP_BIT)
-            )
-        ratios = [
-            (weight * logs) for weight, logs in ((params.paths_ratio, self.log_paths), (params.length_ratio, self.log_length)) if weight
-        ]
+            discrete[bits] = sum(weight for bit, weight in enumerate(weights) if bits >> bit & 1)
+        ratios = [getattr(params, weight) * logs for weight, logs in self.log_sizes if getattr(params, weight)]
         # Two buffers that every chunk reuses, since a fresh array of this size per chunk costs more in page faults than in arithmetic.
         largest = max((code.size for _, code in self.pairs), default=0)
         far_buffer, gap_buffer = np.empty(largest), np.empty(largest)
@@ -271,12 +284,12 @@ class Fit:
     window: tuple[dt.datetime, dt.datetime]
 
 
-def closed_issues(session: Session) -> dict[int, dt.datetime]:
-    """Each completed issue's close time, by number, leaving out each whose close time slate never recorded."""
-    query = select(models.Issue.number, models.Issue.closed_ts).where(
+def issue_spans(session: Session) -> dict[int, IssueSpan]:
+    """Each completed issue's filing and close times, by number, leaving out each whose close time slate never recorded."""
+    query = select(models.Issue.number, models.Issue.created_ts, models.Issue.closed_ts).where(
         models.Issue.status == 'completed', models.Issue.closed_ts.is_not(None)
     )
-    return {number: closed for number, closed in session.execute(query) if closed is not None}
+    return {number: IssueSpan(filed, closed) for number, filed, closed in session.execute(query) if closed is not None}
 
 
 def fit(session: Session, fitted_by: str, now: dt.datetime, began: float) -> Fit:
@@ -288,7 +301,7 @@ def fit(session: Session, fitted_by: str, now: dt.datetime, began: float) -> Fit
     history = read_history(session)
     window = (now - FIT_WINDOW, now)
     building = time.monotonic()
-    backtest = WalkForward(history, closed_issues(session), window)
+    backtest = WalkForward(history, issue_spans(session), window)
     built = time.monotonic() - building
     if not len(backtest.targets):
         logger.info(
@@ -298,6 +311,7 @@ def fit(session: Session, fitted_by: str, now: dt.datetime, began: float) -> Fit
     found = search(backtest.score, history.params, began + ANSWER_WITHIN_SECONDS)
     row = models.EstimateParams(
         fitted_by=fitted_by,
+        weights_id=history.weights.id,
         **{name: getattr(found.best, name) for name in PARAM_NAMES},
         window_start_ts=window[0],
         window_end_ts=window[1],
@@ -317,6 +331,7 @@ def fit(session: Session, fitted_by: str, now: dt.datetime, began: float) -> Fit
         'estimate_params_fitted',
         estimate_params=row.id,
         previous=history.params.id,
+        weights=history.weights.id,
         targets=row.targets,
         error=row.error,
         previous_error=row.previous_error,
@@ -331,8 +346,9 @@ def fit(session: Session, fitted_by: str, now: dt.datetime, began: float) -> Fit
 
 
 def fit_is_due(session: Session, now: dt.datetime) -> bool:
+    """True where no set was fitted, where the newest is `FIT_EVERY` old, or where a weights file applied since weighs cost another way."""
     newest = newest_params(session)
-    return newest is None or newest.fitted_ts <= now - FIT_EVERY
+    return newest is None or newest.fitted_ts <= now - FIT_EVERY or newest.weights_id != weights_in_force(session).id
 
 
 def name_of(row: models.EstimateParams | None) -> str:
@@ -362,25 +378,43 @@ def report_fit(fitted: Fit, effects: WriteEffects) -> None:
         )
 
 
-def fit_when_due(session: Session, fitted_by: str, now: dt.datetime, began: float, effects: WriteEffects) -> None:
-    """Fit in a transaction of its own where no set was fitted, or the newest is `FIT_EVERY` old. A failure is logged and warned.
+def fit_line(fitted: Fit) -> str:
+    """How a fit ended, as the words of an upkeep finish's summary line."""
+    row = fitted.row
+    if row is None:
+        return f'no issue to score, so the set in force stays: {name_of(fitted.previous)}'
+    ended = 'converged' if row.search_converged else f'cut short after {row.sets_scored} sets'
+    return (
+        f'set {row.id} in force, error {row.error:.3f} where {name_of(fitted.previous)} scored {row.previous_error:.3f}, '
+        f'over {row.targets:,} issues, {ended}'
+    )
 
-    A request that began over `ANSWER_WITHIN_SECONDS - LEAST_SEARCH_SECONDS` ago fits nothing, so the next finish fits.
+
+def fit_when_due(session: Session, fitted_by: str, now: dt.datetime, began: float, effects: WriteEffects) -> schemas.UpkeepLine | None:
+    """Fit in a transaction of its own where `fit_is_due`, and say how it ended as a line of the finish's summary.
+
+    A failure is logged and warned. A request that began over `ANSWER_WITHIN_SECONDS - LEAST_SEARCH_SECONDS`
+    ago fits nothing, so the next finish fits. None where no fit was due.
     """
-    if time.monotonic() > began + ANSWER_WITHIN_SECONDS - LEAST_SEARCH_SECONDS:
-        logger.info('estimate_fit_waits', request_seconds=round(time.monotonic() - began, 3))
-        return
     try:
         if not fit_is_due(session, now):
-            return
+            return None
+        waited = time.monotonic() - began
+        if waited > ANSWER_WITHIN_SECONDS - LEAST_SEARCH_SECONDS:
+            logger.info('estimate_fit_waits', request_seconds=round(waited, 3))
+            return schemas.UpkeepLine(
+                label=FIT_LINE_LABEL,
+                text=f'due, and left to the next finish, since this one left under {LEAST_SEARCH_SECONDS:.0f} s to search',
+            )
         fitted = fit(session, fitted_by, now, began)
         session.commit()
     except Exception:  # a fit only tunes later estimates, so its failure never fails the finish that ran it
         session.rollback()
         logger.exception('estimate_fit_failed')
         effects.warn(WriteEffectCode.ESTIMATE_FIT_FAILED, "The weekly fit of the estimate's constants failed, and the set in force stays.")
-        return
+        return schemas.UpkeepLine(label=FIT_LINE_LABEL, text='failed, so the set in force stays; the API logged estimate_fit_failed')
     report_fit(fitted, effects)
+    return schemas.UpkeepLine(label=FIT_LINE_LABEL, text=fit_line(fitted))
 
 
 def params_read(row: models.EstimateParams | None) -> schemas.EstimateParamsRead:
