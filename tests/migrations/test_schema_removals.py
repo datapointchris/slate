@@ -28,6 +28,8 @@ REMOVED_ONCE_UNREAD: dict[str, set[str]] = {
         'worklogs.estimated_cache_read_tokens',
         'worklogs.estimated_output_tokens',
     },
+    # The release before declares it on the table for `alembic check` and leaves it out of its mapper.
+    'e57ae69c542f': {'upkeep_passes.read_due'},
 }
 
 
