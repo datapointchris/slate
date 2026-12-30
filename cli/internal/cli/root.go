@@ -225,6 +225,7 @@ func NewRootCommand() *cobra.Command {
 		withAPIFlag(newWorklogsCommand()),
 		withAPIFlag(newSessionsCommand()),
 		withAPIFlag(newDocumentsCommand()),
+		withAPIFlag(newArtifactsCommand()),
 		withAPIFlag(newCommentsCommand()),
 	)...)
 	root.AddCommand(inGroup(groupSetup,

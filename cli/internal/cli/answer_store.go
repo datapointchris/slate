@@ -41,7 +41,7 @@ type revalidating struct {
 }
 
 func (t revalidating) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Method != http.MethodGet || req.Header.Get("If-None-Match") != "" {
+	if req.Method != http.MethodGet || req.Header.Get("If-None-Match") != "" || readsArtifactBytes(req) {
 		return t.next.RoundTrip(req)
 	}
 	// The token the login is read from is the one the request is about to send, so a failure
@@ -74,6 +74,12 @@ func (t revalidating) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 	t.store.used(key)
 	return answerFromKept(req, kept.Header, resp, body), nil
+}
+
+// readsArtifactBytes is a read of one artifact version's bytes. The store keeps none, because a
+// version's bytes can be megabytes, and keeping them would push out the JSON answers it is for.
+func readsArtifactBytes(req *http.Request) bool {
+	return strings.Contains(req.URL.Path, "/api/v1/artifacts/") && strings.HasSuffix(req.URL.Path, "/content")
 }
 
 func (t revalidating) sendPlain(req *http.Request, key string) (*http.Response, error) {

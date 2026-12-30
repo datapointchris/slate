@@ -269,6 +269,10 @@ func printRecordParts(out io.Writer, parts api.RecordParts, now time.Time) {
 		_, _ = fmt.Fprintf(out, "\nDocuments (%d):\n", len(parts.Documents))
 		printDocumentsTable(out, parts.Documents, now, "  ")
 	}
+	if len(parts.Artifacts) > 0 {
+		_, _ = fmt.Fprintf(out, "\nArtifacts (%d):\n", len(parts.Artifacts))
+		printArtifactsTable(out, parts.Artifacts, now, "  ")
+	}
 	if len(parts.Comments) > 0 {
 		_, _ = fmt.Fprintf(out, "\nComments (%d):\n", len(parts.Comments))
 		printComments(out, parts.Comments, now)

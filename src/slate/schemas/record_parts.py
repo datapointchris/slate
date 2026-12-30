@@ -3,6 +3,7 @@
 import datetime as dt
 
 from slate.models.record_redirect import RedirectReason
+from slate.schemas.artifact import ArtifactSummary
 from slate.schemas.claim import Claim
 from slate.schemas.comment import Comment
 from slate.schemas.document import DocumentSummary
@@ -26,7 +27,8 @@ class RedirectedFrom(RecordModel):
 
 class RecordParts(RecordModel):
     """`claims` is every claim the record has had, ended ones included, and `comments` every comment on
-    the record itself, each oldest first. `documents` is each of its documents, with its latest version.
+    the record itself, each oldest first. `documents` is each of its documents, with its latest version,
+    and `artifacts` each of its artifacts, with its newest version, in the order they were started.
     `redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.
     A read through one of them answers this record, so its `number` differs from the one asked for.
     """
@@ -34,4 +36,5 @@ class RecordParts(RecordModel):
     claims: list[Claim] = []
     comments: list[Comment] = []
     documents: list[DocumentSummary] = []
+    artifacts: list[ArtifactSummary] = []
     redirected_from: list[RedirectedFrom] = []

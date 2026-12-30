@@ -243,12 +243,12 @@ def link(
 def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Fold this initiative into the one `into` names, in one transaction, and answer the target.
 
-    Its issues and documents move to the target, and its number then leads there. What it waited on
+    Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
     and what waited on it move to the target, as does every row on its number, as an idea's fold
     moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
     under an upkeep pass, an initiative holding a pitch or a design document answers 409
     `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-    undo` puts back the issues and documents.
+    undo` puts back the issues, documents and artifacts.
     """
     only_unshaped = isinstance(caller, ScopedClient) or str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
     actor = caller_actor(caller)

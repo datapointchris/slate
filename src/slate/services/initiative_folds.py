@@ -1,4 +1,4 @@
-"""Fold one initiative into another: its issues and documents move, and its number leads to the other.
+"""Fold one initiative into another: its issues, documents and artifacts move, and its number leads to the other.
 
 This is the merge `slate initiatives fold` writes, as an idea's fold does in `idea_folds.py`. Its
 issues move first, then what its initiative rows wait on, then every row on its number through
@@ -9,7 +9,7 @@ holding no pitch and no design document. Shaped and designed initiatives merge r
 decides those. Keying the rule on the caller as well as the pass means the upkeep client cannot
 skip it by leaving its pass header off. A person may fold any initiative outside a pass. Each fold
 keeps an `initiative_folds` row holding the initiative's rows and what moved, so `slate upkeep
-undo` puts the issues and documents back.
+undo` puts the issues, documents and artifacts back.
 """
 
 from __future__ import annotations
@@ -93,6 +93,7 @@ def fold_initiative(
     )
     issue_numbers = sorted(session.scalars(select(models.Issue.number).where(models.Issue.id.in_(moved))).all()) if moved else []
     documents = list(session.scalars(select(models.Document.id).where(models.Document.record_number == number)))
+    artifacts = list(session.scalars(select(models.Artifact.id).where(models.Artifact.record_number == number)))
 
     edge = models.InitiativeDependency
     held = aliased(edge)
@@ -129,6 +130,7 @@ def fold_initiative(
             initiative_row=initiative_row,
             moved_issue_ids=moved,
             moved_document_ids=documents,
+            moved_artifact_ids=artifacts,
         )
     )
     for issue in issue_numbers:
@@ -137,7 +139,10 @@ def fold_initiative(
 
 
 def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt.datetime) -> list[str]:
-    """Recreate the folded initiative, move back each issue and document still in the target, and drop the redirect.
+    """Recreate the folded initiative, move back each issue, document and artifact still in the target, and drop the redirect.
+
+    Each document and artifact takes back the name it held, which its redirect row keeps, so a fold
+    that renamed one on a clash leaves it at its old address again.
 
     Answers what it left, in words: each issue or document that moved again since, and the rows that
     stay with the target, which are worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes.
@@ -162,17 +167,33 @@ def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt
             numbers = session.scalars(select(models.Issue.number).where(models.Issue.id.in_(moved_on))).all()
             left.extend(f'#{number} left #{fold.into_number} since the fold, so it stays where it is' for number in sorted(numbers))
     if fold.moved_document_ids:
+        document, redirect = models.Document, models.DocumentRedirect
         session.execute(
-            update(models.Document)
-            .where(models.Document.id.in_(fold.moved_document_ids), models.Document.record_number == fold.into_number)
-            .values(record_number=fold.number)
+            update(document)
+            .where(
+                document.id.in_(fold.moved_document_ids),
+                document.record_number == fold.into_number,
+                redirect.document_id == document.id,
+                redirect.record_number == fold.number,
+            )
+            .values(record_number=fold.number, name=redirect.name)
             .execution_options(synchronize_session=False)
         )
+        session.execute(delete(redirect).where(redirect.record_number == fold.number).execution_options(synchronize_session=False))
+    if fold.moved_artifact_ids:
+        artifact, moved_from = models.Artifact, models.ArtifactRedirect
         session.execute(
-            delete(models.DocumentRedirect)
-            .where(models.DocumentRedirect.record_number == fold.number)
+            update(artifact)
+            .where(
+                artifact.id.in_(fold.moved_artifact_ids),
+                artifact.record_number == fold.into_number,
+                moved_from.artifact_id == artifact.id,
+                moved_from.record_number == fold.number,
+            )
+            .values(record_number=fold.number, name=moved_from.name)
             .execution_options(synchronize_session=False)
         )
+        session.execute(delete(moved_from).where(moved_from.record_number == fold.number).execution_options(synchronize_session=False))
     kept = 'worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes'
     left.append(f"{kept} stay on #{fold.into_number}, since #{fold.number}'s fold")
     fold.undone_ts, fold.undone_by = now, actor

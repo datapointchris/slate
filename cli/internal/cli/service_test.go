@@ -472,8 +472,9 @@ func (g scopeGate) admits(scope, request string, body map[string]any, heldStatus
 // UUID, a record's number, or a worklog's <number>.<sequence>. Matched as any
 // segment, /worklogs/{name} would also take /worklogs/current, which FastAPI
 // routes to another handler. A {name:path} is FastAPI's path converter, which
-// takes any segments, and an initiative is named by its name. A document is
-// named by a word under its record, and a label by its {slug} of words.
+// takes any segments, and an initiative is named by its name. A document and
+// an artifact are named by a word under their record, and a label by its
+// {slug} of words.
 func routePatterns(reaches map[string][]string) map[string][]route {
 	reference := `(?:[0-9]+(?:\.[0-9]+)?|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})`
 	wildcard := regexp.MustCompile(`\{[^}]*\}`)
@@ -488,6 +489,7 @@ func routePatterns(reaches map[string][]string) map[string][]route {
 				case strings.HasSuffix(template[at[0]:at[1]], ":path}"):
 					pattern.WriteString(".+")
 				case strings.HasSuffix(template, "/documents/{record}/{name}") && template[at[0]:at[1]] == "{name}",
+					strings.Contains(template, "/artifacts/{record}/{name}") && template[at[0]:at[1]] == "{name}",
 					template[at[0]:at[1]] == "{slug}":
 					pattern.WriteString(`[a-z][a-z0-9-]*`)
 				default:
@@ -636,6 +638,13 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"ideas", "show", "412", "--json"}, `{}`, nil},
 		{[]string{"documents", "list", "412", "--json"}, `[]`, nil},
 		{[]string{"documents", "show", "412", "plan", "--json"}, `{}`, nil},
+		{[]string{"artifacts", "list", "6649", "--with-issues", "--json"}, `[]`, nil},
+		{[]string{"artifacts", "show", "6649", "home-page", "--json"}, `{}`, nil},
+		{
+			[]string{"artifacts", "get", "6649", "home-page", "--out", filepath.Join(t.TempDir(), "home.png")},
+			`PNG`,
+			map[string]string{"/api/v1/artifacts/6649/home-page": `{"address":"6649/home-page","versions":[{"version":2}]}`},
+		},
 		{[]string{"comments", "list", "412", "--json"}, `[]`, nil},
 		{[]string{"checks", "list", "412", "--json"}, `[]`, nil},
 		{[]string{"checks", "due", "-n", "20", "--json"}, `[]`, nil},
@@ -919,6 +928,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"upkeep", "undo", "12"}, `{}`},
 		{[]string{"estimate-params", "fit"}, `{}`},
 		{[]string{"comments", "remove", "57", "--yes"}, `{}`},
+		{[]string{"artifacts", "write", "6649", "home-page", "--file", plan}, `{}`},
 		{[]string{"claims", "adopt", "412", "--from", "dead-session"}, `{}`},
 		{[]string{"issues", "delete", "412", "--yes"}, openIssue},
 		{[]string{"issues", "pin", "412"}, openIssue},

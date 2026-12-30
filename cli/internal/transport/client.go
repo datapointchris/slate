@@ -196,15 +196,35 @@ func (e *unreachedError) Error() string {
 
 func (e *unreachedError) Unwrap() error { return e.err }
 
+// RawBody is a request body sent as its bytes under its own media type, where every other body
+// is encoded as JSON. Each send reads it afresh, so a retry sends the whole body again.
+type RawBody struct {
+	ContentType string
+	Bytes       []byte
+}
+
+// RawAnswer keeps a 2xx answer's body as its bytes, with the header it came under, where every
+// other answer decodes as JSON. Its request accepts any media type.
+type RawAnswer struct {
+	Bytes  []byte
+	Header http.Header
+}
+
 func (c *Client) exchange(ctx context.Context, method, path string, body, out any) (http.Header, error) {
 	var reader io.Reader
-	if body != nil {
+	contentType := "application/json"
+	switch sent := body.(type) {
+	case nil:
+	case RawBody:
+		reader, contentType = bytes.NewReader(sent.Bytes), sent.ContentType
+	default:
 		encoded, err := json.Marshal(body)
 		if err != nil {
 			return nil, fmt.Errorf("encode request body: %w", err)
 		}
 		reader = bytes.NewReader(encoded)
 	}
+	raw, answersRaw := out.(*RawAnswer)
 
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+prefix+selectingFields(ctx, method, path), reader)
 	if err != nil {
@@ -213,6 +233,8 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	answer, askedForResource := ctx.Value(resourceAnswerKey{}).(*ResourceAnswer)
 	cutAnswer := cutsAnswer(ctx, method)
 	switch {
+	case answersRaw:
+		req.Header.Set("Accept", "*/*")
 	case askedForResource:
 		req.Header.Set("Accept", namingSpec(answer.mediaType))
 	case cutAnswer:
@@ -222,7 +244,7 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	}
 	req.Header.Set(FollowRedirectsHeader, "true")
 	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Type", contentType)
 	}
 
 	resp, err := c.http.Do(req)
@@ -255,6 +277,14 @@ func (c *Client) exchange(ctx context.Context, method, path string, body, out an
 	}
 	if askedForResource {
 		return resp.Header, answer.keep(c.baseURL, req.Method, resp)
+	}
+	if answersRaw {
+		read, err := io.ReadAll(resp.Body)
+		if err != nil {
+			return nil, &unreachedError{baseURL: c.baseURL, err: fmt.Errorf("read the answer's body: %w", err)}
+		}
+		raw.Bytes, raw.Header = read, resp.Header.Clone()
+		return resp.Header, nil
 	}
 	if out == nil {
 		_, _ = io.Copy(io.Discard, resp.Body)

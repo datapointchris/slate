@@ -28,6 +28,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from slate.models.worklog import StepName
 from slate.models.worklog import WorklogStage
+from slate.schemas.artifact import ArtifactSummary
 from slate.schemas.claim import Claim
 from slate.schemas.claim import ClaimWait
 from slate.schemas.comment import Comment
@@ -162,6 +163,7 @@ class RecordPartsStatus(WireModel):
     claims: list[Claim]
     comments: list[Comment]
     documents: list[DocumentSummary]
+    artifacts: list[ArtifactSummary]
     redirected_from: list[RedirectedFrom]
 
 

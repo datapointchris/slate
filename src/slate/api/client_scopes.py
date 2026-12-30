@@ -22,7 +22,7 @@ ISSUE_CREATE = ('POST', f'{API_PREFIX}/issues')
 WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
-    # Every read of a record of any kind and of a pursuit's roadmap, of who holds which, of the documents, comments and checks
+    # Every read of a record of any kind and of a pursuit's roadmap, of who holds which, of the documents, artifacts, comments and checks
     # on it, of the change feed and the upkeep passes over it, of the order records come due for a
     # check, of the work's totals, of each lane's forecast and each step's history, of which
     # plans share paths and each record's placed score by day, of the
@@ -52,6 +52,9 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}/roadmap'),
             ('GET', f'{API_PREFIX}/documents'),
             ('GET', f'{API_PREFIX}/documents/{{record}}/{{name}}'),
+            ('GET', f'{API_PREFIX}/artifacts'),
+            ('GET', f'{API_PREFIX}/artifacts/{{record}}/{{name}}'),
+            ('GET', f'{API_PREFIX}/artifacts/{{record}}/{{name}}/versions/{{version}}/content'),
             ('GET', f'{API_PREFIX}/estimate-params'),
             ('GET', f'{API_PREFIX}/estimate-params/history'),
             ('GET', f'{API_PREFIX}/focus'),

@@ -432,6 +432,9 @@ def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_
     folded, into, shaped = initiative('Resume uploads'), initiative('Sync uploads'), initiative('Sync protocol')
     issues = [file(person, title, initiative=folded) for title in ('Resume a dropped upload', 'Retry a failed chunk')]
     ok(person.put(f'/documents/{folded}/plan', json={'body': '1. Resume', 'kind': 'plan'}, headers=under()))
+    ok(person.put(f'/documents/{into}/plan', json={'body': '1. Sync', 'kind': 'plan'}, headers=under()))
+    for record, sketch in ((folded, b'resume sketch'), (into, b'sync sketch')):
+        ok(person.put(f'/artifacts/{record}/sketch', content=sketch, headers={'Content-Type': 'image/png', **under()}))
     ok(person.put(f'/documents/{shaped}/design', json={'body': 'One protocol', 'kind': 'design'}, headers=under()))
 
     upkeep = opened(committed_api)['upkeep_pass']['id']
@@ -441,12 +444,16 @@ def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_
     ok(as_agent(committed_api, 'POST', f'/initiatives/{folded}/fold', upkeep, into=into))
     person = committed_api.call_as(PERSON)
     assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': into}))) == issues
-    assert [document['name'] for document in ok(person.get('/documents', params={'record': into}))] == ['plan']
+    assert sorted(document['name'] for document in ok(person.get('/documents', params={'record': into}))) == ['plan', f'plan-from-{folded}']
+    assert [artifact['name'] for artifact in ok(person.get('/artifacts', params={'record': into}))] == ['sketch', f'sketch-from-{folded}']
     finished(committed_api, upkeep)
 
     undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
     assert [(field['table'], field['outcome']) for field in undone['fields']] == [('initiative_folds', 'written_back')]
     assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': folded}))) == issues
+    assert ok(person.get(f'/documents/{folded}/plan'))['version']['body'] == '1. Resume'
+    assert person.get(f'/artifacts/{folded}/sketch/versions/1/content').content == b'resume sketch'
+    assert [artifact['name'] for artifact in ok(person.get('/artifacts', params={'record': into}))] == ['sketch']
     ok(person.post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under()))
 
 

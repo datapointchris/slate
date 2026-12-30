@@ -1,4 +1,8 @@
 from slate.models.agent_session import AgentSession
+from slate.models.artifact import Artifact
+from slate.models.artifact import ArtifactContent
+from slate.models.artifact import ArtifactVersion
+from slate.models.artifact_redirect import ArtifactRedirect
 from slate.models.claim import Claim
 from slate.models.claim import ClaimEnding
 from slate.models.claim import ClaimWait
@@ -67,6 +71,10 @@ __all__ = [
     'KIND_MODELS',
     'AgentSession',
     'AppliedWeights',
+    'Artifact',
+    'ArtifactContent',
+    'ArtifactRedirect',
+    'ArtifactVersion',
     'AuditTrailTable',
     'CheckVerdict',
     'Claim',

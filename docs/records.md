@@ -1079,6 +1079,7 @@ Its side effects name what went with it and each other record it changed:
 | `claims_deleted` | the record had claims, live or ended; they go with it |
 | `worklogs_deleted` | the record had worklogs; they go with their spans and links |
 | `documents_deleted` | the record had documents; they go with every version |
+| `artifacts_deleted` | the record had artifacts; they go with every version and its bytes |
 | `comments_deleted` | the record or its documents had comments; they go with them |
 | `checks_deleted` | the issue or initiative had checks; they go with it |
 | `child_detached` | an issue's child loses its parent |

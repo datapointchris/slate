@@ -57,6 +57,9 @@
     "POST /api/v1/records/{ref:path}/dependencies"
   ],
   "slate.records.read": [
+    "GET /api/v1/artifacts",
+    "GET /api/v1/artifacts/{record}/{name}",
+    "GET /api/v1/artifacts/{record}/{name}/versions/{version}/content",
     "GET /api/v1/changes",
     "GET /api/v1/checks/due",
     "GET /api/v1/claims",

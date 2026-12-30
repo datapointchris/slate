@@ -302,7 +302,8 @@ pass's stamped rows newest first:
   write stays.
 - **An edge or a ref**: one that the pass added is removed, and one that it
   removed returns.
-- **A fold**: the initiative returns with its issues and documents.
+- **A fold**: the initiative returns with its issues, documents and artifacts,
+  each document and artifact under the name it held before the fold.
 - **A comment or a check's verdict**: no undo, marked `no_undo`.
 - **A placement**: left alone, because the next `finish` places the slot
   again. A benefit is a field, so undo writes it back, with its reason and its

@@ -18,6 +18,18 @@ import (
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ArtifactsReadMany Read Many
+	// (GET /api/v1/artifacts)
+	ArtifactsReadMany(w http.ResponseWriter, r *http.Request, params ArtifactsReadManyParams)
+	// ArtifactsRead Read
+	// (GET /api/v1/artifacts/{record}/{name})
+	ArtifactsRead(w http.ResponseWriter, r *http.Request, record string, name string)
+	// ArtifactsWrite Write
+	// (PUT /api/v1/artifacts/{record}/{name})
+	ArtifactsWrite(w http.ResponseWriter, r *http.Request, record string, name string, params ArtifactsWriteParams)
+	// ArtifactsReadContent Read Content
+	// (GET /api/v1/artifacts/{record}/{name}/versions/{version}/content)
+	ArtifactsReadContent(w http.ResponseWriter, r *http.Request, record string, name string, version int)
 	// ChangesRead Read
 	// (GET /api/v1/changes)
 	ChangesRead(w http.ResponseWriter, r *http.Request, params ChangesReadParams)
@@ -394,6 +406,234 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ArtifactsReadMany operation middleware
+func (siw *ServerInterfaceWrapper) ArtifactsReadMany(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ArtifactsReadManyParams
+
+	// ------------- Required query parameter "record" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "record", r.URL.Query(), &params.Record, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "record"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "record", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "with_issues" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "with_issues", r.URL.Query(), &params.WithIssues, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "with_issues"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "with_issues", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArtifactsReadMany(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArtifactsRead operation middleware
+func (siw *ServerInterfaceWrapper) ArtifactsRead(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "record" -------------
+	var record string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "record", r.PathValue("record"), &record, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "record", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArtifactsRead(w, r, record, name)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArtifactsWrite operation middleware
+func (siw *ServerInterfaceWrapper) ArtifactsWrite(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "record" -------------
+	var record string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "record", r.PathValue("record"), &record, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "record", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ArtifactsWriteParams
+
+	// ------------- Optional query parameter "built_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "built_to", r.URL.Query(), &params.BuiltTo, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "built_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "built_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "session" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "session", r.URL.Query(), &params.Session, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "session"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "session", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArtifactsWrite(w, r, record, name, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArtifactsReadContent operation middleware
+func (siw *ServerInterfaceWrapper) ArtifactsReadContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "record" -------------
+	var record string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "record", r.PathValue("record"), &record, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "record", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "name" -------------
+	var name string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "name", r.PathValue("name"), &name, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArtifactsReadContent(w, r, record, name, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ChangesRead operation middleware
 func (siw *ServerInterfaceWrapper) ChangesRead(w http.ResponseWriter, r *http.Request) {
@@ -6462,6 +6702,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/artifacts/{record}/{name}", wrapper.ArtifactsRead)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/artifacts/{record}/{name}", wrapper.ArtifactsWrite)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/artifacts", wrapper.ArtifactsReadMany)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/artifacts/{record}/{name}/versions/{version}/content", wrapper.ArtifactsReadContent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/changes", wrapper.ChangesRead)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/changes/export", wrapper.ChangesExport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/checks/due", wrapper.ChecksReadDue)
@@ -6586,6 +6830,170 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/worklogs/{name}/links", wrapper.WorklogsLinkToWorklog)
 
 	return m
+}
+
+type ArtifactsReadManyRequestObject struct {
+	Params ArtifactsReadManyParams
+}
+
+type ArtifactsReadManyResponseObject interface {
+	VisitArtifactsReadManyResponse(w http.ResponseWriter) error
+}
+
+type ArtifactsReadMany200JSONResponse []ListedArtifact
+
+func (response ArtifactsReadMany200JSONResponse) VisitArtifactsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsReadMany422JSONResponse HTTPValidationError
+
+func (response ArtifactsReadMany422JSONResponse) VisitArtifactsReadManyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsReadRequestObject struct {
+	Record string `json:"record"`
+	Name   string `json:"name"`
+}
+
+type ArtifactsReadResponseObject interface {
+	VisitArtifactsReadResponse(w http.ResponseWriter) error
+}
+
+type ArtifactsRead200JSONResponse Artifact
+
+func (response ArtifactsRead200JSONResponse) VisitArtifactsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsRead422JSONResponse HTTPValidationError
+
+func (response ArtifactsRead422JSONResponse) VisitArtifactsReadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsWriteRequestObject struct {
+	Record string `json:"record"`
+	Name   string `json:"name"`
+	Params ArtifactsWriteParams
+	Body   io.Reader
+}
+
+type ArtifactsWriteResponseObject interface {
+	VisitArtifactsWriteResponse(w http.ResponseWriter) error
+}
+
+type ArtifactsWrite200JSONResponse ArtifactWritten
+
+func (response ArtifactsWrite200JSONResponse) VisitArtifactsWriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsWrite422JSONResponse HTTPValidationError
+
+func (response ArtifactsWrite422JSONResponse) VisitArtifactsWriteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArtifactsReadContentRequestObject struct {
+	Record  string `json:"record"`
+	Name    string `json:"name"`
+	Version int    `json:"version"`
+}
+
+type ArtifactsReadContentResponseObject interface {
+	VisitArtifactsReadContentResponse(w http.ResponseWriter) error
+}
+
+type ArtifactsReadContent200ApplicationOctetStreamResponse struct {
+	Body          io.Reader
+	ContentLength int64
+}
+
+func (response ArtifactsReadContent200ApplicationOctetStreamResponse) VisitArtifactsReadContentResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/octet-stream")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ArtifactsReadContent304Response struct {
+}
+
+func (response ArtifactsReadContent304Response) VisitArtifactsReadContentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(304)
+	return nil
+}
+
+type ArtifactsReadContent422JSONResponse HTTPValidationError
+
+func (response ArtifactsReadContent422JSONResponse) VisitArtifactsReadContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ChangesReadRequestObject struct {
@@ -12360,6 +12768,18 @@ func (response WorklogsLinkToWorklog422JSONResponse) VisitWorklogsLinkToWorklogR
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ArtifactsReadMany Read Many
+	// (GET /api/v1/artifacts)
+	ArtifactsReadMany(ctx context.Context, request ArtifactsReadManyRequestObject) (ArtifactsReadManyResponseObject, error)
+	// ArtifactsRead Read
+	// (GET /api/v1/artifacts/{record}/{name})
+	ArtifactsRead(ctx context.Context, request ArtifactsReadRequestObject) (ArtifactsReadResponseObject, error)
+	// ArtifactsWrite Write
+	// (PUT /api/v1/artifacts/{record}/{name})
+	ArtifactsWrite(ctx context.Context, request ArtifactsWriteRequestObject) (ArtifactsWriteResponseObject, error)
+	// ArtifactsReadContent Read Content
+	// (GET /api/v1/artifacts/{record}/{name}/versions/{version}/content)
+	ArtifactsReadContent(ctx context.Context, request ArtifactsReadContentRequestObject) (ArtifactsReadContentResponseObject, error)
 	// ChangesRead Read
 	// (GET /api/v1/changes)
 	ChangesRead(ctx context.Context, request ChangesReadRequestObject) (ChangesReadResponseObject, error)
@@ -12768,6 +13188,117 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ArtifactsReadMany operation middleware
+func (sh *strictHandler) ArtifactsReadMany(w http.ResponseWriter, r *http.Request, params ArtifactsReadManyParams) {
+	var request ArtifactsReadManyRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArtifactsReadMany(ctx, request.(ArtifactsReadManyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArtifactsReadMany")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArtifactsReadManyResponseObject); ok {
+		if err := validResponse.VisitArtifactsReadManyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArtifactsRead operation middleware
+func (sh *strictHandler) ArtifactsRead(w http.ResponseWriter, r *http.Request, record string, name string) {
+	var request ArtifactsReadRequestObject
+
+	request.Record = record
+	request.Name = name
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArtifactsRead(ctx, request.(ArtifactsReadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArtifactsRead")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArtifactsReadResponseObject); ok {
+		if err := validResponse.VisitArtifactsReadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArtifactsWrite operation middleware
+func (sh *strictHandler) ArtifactsWrite(w http.ResponseWriter, r *http.Request, record string, name string, params ArtifactsWriteParams) {
+	var request ArtifactsWriteRequestObject
+
+	request.Record = record
+	request.Name = name
+	request.Params = params
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArtifactsWrite(ctx, request.(ArtifactsWriteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArtifactsWrite")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArtifactsWriteResponseObject); ok {
+		if err := validResponse.VisitArtifactsWriteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ArtifactsReadContent operation middleware
+func (sh *strictHandler) ArtifactsReadContent(w http.ResponseWriter, r *http.Request, record string, name string, version int) {
+	var request ArtifactsReadContentRequestObject
+
+	request.Record = record
+	request.Name = name
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ArtifactsReadContent(ctx, request.(ArtifactsReadContentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArtifactsReadContent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArtifactsReadContentResponseObject); ok {
+		if err := validResponse.VisitArtifactsReadContentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ChangesRead operation middleware

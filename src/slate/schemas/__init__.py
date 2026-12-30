@@ -1,6 +1,11 @@
 from slate.schemas.agent_session import AgentSession
 from slate.schemas.agent_session import SessionSpan
 from slate.schemas.agent_session import SessionWritten
+from slate.schemas.artifact import Artifact
+from slate.schemas.artifact import ArtifactSummary
+from slate.schemas.artifact import ArtifactVersionSummary
+from slate.schemas.artifact import ArtifactWritten
+from slate.schemas.artifact import ListedArtifact
 from slate.schemas.change_feed import ChangesExport
 from slate.schemas.change_feed import ChangesExported
 from slate.schemas.change_feed import ChangesRead
@@ -258,6 +263,11 @@ __all__ = [
     'EstimateParamsRead',
     'Pricing',
     'AgentSession',
+    'Artifact',
+    'ArtifactSummary',
+    'ArtifactVersionSummary',
+    'ArtifactWritten',
+    'ListedArtifact',
     'Blocker',
     'DeclaredFootprintMember',
     'FootprintMember',

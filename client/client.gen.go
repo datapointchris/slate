@@ -88,6 +88,49 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// ArtifactsReadMany Read Many
+	//
+	// Each artifact on the record, with its newest version, and on each of an initiative's issues where `with_issues` asks.
+	//
+	// The record's own come first, then each issue's by its number, each record's by name.
+	//
+	// Corresponds with GET /api/v1/artifacts (the `ArtifactsReadMany` operationId).
+	ArtifactsReadMany(ctx context.Context, params *ArtifactsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArtifactsRead Read
+	//
+	// The artifact and every version, oldest first, without their bytes.
+	//
+	// Through a number a fold retired, it answers the artifact that number held as `name`, wherever
+	// later folds moved it, and the target's own `<name>` where the number held none.
+	//
+	// Corresponds with GET /api/v1/artifacts/{record}/{name} (the `ArtifactsRead` operationId).
+	ArtifactsRead(ctx context.Context, record string, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArtifactsWriteWithBody Write
+	//
+	// Write the artifact's next version from the raw body, creating the artifact with 201 on its first.
+	//
+	// The version names the caller, the agent session writing it, and the worklog that session is in.
+	// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
+	// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
+	// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
+	// nothing and warn.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/artifacts/{record}/{name} (the `ArtifactsWrite` operationId).
+	ArtifactsWriteWithBody(ctx context.Context, record string, name string, params *ArtifactsWriteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArtifactsReadContent Read Content
+	//
+	// One version's bytes, under the media type it was written with, tagged with its digest.
+	//
+	// A request whose If-None-Match names the digest answers 304 without reading the bytes.
+	//
+	// Corresponds with GET /api/v1/artifacts/{record}/{name}/versions/{version}/content (the `ArtifactsReadContent` operationId).
+	ArtifactsReadContent(ctx context.Context, record string, name string, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ChangesRead Read
 	//
 	// Each trail row after `after`, oldest commit first, up to `limit`.
@@ -901,12 +944,12 @@ type ClientInterface interface {
 	//
 	// Fold this initiative into the one `into` names, in one transaction, and answer the target.
 	//
-	// Its issues and documents move to the target, and its number then leads there. What it waited on
+	// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 	// and what waited on it move to the target, as does every row on its number, as an idea's fold
 	// moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 	// under an upkeep pass, an initiative holding a pitch or a design document answers 409
 	// `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-	// undo` puts back the issues and documents.
+	// undo` puts back the issues, documents and artifacts.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -917,12 +960,12 @@ type ClientInterface interface {
 	//
 	// Fold this initiative into the one `into` names, in one transaction, and answer the target.
 	//
-	// Its issues and documents move to the target, and its number then leads there. What it waited on
+	// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 	// and what waited on it move to the target, as does every row on its number, as an idea's fold
 	// moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 	// under an upkeep pass, an initiative holding a pitch or a design document answers 409
 	// `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-	// undo` puts back the issues and documents.
+	// undo` puts back the issues, documents and artifacts.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -1939,6 +1982,89 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/worklogs/{name}/links (the `WorklogsLinkToWorklog` operationId).
 	WorklogsLinkToWorklog(ctx context.Context, name string, params *WorklogsLinkToWorklogParams, body WorklogsLinkToWorklogJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ArtifactsReadMany Read Many
+//
+// Each artifact on the record, with its newest version, and on each of an initiative's issues where `with_issues` asks.
+//
+// The record's own come first, then each issue's by its number, each record's by name.
+//
+// Corresponds with GET /api/v1/artifacts (the `ArtifactsReadMany` operationId).
+func (c *Client) ArtifactsReadMany(ctx context.Context, params *ArtifactsReadManyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArtifactsReadManyRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArtifactsRead Read
+//
+// The artifact and every version, oldest first, without their bytes.
+//
+// Through a number a fold retired, it answers the artifact that number held as `name`, wherever
+// later folds moved it, and the target's own `<name>` where the number held none.
+//
+// Corresponds with GET /api/v1/artifacts/{record}/{name} (the `ArtifactsRead` operationId).
+func (c *Client) ArtifactsRead(ctx context.Context, record string, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArtifactsReadRequest(c.Server, record, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArtifactsWriteWithBody Write
+//
+// Write the artifact's next version from the raw body, creating the artifact with 201 on its first.
+//
+// The version names the caller, the agent session writing it, and the worklog that session is in.
+// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
+// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
+// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
+// nothing and warn.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/artifacts/{record}/{name} (the `ArtifactsWrite` operationId).
+func (c *Client) ArtifactsWriteWithBody(ctx context.Context, record string, name string, params *ArtifactsWriteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArtifactsWriteRequestWithBody(c.Server, record, name, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArtifactsReadContent Read Content
+//
+// One version's bytes, under the media type it was written with, tagged with its digest.
+//
+// A request whose If-None-Match names the digest answers 304 without reading the bytes.
+//
+// Corresponds with GET /api/v1/artifacts/{record}/{name}/versions/{version}/content (the `ArtifactsReadContent` operationId).
+func (c *Client) ArtifactsReadContent(ctx context.Context, record string, name string, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArtifactsReadContentRequest(c.Server, record, name, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ChangesRead Read
@@ -3454,12 +3580,12 @@ func (c *Client) InitiativesUpdate(ctx context.Context, id string, params *Initi
 //
 // Fold this initiative into the one `into` names, in one transaction, and answer the target.
 //
-// Its issues and documents move to the target, and its number then leads there. What it waited on
+// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 // and what waited on it move to the target, as does every row on its number, as an idea's fold
 // moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 // under an upkeep pass, an initiative holding a pitch or a design document answers 409
 // `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-// undo` puts back the issues and documents.
+// undo` puts back the issues, documents and artifacts.
 //
 // Takes any type of body and a specified content type.
 //
@@ -3480,12 +3606,12 @@ func (c *Client) InitiativesFoldWithBody(ctx context.Context, id string, params 
 //
 // Fold this initiative into the one `into` names, in one transaction, and answer the target.
 //
-// Its issues and documents move to the target, and its number then leads there. What it waited on
+// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 // and what waited on it move to the target, as does every row on its number, as an idea's fold
 // moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 // under an upkeep pass, an initiative holding a pitch or a design document answers 409
 // `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-// undo` puts back the issues and documents.
+// undo` puts back the issues, documents and artifacts.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -5531,6 +5657,275 @@ func (c *Client) WorklogsLinkToWorklog(ctx context.Context, name string, params 
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewArtifactsReadManyRequest constructs an http.Request for the ArtifactsReadMany method
+func NewArtifactsReadManyRequest(server string, params *ArtifactsReadManyParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/artifacts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "record", params.Record, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.WithIssues != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "with_issues", *params.WithIssues, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewArtifactsReadRequest constructs an http.Request for the ArtifactsRead method
+func NewArtifactsReadRequest(server string, record string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "record", record, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/artifacts/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewArtifactsWriteRequestWithBody constructs an http.Request for the ArtifactsWrite method, with any body, and a specified content type
+func NewArtifactsWriteRequestWithBody(server string, record string, name string, params *ArtifactsWriteParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "record", record, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/artifacts/" + pathParam0 + "/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.BuiltTo != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "built_to", *params.BuiltTo, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Session != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "session", *params.Session, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Host != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "host", *params.Host, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewArtifactsReadContentRequest constructs an http.Request for the ArtifactsReadContent method
+func NewArtifactsReadContentRequest(server string, record string, name string, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "record", record, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/artifacts/" + pathParam0 + "/" + pathParam1 + "/versions/" + pathParam2 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewChangesReadRequest constructs an http.Request for the ChangesRead method
@@ -14401,6 +14796,55 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ArtifactsReadManyWithResponse Read Many
+	//
+	// Each artifact on the record, with its newest version, and on each of an initiative's issues where `with_issues` asks.
+	//
+	// The record's own come first, then each issue's by its number, each record's by name.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/artifacts (the `ArtifactsReadMany` operationId).
+	ArtifactsReadManyWithResponse(ctx context.Context, params *ArtifactsReadManyParams, reqEditors ...RequestEditorFn) (*ArtifactsReadManyResponse, error)
+
+	// ArtifactsReadWithResponse Read
+	//
+	// The artifact and every version, oldest first, without their bytes.
+	//
+	// Through a number a fold retired, it answers the artifact that number held as `name`, wherever
+	// later folds moved it, and the target's own `<name>` where the number held none.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/artifacts/{record}/{name} (the `ArtifactsRead` operationId).
+	ArtifactsReadWithResponse(ctx context.Context, record string, name string, reqEditors ...RequestEditorFn) (*ArtifactsReadResponse, error)
+
+	// ArtifactsWriteWithBodyWithResponse Write
+	//
+	// Write the artifact's next version from the raw body, creating the artifact with 201 on its first.
+	//
+	// The version names the caller, the agent session writing it, and the worklog that session is in.
+	// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
+	// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
+	// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
+	// nothing and warn.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/artifacts/{record}/{name} (the `ArtifactsWrite` operationId).
+	ArtifactsWriteWithBodyWithResponse(ctx context.Context, record string, name string, params *ArtifactsWriteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArtifactsWriteResponse, error)
+
+	// ArtifactsReadContentWithResponse Read Content
+	//
+	// One version's bytes, under the media type it was written with, tagged with its digest.
+	//
+	// A request whose If-None-Match names the digest answers 304 without reading the bytes.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/artifacts/{record}/{name}/versions/{version}/content (the `ArtifactsReadContent` operationId).
+	ArtifactsReadContentWithResponse(ctx context.Context, record string, name string, version int, reqEditors ...RequestEditorFn) (*ArtifactsReadContentResponse, error)
+
 	// ChangesReadWithResponse Read
 	//
 	// Each trail row after `after`, oldest commit first, up to `limit`.
@@ -15266,12 +15710,12 @@ type ClientWithResponsesInterface interface {
 	//
 	// Fold this initiative into the one `into` names, in one transaction, and answer the target.
 	//
-	// Its issues and documents move to the target, and its number then leads there. What it waited on
+	// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 	// and what waited on it move to the target, as does every row on its number, as an idea's fold
 	// moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 	// under an upkeep pass, an initiative holding a pitch or a design document answers 409
 	// `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-	// undo` puts back the issues and documents.
+	// undo` puts back the issues, documents and artifacts.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15282,12 +15726,12 @@ type ClientWithResponsesInterface interface {
 	//
 	// Fold this initiative into the one `into` names, in one transaction, and answer the target.
 	//
-	// Its issues and documents move to the target, and its number then leads there. What it waited on
+	// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 	// and what waited on it move to the target, as does every row on its number, as an idea's fold
 	// moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 	// under an upkeep pass, an initiative holding a pitch or a design document answers 409
 	// `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-	// undo` puts back the issues and documents.
+	// undo` puts back the issues, documents and artifacts.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -16392,6 +16836,211 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/worklogs/{name}/links (the `WorklogsLinkToWorklog` operationId).
 	WorklogsLinkToWorklogWithResponse(ctx context.Context, name string, params *WorklogsLinkToWorklogParams, body WorklogsLinkToWorklogJSONRequestBody, reqEditors ...RequestEditorFn) (*WorklogsLinkToWorklogResponse, error)
+}
+
+type ArtifactsReadManyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]ListedArtifact
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ArtifactsReadManyResponse) GetJSON200() *[]ListedArtifact {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ArtifactsReadManyResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ArtifactsReadManyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArtifactsReadManyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArtifactsReadManyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r ArtifactsReadManyResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArtifactsReadManyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArtifactsReadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Artifact
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ArtifactsReadResponse) GetJSON200() *Artifact {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ArtifactsReadResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ArtifactsReadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArtifactsReadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArtifactsReadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r ArtifactsReadResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArtifactsReadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArtifactsWriteResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ArtifactWritten
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ArtifactsWriteResponse) GetJSON200() *ArtifactWritten {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ArtifactsWriteResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ArtifactsWriteResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArtifactsWriteResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArtifactsWriteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r ArtifactsWriteResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArtifactsWriteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArtifactsReadContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r ArtifactsReadContentResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r ArtifactsReadContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArtifactsReadContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArtifactsReadContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r ArtifactsReadContentResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArtifactsReadContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 // ChangesReadResponse200Headers the declared response headers of an HTTP 200 response for ChangesRead
@@ -23377,6 +24026,79 @@ func (r WorklogsLinkToWorklogResponse) ContentType() string {
 	return ""
 }
 
+// ArtifactsReadManyWithResponse Read Many
+//
+// Each artifact on the record, with its newest version, and on each of an initiative's issues where `with_issues` asks.
+//
+// The record's own come first, then each issue's by its number, each record's by name.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/artifacts (the `ArtifactsReadMany` operationId).
+func (c *ClientWithResponses) ArtifactsReadManyWithResponse(ctx context.Context, params *ArtifactsReadManyParams, reqEditors ...RequestEditorFn) (*ArtifactsReadManyResponse, error) {
+	rsp, err := c.ArtifactsReadMany(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArtifactsReadManyResponse(rsp)
+}
+
+// ArtifactsReadWithResponse Read
+//
+// The artifact and every version, oldest first, without their bytes.
+//
+// Through a number a fold retired, it answers the artifact that number held as `name`, wherever
+// later folds moved it, and the target's own `<name>` where the number held none.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/artifacts/{record}/{name} (the `ArtifactsRead` operationId).
+func (c *ClientWithResponses) ArtifactsReadWithResponse(ctx context.Context, record string, name string, reqEditors ...RequestEditorFn) (*ArtifactsReadResponse, error) {
+	rsp, err := c.ArtifactsRead(ctx, record, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArtifactsReadResponse(rsp)
+}
+
+// ArtifactsWriteWithBodyWithResponse Write
+//
+// Write the artifact's next version from the raw body, creating the artifact with 201 on its first.
+//
+// The version names the caller, the agent session writing it, and the worklog that session is in.
+// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
+// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
+// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
+// nothing and warn.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/artifacts/{record}/{name} (the `ArtifactsWrite` operationId).
+func (c *ClientWithResponses) ArtifactsWriteWithBodyWithResponse(ctx context.Context, record string, name string, params *ArtifactsWriteParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArtifactsWriteResponse, error) {
+	rsp, err := c.ArtifactsWriteWithBody(ctx, record, name, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArtifactsWriteResponse(rsp)
+}
+
+// ArtifactsReadContentWithResponse Read Content
+//
+// One version's bytes, under the media type it was written with, tagged with its digest.
+//
+// A request whose If-None-Match names the digest answers 304 without reading the bytes.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/artifacts/{record}/{name}/versions/{version}/content (the `ArtifactsReadContent` operationId).
+func (c *ClientWithResponses) ArtifactsReadContentWithResponse(ctx context.Context, record string, name string, version int, reqEditors ...RequestEditorFn) (*ArtifactsReadContentResponse, error) {
+	rsp, err := c.ArtifactsReadContent(ctx, record, name, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArtifactsReadContentResponse(rsp)
+}
+
 // ChangesReadWithResponse Read
 //
 // Each trail row after `after`, oldest commit first, up to `limit`.
@@ -24662,12 +25384,12 @@ func (c *ClientWithResponses) InitiativesUpdateWithResponse(ctx context.Context,
 //
 // Fold this initiative into the one `into` names, in one transaction, and answer the target.
 //
-// Its issues and documents move to the target, and its number then leads there. What it waited on
+// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 // and what waited on it move to the target, as does every row on its number, as an idea's fold
 // moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 // under an upkeep pass, an initiative holding a pitch or a design document answers 409
 // `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-// undo` puts back the issues and documents.
+// undo` puts back the issues, documents and artifacts.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24684,12 +25406,12 @@ func (c *ClientWithResponses) InitiativesFoldWithBodyWithResponse(ctx context.Co
 //
 // Fold this initiative into the one `into` names, in one transaction, and answer the target.
 //
-// Its issues and documents move to the target, and its number then leads there. What it waited on
+// Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
 // and what waited on it move to the target, as does every row on its number, as an idea's fold
 // moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
 // under an upkeep pass, an initiative holding a pitch or a design document answers 409
 // `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-// undo` puts back the issues and documents.
+// undo` puts back the issues, documents and artifacts.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -26411,6 +27133,134 @@ func (c *ClientWithResponses) WorklogsLinkToWorklogWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseWorklogsLinkToWorklogResponse(rsp)
+}
+
+// ParseArtifactsReadManyResponse parses an HTTP response from a ArtifactsReadManyWithResponse call
+func ParseArtifactsReadManyResponse(rsp *http.Response) (*ArtifactsReadManyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArtifactsReadManyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ListedArtifact
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArtifactsReadResponse parses an HTTP response from a ArtifactsReadWithResponse call
+func ParseArtifactsReadResponse(rsp *http.Response) (*ArtifactsReadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArtifactsReadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Artifact
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArtifactsWriteResponse parses an HTTP response from a ArtifactsWriteWithResponse call
+func ParseArtifactsWriteResponse(rsp *http.Response) (*ArtifactsWriteResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArtifactsWriteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArtifactsReadContentResponse parses an HTTP response from a ArtifactsReadContentWithResponse call
+func ParseArtifactsReadContentResponse(rsp *http.Response) (*ArtifactsReadContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArtifactsReadContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseChangesReadResponse parses an HTTP response from a ChangesReadWithResponse call
