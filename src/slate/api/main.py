@@ -42,6 +42,7 @@ from slate.api.endpoints import claims
 from slate.api.endpoints import comments
 from slate.api.endpoints import cost_rates
 from slate.api.endpoints import documents
+from slate.api.endpoints import estimate_params
 from slate.api.endpoints import focus
 from slate.api.endpoints import forecasts
 from slate.api.endpoints import ideas
@@ -99,6 +100,7 @@ RESOURCE_ROUTERS: tuple[tuple[str, APIRouter], ...] = (
     ('/cost-rates', cost_rates.router),
     ('/pursuits', pursuits.router),
     ('/documents', documents.router),
+    ('/estimate-params', estimate_params.router),
     ('/focus', focus.router),
     ('/forecasts', forecasts.router),
     ('/ideas', ideas.router),

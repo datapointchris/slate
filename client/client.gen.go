@@ -513,6 +513,33 @@ type ClientInterface interface {
 	// Corresponds with PUT /api/v1/documents/{record}/{name} (the `DocumentsWrite` operationId).
 	DocumentsWrite(ctx context.Context, record string, name string, params *DocumentsWriteParams, body DocumentsWriteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// EstimateParamsReadInForce Read In Force
+	//
+	// The newest fitted set, or the code's constants where none was fitted, with every field about a fit null.
+	//
+	// Corresponds with GET /api/v1/estimate-params (the `EstimateParamsReadInForce` operationId).
+	EstimateParamsReadInForce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EstimateParamsFit Fit
+	//
+	// Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.
+	//
+	// The search starts from the set in force, so the new set scores no worse over those issues. The
+	// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
+	// issues the new set carries. Where no issue can be scored, it writes nothing and warns
+	// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
+	// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+	//
+	// Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
+	EstimateParamsFit(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// EstimateParamsReadHistory Read History
+	//
+	// Every fitted set, the newest first. The code's constants are no row, so they are never listed.
+	//
+	// Corresponds with GET /api/v1/estimate-params/history (the `EstimateParamsReadHistory` operationId).
+	EstimateParamsReadHistory(ctx context.Context, params *EstimateParamsReadHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// FocusReadStanding Read Standing
 	//
 	// The focus in force, null where none is, and each pursuit's share, usage, factor and last touch against it.
@@ -1640,6 +1667,10 @@ type ClientInterface interface {
 	// stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 	// and a lapsed one answers 409 `upkeep_pass_lapsed`.
 	//
+	// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
+	// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
+	// finish still answers 200.
+	//
 	// Corresponds with POST /api/v1/upkeep/passes/{pass_id}/finish (the `UpkeepFinish` operationId).
 	UpkeepFinish(ctx context.Context, passID int, params *UpkeepFinishParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -2629,6 +2660,63 @@ func (c *Client) DocumentsWriteWithBody(ctx context.Context, record string, name
 // Corresponds with PUT /api/v1/documents/{record}/{name} (the `DocumentsWrite` operationId).
 func (c *Client) DocumentsWrite(ctx context.Context, record string, name string, params *DocumentsWriteParams, body DocumentsWriteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDocumentsWriteRequest(c.Server, record, name, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EstimateParamsReadInForce Read In Force
+//
+// The newest fitted set, or the code's constants where none was fitted, with every field about a fit null.
+//
+// Corresponds with GET /api/v1/estimate-params (the `EstimateParamsReadInForce` operationId).
+func (c *Client) EstimateParamsReadInForce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEstimateParamsReadInForceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EstimateParamsFit Fit
+//
+// Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.
+//
+// The search starts from the set in force, so the new set scores no worse over those issues. The
+// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
+// issues the new set carries. Where no issue can be scored, it writes nothing and warns
+// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
+// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+//
+// Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
+func (c *Client) EstimateParamsFit(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEstimateParamsFitRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// EstimateParamsReadHistory Read History
+//
+// Every fitted set, the newest first. The code's constants are no row, so they are never listed.
+//
+// Corresponds with GET /api/v1/estimate-params/history (the `EstimateParamsReadHistory` operationId).
+func (c *Client) EstimateParamsReadHistory(ctx context.Context, params *EstimateParamsReadHistoryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewEstimateParamsReadHistoryRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -4916,6 +5004,10 @@ func (c *Client) UpkeepReadBrief(ctx context.Context, passID int, params *Upkeep
 // stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 // and a lapsed one answers 409 `upkeep_pass_lapsed`.
 //
+// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
+// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
+// finish still answers 200.
+//
 // Corresponds with POST /api/v1/upkeep/passes/{pass_id}/finish (the `UpkeepFinish` operationId).
 func (c *Client) UpkeepFinish(ctx context.Context, passID int, params *UpkeepFinishParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpkeepFinishRequest(c.Server, passID, params)
@@ -6804,6 +6896,141 @@ func NewDocumentsWriteRequestWithBody(server string, record string, name string,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewEstimateParamsReadInForceRequest constructs an http.Request for the EstimateParamsReadInForce method
+func NewEstimateParamsReadInForceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/estimate-params"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEstimateParamsFitRequest constructs an http.Request for the EstimateParamsFit method
+func NewEstimateParamsFitRequest(server string, params *EstimateParamsFitParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/estimate-params/fit"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewEstimateParamsReadHistoryRequest constructs an http.Request for the EstimateParamsReadHistory method
+func NewEstimateParamsReadHistoryRequest(server string, params *EstimateParamsReadHistoryParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/estimate-params/history"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -14547,6 +14774,39 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /api/v1/documents/{record}/{name} (the `DocumentsWrite` operationId).
 	DocumentsWriteWithResponse(ctx context.Context, record string, name string, params *DocumentsWriteParams, body DocumentsWriteJSONRequestBody, reqEditors ...RequestEditorFn) (*DocumentsWriteResponse, error)
 
+	// EstimateParamsReadInForceWithResponse Read In Force
+	//
+	// The newest fitted set, or the code's constants where none was fitted, with every field about a fit null.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/estimate-params (the `EstimateParamsReadInForce` operationId).
+	EstimateParamsReadInForceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EstimateParamsReadInForceResponse, error)
+
+	// EstimateParamsFitWithResponse Fit
+	//
+	// Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.
+	//
+	// The search starts from the set in force, so the new set scores no worse over those issues. The
+	// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
+	// issues the new set carries. Where no issue can be scored, it writes nothing and warns
+	// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
+	// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
+	EstimateParamsFitWithResponse(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*EstimateParamsFitResponse, error)
+
+	// EstimateParamsReadHistoryWithResponse Read History
+	//
+	// Every fitted set, the newest first. The code's constants are no row, so they are never listed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/estimate-params/history (the `EstimateParamsReadHistory` operationId).
+	EstimateParamsReadHistoryWithResponse(ctx context.Context, params *EstimateParamsReadHistoryParams, reqEditors ...RequestEditorFn) (*EstimateParamsReadHistoryResponse, error)
+
 	// FocusReadStandingWithResponse Read Standing
 	//
 	// The focus in force, null where none is, and each pursuit's share, usage, factor and last touch against it.
@@ -15771,6 +16031,10 @@ type ClientWithResponsesInterface interface {
 	// Each open record whose effective score moved past the replace threshold is placed at it,
 	// stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 	// and a lapsed one answers 409 `upkeep_pass_lapsed`.
+	//
+	// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
+	// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
+	// finish still answers 200.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -17136,6 +17400,158 @@ func (r DocumentsWriteResponse) Bytes() []byte {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DocumentsWriteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EstimateParamsReadInForceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EstimateParamsRead
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EstimateParamsReadInForceResponse) GetJSON200() *EstimateParamsRead {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r EstimateParamsReadInForceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EstimateParamsReadInForceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EstimateParamsReadInForceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r EstimateParamsReadInForceResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EstimateParamsReadInForceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EstimateParamsFitResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EstimateParamsFitted
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EstimateParamsFitResponse) GetJSON200() *EstimateParamsFitted {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r EstimateParamsFitResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r EstimateParamsFitResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EstimateParamsFitResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EstimateParamsFitResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r EstimateParamsFitResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EstimateParamsFitResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type EstimateParamsReadHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *[]EstimateParamsRead
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r EstimateParamsReadHistoryResponse) GetJSON200() *[]EstimateParamsRead {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r EstimateParamsReadHistoryResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r EstimateParamsReadHistoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r EstimateParamsReadHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r EstimateParamsReadHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r EstimateParamsReadHistoryResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r EstimateParamsReadHistoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -23510,6 +23926,57 @@ func (c *ClientWithResponses) DocumentsWriteWithResponse(ctx context.Context, re
 	return ParseDocumentsWriteResponse(rsp)
 }
 
+// EstimateParamsReadInForceWithResponse Read In Force
+//
+// The newest fitted set, or the code's constants where none was fitted, with every field about a fit null.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/estimate-params (the `EstimateParamsReadInForce` operationId).
+func (c *ClientWithResponses) EstimateParamsReadInForceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*EstimateParamsReadInForceResponse, error) {
+	rsp, err := c.EstimateParamsReadInForce(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEstimateParamsReadInForceResponse(rsp)
+}
+
+// EstimateParamsFitWithResponse Fit
+//
+// Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.
+//
+// The search starts from the set in force, so the new set scores no worse over those issues. The
+// answer gives the new set's score, and `previous` the set it replaced, whose score over the same
+// issues the new set carries. Where no issue can be scored, it writes nothing and warns
+// `estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.
+// A person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /api/v1/estimate-params/fit (the `EstimateParamsFit` operationId).
+func (c *ClientWithResponses) EstimateParamsFitWithResponse(ctx context.Context, params *EstimateParamsFitParams, reqEditors ...RequestEditorFn) (*EstimateParamsFitResponse, error) {
+	rsp, err := c.EstimateParamsFit(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEstimateParamsFitResponse(rsp)
+}
+
+// EstimateParamsReadHistoryWithResponse Read History
+//
+// Every fitted set, the newest first. The code's constants are no row, so they are never listed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/estimate-params/history (the `EstimateParamsReadHistory` operationId).
+func (c *ClientWithResponses) EstimateParamsReadHistoryWithResponse(ctx context.Context, params *EstimateParamsReadHistoryParams, reqEditors ...RequestEditorFn) (*EstimateParamsReadHistoryResponse, error) {
+	rsp, err := c.EstimateParamsReadHistory(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseEstimateParamsReadHistoryResponse(rsp)
+}
+
 // FocusReadStandingWithResponse Read Standing
 //
 // The focus in force, null where none is, and each pursuit's share, usage, factor and last touch against it.
@@ -25425,6 +25892,10 @@ func (c *ClientWithResponses) UpkeepReadBriefWithResponse(ctx context.Context, p
 // stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
 // and a lapsed one answers 409 `upkeep_pass_lapsed`.
 //
+// Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
+// is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
+// finish still answers 200.
+//
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /api/v1/upkeep/passes/{pass_id}/finish (the `UpkeepFinish` operationId).
@@ -26539,6 +27010,98 @@ func ParseDocumentsWriteResponse(rsp *http.Response) (*DocumentsWriteResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DocumentWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEstimateParamsReadInForceResponse parses an HTTP response from a EstimateParamsReadInForceWithResponse call
+func ParseEstimateParamsReadInForceResponse(rsp *http.Response) (*EstimateParamsReadInForceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EstimateParamsReadInForceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EstimateParamsRead
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEstimateParamsFitResponse parses an HTTP response from a EstimateParamsFitWithResponse call
+func ParseEstimateParamsFitResponse(rsp *http.Response) (*EstimateParamsFitResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EstimateParamsFitResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EstimateParamsFitted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseEstimateParamsReadHistoryResponse parses an HTTP response from a EstimateParamsReadHistoryWithResponse call
+func ParseEstimateParamsReadHistoryResponse(rsp *http.Response) (*EstimateParamsReadHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &EstimateParamsReadHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []EstimateParamsRead
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

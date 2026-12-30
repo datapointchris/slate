@@ -44,6 +44,8 @@ READS: dict[str, tuple[str, ...]] = {
     'cost_rates.read_in_force': ('/cost-rates',),
     'documents.read_many': ('/documents', '/documents?record={issue}'),
     'documents.read_one': ('/documents/{issue}/design',),
+    'estimate_params.read_history': ('/estimate-params/history',),
+    'estimate_params.read_in_force': ('/estimate-params',),
     'focus.read_history': ('/focus/history',),
     'focus.read_standing': ('/focus',),
     'focus.read_usage': ('/focus/usage',),

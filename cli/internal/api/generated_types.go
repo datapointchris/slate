@@ -48,6 +48,8 @@ type (
 	CostRatesWritten              = slateclient.CostRatesWritten
 	DepthHistory                  = slateclient.DepthHistory
 	Document                      = slateclient.Document
+	EstimateParams                = slateclient.EstimateParamsRead
+	EstimateParamsFitted          = slateclient.EstimateParamsFitted
 	DocumentSummary               = slateclient.DocumentSummary
 	DocumentVersion               = slateclient.DocumentVersion
 	DocumentVersionRef            = slateclient.DocumentVersionRef

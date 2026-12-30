@@ -139,6 +139,13 @@ class WriteEffectCode(enum.StrEnum):
     COST_RATE_REMOVED = 'cost_rate_removed'
     COST_RATES_UNCHANGED = 'cost_rates_unchanged'
 
+    # A fit writing a set of the estimate's constants into force. A fit scoring no issue, so it writes none. A search
+    # stopped at its deadline before a round moved nothing. A weekly fit at an upkeep finish that raised.
+    ESTIMATE_PARAMS_FITTED = 'estimate_params_fitted'
+    ESTIMATE_PARAMS_UNSCORED = 'estimate_params_unscored'
+    ESTIMATE_FIT_CUT_SHORT = 'estimate_fit_cut_short'
+    ESTIMATE_FIT_FAILED = 'estimate_fit_failed'
+
     # A benefit judgment that replaced an earlier one, and a fold giving its target the folded record's.
     BENEFIT_REJUDGED = 'benefit_rejudged'
     BENEFIT_CARRIED = 'benefit_carried'

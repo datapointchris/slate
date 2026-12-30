@@ -1869,6 +1869,128 @@
         }
       }
     },
+    "/api/v1/estimate-params": {
+      "get": {
+        "summary": "Read In Force",
+        "description": "The newest fitted set, or the code's constants where none was fitted, with every field about a fit null.",
+        "operationId": "estimate_params_read_in_force",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateParamsRead"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/estimate-params/history": {
+      "get": {
+        "summary": "Read History",
+        "description": "Every fitted set, the newest first. The code's constants are no row, so they are never listed.",
+        "operationId": "estimate_params_read_history",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return at most this many rows. Omit for every row; 0 returns none.",
+              "title": "Limit"
+            },
+            "description": "Return at most this many rows. Omit for every row; 0 returns none."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EstimateParamsRead"
+                  },
+                  "title": "Response Estimate Params Read History"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/estimate-params/fit": {
+      "post": {
+        "summary": "Fit ",
+        "description": "Fit the constants by a walk-forward backtest over the issues completed in the last 90 days, and put the best set in force.\n\nThe search starts from the set in force, so the new set scores no worse over those issues. The\nanswer gives the new set's score, and `previous` the set it replaced, whose score over the same\nissues the new set carries. Where no issue can be scored, it writes nothing and warns\n`estimate_params_unscored`. A search stopped at its deadline warns `estimate_fit_cut_short`.\nA person's verb: no service scope reaches it. An upkeep finish fits once a week by itself.",
+        "operationId": "estimate_params_fit",
+        "parameters": [
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateParamsFitted"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/focus": {
       "get": {
         "summary": "Read Standing",
@@ -8372,7 +8494,7 @@
     "/api/v1/upkeep/passes/{pass_id}/finish": {
       "post": {
         "summary": "Finish",
-        "description": "End the pass `finished`, settle each owed finding a stamped write reached, move the cursor to its end, and place each slot.\n\nEach open record whose effective score moved past the replace threshold is placed at it,\nstamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,\nand a lapsed one answers 409 `upkeep_pass_lapsed`.",
+        "description": "End the pass `finished`, settle each owed finding a stamped write reached, move the cursor to its end, and place each slot.\n\nEach open record whose effective score moved past the replace threshold is placed at it,\nstamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,\nand a lapsed one answers 409 `upkeep_pass_lapsed`.\n\nOnce the finish commits, it fits the estimate's constants where none was fitted or the newest set\nis a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the\nfinish still answers 200.",
         "operationId": "upkeep_finish",
         "parameters": [
           {
@@ -13080,6 +13202,17 @@
             ],
             "title": "Weights Id"
           },
+          "params_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Params Id"
+          },
           "records_like_it": {
             "type": "integer",
             "title": "Records Like It"
@@ -13184,6 +13317,7 @@
           "step",
           "unit",
           "weights_id",
+          "params_id",
           "records_like_it",
           "like_numbers",
           "summed_issues",
@@ -13196,7 +13330,263 @@
           "history_records_with_compactions"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's\nlargest-session p50 compactions, which the size gate prices against the whole, and null where\nthe estimate counts no compactions. `history_records_with_compactions` counts the records whose\nwork held a compaction in the history it drew on, and is null where none had reported one."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's\nlargest-session p50 compactions, which the size gate prices against the whole, and null where\nthe estimate counts no compactions. `history_records_with_compactions` counts the records whose\nwork held a compaction in the history it drew on, and is null where none had reported one.\n`params_id` is the fitted set of constants that drew `like_numbers`, as `slate estimate-params\nlist` lists them, and null for the code's constants."
+      },
+      "EstimateParamsFitted": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "estimate_params": {
+            "$ref": "#/components/schemas/EstimateParamsRead"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/EstimateParamsRead"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "estimate_params",
+          "previous"
+        ],
+        "title": "EstimateParamsFitted",
+        "description": "The set in force after a fit, and the set in force before it.\n\nA fit that scored no issue writes no set, so both name the set still in force, and a warning says why."
+      },
+      "EstimateParamsRead": {
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "fitted": {
+            "type": "boolean",
+            "title": "Fitted"
+          },
+          "fitted_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fitted Ts"
+          },
+          "fitted_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fitted By"
+          },
+          "nearest": {
+            "type": "integer",
+            "title": "Nearest"
+          },
+          "other_type": {
+            "type": "number",
+            "title": "Other Type"
+          },
+          "other_repo": {
+            "type": "number",
+            "title": "Other Repo"
+          },
+          "other_landing": {
+            "type": "number",
+            "title": "Other Landing"
+          },
+          "other_membership": {
+            "type": "number",
+            "title": "Other Membership"
+          },
+          "length_ratio": {
+            "type": "number",
+            "title": "Length Ratio"
+          },
+          "paths_ratio": {
+            "type": "number",
+            "title": "Paths Ratio"
+          },
+          "window_start_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window Start Ts"
+          },
+          "window_end_ts": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window End Ts"
+          },
+          "targets": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Targets"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          },
+          "previous_params_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Params Id"
+          },
+          "previous_error": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Error"
+          },
+          "previous_coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Coverage"
+          },
+          "sets_scored": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sets Scored"
+          },
+          "search_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Seconds"
+          },
+          "search_converged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Search Converged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "fitted",
+          "fitted_ts",
+          "fitted_by",
+          "nearest",
+          "other_type",
+          "other_repo",
+          "other_landing",
+          "other_membership",
+          "length_ratio",
+          "paths_ratio",
+          "window_start_ts",
+          "window_end_ts",
+          "targets",
+          "error",
+          "coverage",
+          "previous_params_id",
+          "previous_error",
+          "previous_coverage",
+          "sets_scored",
+          "search_seconds",
+          "search_converged"
+        ],
+        "title": "EstimateParamsRead",
+        "description": "A set of the constants: a fitted row, or the code's constants where `fitted` is false.\n\nEvery field about the fit is null on the code's constants. `error` is the median of\n|ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a\nfactor of two at the median. `coverage` is the share of them whose weighted cost fell between\nthe estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force\nbefore it, `previous_params_id`, over the same issues."
       },
       "FeedRestored": {
         "properties": {

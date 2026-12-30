@@ -6,9 +6,11 @@ rows of `cost_amounts` of that kind. A completed record with no amount in any de
 recorded cost and stands behind no estimate.
 
 The reference class is the completed records of the same kind, or for an idea the completed
-records promoted from one. Each is scored by how far it sits from the record: type, repo, how an
-issue lands and initiative membership count whole steps, and description length and paths named
-count the log2 of their ratio. The `NEAREST` closest stand behind the estimate. Under
+records promoted from one. Each is scored by how far it sits from the record. Another type, repo,
+landing or initiative membership each adds its weight. Description length and paths named each add
+their weight times the log2 of their ratio. The `nearest` closest stand behind the estimate. Those
+seven constants are the newest set that `services/estimate_fit.py` fitted, or the code's constants
+below where none was fitted, and each estimate names the set it drew with. Under
 `TOO_LITTLE_HISTORY` of them, the estimate keeps their numbers and no percentiles.
 
 A record's first estimate is written as the transaction creating it commits, by a listener, so
@@ -61,6 +63,7 @@ from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import fields
 from dataclasses import replace
 from typing import Any
 from typing import cast
@@ -112,6 +115,7 @@ from slate.services.weights import weights_in_force
 
 logger = structlog.get_logger()
 
+# The code's constants, which hold until a fit writes a set into `estimate_params`.
 # The count of nearest completed records that stand behind one estimate.
 NEAREST = 20
 # What each difference adds to the distance between two records.
@@ -136,6 +140,46 @@ FIRST_ESTIMATES_PER_FINISH = 2000
 COUNTED_HISTORY_GROWTH = 2
 
 type Amounts = dict[str, float]
+
+
+@dataclass(frozen=True)
+class ReferenceClassParams:
+    """How a reference class is drawn: how many of the nearest stand behind an estimate, and what each difference adds to the distance.
+
+    `id` names the fitted set in `estimate_params`, and is None for the code's constants.
+    """
+
+    nearest: int
+    other_type: float
+    other_repo: float
+    other_landing: float
+    other_membership: float
+    length_ratio: float
+    paths_ratio: float
+    id: int | None = None
+
+
+# Each constant a fit sets, in the order its search tries them.
+PARAM_NAMES: tuple[str, ...] = tuple(each.name for each in fields(ReferenceClassParams) if each.name != 'id')
+
+
+def code_params() -> ReferenceClassParams:
+    """The code's constants, read when called, which hold while no fit has written a set."""
+    return ReferenceClassParams(NEAREST, OTHER_TYPE, OTHER_REPO, OTHER_LANDING, OTHER_MEMBERSHIP, LENGTH_RATIO, PATHS_RATIO)
+
+
+def fitted_params(row: models.EstimateParams) -> ReferenceClassParams:
+    return ReferenceClassParams(**{name: getattr(row, name) for name in PARAM_NAMES}, id=row.id)
+
+
+def newest_params(session: Session) -> models.EstimateParams | None:
+    return session.scalars(select(models.EstimateParams).order_by(models.EstimateParams.id.desc()).limit(1)).first()
+
+
+def params_in_force(session: Session) -> ReferenceClassParams:
+    """The newest fitted set, or the code's constants where no fit has written one."""
+    row = newest_params(session)
+    return code_params() if row is None else fitted_params(row)
 
 
 @dataclass(frozen=True)
@@ -178,20 +222,21 @@ def shares_a_repo(mine: frozenset[str], theirs: frozenset[str]) -> bool:
     return bool(mine & theirs) or (not mine and not theirs)
 
 
-def distance(target: Likeness, other: Likeness) -> float:
+def distance(target: Likeness, other: Likeness, params: ReferenceClassParams) -> float:
     """How far `other` sits from `target`, 0 for records alike in every way.
 
     Two issues land differently where `landing` reads different kinds from them. An issue with no
     `Lands:` line reads `unknown`, so it sits nearer another without one.
+    `services/estimate_fit.py` computes the same distance over arrays, for every pair at once.
     """
     far = 0.0
     if target.kind == Kind.ISSUE and other.kind == Kind.ISSUE:
-        far += OTHER_TYPE * (target.type != other.type)
-        far += OTHER_REPO * (not shares_a_repo(target.repos, other.repos))
-        far += OTHER_LANDING * (target.lands != other.lands)
-        far += OTHER_MEMBERSHIP * (target.in_initiative != other.in_initiative)
-        far += PATHS_RATIO * abs(math.log2((target.paths + 1) / (other.paths + 1)))
-    far += LENGTH_RATIO * abs(math.log2((target.description_length + 1) / (other.description_length + 1)))
+        far += params.other_type * (target.type != other.type)
+        far += params.other_repo * (not shares_a_repo(target.repos, other.repos))
+        far += params.other_landing * (target.lands != other.lands)
+        far += params.other_membership * (target.in_initiative != other.in_initiative)
+        far += params.paths_ratio * abs(math.log2((target.paths + 1) / (other.paths + 1)))
+    far += params.length_ratio * abs(math.log2((target.description_length + 1) / (other.description_length + 1)))
     return far
 
 
@@ -358,7 +403,7 @@ class Counted:
 
 @dataclass
 class History:
-    """What every estimate in one read draws on: the weights, the kinds drawn, the completed records with a cost, and their amounts."""
+    """What every estimate in one read draws on: the weights and constants, the kinds drawn, and the completed records and amounts."""
 
     weights: WeightsInForce
     completed: list[Likeness]
@@ -367,11 +412,13 @@ class History:
     # Each declared kind, and each counted kind that some record's work reported, in name order.
     kinds: tuple[str, ...] = ()
     counted: dict[str, Counted] = field(default_factory=dict)
+    params: ReferenceClassParams = field(default_factory=code_params)
 
 
 def read_history(session: Session, weights: WeightsInForce | None = None) -> History:
     """What the estimates draw on. A counted kind is drawn only from the records its reporter measured, never as a missing zero."""
     weights = weights or weights_in_force(session)
+    params = params_in_force(session)
     spending = reach_spending(session, {*weights.kinds, *COUNTED_KINDS})
     counted = {
         kind: Counted(
@@ -383,7 +430,8 @@ def read_history(session: Session, weights: WeightsInForce | None = None) -> His
         if (since := spending.first_hour_of_kind.get(kind)) is not None
     }
     completed = [like for like in likenesses(session).values() if like.completed and like.number in spending.amounts]
-    return History(weights, completed, spending.amounts, spending.largest_session, tuple(sorted({*weights.kinds, *counted})), counted)
+    kinds = tuple(sorted({*weights.kinds, *counted}))
+    return History(weights, completed, spending.amounts, spending.largest_session, kinds, counted, params)
 
 
 def reference_class(history: History, target: Likeness, kind: str | None = None) -> list[Likeness]:
@@ -399,7 +447,8 @@ def reference_class(history: History, target: Likeness, kind: str | None = None)
     if kind in history.counted:
         measured = history.counted[kind].measured
         pool = [like for like in pool if like.number in measured]
-    return heapq.nsmallest(NEAREST, pool, key=lambda like: (distance(target, like), -like.number))
+    params = history.params
+    return heapq.nsmallest(params.nearest, pool, key=lambda like: (distance(target, like, params), -like.number))
 
 
 def deciles(values: list[float]) -> tuple[float, float, float]:
@@ -432,6 +481,7 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
         first=first,
         record_kind=target.kind,
         weights_id=history.weights.id,
+        params_id=history.params.id,
         unit=history.weights.unit,
         like_numbers=[record.number for record in like],
         history_records_with_compactions=history.counted[COMPACTIONS].holding if COMPACTIONS in history.counted else None,
@@ -506,6 +556,7 @@ def sum_estimates(own: models.RecordEstimate, step: str, issues: list[models.Rec
         record_kind=own.record_kind,
         step=step,
         weights_id=own.weights_id,
+        params_id=own.params_id,
         unit=own.unit,
         like_numbers=list(own.like_numbers),
         summed_issues=[issue.record_number for issue in counted],
@@ -643,6 +694,7 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
         step=cast(StepName | None, estimate.step),
         unit=estimate.unit,
         weights_id=estimate.weights_id,
+        params_id=estimate.params_id,
         records_like_it=estimate.records_like_it,
         like_numbers=list(estimate.like_numbers),
         summed_issues=list(estimate.summed_issues) if estimate.summed_issues is not None else None,

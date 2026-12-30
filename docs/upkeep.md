@@ -285,6 +285,12 @@ or `judged  58 2 per week: Every sync starts clean`. The summary's `placed`
 array lists each slot placed. A `placed` line gives their count. The summary
 ends on `undo: slate upkeep undo 12`.
 
+Once the finish commits, it fits the estimate's distance weights and `nearest`
+where the newest fitted set is 7 days old or none exists. The fit runs in a
+transaction of its own, so a failed fit leaves the finish committed and warns
+`estimate_fit_failed`. [weights.md](weights.md) describes the fit. The fit's
+write carries no pass stamp, so `undo` leaves it alone.
+
 `undo` is a person's verb, so no service scope reaches it. It walks the
 pass's stamped rows newest first:
 

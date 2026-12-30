@@ -112,21 +112,25 @@ defaults, no completed record has a recorded cost. Every estimate then reads
 
 The reference class is the completed records of the same kind. For an idea, it
 is the completed records promoted from one. Each candidate's distance from the
-record adds:
+record adds one weight for each way they differ. The weights and `nearest` are
+the set in force: the newest that a fit wrote, as the next section says, or
+else the code's constants in `services/estimates.py`. The code's constants are
+these:
 
-- 1 for another type, and 1 for another repo
-- 1 where two issues land differently. `services/issue_landing.py` reads an
-  issue's last `Lands:` line. Every issue read serves what it reads as
-  `status.landing`. The kinds are `main`, `pull-request-with-round`,
-  `pull-request`, `no-commit` and `unknown`. An issue
-  with no line reads `unknown`, and so does a line that names none of the
-  others.
-- 0.5 where one is in an initiative and the other is not
-- 0.5 times the log2 of the ratio of their description lengths
-- 0.5 times the log2 of the ratio of the paths each names
+- `OTHER_TYPE` 1 for another type, and `OTHER_REPO` 1 for another repo
+- `OTHER_LANDING` 1 where two issues land differently.
+  `services/issue_landing.py` reads an issue's last `Lands:` line. Every issue
+  read serves what it reads as `status.landing`. The kinds are `main`,
+  `pull-request-with-round`, `pull-request`, `no-commit` and `unknown`. An
+  issue with no line reads `unknown`, and so does a line that names none of
+  the others.
+- `OTHER_MEMBERSHIP` 0.5 where one is in an initiative and the other is not
+- `LENGTH_RATIO` 0.5 times the log2 of the ratio of their description lengths
+- `PATHS_RATIO` 0.5 times the log2 of the ratio of the paths each names
 
-The closest stand behind the estimate, as many as `NEAREST` in
-`services/estimates.py` allows. The cost and each kind get deciles from
+The closest stand behind the estimate, as many as `nearest` allows, which is
+`NEAREST`, 20, in the code. The estimate names the set it drew with as
+`params_id`, null for the code's constants. The cost and each kind get deciles from
 `statistics.quantiles(n=10, method='inclusive')`, and the estimate keeps the
 first, fifth and ninth. With fewer records than `TOO_LITTLE_HISTORY` in
 `models/estimate.py`, it keeps their count and no percentiles. `slate show`
@@ -223,6 +227,63 @@ then prints `too little history: <count> records like it`.
   from. `--json` serves the same list as `series`.
 - **An estimate orders work, and is never a budget.** The score reads the
   latest, and `GET /records/{number}` serves every one for `slate show`.
+
+## A weekly fit sets the distance weights and `nearest` by a walk-forward backtest over completed issues
+
+`services/estimate_fit.py` fits the six weights and `nearest`. The pattern is
+walk-forward validation, as Prophet's `cross_validation` and scikit-learn's
+`TimeSeriesSplit` run it. The fit is a k-nearest-neighbors hyperparameter
+search: k is `nearest`, and the six weights are the metric.
+
+- **Each target is a completed issue that closed in the last 90 days**
+  (`FIT_WINDOW`), up to the latest 1,000 (`FIT_TARGETS`). Its history is every
+  completed issue that closed before it, so the score never sees the future.
+  Only issues are scored, because six of the seven constants weigh a
+  difference between two issues. An issue with no close time is neither a
+  target nor history. A target needs `TOO_LITTLE_HISTORY` issues before it, and
+  a recorded cost.
+- **A set's score is its error, then its coverage.** The error is the median
+  of |ln(p50 / spent)| over the targets, where `spent` is the weighted cost
+  under the weights in force. An error of 0.69 is a factor of two. The
+  coverage is the share of targets whose cost fell between p10 and p90. Lower
+  error wins, and higher coverage breaks a tie.
+- **The search is coordinate descent from the set in force.** It tries each
+  constant's candidates while holding the others, keeps the best, and repeats
+  for up to six rounds while a round still moves one. A weight's candidates are
+  0, 0.25, 0.5, 1, 2 and 4, and `nearest`'s are 5, 10, 20, 40 and 80. A
+  constant moves only on a strictly better score, and a tie keeps the value
+  nearest the one held. So a fitted set never scores worse over its window
+  than the set it replaces. A full grid of 233,280 sets was rejected as far
+  too slow.
+- **Each pair of issues is scored in numpy arrays, built once per fit.** Over
+  a synthetic history of 4,475 completed issues on one 8-core desk, on
+  2026-12-30, the search converged in 4.6 s over 1,000 targets, scoring 54
+  sets. Over all 4,470 targets it took 17.7 s, scoring 78, and its arrays
+  peaked at 27 MiB.
+- **The search stops 20 s after its request began** (`ANSWER_WITHIN_SECONDS`),
+  because the CLI gives one request 30 s. A search cut short keeps its best set
+  so far and warns `estimate_fit_cut_short`, and the next fit goes on from it.
+- **Each fit is an `estimate_params` row, and the newest is in force.** It
+  keeps the set, its window, its target count, its error and coverage, the set
+  it replaced and that set's score over the same targets, the sets scored, the
+  seconds, and whether the search converged. With no row, the code's constants
+  hold. A fit that finds no target writes no row and warns
+  `estimate_params_unscored`.
+- **An upkeep finish fits once the newest set is 7 days old** (`FIT_EVERY`), or
+  where none exists. It fits after the finish commits, in a transaction of its
+  own, and reports `estimate_params_fitted` among the finish's side effects. A
+  fit that raises is rolled back, logged and warned `estimate_fit_failed`, and
+  the finish still answers 200. A finish that leaves under 5 s of search
+  (`LEAST_SEARCH_SECONDS`) leaves the fit to the next finish.
+- **`slate estimate-params fit` runs a fit from a person's login**, through
+  `POST /estimate-params/fit`, which no service scope reaches. It prints the
+  new set beside the one it replaced, with both scores.
+  `slate estimate-params show` reads the set in force from
+  `GET /estimate-params`, and `slate estimate-params list` every set, newest
+  first, from `GET /estimate-params/history`. Both reads are in
+  `slate.records.read`.
+- **`TOO_LITTLE_HISTORY` stays a constant**, and so does the `NEAREST` that
+  `services/step_recommendations.py` keeps for its own history.
 
 ## The size gate prices an issue whole against its two halves, at cost rates the warehouse measures
 

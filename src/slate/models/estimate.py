@@ -4,7 +4,8 @@ slate writes a record's first estimate when the record is created, or at an upke
 where it holds none. A promotion writes a later one beside it, and so does each step a worklog
 opens on an initiative. An edit that changes an open issue's likeness writes one too, and so does
 a reopen. The first stays as written. Each estimate names the weights row whose kinds and unit it
-counts in, and how many records stood behind it. Under `TOO_LITTLE_HISTORY` records the
+counts in, the fitted set of constants it drew its records with, and how many records stood
+behind it. Under `TOO_LITTLE_HISTORY` records the
 percentiles stay null, and a read says so. An initiative's estimate from preflight on adds its
 root issues' estimates to an estimate of its own steps, and names the issues. An issue's estimate
 also keeps the compactions of each of its two halves, which the size gate prices.
@@ -51,6 +52,8 @@ class RecordEstimate(Base):
     record_kind: Mapped[str] = mapped_column(Text, nullable=False)
     # The weights row whose kinds and unit it counts in, or null for slate's defaults.
     weights_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('applied_weights.id'), nullable=True)
+    # The fitted set of constants its reference class was drawn with, null for the code's constants.
+    params_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey('estimate_params.id'), nullable=True)
     unit: Mapped[str] = mapped_column(Text, nullable=False)
     # The step whose worklog opening wrote it, null for any estimate that a step opening did not write.
     step: Mapped[str | None] = mapped_column(Text, ForeignKey('worklog_steps.name'), nullable=True)

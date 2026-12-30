@@ -5165,6 +5165,8 @@ type DueCheckKind string
 // largest-session p50 compactions, which the size gate prices against the whole, and null where
 // the estimate counts no compactions. `history_records_with_compactions` counts the records whose
 // work held a compaction in the history it drew on, and is null where none had reported one.
+// `params_id` is the fitted set of constants that drew `like_numbers`, as `slate estimate-params
+// list` lists them, and null for the code's constants.
 type Estimate struct {
 	CompactionsSessionP50OfHalves *[]float64     `json:"compactions_session_p50_of_halves"`
 	CostP10                       *float64       `json:"cost_p10"`
@@ -5176,6 +5178,7 @@ type Estimate struct {
 	ID                            int            `json:"id"`
 	Kinds                         []KindEstimate `json:"kinds"`
 	LikeNumbers                   []int          `json:"like_numbers"`
+	ParamsID                      *int           `json:"params_id"`
 	RecordKind                    string         `json:"record_kind"`
 	RecordsLikeIt                 int            `json:"records_like_it"`
 	Step                          *EstimateStep  `json:"step"`
@@ -5187,6 +5190,63 @@ type Estimate struct {
 
 // EstimateStep defines model for Estimate.Step.
 type EstimateStep string
+
+// EstimateParamsFitted The set in force after a fit, and the set in force before it.
+//
+// A fit that scored no issue writes no set, so both name the set still in force, and a warning says why.
+type EstimateParamsFitted struct {
+	// EstimateParams A set of the constants: a fitted row, or the code's constants where `fitted` is false.
+	//
+	// Every field about the fit is null on the code's constants. `error` is the median of
+	// |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
+	// factor of two at the median. `coverage` is the share of them whose weighted cost fell between
+	// the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
+	// before it, `previous_params_id`, over the same issues.
+	EstimateParams EstimateParamsRead `json:"estimate_params"`
+
+	// Previous A set of the constants: a fitted row, or the code's constants where `fitted` is false.
+	//
+	// Every field about the fit is null on the code's constants. `error` is the median of
+	// |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
+	// factor of two at the median. `coverage` is the share of them whose weighted cost fell between
+	// the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
+	// before it, `previous_params_id`, over the same issues.
+	Previous    EstimateParamsRead `json:"previous"`
+	SideEffects []WriteEffect      `json:"side_effects"`
+	Warnings    []WriteEffect      `json:"warnings"`
+}
+
+// EstimateParamsRead A set of the constants: a fitted row, or the code's constants where `fitted` is false.
+//
+// Every field about the fit is null on the code's constants. `error` is the median of
+// |ln(p50 / spent)| over the completed issues that the fit scored, so 0.69 is a p50 off by a
+// factor of two at the median. `coverage` is the share of them whose weighted cost fell between
+// the estimate's p10 and p90. `previous_error` and `previous_coverage` score the set in force
+// before it, `previous_params_id`, over the same issues.
+type EstimateParamsRead struct {
+	Coverage         *float64   `json:"coverage"`
+	Error            *float64   `json:"error"`
+	Fitted           bool       `json:"fitted"`
+	FittedBy         *string    `json:"fitted_by"`
+	FittedTS         *time.Time `json:"fitted_ts"`
+	ID               *int       `json:"id"`
+	LengthRatio      float64    `json:"length_ratio"`
+	Nearest          int        `json:"nearest"`
+	OtherLanding     float64    `json:"other_landing"`
+	OtherMembership  float64    `json:"other_membership"`
+	OtherRepo        float64    `json:"other_repo"`
+	OtherType        float64    `json:"other_type"`
+	PathsRatio       float64    `json:"paths_ratio"`
+	PreviousCoverage *float64   `json:"previous_coverage"`
+	PreviousError    *float64   `json:"previous_error"`
+	PreviousParamsID *int       `json:"previous_params_id"`
+	SearchConverged  *bool      `json:"search_converged"`
+	SearchSeconds    *float64   `json:"search_seconds"`
+	SetsScored       *int       `json:"sets_scored"`
+	Targets          *int       `json:"targets"`
+	WindowEndTS      *time.Time `json:"window_end_ts"`
+	WindowStartTS    *time.Time `json:"window_start_ts"`
+}
 
 // FeedRestored The 410 that a cursor from before a restore answers. A reader reads the record again, then the feed from `start`.
 type FeedRestored struct {
@@ -8179,6 +8239,8 @@ type RecordEstimates struct {
 	// largest-session p50 compactions, which the size gate prices against the whole, and null where
 	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
 	// work held a compaction in the history it drew on, and is null where none had reported one.
+	// `params_id` is the fitted set of constants that drew `like_numbers`, as `slate estimate-params
+	// list` lists them, and null for the code's constants.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
@@ -8192,6 +8254,8 @@ type RecordEstimates struct {
 	// largest-session p50 compactions, which the size gate prices against the whole, and null where
 	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
 	// work held a compaction in the history it drew on, and is null where none had reported one.
+	// `params_id` is the fitted set of constants that drew `like_numbers`, as `slate estimate-params
+	// list` lists them, and null for the code's constants.
 	Latest Estimate   `json:"latest"`
 	Series []Estimate `json:"series"`
 }
@@ -9747,6 +9811,18 @@ type DocumentsReadOneParams struct {
 type DocumentsWriteParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// EstimateParamsFitParams defines parameters for EstimateParamsFit.
+type EstimateParamsFitParams struct {
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// EstimateParamsReadHistoryParams defines parameters for EstimateParamsReadHistory.
+type EstimateParamsReadHistoryParams struct {
+	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // FocusReadStandingParams defines parameters for FocusReadStanding.

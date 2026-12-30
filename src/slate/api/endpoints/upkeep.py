@@ -6,6 +6,7 @@ leaves each finding it judged needs nothing. `docs/upkeep.md` says why each part
 """
 
 import datetime as dt
+import time
 from typing import Annotated
 
 from fastapi import APIRouter
@@ -23,6 +24,7 @@ from slate.config import get_settings
 from slate.database.writer_settings import writing_session
 from slate.services import upkeep_passes
 from slate.services import upkeep_undo
+from slate.services.estimate_fit import fit_when_due
 from slate.services.row_limit import CappedRowLimit
 from slate.services.write_effects import Effects
 from slate.services.write_effects import WriteEffectCode
@@ -124,13 +126,20 @@ def finish(pass_id: int, session: DbSession, zone: RequestZone, caller: CurrentC
     Each open record whose effective score moved past the replace threshold is placed at it,
     stamped with the pass. Only its opener finishes it. A pass no longer open answers 409 naming who ended it and how,
     and a lapsed one answers 409 `upkeep_pass_lapsed`.
+
+    Once the finish commits, it fits the estimate's constants where none was fitted or the newest set
+    is a week old, in a transaction of its own. A fit that raises warns `estimate_fit_failed`, and the
+    finish still answers 200.
     """
-    summary = upkeep_passes.finish(session, pass_id, caller_actor(caller), now(), zone)
+    began = time.monotonic()
+    actor = caller_actor(caller)
+    summary = upkeep_passes.finish(session, pass_id, actor, now(), zone)
     session.commit()
     if summary.written:
         effects.did(WriteEffectCode.FINDINGS_SETTLED, f'Settled {len(summary.written)} findings its writes reached.')
     if summary.placed:
         effects.did(WriteEffectCode.SLOTS_PLACED, f'Placed {len(summary.placed)} slots whose scores moved past the replace threshold.')
+    fit_when_due(session, actor, now(), began, effects)
     return effects.answer(schemas.UpkeepPassFinished, summary=summary)
 
 

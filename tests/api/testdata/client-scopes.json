@@ -64,6 +64,8 @@
     "GET /api/v1/cost-rates",
     "GET /api/v1/documents",
     "GET /api/v1/documents/{record}/{name}",
+    "GET /api/v1/estimate-params",
+    "GET /api/v1/estimate-params/history",
     "GET /api/v1/focus",
     "GET /api/v1/focus/history",
     "GET /api/v1/focus/usage",
