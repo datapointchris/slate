@@ -16,8 +16,8 @@ every path creating a record writes one. The listener writes it in a savepoint a
 so a failed estimate leaves the record without one rather than failing its create. A promotion's
 new kind writes a later one beside it. An open record that holds none, because it was created
 before the listener or its estimate failed, gains its first at an upkeep pass's finish. The same
-finish estimates again each open issue whose latest estimate lacks its session percentiles, or
-lacks a counted kind that some session has reported.
+finish estimates again each open issue whose latest estimate lacks its session percentiles, or drew
+on half as many records holding compactions as the history holds now.
 
 Each kind also keeps the p10, p50 and p90 of each record's largest single worklog span, as
 `session_p10`, `session_p50` and `session_p90`. A record's whole life sums its review rounds and
@@ -25,11 +25,14 @@ fixes too, so it measures how an issue lands rather than what one session reads.
 estimate leaves them null.
 
 An estimate draws each declared kind and each counted kind, `COUNTED_KINDS`, that some record's
-work reached. A counted kind counts events rather than cost, so no weighted cost reads it. An
-issue's estimate also keeps the largest-session p50 compactions of each of its two halves, drawn
-from the records nearest each half. A half keeps the issue's type, repos, landing and membership,
-with half its description length and half its paths. `FitsOneSession` prices the issue whole
-against its halves at the cost rates in force, as `services/issue_groupings.py` prices them.
+work reported. A counted kind counts events rather than cost, so no weighted cost reads it. A
+session reports it only once its reporter counts it, so a record whose work began before the
+first report may have spent it unreported. `Counted` names the records measured since, and only
+those stand behind the kind, nearest first. An issue's estimate also keeps the largest-session p50
+compactions of each of its two halves, drawn from the measured records nearest each half. A half
+keeps the issue's type, repos, landing and membership, with half its description length and half
+its paths. `FitsOneSession` prices the issue whole against its halves at the cost rates in force,
+as `services/issue_groupings.py` prices them.
 
 When an edit to an open issue changes a column that its likeness reads, the same listener writes a
 later estimate. `LIKENESS_COLUMNS` derives those columns from the select that `likenesses` runs. An
@@ -48,6 +51,7 @@ estimate never draws on the initiative's own issues, so the retro's estimate has
 
 from __future__ import annotations
 
+import datetime as dt
 import heapq
 import math
 import statistics
@@ -73,6 +77,7 @@ from sqlalchemy import bindparam
 from sqlalchemy import case
 from sqlalchemy import event
 from sqlalchemy import func
+from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy import true
 from sqlalchemy import union_all
@@ -97,11 +102,11 @@ from slate.services.cost_amounts import HOURLY_SUM
 from slate.services.cost_amounts import weighted_cost
 from slate.services.issue_landing import HAS_LANDS_LINE
 from slate.services.issue_landing import UNKNOWN
+from slate.services.issue_landing import heavier
 from slate.services.issue_landing import landing
 from slate.services.open_records import is_open
 from slate.services.record_reach import initiatives_reach
 from slate.services.record_reach import reach_pairs
-from slate.services.weights import KINDS_REPORTED
 from slate.services.weights import WeightsInForce
 from slate.services.weights import weights_in_force
 
@@ -127,6 +132,8 @@ STEP_OPENINGS = 'estimates_step_openings'
 SUMMED_STEPS: tuple[str, ...] = tuple(WORKLOG_STEPS[WORKLOG_STEPS.index(PREFLIGHT) :])
 # The open records holding no estimate that one upkeep finish estimates, newest first.
 FIRST_ESTIMATES_PER_FINISH = 2000
+# How far the records holding compactions grow before an open issue's estimate is drawn again.
+COUNTED_HISTORY_GROWTH = 2
 
 type Amounts = dict[str, float]
 
@@ -154,20 +161,15 @@ def halves(issue: Likeness) -> tuple[Likeness, Likeness]:
     return first, replace(issue, description_length=issue.description_length - first.description_length, paths=issue.paths - first.paths)
 
 
-# How an issue lands, the heaviest first, so two issues merged land the heavier way.
-LANDINGS_HEAVIEST_FIRST = ('pull-request-with-round', 'pull-request', 'main', 'no-commit', UNKNOWN)
-
-
 def merged(first: Likeness, second: Likeness) -> Likeness:
     """Two issues as one: the first's type, both repos, the heavier landing, and their description lengths and paths summed."""
-    lands = next(kind for kind in LANDINGS_HEAVIEST_FIRST if kind in (first.lands, second.lands))
     return replace(
         first,
         repos=first.repos | second.repos,
         in_initiative=first.in_initiative or second.in_initiative,
         description_length=first.description_length + second.description_length,
         paths=first.paths + second.paths,
-        lands=lands,
+        lands=heavier(first.lands, second.lands),
     )
 
 
@@ -194,11 +196,11 @@ def distance(target: Likeness, other: Likeness) -> float:
 
 
 def per_span_amounts(kinds: Collection[str]) -> Subquery:
-    """Each worklog span's amount of each declared kind, as `(span_id, kind, amount)` rows."""
+    """Each worklog span's amount of each declared kind, and the first UTC hour it spent any, as `(span_id, kind, amount, first_hour)`."""
     declared = bindparam('declared_kinds', sorted(kinds), type_=ARRAY(Text))
     hourly = models.SpanHourAmount
     return (
-        select(hourly.span_id, hourly.kind, HOURLY_SUM)
+        select(hourly.span_id, hourly.kind, HOURLY_SUM, func.min(hourly.spent_hour).label('first_hour'))
         .where(hourly.span_id.is_not(None), hourly.kind == any_(declared))
         .group_by(hourly.span_id, hourly.kind)
         .subquery('per_span')
@@ -215,10 +217,16 @@ def by_number(rows: Iterable[Row], kinds: Collection[str], column: str = 'amount
 
 @dataclass(frozen=True)
 class ReachSpending:
-    """What each record's work spent over everything it reaches: in all, and in its largest single session, by its number."""
+    """What each record's work spent over everything it reaches: in all, in its largest single session, and since when, by its number.
+
+    `first_hour` is the first UTC hour that the record's work reported any amount, and
+    `first_hour_of_kind` the first that any record's work reported each kind.
+    """
 
     amounts: dict[int, Amounts]
     largest_session: dict[int, Amounts]
+    first_hour: dict[int, dt.datetime] = field(default_factory=dict)
+    first_hour_of_kind: dict[str, dt.datetime] = field(default_factory=dict)
 
 
 def reach_spending(session: Session, kinds: Collection[str]) -> ReachSpending:
@@ -238,6 +246,7 @@ def reach_spending(session: Session, kinds: Collection[str]) -> ReachSpending:
             per_span.c.kind,
             func.sum(per_span.c.amount).label('amount'),
             func.max(per_span.c.amount).label('largest'),
+            func.min(per_span.c.first_hour).label('first_hour'),
         )
         .select_from(reach)
         .join(models.Worklog, models.Worklog.record_number == reach.c.reached)
@@ -245,7 +254,12 @@ def reach_spending(session: Session, kinds: Collection[str]) -> ReachSpending:
         .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
         .group_by(reach.c.number, per_span.c.kind)
     ).all()
-    return ReachSpending(by_number(rows, kinds), by_number(rows, kinds, 'largest'))
+    first_hour: dict[int, dt.datetime] = {}
+    first_hour_of_kind: dict[str, dt.datetime] = {}
+    for row in rows:
+        first_hour[row.number] = min(first_hour.get(row.number, row.first_hour), row.first_hour)
+        first_hour_of_kind[row.kind] = min(first_hour_of_kind.get(row.kind, row.first_hour), row.first_hour)
+    return ReachSpending(by_number(rows, kinds), by_number(rows, kinds, 'largest'), first_hour, first_hour_of_kind)
 
 
 def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
@@ -327,6 +341,21 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
     return found
 
 
+@dataclass(frozen=True)
+class Counted:
+    """What the history holds of one counted kind, which a session reports only once its reporter counts it.
+
+    `since` is the first UTC hour that any record's work reported the kind. A record whose work
+    reported nothing before that hour is `measured`, so a missing amount on it is a real zero. A
+    record whose work began earlier may have spent the kind unreported, so it stands behind no
+    estimate of the kind. `holding` counts the records whose work holds a nonzero amount of it.
+    """
+
+    since: dt.datetime
+    measured: frozenset[int]
+    holding: int
+
+
 @dataclass
 class History:
     """What every estimate in one read draws on: the weights, the kinds drawn, the completed records with a cost, and their amounts."""
@@ -335,26 +364,41 @@ class History:
     completed: list[Likeness]
     amounts: dict[int, Amounts]
     largest_session: dict[int, Amounts] = field(default_factory=dict)
-    # Each declared kind, and each counted kind that some record's work reached, in name order.
+    # Each declared kind, and each counted kind that some record's work reported, in name order.
     kinds: tuple[str, ...] = ()
+    counted: dict[str, Counted] = field(default_factory=dict)
 
 
 def read_history(session: Session, weights: WeightsInForce | None = None) -> History:
-    """What the estimates draw on. A counted kind that no record's work reached is drawn nowhere, so no estimate counts it as zero."""
+    """What the estimates draw on. A counted kind is drawn only from the records its reporter measured, never as a missing zero."""
     weights = weights or weights_in_force(session)
     spending = reach_spending(session, {*weights.kinds, *COUNTED_KINDS})
-    reached = [kind for kind in COUNTED_KINDS if any(spent.get(kind) for spent in spending.amounts.values())]
+    counted = {
+        kind: Counted(
+            since,
+            frozenset(number for number, first in spending.first_hour.items() if first >= since),
+            sum(1 for spent in spending.amounts.values() if spent.get(kind)),
+        )
+        for kind in COUNTED_KINDS
+        if (since := spending.first_hour_of_kind.get(kind)) is not None
+    }
     completed = [like for like in likenesses(session).values() if like.completed and like.number in spending.amounts]
-    return History(weights, completed, spending.amounts, spending.largest_session, tuple(sorted({*weights.kinds, *reached})))
+    return History(weights, completed, spending.amounts, spending.largest_session, tuple(sorted({*weights.kinds, *counted})), counted)
 
 
-def reference_class(history: History, target: Likeness) -> list[Likeness]:
-    """The completed records an estimate of `target` draws from, nearest first. An idea draws from records promoted from one."""
+def reference_class(history: History, target: Likeness, kind: str | None = None) -> list[Likeness]:
+    """The completed records an estimate of `target` draws from, nearest first. An idea draws from records promoted from one.
+
+    Named a counted `kind`, it draws only from the records whose work the kind's reporter measured.
+    """
     if target.kind == Kind.IDEA:
         pool = [like for like in history.completed if like.promoted]
     else:
         pool = [like for like in history.completed if like.kind == target.kind]
     pool = [like for like in pool if like.number != target.number]
+    if kind in history.counted:
+        measured = history.counted[kind].measured
+        pool = [like for like in pool if like.number in measured]
     return heapq.nsmallest(NEAREST, pool, key=lambda like: (distance(target, like), -like.number))
 
 
@@ -364,10 +408,10 @@ def deciles(values: list[float]) -> tuple[float, float, float]:
 
 
 def compactions_session_p50(history: History, target: Likeness) -> float | None:
-    """The p50 compactions in the largest session of the records nearest `target`, or None under too little history or none reported."""
-    if COMPACTIONS not in history.kinds:
+    """The p50 compactions in the largest session of the measured records nearest `target`, or None under too few of them."""
+    if COMPACTIONS not in history.counted:
         return None
-    like = reference_class(history, target)
+    like = reference_class(history, target, COMPACTIONS)
     if len(like) < TOO_LITTLE_HISTORY:
         return None
     return deciles([history.largest_session.get(record.number, {}).get(COMPACTIONS, 0.0) for record in like])[1]
@@ -390,6 +434,7 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
         weights_id=history.weights.id,
         unit=history.weights.unit,
         like_numbers=[record.number for record in like],
+        history_records_with_compactions=history.counted[COMPACTIONS].holding if COMPACTIONS in history.counted else None,
     )
     if len(like) < TOO_LITTLE_HISTORY:
         return estimate
@@ -397,12 +442,15 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
         [weighted_cost(spent.get(record.number, {}), history.weights.kinds) for record in like]
     )
     for kind in history.kinds:
-        values = [spent.get(record.number, {}).get(kind, 0.0) for record in like]
+        drawn = like if kind not in history.counted else reference_class(history, target, kind)
+        if len(drawn) < TOO_LITTLE_HISTORY:
+            continue
+        values = [spent.get(record.number, {}).get(kind, 0.0) for record in drawn]
         p10, p50, p90 = deciles(values)
         estimated = models.RecordEstimateKind(kind=kind, p10=p10, p50=p50, p90=p90, records_with_it=sum(1 for value in values if value))
         if largest is not None:
             estimated.session_p10, estimated.session_p50, estimated.session_p90 = deciles(
-                [largest.get(record.number, {}).get(kind, 0.0) for record in like]
+                [largest.get(record.number, {}).get(kind, 0.0) for record in drawn]
             )
         estimate.kinds.append(estimated)
     if target.kind == Kind.ISSUE and largest is not None:
@@ -484,13 +532,7 @@ def without_its_own_work(session: Session, history: History, initiative: int) ->
     """The history with every record that the initiative's work reaches left out, so its estimate never learns from its own outcome."""
     its_initiative = select(models.Initiative.id).where(models.Initiative.number == initiative)
     reached = set(session.scalars(select(models.Record.number).where(initiatives_reach(its_initiative, models.Record.number))))
-    return History(
-        history.weights,
-        [like for like in history.completed if like.number not in reached],
-        history.amounts,
-        history.largest_session,
-        history.kinds,
-    )
+    return replace(history, completed=[like for like in history.completed if like.number not in reached])
 
 
 def write_step_estimates(session: Session, openings: Mapping[int, str], history: History | None = None) -> list[models.RecordEstimate]:
@@ -533,12 +575,13 @@ def write_step_estimates(session: Session, openings: Mapping[int, str], history:
     return written
 
 
-def open_records_missing_an_estimate(session: Session, limit: int) -> list[int]:
+def open_records_missing_an_estimate(session: Session, limit: int, history: History) -> list[int]:
     """Each open issue, initiative and idea that holds no estimate, newest first, up to `limit`.
 
-    An open issue whose latest estimate has a kind with no session percentiles counts too, and so
-    does one whose latest estimate counts kinds but leaves out a counted kind some session has
-    reported. The size gate prices both, and an estimate written before slate drew them has neither.
+    An open issue whose latest estimate has a kind with no session percentiles counts too, because
+    the size gate prices them. So does one whose latest estimate drew on half as many records
+    holding compactions as the history holds now, or on none. A backfill of compactions then draws
+    each such estimate again, and steady growth draws it again only each time the count doubles.
     """
     estimated = select(models.RecordEstimate.record_number)
     kinds = [
@@ -552,14 +595,12 @@ def open_records_missing_an_estimate(session: Session, limit: int) -> list[int]:
         .where(models.RecordEstimate.id.in_(latest), models.RecordEstimateKind.session_p50.is_(None))
     )
     kinds.append(select(models.Issue.number).where(is_open(Kind.ISSUE), models.Issue.number.in_(without_sessions)))
-    reported = set(session.scalars(KINDS_REPORTED))
-    for counted in (kind for kind in COUNTED_KINDS if kind in reported):
-        counting = select(models.RecordEstimateKind.estimate_id)
-        with_it = counting.where(models.RecordEstimateKind.kind == counted)
-        without_it = select(models.RecordEstimate.record_number).where(
-            models.RecordEstimate.id.in_(latest), models.RecordEstimate.id.in_(counting), models.RecordEstimate.id.not_in(with_it)
+    if (counted := history.counted.get(COMPACTIONS)) is not None and counted.holding:
+        drawn_on = models.RecordEstimate.history_records_with_compactions
+        outgrown = select(models.RecordEstimate.record_number).where(
+            models.RecordEstimate.id.in_(latest), or_(drawn_on.is_(None), drawn_on * COUNTED_HISTORY_GROWTH <= counted.holding)
         )
-        kinds.append(select(models.Issue.number).where(is_open(Kind.ISSUE), models.Issue.number.in_(without_it)))
+        kinds.append(select(models.Issue.number).where(is_open(Kind.ISSUE), models.Issue.number.in_(outgrown)))
     missing = union_all(*kinds).subquery('missing')
     return list(session.scalars(select(missing.c.number).order_by(missing.c.number.desc()).limit(limit)))
 
@@ -569,12 +610,13 @@ def write_missing_estimates(session: Session) -> list[int]:
 
     A failure costs only these estimates, as the listener's does, and answers none.
     """
-    numbers = open_records_missing_an_estimate(session, FIRST_ESTIMATES_PER_FINISH)
+    history = read_history(session)
+    numbers = open_records_missing_an_estimate(session, FIRST_ESTIMATES_PER_FINISH, history)
     if not numbers:
         return []
     try:
         with session.begin_nested():
-            write_estimates(session, numbers)
+            write_estimates(session, numbers, history)
     except Exception:  # an estimate only orders work, so its failure never fails the pass that writes it
         logger.exception('records_estimate_failed', records=numbers)
         return []
@@ -624,6 +666,7 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
         compactions_session_p50_of_halves=(
             list(estimate.compactions_session_p50_of_halves) if estimate.compactions_session_p50_of_halves is not None else None
         ),
+        history_records_with_compactions=estimate.history_records_with_compactions,
     )
 
 

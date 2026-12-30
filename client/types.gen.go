@@ -4996,8 +4996,12 @@ type CostRates struct {
 }
 
 // CostRatesSet The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is.
+//
+// `replace` sets exactly these rows: each as given, past the guards that keep a held rate against a
+// thin or older row, and every row in force that the push leaves out is removed.
 type CostRatesSet struct {
-	Rates []CostRateSet `json:"rates"`
+	Rates   []CostRateSet `json:"rates"`
+	Replace *bool         `json:"replace,omitempty"`
 }
 
 // CostRatesWritten defines model for CostRatesWritten.
@@ -5159,7 +5163,8 @@ type DueCheckKind string
 // counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
 // whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
 // largest-session p50 compactions, which the size gate prices against the whole, and null where
-// the estimate counts no compactions.
+// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+// work held a compaction in the history it drew on, and is null where none had reported one.
 type Estimate struct {
 	CompactionsSessionP50OfHalves *[]float64     `json:"compactions_session_p50_of_halves"`
 	CostP10                       *float64       `json:"cost_p10"`
@@ -5167,6 +5172,7 @@ type Estimate struct {
 	CostP90                       *float64       `json:"cost_p90"`
 	EstimatedTS                   time.Time      `json:"estimated_ts"`
 	First                         bool           `json:"first"`
+	HistoryRecordsWithCompactions *int           `json:"history_records_with_compactions"`
 	ID                            int            `json:"id"`
 	Kinds                         []KindEstimate `json:"kinds"`
 	LikeNumbers                   []int          `json:"like_numbers"`
@@ -8171,7 +8177,8 @@ type RecordEstimates struct {
 	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
 	// whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
 	// largest-session p50 compactions, which the size gate prices against the whole, and null where
-	// the estimate counts no compactions.
+	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+	// work held a compaction in the history it drew on, and is null where none had reported one.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
@@ -8183,7 +8190,8 @@ type RecordEstimates struct {
 	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
 	// whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
 	// largest-session p50 compactions, which the size gate prices against the whole, and null where
-	// the estimate counts no compactions.
+	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+	// work held a compaction in the history it drew on, and is null where none had reported one.
 	Latest Estimate   `json:"latest"`
 	Series []Estimate `json:"series"`
 }

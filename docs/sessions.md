@@ -41,8 +41,9 @@ anyone declares it.
 A counted kind is a count of events rather than a cost, so no weights declare
 it and it warns nothing. `COUNTED_KINDS` in `services/cost_amounts.py` lists
 each one. Today it lists `compactions`, which a reporter sends as 1 on each
-automatic compaction's moment. `weighted_cost` counts it at weight 0, and
-estimates keep its percentiles for the size gate ([weights.md](weights.md)).
+compaction's moment. `weighted_cost` counts it at weight 0. Estimates keep
+its percentiles for the size gate, drawn only from the records whose work the
+reporter measured ([weights.md](weights.md)).
 
 ## A session's spending is stored as moments, each with its amounts by kind
 

@@ -43,12 +43,13 @@ from slate.services.estimates import halves
 from slate.services.estimates import likenesses
 from slate.services.estimates import merged
 from slate.services.estimates import read_history
+from slate.services.issue_landing import PULL_REQUEST_WITH_ROUND
+from slate.services.issue_landing import lands_through_a_review_round
 from slate.services.open_records import is_open
 from slate.services.weights import weights_in_force
 
 BUILD_RUN_KIND = 'worker.build'
 PERSON_RUN_KIND = ''
-WITH_ROUND = 'pull-request-with-round'
 
 
 def run_kind_of(in_initiative: bool) -> str:
@@ -67,7 +68,7 @@ def rate(pricing: schemas.Pricing, event: str, run_kind: str) -> schemas.CostRat
 
 
 def events_priced(lands: str) -> tuple[str, ...]:
-    return (SESSION_START, COMPACTION, REVIEW_ROUND) if lands == WITH_ROUND else (SESSION_START, COMPACTION)
+    return (SESSION_START, COMPACTION, REVIEW_ROUND) if lands_through_a_review_round(lands) else (SESSION_START, COMPACTION)
 
 
 def missing_rates(pricing: schemas.Pricing, lands: str, run_kind: str) -> list[str]:
@@ -115,7 +116,7 @@ def group_price(history: History, pricing: schemas.Pricing, run_kind: str, draft
         label=draft.label,
         numbers=list(draft.numbers),
         lands=lands,
-        review_round=lands == WITH_ROUND,
+        review_round=lands_through_a_review_round(lands),
         compactions_p50=compactions,
         amounts=priced.amounts if priced is not None else None,
         cost=priced.cost if priced is not None else None,
@@ -195,7 +196,7 @@ def initiative_scenarios(session: Session, initiative: models.Initiative) -> sch
     unpriced = None
     if not pricing.rates:
         unpriced = 'No cost rates are pushed, so no grouping prices. slate cost-rates set pushes them.'
-    elif missing := missing_rates(pricing, WITH_ROUND, run_kind):
+    elif missing := missing_rates(pricing, PULL_REQUEST_WITH_ROUND.name, run_kind):
         unpriced = f'No {", ".join(missing)} rate prices {run_kind_name(run_kind)}, so a grouping needing one has no total.'
     return schemas.InitiativeScenarios(
         number=initiative.number,

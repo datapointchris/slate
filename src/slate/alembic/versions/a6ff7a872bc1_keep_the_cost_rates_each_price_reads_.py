@@ -43,9 +43,11 @@ def upgrade() -> None:
     )
     op.create_index('uq_cost_rates_event_run_kind', 'cost_rates', ['event', 'run_kind'], unique=True, postgresql_nulls_not_distinct=True)
     op.add_column('record_estimates', sa.Column('compactions_session_p50_of_halves', postgresql.ARRAY(sa.Double()), nullable=True))
+    op.add_column('record_estimates', sa.Column('history_records_with_compactions', sa.Integer(), nullable=True))
 
 
 def downgrade() -> None:
+    op.drop_column('record_estimates', 'history_records_with_compactions')
     op.drop_column('record_estimates', 'compactions_session_p50_of_halves')
     op.drop_index('uq_cost_rates_event_run_kind', table_name='cost_rates', postgresql_nulls_not_distinct=True)
     op.drop_table('cost_rates')

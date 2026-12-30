@@ -315,14 +315,14 @@ def test_fits_one_session_prices_the_whole_issue_against_its_halves(txn_api_logg
         assert each[1:] == each[:1] * 2, each
         return each[0]['status'], each[0]['reason']
 
-    def push(round_cache_read: int, count: int) -> list[str]:
+    def push(round_cache_read: int, count: int, replace: bool = False) -> list[str]:
         window = {'window_start_ts': '2026-11-30T00:00:00Z', 'window_end_ts': '2026-12-30T00:00:00Z', 'count': count}
         rates = [
             {'event': 'session_start', **window, 'p50': {'cache_read': 100_000}, 'p90': {'cache_read': 400_000}},
             {'event': 'compaction', **window, 'p50': {'cache_read': 1_000_000}, 'p90': {'cache_read': 4_000_000}},
             {'event': 'review_round', **window, 'p50': {'cache_read': round_cache_read}, 'p90': {'cache_read': round_cache_read * 3}},
         ]
-        return codes(ok(client.put('/cost-rates', json={'rates': rates})))[1]
+        return codes(ok(client.put('/cost-rates', json={'rates': rates, 'replace': replace})))[1]
 
     assert fits() == ('Unknown', 'NoCostRates')
     assert push(round_cache_read=3_000_000, count=1000) == []
@@ -332,4 +332,6 @@ def test_fits_one_session_prices_the_whole_issue_against_its_halves(txn_api_logg
     assert push(round_cache_read=3_000_000, count=400) == ['cost_rate_kept'] * 3
     assert fits() == ('False', 'SplitPricesBelowWhole')
     assert [rate['count'] for rate in ok(client.get('/cost-rates'))['rates']] == [1000] * 3
+    assert push(round_cache_read=3_000_000, count=400, replace=True) == []
+    assert fits() == ('True', 'WholePricesBelowSplit')
     assert 'kinds_undeclared' not in warned

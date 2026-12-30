@@ -145,8 +145,11 @@ then prints `too little history: <count> records like it`.
   after the record's work began. The same finish estimates again each open
   issue whose latest estimate lacks its session percentiles, as one written
   before slate recorded them does. It also estimates again each open issue
-  whose latest estimate lacks a counted kind that some session has reported.
-  An estimate written before the first `compactions` report is one.
+  whose latest estimate drew on half as many records holding `compactions` as
+  the history holds now. The estimate keeps that count as
+  `history_records_with_compactions`. So a backfill of compactions draws every
+  open issue again, and steady growth draws one again each time the count
+  doubles.
 - **Each kind keeps a second set of percentiles, of each record's largest
   single session.** `session_p10`, `session_p50` and `session_p90` are the
   deciles of the largest worklog span across everything each record's work
@@ -157,16 +160,20 @@ then prints `too little history: <count> records like it`.
   landed through a pull request read a median of 76.8M cache read over their
   whole life. Their largest session read a median of 61.7M. An initiative's
   estimate leaves the session percentiles null.
-- **An estimate draws a counted kind only where some record's spending
-  reached it.** So before any session reports `compactions`, no estimate
-  holds a zero for it. The upkeep finish above then estimates each open issue
-  again once one does.
+- **An estimate draws a counted kind only from the records that its reporter
+  measured.** A session reports `compactions` only once its reporter counts
+  them, so a record whose work began earlier may have compacted unreported.
+  `Counted` in `services/estimates.py` takes the first UTC hour that any
+  record's work reported the kind. A record whose work reported nothing before
+  that hour is measured, so a missing amount on it is a real zero. The kind's
+  percentiles are drawn from the measured records nearest the issue. Under
+  `TOO_LITTLE_HISTORY` of them, the estimate holds no row for the kind.
 - **An issue's estimate also keeps the `compactions` session p50 of each of
   its two halves**, as `compactions_session_p50_of_halves`. `halves` in
   `services/estimates.py` drafts them. Each half keeps the issue's type,
   repos, landing and initiative, with half its description length and half
-  its paths. Each half draws its own nearest records. The column is null
-  where either half has too little history or counts no compactions.
+  its paths. Each half draws its own nearest measured records. The column is
+  null where either half has fewer than `TOO_LITTLE_HISTORY` of them.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
 - **An edit that changes a column an open issue's likeness reads writes a
@@ -265,14 +272,23 @@ cost = weighted_cost(price, weights_in_force.kinds)
   ```json
   {"rates": [{"event": "compaction", "run_kind": "worker.build",
               "window_start_ts": "2026-11-30T00:00:00Z", "window_end_ts": "2026-12-30T00:00:00Z",
-              "count": 1362, "p50": {"cache_read": 2164510}, "p90": {"cache_read": 7982608}}]}
+              "count": 1393, "p50": {"cache_read": 2003670}, "p90": {"cache_read": 7371963}}]}
   ```
 
-- **A thin push keeps the held rate.** Where a row's count is under half the
-  held row's, `THIN_SHARE` in `services/cost_rates.py`, the held row stays and
-  the push warns `cost_rate_kept`. So a quiet window cannot swing every issue's
-  gate. A push that writes nothing and keeps nothing warns
-  `cost_rates_unchanged`.
+- **Two guards keep a held rate, and each warns.** `held_reason` in
+  `services/cost_rates.py` applies both.
+  - A row whose window ends before the held row's is stale, as a retried older
+    push is, and warns `cost_rate_stale`.
+  - A row counting under half the held row's events per day of window,
+    `THIN_SHARE`, is thin and warns `cost_rate_kept`. So a quiet day's read
+    after a warehouse rebuild cannot swing every issue's gate. Once a thin row's
+    window ends a whole held window after the held one's end, the held rate is
+    that old, and the thin row replaces it.
+  - A push that writes nothing and keeps nothing warns `cost_rates_unchanged`.
+- **A `replace` push sets exactly the rows it names.** It writes each row past
+  both guards, and removes every row in force that it leaves out, saying so as
+  `cost_rate_removed`. `slate cost-rates set --replace` sends one, so a person
+  corrects a wrong rate, or drops a run kind's rate, with no database write.
 - **`slate initiatives scenarios <n>` prices each grouping of the initiative's
   open issues.** The rows are the issues as filed, each pair that a dependency
   joins merged into one, and each issue split in two. Decision issues are left
@@ -283,14 +299,17 @@ cost = weighted_cost(price, weights_in_force.kinds)
   grouping's compactions from the history on each read, at `worker.build`
   rates.
 - **`cli/internal/cli/testdata/cost-rates/measured-30-days-to-2026-12-30.json`
-  holds rates measured on 2026-12-30, over the 30 days before.** A session
-  start or an automatic compaction opens a window, and the session's next edit
-  closes it. Each window sums the requests in it from
-  `silver.claude_api_responses`. A compaction's rate adds its summary call's
-  p50 to the window's, and its p90 to the window's. A round's rate is
-  `gold.review_round_tokens` over each round whose reviewers were measured. The
-  counts were 4,135 session starts, 1,362 compactions and 529 rounds. Their p50
-  cache reads were 0.99M, 2.16M and 11.8M.
+  holds rates read on 2026-12-30 from the warehouse's gold views, over
+  2026-11-30 to 2026-12-30 UTC.**
+  - A compaction is a row of `gold.compaction_costs`, automatic or manual,
+    holding both its summary call and its recovery to the session's next edit.
+    Its amount of each kind is the two summed, so each percentile is exact.
+  - A fresh start is a row of `gold.session_start_costs` that is no fork and
+    reached an edit.
+  - A round is a row of `gold.review_round_tokens` whose reviewers were
+    measured.
+  - The counts were 4,091 fresh starts, 1,393 compactions and 525 rounds. Their
+    p50 cache reads were 1.01M, 2.00M and 11.8M.
 
 ## Each score is three weighted log2 factors
 

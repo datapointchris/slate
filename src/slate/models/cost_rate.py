@@ -1,7 +1,7 @@
 """What one event costs a session, by kind, as the warehouse last measured it over a window: the rates a price reads.
 
-Each row is one event under one run kind. An event is a session's start up to its first edit, an
-automatic compaction up to the session's next edit, or one review round. A run kind is the queued
+Each row is one event under one run kind. An event is a session's start up to its first edit, a
+compaction from its summary call up to the session's next edit, or one review round. A run kind is the queued
 run's kind, such as `worker.build`, the empty string for a person's session, or null for every run
 kind at once. A price reads the row for its run kind, and the null row where none matches.
 

@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 
-# The kind a session reports once per automatic compaction, which the size gate prices.
+# The kind a session reports once per compaction, which the size gate prices.
 COMPACTIONS = 'compactions'
 # Each kind a session reports that counts events rather than cost. An estimate draws it beside the
 # declared kinds, no weighted cost reads it, and no weights file need declare it.

@@ -201,10 +201,12 @@ def fits_one_session(estimate: schemas.Estimate | None, pricing: schemas.Pricing
     if counted is None or counted.session_p50 is None or halves is None:
         if estimate.too_little_history:
             message = f'too little history: {estimate.records_like_it} records like it'
+        elif not estimate.history_records_with_compactions:
+            message = f'no record its estimate drew on had reported {COMPACTIONS}'
         elif counted is None:
-            message = f'the estimate counts no {COMPACTIONS}'
+            message = f'too few records like it were measured for {COMPACTIONS}'
         else:
-            message = "the estimate predates its halves' compactions"
+            message = f'too few records like its halves were measured for {COMPACTIONS}'
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate', message=message)
     run_kind = run_kind_of(in_initiative)
     if missing := missing_rates(pricing, lands, run_kind):

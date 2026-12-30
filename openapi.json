@@ -12399,6 +12399,11 @@
             "type": "array",
             "minItems": 1,
             "title": "Rates"
+          },
+          "replace": {
+            "type": "boolean",
+            "title": "Replace",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -12407,7 +12412,7 @@
           "rates"
         ],
         "title": "CostRatesSet",
-        "description": "The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is."
+        "description": "The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is.\n\n`replace` sets exactly these rows: each as given, past the guards that keep a held rate against a\nthin or older row, and every row in force that the push leaves out is removed."
       },
       "CostRatesWritten": {
         "properties": {
@@ -13157,6 +13162,17 @@
               }
             ],
             "title": "Compactions Session P50 Of Halves"
+          },
+          "history_records_with_compactions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "History Records With Compactions"
           }
         },
         "type": "object",
@@ -13176,10 +13192,11 @@
           "cost_p50",
           "cost_p90",
           "kinds",
-          "compactions_session_p50_of_halves"
+          "compactions_session_p50_of_halves",
+          "history_records_with_compactions"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's\nlargest-session p50 compactions, which the size gate prices against the whole, and null where\nthe estimate counts no compactions."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's\nlargest-session p50 compactions, which the size gate prices against the whole, and null where\nthe estimate counts no compactions. `history_records_with_compactions` counts the records whose\nwork held a compaction in the history it drew on, and is null where none had reported one."
       },
       "FeedRestored": {
         "properties": {

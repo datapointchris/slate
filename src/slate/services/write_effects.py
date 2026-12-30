@@ -132,8 +132,11 @@ class WriteEffectCode(enum.StrEnum):
     WEIGHTS_UNCHANGED = 'weights_unchanged'
     COST_UNIT_CHANGED = 'cost_unit_changed'
 
-    # A cost rates push keeping a held rate because its own counted under half the events, or changing no rate.
+    # A cost rates push keeping a held rate because its own counted under half the events a day, or was measured over an older
+    # window. A replacing push removing a rate it leaves out. A push changing no rate.
     COST_RATE_KEPT = 'cost_rate_kept'
+    COST_RATE_STALE = 'cost_rate_stale'
+    COST_RATE_REMOVED = 'cost_rate_removed'
     COST_RATES_UNCHANGED = 'cost_rates_unchanged'
 
     # A benefit judgment that replaced an earlier one, and a fold giving its target the folded record's.

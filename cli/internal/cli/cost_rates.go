@@ -24,10 +24,10 @@ func newCostRatesCommand() *cobra.Command {
 		Use:   "cost-rates",
 		Short: "Push the rates each price reads, and read the rates in force",
 		Long: "A cost rate is what one event costs a session, by kind, as the warehouse measured\n" +
-			"it over a window: a session's start to its first edit, an automatic compaction to\n" +
-			"the session's next edit, or one review round. Each rate is held per run kind, such\n" +
-			"as worker.build, the empty run kind for a person's session, or null across every\n" +
-			"run kind.\n" +
+			"it over a window: a session's start to its first edit, a compaction from its summary\n" +
+			"call to the session's next edit, or one review round. Each rate is held per run\n" +
+			"kind, such as worker.build, the empty run kind for a person's session, or null\n" +
+			"across every run kind.\n" +
 			"\n" +
 			"An issue's FitsOneSession condition and `slate initiatives scenarios` price from\n" +
 			"them. With none pushed, the condition reads Unknown with reason NoCostRates.",
@@ -71,8 +71,9 @@ func newCostRatesShowCommand() *cobra.Command {
 
 func newCostRatesSetCommand() *cobra.Command {
 	var (
-		file   string
-		asJSON bool
+		file    string
+		replace bool
+		asJSON  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "set --file <path|->",
@@ -82,10 +83,16 @@ func newCostRatesSetCommand() *cobra.Command {
 			"event is session_start, compaction or review_round. run_kind is null or absent for\n" +
 			"every run kind. p50 and p90 name the same kinds, such as cache_read.\n" +
 			"\n" +
-			"A rate counting under half the events behind the one held keeps the held rate and\n" +
-			"warns cost_rate_kept. A push changing no rate warns cost_rates_unchanged.",
+			"A rate measured over a window ending before the held one's keeps the held rate and\n" +
+			"warns cost_rate_stale. A rate counting under half the held one's events a day keeps\n" +
+			"the held rate and warns cost_rate_kept, until its window ends a whole held window\n" +
+			"after the held one's. A push changing no rate warns cost_rates_unchanged.\n" +
+			"\n" +
+			"--replace sets exactly the rates the push names, past both guards, and removes\n" +
+			"each rate in force that it leaves out. It corrects a wrong rate.",
 		Example: "  slate cost-rates set --file rates.json\n" +
-			"  slate cost-rates set --file - --json < rates.json",
+			"  slate cost-rates set --file - --json < rates.json\n" +
+			"  slate cost-rates set --file corrected.json --replace",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeCostRatesWrite),
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -93,14 +100,22 @@ func newCostRatesSetCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !json.Valid([]byte(body)) {
-				return goclikit.UsageError(fmt.Errorf("the push holds no JSON object of rates"))
+			push := map[string]json.RawMessage{}
+			if err := json.Unmarshal([]byte(body), &push); err != nil {
+				return goclikit.UsageError(fmt.Errorf("the push holds no JSON object of rates: %w", err))
+			}
+			if replace {
+				push["replace"] = json.RawMessage("true")
+			}
+			sent, err := json.Marshal(push)
+			if err != nil {
+				return err
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
 				return handleAPIError(err)
 			}
-			written, err := client.SetCostRates(cmd.Context(), json.RawMessage(body), issueZone())
+			written, err := client.SetCostRates(cmd.Context(), sent, issueZone())
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
@@ -109,6 +124,7 @@ func newCostRatesSetCommand() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&file, "file", "", "The file holding the push, or - for stdin (default stdin)")
+	cmd.Flags().BoolVar(&replace, "replace", false, "Set exactly these rates, past the stale and thin guards, removing each rate the push leaves out")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenJSONHelp)
 	return cmd
 }

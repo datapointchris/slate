@@ -65,6 +65,9 @@ class RecordEstimate(Base):
     # Each half of the issue's largest-session p50 compactions, which the size gate prices against the whole.
     # Null on an estimate of another kind, or where the estimate counts no compactions.
     compactions_session_p50_of_halves: Mapped[list[float] | None] = mapped_column(ARRAY(Double), nullable=True)
+    # How many records' work held a compaction in the history it drew on, null where no record's had reported one.
+    # An upkeep finish draws an open issue's estimate again once that count doubles.
+    history_records_with_compactions: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     kinds: Mapped[list[RecordEstimateKind]] = relationship(
         back_populates='estimate', lazy='selectin', order_by='RecordEstimateKind.kind', cascade='all, delete-orphan'

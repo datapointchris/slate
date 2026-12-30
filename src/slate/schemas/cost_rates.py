@@ -50,11 +50,16 @@ class CostRateSet(WireModel):
 
 
 class CostRatesSet(WireModel):
-    """The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is."""
+    """The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is.
+
+    `replace` sets exactly these rows: each as given, past the guards that keep a held rate against a
+    thin or older row, and every row in force that the push leaves out is removed.
+    """
 
     model_config = ConfigDict(extra='forbid')
 
     rates: list[CostRateSet] = Field(min_length=1)
+    replace: bool = False
 
     @model_validator(mode='after')
     def names_each_rate_once(self) -> Self:
