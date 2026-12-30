@@ -8806,17 +8806,18 @@ type UpkeepBrief struct {
 	//
 	// `restored` says the pass before it read an older epoch of the feed, so this one opened at its
 	// epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-	// briefed that no write or `leave` has settled.
+	// briefed that are still unsettled.
 	UpkeepPass          UpkeepPassRead `json:"upkeep_pass"`
 	WatermarkAgeSeconds float64        `json:"watermark_age_seconds"`
 }
 
-// UpkeepFinding Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
+// UpkeepFinding Something that the brief computed for an agent to judge, kept until it is settled.
 //
-// `numbers` are the records it names, and a stamped write to any of them settles it. A
-// `missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`
-// finding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`
-// carried it last.
+// `numbers` are the records it names, and a stamped write to any of them or `leave` settles it. A
+// `missing_paths` finding settles on no other write than one giving its issue paths, and a
+// `no_pursuit` finding on none but a placement in a pursuit. A `due` finding settles once its
+// record is checked, closed or accepted, and `leave` refuses it. `found_pass` computed it first
+// and `briefed_pass` carried it last.
 type UpkeepFinding struct {
 	BriefedPass int            `json:"briefed_pass"`
 	Detail      map[string]any `json:"detail"`
@@ -8892,7 +8893,7 @@ type UpkeepPassOpened struct {
 //
 // `restored` says the pass before it read an older epoch of the feed, so this one opened at its
 // epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-// briefed that no write or `leave` has settled.
+// briefed that are still unsettled.
 type UpkeepPassRead struct {
 	EndedBy       *string             `json:"ended_by"`
 	EndedTS       *time.Time          `json:"ended_ts"`
@@ -8923,7 +8924,7 @@ type UpkeepPassRenewed struct {
 	//
 	// `restored` says the pass before it read an older epoch of the feed, so this one opened at its
 	// epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-	// briefed that no write or `leave` has settled.
+	// briefed that are still unsettled.
 	UpkeepPass UpkeepPassRead `json:"upkeep_pass"`
 	Warnings   []WriteEffect  `json:"warnings"`
 }
@@ -8949,7 +8950,7 @@ type UpkeepPassUndone struct {
 	//
 	// `restored` says the pass before it read an older epoch of the feed, so this one opened at its
 	// epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-	// briefed that no write or `leave` has settled.
+	// briefed that are still unsettled.
 	UpkeepPass UpkeepPassRead `json:"upkeep_pass"`
 	Warnings   []WriteEffect  `json:"warnings"`
 }
@@ -9015,7 +9016,7 @@ type UpkeepSummary struct {
 	//
 	// `restored` says the pass before it read an older epoch of the feed, so this one opened at its
 	// epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-	// briefed that no write or `leave` has settled.
+	// briefed that are still unsettled.
 	UpkeepPass UpkeepPassRead  `json:"upkeep_pass"`
 	Writes     []UpkeepWrite   `json:"writes"`
 	Written    []UpkeepFinding `json:"written"`

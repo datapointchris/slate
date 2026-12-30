@@ -26,7 +26,7 @@ class UpkeepPassRead(WireModel):
 
     `restored` says the pass before it read an older epoch of the feed, so this one opened at its
     epoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it
-    briefed that no write or `leave` has settled.
+    briefed that are still unsettled.
     """
 
     id: int
@@ -63,12 +63,13 @@ OpenFindingKind = Annotated[
 
 
 class UpkeepFinding(WireModel):
-    """Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.
+    """Something that the brief computed for an agent to judge, kept until it is settled.
 
-    `numbers` are the records it names, and a stamped write to any of them settles it. A
-    `missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`
-    finding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`
-    carried it last.
+    `numbers` are the records it names, and a stamped write to any of them or `leave` settles it. A
+    `missing_paths` finding settles on no other write than one giving its issue paths, and a
+    `no_pursuit` finding on none but a placement in a pursuit. A `due` finding settles once its
+    record is checked, closed or accepted, and `leave` refuses it. `found_pass` computed it first
+    and `briefed_pass` carried it last.
     """
 
     id: int

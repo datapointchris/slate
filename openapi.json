@@ -23493,7 +23493,7 @@
           "note"
         ],
         "title": "UpkeepFinding",
-        "description": "Something that the brief computed for an agent to judge, kept until a stamped write or `leave` settles it.\n\n`numbers` are the records it names, and a stamped write to any of them settles it. A\n`missing_paths` finding settles only on a write that gives its issue paths, and a `no_pursuit`\nfinding only on a placement in a pursuit. `found_pass` computed it first and `briefed_pass`\ncarried it last."
+        "description": "Something that the brief computed for an agent to judge, kept until it is settled.\n\n`numbers` are the records it names, and a stamped write to any of them or `leave` settles it. A\n`missing_paths` finding settles on no other write than one giving its issue paths, and a\n`no_pursuit` finding on none but a placement in a pursuit. A `due` finding settles once its\nrecord is checked, closed or accepted, and `leave` refuses it. `found_pass` computed it first\nand `briefed_pass` carried it last."
       },
       "UpkeepFindingsLeft": {
         "properties": {
@@ -23769,7 +23769,7 @@
           "owed"
         ],
         "title": "UpkeepPassRead",
-        "description": "One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.\n\n`restored` says the pass before it read an older epoch of the feed, so this one opened at its\nepoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it\nbriefed that no write or `leave` has settled."
+        "description": "One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.\n\n`restored` says the pass before it read an older epoch of the feed, so this one opened at its\nepoch's start. `writes` counts the trail rows stamped with it. `owed` counts the findings it\nbriefed that are still unsettled."
       },
       "UpkeepPassRenewed": {
         "properties": {

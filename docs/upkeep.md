@@ -40,7 +40,8 @@ Constants in `services/upkeep_passes.py` set each limit of a pass:
 - `LEASE`: how long a pass stays open with no stamped write
 - `BRIEF_CHANGES`: the trail rows one pass covers
 - `DUE_EVERY`: how often a pass reads the records due for a check
-- `RECHECK_BATCH`: how many of those records it reads
+- `INCOMING_BATCH`: how many incoming filings it reads, oldest first
+- `RECHECK_BATCH`: how many other due records it reads
 - `CLUSTER_SIZE` and `CLUSTER_SHARED_STEMS`: what makes a cluster of free issues
 
 ## `pending` counts only what a brief would read, so a quiet tracker starts no agent
@@ -177,8 +178,8 @@ kinds:
 - **`cluster`**: at least `CLUSTER_SIZE` free issues on one repo, each sharing
   a path and `CLUSTER_SHARED_STEMS` title stems with another, toward an
   initiative
-- **`due`**: every incoming filing, and once each `DUE_EVERY` up to
-  `RECHECK_BATCH` other records due for a check
+- **`due`**: up to `INCOMING_BATCH` incoming filings, oldest first, and once
+  each `DUE_EVERY` up to `RECHECK_BATCH` other records due for a check
 - **`missing_paths`**: an open issue naming no paths, so the overlap check
   above never reads it. Its `detail` holds `repo`, the checkout the agent
   reads to name them, or null where the issue names no repo either. The agent
@@ -221,7 +222,16 @@ only when a stamped write places its issue in a pursuit. A pass checks and
 accepts the filings that it reads, and neither write names paths or a pursuit.
 If either settled these findings, each would stay settled for good.
 
-Once a key settles, no later pass raises it again. When a pass fails or stops
+A `due` finding settles as `written` only once its record is checked, closed
+or accepted, whoever wrote that. A path or a title edit leaves it owed, and
+`leave` refuses it with `upkeep_due_finding_needs_a_check`. An agent that
+cannot accept a filing records its verdict with `slate checks add`, and the
+filing comes due again as `services/check_due.py` orders it.
+
+Once a key settles, no later pass raises it again. A `due` key is the
+exception, because computing it again says that its record is still due. This
+is level-triggered reconciliation, as a Kubernetes controller acts on the state
+it reads rather than on the event it once saw. When a pass fails or stops
 short, its owed findings head the next brief. `upkeep_findings` stays out of
 the audit trail, because each finding keeps its own settling.
 

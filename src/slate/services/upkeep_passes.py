@@ -7,7 +7,9 @@ edge, clusters of free issues, records due for a check, issues naming no paths, 
 reaching no pursuit. The agent judges them with slate's ordinary verbs, each write stamped with the
 pass. A finding stays owed until a stamped write to one of its records settles it, or the agent
 leaves it, so a failed or unreached one heads the next brief. `SETTLED_ONLY_BY` names the kinds
-that only one kind of write settles. The cursor moves only at a finish, so the changes are read once while their findings carry.
+that only one kind of write settles. A `due` finding settles only once its record stops being due: it is
+checked, closed or accepted. The cursor moves only at a finish, so the changes are read once while
+their findings carry.
 
 One pass is open at a time, under a lease that each stamped write renews. `assemble_brief` builds
 what the agent reads, and `docs/upkeep.md` says why each part is there.
@@ -89,6 +91,7 @@ from slate.services.record_changes import KIND_TABLES
 from slate.services.record_changes import key_parts
 from slate.services.record_changes import records_of_rows
 from slate.services.record_changes import trail_key
+from slate.services.record_checks import latest_checks
 from slate.services.record_scores import OpenRecord
 from slate.services.record_scores import place
 from slate.services.record_scores import scorable_records
@@ -111,9 +114,10 @@ Finding = models.UpkeepFinding
 LEASE = dt.timedelta(minutes=90)
 # The trail rows one pass covers, whatever they hold. `more_waiting` counts what waits past them.
 BRIEF_CHANGES = 2000
-# How often a pass reads the records due for a check. Every incoming filing is read on each pass.
+# How often a pass reads the records due for a check. Incoming filings are read on each pass.
 DUE_EVERY = dt.timedelta(hours=6)
-# The records due for a check, other than incoming filings, one pass reads.
+# The incoming filings one pass reads, oldest first, and the other records due for a check.
+INCOMING_BATCH = 20
 RECHECK_BATCH = 20
 # A cluster of free issues holds at least this many, each sharing a path and this many title stems with another.
 CLUSTER_SIZE = 3
@@ -671,17 +675,37 @@ def cluster_findings(session: Session, issues: list[PathIssue]) -> list[Computed
     return found
 
 
+def due_key(number: int, because: str, last: schemas.LastCheck | None) -> str:
+    return f'due:{number}:{because}:{last.checked_ts.isoformat() if last is not None else "never"}'
+
+
+def ended_due_findings(session: Session, findings: Iterable[Finding]) -> set[int]:
+    """The id of each `due` finding whose record is closed, checked since, or no longer incoming."""
+    due = [finding for finding in findings if finding.kind == 'due']
+    if not due:
+        return set()
+    checks = latest_checks(session, [finding.numbers[0] for finding in due])
+    still_open = open_record_numbers(session)
+    incoming = set(session.scalars(select(models.Issue.number).where(models.Issue.status == 'incoming')))
+    ended = set()
+    for finding in due:
+        number, because = finding.numbers[0], finding.detail['due_because']
+        checked_since = finding.key != due_key(number, because, checks.get(number))
+        if number not in still_open or checked_since or (because == 'incoming' and number not in incoming):
+            ended.add(finding.id)
+    return ended
+
+
 def due_findings(session: Session, zone: str, settings: Settings, read_due: bool) -> list[Computed]:
-    """Every incoming filing, and where the interval passed, up to `RECHECK_BATCH` other records due for a check."""
+    """Up to `INCOMING_BATCH` incoming filings, and where the interval passed, up to `RECHECK_BATCH` other due records."""
     due = due_checks(session, zone, settings.checks, None)
-    incoming = [row for row in due if row.due_because == 'incoming']
+    incoming = [row for row in due if row.due_because == 'incoming'][:INCOMING_BATCH]
     others = [row for row in due if row.due_because != 'incoming'][:RECHECK_BATCH] if read_due else []
     found = []
     for row in [*incoming, *others]:
-        last = row.last_check.checked_ts.isoformat() if row.last_check is not None else 'never'
         found.append(
             Computed(
-                key=f'due:{row.number}:{row.due_because}:{last}',
+                key=due_key(row.number, row.due_because, row.last_check),
                 kind='due',
                 numbers=[row.number],
                 summary=f'#{row.number} {row.title!r} is due a check: {row.due_because}',
@@ -815,12 +839,13 @@ def no_pursuit_findings(
 def persist_findings(session: Session, upkeep: Pass, computed: list[Computed], now: dt.datetime) -> tuple[list[Finding], list[Finding]]:
     """Match each computed finding to one owed by its key, and store each new one. Answer the new ones and those carried.
 
-    A key settled before is not raised again, so a finding judged and left stays left.
+    A key settled before is not raised again, so a finding judged and left stays left. A `due` key is
+    raised again, because computing it says its record is still due.
     """
     by_key = {finding.key: finding for finding in computed}
     existing = session.scalars(select(Finding).where(Finding.key.in_(list(by_key)))).all() if by_key else []
     owed = {finding.key: finding for finding in existing if finding.state == 'owed'}
-    settled = {finding.key for finding in existing if finding.state != 'owed'}
+    settled = {finding.key for finding in existing if finding.state != 'owed' and finding.kind != 'due'}
     new: list[Finding] = []
     for key, finding in by_key.items():
         if key in owed:
@@ -1058,6 +1083,13 @@ def leave(session: Session, pass_id: int, actor: str, finding_ids: list[int], no
                 f'finding {finding.id} is already settled as {finding.state} by pass {finding.settled_pass_id}', 'finding_settled'
             )
     for finding in findings.values():
+        if finding.kind == 'due':
+            number = finding.numbers[0]
+            raise refusal(
+                f'finding {finding.id} asks for a check of #{number}: record one with `slate checks add {number}`, or accept or close it',
+                'upkeep_due_finding_needs_a_check',
+            )
+    for finding in findings.values():
         finding.state, finding.settled_pass_id, finding.settled_ts, finding.note = 'left', upkeep.id, now, note
     session.flush()
     return [findings[id_] for id_ in finding_ids]
@@ -1089,7 +1121,10 @@ def stamped_rows(session: Session, stamps: list[str]) -> Sequence[Any]:
 
 
 def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: str) -> schemas.UpkeepSummary:
-    """Settle each owed finding a stamped write reached, end the pass `finished`, move the cursor to its end, and place each slot.
+    """Settle each owed finding, end the pass `finished`, move the cursor to its end, and place each slot.
+
+    A `due` finding settles once its record is no longer due, whoever wrote it. Any other settles on
+    a stamped write that reached one of its records.
 
     Placing writes `placed_score` on each open record whose effective score moved past the replace
     threshold, stamped with the pass, in its transaction. A judgment or a placement alone settles no
@@ -1104,8 +1139,11 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: s
     reached = records_of_rows(session, rows)
     written = set().union(*(reached[row.id] for row in rows if settles_findings(row)))
     written_for = {kind: set().union(*(reached[row.id] for row in rows if settles(row))) for kind, settles in SETTLED_ONLY_BY.items()}
-    for finding in session.scalars(select(Finding).where(Finding.state == 'owed').with_for_update()):
-        if written_for.get(finding.kind, written) & set(finding.numbers):
+    owed = session.scalars(select(Finding).where(Finding.state == 'owed').with_for_update()).all()
+    ended = ended_due_findings(session, owed)
+    for finding in owed:
+        reached_by = written_for.get(finding.kind, written) & set(finding.numbers)
+        if finding.id in ended if finding.kind == 'due' else reached_by:
             finding.state, finding.settled_pass_id, finding.settled_ts = 'written', upkeep.id, now
     upkeep.state, upkeep.ended_ts, upkeep.ended_by = 'finished', now, actor
     session.flush()

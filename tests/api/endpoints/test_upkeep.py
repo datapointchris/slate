@@ -207,6 +207,27 @@ def test_an_unsettled_finding_heads_the_next_brief_and_leave_settles_it(committe
     assert duplicate['id'] not in ids(opened(committed_api)['owed'])
 
 
+def test_an_incoming_filing_stays_owed_until_it_is_checked_or_accepted(committed_api):
+    filed = file(committed_api.call_as(PERSON), 'Retry the upload when the network drops', repo='sync', status='incoming')
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    (finding,) = of_kind(brief, 'due')
+    refused(
+        as_agent(committed_api, 'POST', f'/upkeep/passes/{upkeep}/leave', upkeep, findings=[finding['id']]),
+        'upkeep_due_finding_needs_a_check',
+    )
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, title='Retry an upload that the network drops'))
+    assert finding['id'] in ids(finished(committed_api, upkeep)['owed'])
+
+    with committed_api.engine.begin() as connection:
+        connection.execute(text("UPDATE upkeep_findings SET state = 'left', settled_ts = now(), settled_pass_id = :id"), {'id': upkeep})
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    assert numbers(of_kind(brief, 'due')) == [[filed]]
+    ok(as_agent(committed_api, 'PATCH', f'/issues/{filed}', upkeep, status='open'))
+    assert numbers(finished(committed_api, upkeep)['written']) == [[filed]]
+
+
 def test_an_issue_naming_no_paths_stays_owed_until_a_pass_names_them_and_the_backlog_counts_what_is_owed(committed_api):
     person = committed_api.call_as(PERSON)
     filed = file(person, 'Retry the upload when the network drops', repo='sync')

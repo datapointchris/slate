@@ -32,7 +32,8 @@ func newUpkeepCommand() *cobra.Command {
 			"SLATE_UPKEEP_PASS to its id for the agent. Every request slate sends then carries\n" +
 			"the Slate-Upkeep-Pass header, so each write is stamped with the pass and renews\n" +
 			"its lease. The agent settles a finding by writing to one of its records,\n" +
-			"or with `leave` where nothing needs writing. The runner then runs `finish`.\n" +
+			"or with `leave` where nothing needs writing. A due finding settles only once\n" +
+			"its record is checked, closed or accepted. The runner then runs `finish`.\n" +
 			"\n" +
 			"The brief also lists each slot with no benefit judged that a change touched, for\n" +
 			"the agent to judge with --benefit-per-week and --benefit-reason. `finish` places\n" +
@@ -317,8 +318,9 @@ func newUpkeepLeaveCommand() *cobra.Command {
 		Use:   "leave <pass> <finding>...",
 		Short: "Settle findings the agent judged need no write, so no later brief carries them",
 		Long: "The agent's verb, under the pass its client opened. Each finding settles as\n" +
-			"left, with --note saying why. A finding settled before is refused. Leaving\n" +
-			"renews the pass's lease.",
+			"left, with --note saying why. A finding settled before is refused, and so is\n" +
+			"a due finding, which needs `slate checks add`. Leaving renews the pass's\n" +
+			"lease.",
 		Example:     "  slate upkeep leave 12 31 32 --note \"they fix different bugs\"",
 		Args:        cobra.MinimumNArgs(2),
 		Annotations: scopesForService(scopeUpkeepRun),
@@ -391,8 +393,9 @@ func newUpkeepFinishCommand() *cobra.Command {
 		Short: "End a pass, settle each finding its writes reached, and print what it did",
 		Long: "The runner's verb, once its agent exits. The cursor moves to the pass's end, so\n" +
 			"the next pass reads only what came after. A finding the pass's writes reached\n" +
-			"settles as written. One neither written nor left stays owed, and heads the next\n" +
-			"brief. A pass no longer open is refused, naming who ended it and how.\n" +
+			"settles as written. A due finding settles as written only once its record is\n" +
+			"checked, closed or accepted. One neither written nor left stays owed, and heads\n" +
+			"the next brief. A pass no longer open is refused, naming who ended it and how.\n" +
 			"\n" +
 			"The finish then writes a first estimate for each open record that has none,\n" +
 			"such as one created before slate estimated records. It estimates again each\n" +
