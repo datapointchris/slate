@@ -142,7 +142,19 @@ then prints `too little history: <count> records like it`.
   upkeep pass's finish.** So does an open record whose estimate failed. The
   finish writes each, up to `FIRST_ESTIMATES_PER_FINISH`, before it places
   the slots, so the placement reads them. That first estimate was written
-  after the record's work began.
+  after the record's work began. The same finish estimates again each open
+  issue whose latest estimate lacks its session percentiles, as one written
+  before slate recorded them does.
+- **Each kind keeps a second set of percentiles, of each record's largest
+  single session.** `session_p10`, `session_p50` and `session_p90` are the
+  deciles of the largest worklog span across everything each record's work
+  reaches. `FitsOneSession` reads the cache read's `session_p50`, because a
+  whole life sums review rounds and fixes. So the whole life tracks how an
+  issue lands rather than what one session reads. The measurement covered
+  2,618 issues completed in the 60 days to 2026-12-30. Those that landed
+  through a pull request read a median of 76.8M cache read over their whole
+  life. Their largest session read a median of 61.7M. An initiative's
+  estimate leaves the session percentiles null.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
 - **An edit that changes a column an open issue's likeness reads writes a

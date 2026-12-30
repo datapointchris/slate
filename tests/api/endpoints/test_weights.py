@@ -86,8 +86,8 @@ def message(key: str, written: dt.datetime, uncached_input: int, output: int, ca
 
 def spend(client, number: int, session: str, uncached_input: int, output: int, cache_read: int = 0) -> None:
     opened = {'record': number, 'opened_by': f'claude-code/{session}', 'session': session, 'step': 'build'}
-    ok(client.post('/worklogs', json=opened))
-    started = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{number}.1'))['spans'][0]['started_ts'])
+    name = ok(client.post('/worklogs', json=opened))['worklog']['name']
+    started = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{name}'))['spans'][0]['started_ts'])
     usage = [message(f'{session}-m', started + dt.timedelta(seconds=1), uncached_input, output, cache_read)]
     ok(client.put(f'/sessions/{session}/amounts', json={'moments': usage}))
 
@@ -255,7 +255,7 @@ def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_hol
     assert ok(person.get(f'/records/{plan}'))['score']['cost_basis'] == 'no_estimate'
 
     lines = finished(committed_api, opened(committed_api)['upkeep_pass']['id'])['lines']
-    assert {'label': 'estimated', 'text': '3 open records gained a first estimate'} in lines
+    assert {'label': 'estimated', 'text': '3 open records gained a missing estimate'} in lines
     person = committed_api.call_as(PERSON)
     assert ok(person.get(f'/records/{plan}'))['score']['cost_basis'] == 'estimate'
     assert [ok(person.get(f'/records/{number}'))['estimate']['first']['first'] for number in (crash, reboot)] == [True, True]
@@ -263,17 +263,20 @@ def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_hol
 
 
 def test_fits_one_session(txn_api_logged_in):
-    """Six completed issues read 1M to 6M from the cache, so an estimate drawn from them reads a p50 of 3.5M, under the 25M gate.
+    """Six completed issues each read 1M to 6M from the cache in one session and half that in a second, under the 80M gate.
 
-    Each row sets its issue's latest estimate, or edits the issue, then reads the condition from the
-    issue's read, the issue list and the list across kinds, which agree. The repo row is
-    `slate issues edit --repo`, which moves the likeness without touching the description.
+    An estimate drawn from them reads a whole-life p50 of 5.25M and a largest-session p50 of 3.5M.
+    The condition names the second. Each row sets its issue's latest estimate, or edits the issue,
+    then reads the condition from the issue's read, the issue list and the list across kinds, which
+    agree. The repo row is `slate issues edit --repo`, which moves the likeness without touching the
+    description.
     """
     client, session = txn_api_logged_in
     ok(client.put('/weights', json={'file': TOKENS.read_text()}))
     for step in range(1, 7):
         done = file(client, f'Sync step {step}', repo='sync')
         spend(client, done, f'done-{step}', uncached_input=100, output=0, cache_read=step * 1_000_000)
+        spend(client, done, f'done-{step}-fix', uncached_input=100, output=0, cache_read=step * 500_000)
         ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
 
     def estimates_of(number: int) -> dict | None:
@@ -301,7 +304,7 @@ def test_fits_one_session(txn_api_logged_in):
 
     table = [
         ('no estimate', unestimated, ('Unknown', 'NoEstimate'), None, 0),
-        ('under the gate', latest_at(24_900_000), ('True', 'EstimateUnderGate'), 24_900_000, 2),
+        ('under the gate', latest_at(79_900_000), ('True', 'EstimateUnderGate'), 79_900_000, 2),
         ('over the gate', latest_at(105_600_000), ('False', 'EstimateOverGate'), 105_600_000, 2),
         (
             'an edit to the description',
@@ -313,7 +316,7 @@ def test_fits_one_session(txn_api_logged_in):
         ('an edit to the repo', over_then_edited({'footprint': [{'repo': 'sync-manifests'}]}), ('True', 'EstimateUnderGate'), 3_500_000, 3),
     ]
     resource = {'Accept': RESOURCE_MEDIA_TYPE}
-    for row, arrange, condition, cache_read_p50, count in table:
+    for row, arrange, condition, session_p50, count in table:
         number = file(client, f'Sync {row}', repo='sync')
         arrange(number)
         name = f'slate/records/{number}'
@@ -327,7 +330,10 @@ def test_fits_one_session(txn_api_logged_in):
         latest = estimates['latest'] if estimates else None
         assert (by_id['estimate_id'], listed['estimate_id']) == ((latest['id'],) * 2 if latest else (None, None)), row
         assert (estimates['count'] if estimates else 0) == count, row
-        if cache_read_p50 is not None:
+        if session_p50 is not None:
             assert latest is not None
-            assert next(kind['p50'] for kind in latest['kinds'] if kind['kind'] == 'cache_read') == pytest.approx(cache_read_p50), row
-            assert f'{cache_read_p50 / 1_000_000:.1f}M' in fits[0]['message'] and '25.0M' in fits[0]['message'], row
+            sized = next(kind for kind in latest['kinds'] if kind['kind'] == 'cache_read')
+            assert sized['session_p50'] == pytest.approx(session_p50), row
+            assert f'{session_p50 / 1_000_000:.1f}M' in fits[0]['message'] and '80.0M' in fits[0]['message'], row
+            if count == 3:
+                assert sized['p50'] == pytest.approx(5_250_000), row

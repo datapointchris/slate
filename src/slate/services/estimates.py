@@ -15,7 +15,14 @@ A record's first estimate is written as the transaction creating it commits, by 
 every path creating a record writes one. The listener writes it in a savepoint and logs a failure,
 so a failed estimate leaves the record without one rather than failing its create. A promotion's
 new kind writes a later one beside it. An open record that holds none, because it was created
-before the listener or its estimate failed, gains its first at an upkeep pass's finish.
+before the listener or its estimate failed, gains its first at an upkeep pass's finish. The same
+finish estimates again each open issue whose latest estimate lacks its session percentiles.
+
+Each kind also keeps the p10, p50 and p90 of each record's largest single worklog span, as
+`session_p10`, `session_p50` and `session_p90`. `FitsOneSession` reads the cache read's
+`session_p50` against the size gate. A record's whole life sums its review rounds and fixes too, so
+it measures how an issue lands rather than what one session reads. An initiative's estimate leaves
+them null.
 
 When an edit to an open issue changes a column that its likeness reads, the same listener writes a
 later estimate. `LIKENESS_COLUMNS` derives those columns from the select that `likenesses` runs. An
@@ -41,6 +48,7 @@ from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Mapping
 from dataclasses import dataclass
+from dataclasses import field
 from typing import Any
 from typing import cast
 
@@ -162,33 +170,52 @@ def per_span_amounts(kinds: Collection[str]) -> Subquery:
     )
 
 
-def by_number(rows: Iterable[Row], kinds: Collection[str]) -> dict[int, Amounts]:
-    """`(number, kind, amount)` rows as each number's amounts, leaving out a number that spent nothing."""
+def by_number(rows: Iterable[Row], kinds: Collection[str], column: str = 'amount') -> dict[int, Amounts]:
+    """`(number, kind, <column>)` rows as each number's amounts, leaving out a number that spent nothing."""
     amounts: dict[int, Amounts] = defaultdict(lambda: dict.fromkeys(kinds, 0.0))
     for row in rows:
-        amounts[row.number][row.kind] = float(row.amount)
+        amounts[row.number][row.kind] = float(getattr(row, column))
     return {number: spent for number, spent in amounts.items() if any(spent.values())}
 
 
-def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
-    """Each record's amount of each declared kind over everything its work reaches, by its number.
+@dataclass(frozen=True)
+class ReachSpending:
+    """What each record's work spent over everything it reaches: in all, and in its largest single session, by its number."""
+
+    amounts: dict[int, Amounts]
+    largest_session: dict[int, Amounts]
+
+
+def reach_spending(session: Session, kinds: Collection[str]) -> ReachSpending:
+    """Each record's amount of each declared kind over everything its work reaches, summed and in its largest worklog span.
 
     A record that spent nothing is left out. Amounts are summed per span before the join. Postgres
-    guesses the reach tree's rows forty times too high, and joined row by row it spills to disk.
+    guesses the reach tree's rows forty times too high, and joined row by row it spills to disk. So
+    one query reads both the sum and the largest span.
     """
     if not kinds:
-        return {}
+        return ReachSpending({}, {})
     reach = reach_pairs().subquery('reach')
     per_span = per_span_amounts(kinds)
     rows = session.execute(
-        select(reach.c.number, per_span.c.kind, func.sum(per_span.c.amount).label('amount'))
+        select(
+            reach.c.number,
+            per_span.c.kind,
+            func.sum(per_span.c.amount).label('amount'),
+            func.max(per_span.c.amount).label('largest'),
+        )
         .select_from(reach)
         .join(models.Worklog, models.Worklog.record_number == reach.c.reached)
         .join(models.WorklogSpan, models.WorklogSpan.worklog_id == models.Worklog.id)
         .join(per_span, per_span.c.span_id == models.WorklogSpan.id)
         .group_by(reach.c.number, per_span.c.kind)
     ).all()
-    return by_number(rows, kinds)
+    return ReachSpending(by_number(rows, kinds), by_number(rows, kinds, 'largest'))
+
+
+def reach_amounts(session: Session, kinds: Collection[str]) -> dict[int, Amounts]:
+    """Each record's amount of each declared kind over everything its work reaches, by its number."""
+    return reach_spending(session, kinds).amounts
 
 
 def own_step_amounts(session: Session, kinds: Collection[str], numbers: Collection[int]) -> dict[int, Amounts]:
@@ -272,13 +299,14 @@ class History:
     weights: WeightsInForce
     completed: list[Likeness]
     amounts: dict[int, Amounts]
+    largest_session: dict[int, Amounts] = field(default_factory=dict)
 
 
 def read_history(session: Session, weights: WeightsInForce | None = None) -> History:
     weights = weights or weights_in_force(session)
-    amounts = reach_amounts(session, weights.kinds)
-    completed = [like for like in likenesses(session).values() if like.completed and like.number in amounts]
-    return History(weights, completed, amounts)
+    spending = reach_spending(session, weights.kinds)
+    completed = [like for like in likenesses(session).values() if like.completed and like.number in spending.amounts]
+    return History(weights, completed, spending.amounts, spending.largest_session)
 
 
 def reference_class(history: History, target: Likeness) -> list[Likeness]:
@@ -300,9 +328,12 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
     """An estimate of `target` from the history, not yet added to any session.
 
     `amounts` replaces what each record in the reference class spent, as an initiative's own steps do.
+    Such an estimate leaves each kind's session percentiles null, because the history's largest
+    sessions are of the records' whole reach.
     """
     like = reference_class(history, target)
     spent = history.amounts if amounts is None else amounts
+    largest = history.largest_session if amounts is None else None
     estimate = models.RecordEstimate(
         record_number=target.number,
         first=first,
@@ -319,9 +350,12 @@ def draft_estimate(history: History, target: Likeness, first: bool, amounts: Map
     for kind in sorted(history.weights.kinds):
         values = [spent.get(record.number, {}).get(kind, 0.0) for record in like]
         p10, p50, p90 = deciles(values)
-        estimate.kinds.append(
-            models.RecordEstimateKind(kind=kind, p10=p10, p50=p50, p90=p90, records_with_it=sum(1 for value in values if value))
-        )
+        estimated = models.RecordEstimateKind(kind=kind, p10=p10, p50=p50, p90=p90, records_with_it=sum(1 for value in values if value))
+        if largest is not None:
+            estimated.session_p10, estimated.session_p50, estimated.session_p90 = deciles(
+                [largest.get(record.number, {}).get(kind, 0.0) for record in like]
+            )
+        estimate.kinds.append(estimated)
     return estimate
 
 
@@ -397,7 +431,9 @@ def without_its_own_work(session: Session, history: History, initiative: int) ->
     """The history with every record that the initiative's work reaches left out, so its estimate never learns from its own outcome."""
     its_initiative = select(models.Initiative.id).where(models.Initiative.number == initiative)
     reached = set(session.scalars(select(models.Record.number).where(initiatives_reach(its_initiative, models.Record.number))))
-    return History(history.weights, [like for like in history.completed if like.number not in reached], history.amounts)
+    return History(
+        history.weights, [like for like in history.completed if like.number not in reached], history.amounts, history.largest_session
+    )
 
 
 def write_step_estimates(session: Session, openings: Mapping[int, str], history: History | None = None) -> list[models.RecordEstimate]:
@@ -440,23 +476,34 @@ def write_step_estimates(session: Session, openings: Mapping[int, str], history:
     return written
 
 
-def open_records_without_an_estimate(session: Session, limit: int) -> list[int]:
-    """Each open issue, initiative and idea that holds no estimate, newest first, up to `limit`."""
+def open_records_missing_an_estimate(session: Session, limit: int) -> list[int]:
+    """Each open issue, initiative and idea that holds no estimate, newest first, up to `limit`.
+
+    An open issue whose latest estimate has a kind with no session percentiles counts too. The size
+    gate reads those percentiles, and an estimate written before slate recorded them has none.
+    """
     estimated = select(models.RecordEstimate.record_number)
     kinds = [
         select(model.number).where(is_open(kind), model.number.not_in(estimated))
         for model, kind in ((models.Issue, Kind.ISSUE), (models.Initiative, Kind.INITIATIVE), (models.Idea, Kind.IDEA))
     ]
-    unestimated = union_all(*kinds).subquery('unestimated')
-    return list(session.scalars(select(unestimated.c.number).order_by(unestimated.c.number.desc()).limit(limit)))
+    latest = select(func.max(models.RecordEstimate.id)).group_by(models.RecordEstimate.record_number)
+    without_sessions = (
+        select(models.RecordEstimate.record_number)
+        .join(models.RecordEstimateKind, models.RecordEstimateKind.estimate_id == models.RecordEstimate.id)
+        .where(models.RecordEstimate.id.in_(latest), models.RecordEstimateKind.session_p50.is_(None))
+    )
+    kinds.append(select(models.Issue.number).where(is_open(Kind.ISSUE), models.Issue.number.in_(without_sessions)))
+    missing = union_all(*kinds).subquery('missing')
+    return list(session.scalars(select(missing.c.number).order_by(missing.c.number.desc()).limit(limit)))
 
 
-def estimate_records_without_one(session: Session) -> list[int]:
-    """Write a first estimate for each open record holding none, up to `FIRST_ESTIMATES_PER_FINISH`, and answer their numbers.
+def write_missing_estimates(session: Session) -> list[int]:
+    """Estimate each record that `open_records_missing_an_estimate` names, up to `FIRST_ESTIMATES_PER_FINISH`, and answer their numbers.
 
     A failure costs only these estimates, as the listener's does, and answers none.
     """
-    numbers = open_records_without_an_estimate(session, FIRST_ESTIMATES_PER_FINISH)
+    numbers = open_records_missing_an_estimate(session, FIRST_ESTIMATES_PER_FINISH)
     if not numbers:
         return []
     try:
@@ -496,7 +543,16 @@ def estimate_view(estimate: models.RecordEstimate) -> schemas.Estimate:
         cost_p50=estimate.cost_p50,
         cost_p90=estimate.cost_p90,
         kinds=[
-            schemas.KindEstimate(kind=kind.kind, p10=kind.p10, p50=kind.p50, p90=kind.p90, records_with_it=kind.records_with_it)
+            schemas.KindEstimate(
+                kind=kind.kind,
+                p10=kind.p10,
+                p50=kind.p50,
+                p90=kind.p90,
+                records_with_it=kind.records_with_it,
+                session_p10=kind.session_p10,
+                session_p50=kind.session_p50,
+                session_p90=kind.session_p90,
+            )
             for kind in estimate.kinds
         ],
     )

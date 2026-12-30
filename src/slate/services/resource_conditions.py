@@ -175,24 +175,36 @@ def mega(tokens: float) -> str:
 
 
 def fits_one_session(estimate: schemas.Estimate | None) -> Condition:
-    """Whether the latest estimate's p50 cache read is at or under `SLATE_ISSUE_SIZE_GATE_CACHE_READ`."""
+    """Whether the latest estimate's p50 cache read of one session is at or under `SLATE_ISSUE_SIZE_GATE_CACHE_READ`.
+
+    That p50 is of the largest single session on each record like the issue. A whole life sums its
+    review rounds and fixes too, so it measures how an issue lands rather than what one session reads.
+    """
     gate = get_settings().issue_size_gate.cache_read_tokens
     if estimate is None:
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate')
-    p50 = next((kind.p50 for kind in estimate.kinds if kind.kind == SIZED_KIND), None)
-    if p50 is None:
-        message = (
-            f'too little history: {estimate.records_like_it} records like it'
-            if estimate.too_little_history
-            else f'the estimate counts no {SIZED_KIND}'
-        )
+    sized = next((kind for kind in estimate.kinds if kind.kind == SIZED_KIND), None)
+    if sized is None or sized.session_p50 is None:
+        if estimate.too_little_history:
+            message = f'too little history: {estimate.records_like_it} records like it'
+        elif sized is None:
+            message = f'the estimate counts no {SIZED_KIND}'
+        else:
+            message = 'the estimate predates its largest-session percentiles'
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate', message=message)
+    p50 = sized.session_p50
     if p50 > gate:
         return Condition(
-            type='FitsOneSession', status='False', reason='EstimateOverGate', message=f'p50 cache read {mega(p50)} over {mega(gate)}'
+            type='FitsOneSession',
+            status='False',
+            reason='EstimateOverGate',
+            message=f'largest-session p50 cache read {mega(p50)} over {mega(gate)}',
         )
     return Condition(
-        type='FitsOneSession', status='True', reason='EstimateUnderGate', message=f'p50 cache read {mega(p50)} of {mega(gate)}'
+        type='FitsOneSession',
+        status='True',
+        reason='EstimateUnderGate',
+        message=f'largest-session p50 cache read {mega(p50)} of {mega(gate)}',
     )
 
 

@@ -94,6 +94,10 @@ class RecordEstimateKind(Base):
     p90: Mapped[float] = mapped_column(Double, nullable=False)
     # How many of the estimate's records carried any of this kind.
     records_with_it: Mapped[int] = mapped_column(Integer, nullable=False)
+    # The same percentiles of each record's largest single session, which the size gate reads. Null on a summed estimate.
+    session_p10: Mapped[float | None] = mapped_column(Double, nullable=True)
+    session_p50: Mapped[float | None] = mapped_column(Double, nullable=True)
+    session_p90: Mapped[float | None] = mapped_column(Double, nullable=True)
 
     estimate: Mapped[RecordEstimate] = relationship(back_populates='kinds')
 

@@ -7241,13 +7241,19 @@ type IssueWritten struct {
 // Kind Every kind of record, each one table. A dispatch on a kind names each member, so mypy finds the ones a new kind misses.
 type Kind string
 
-// KindEstimate defines model for KindEstimate.
+// KindEstimate One kind's percentiles over the whole life of each record like it, and over each one's largest single session.
+//
+// The session percentiles are what the size gate reads. They are null on an initiative's summed
+// estimate, and on an estimate written before slate recorded them.
 type KindEstimate struct {
-	Kind          string  `json:"kind"`
-	P10           float64 `json:"p10"`
-	P50           float64 `json:"p50"`
-	P90           float64 `json:"p90"`
-	RecordsWithIt int     `json:"records_with_it"`
+	Kind          string   `json:"kind"`
+	P10           float64  `json:"p10"`
+	P50           float64  `json:"p50"`
+	P90           float64  `json:"p90"`
+	RecordsWithIt int      `json:"records_with_it"`
+	SessionP10    *float64 `json:"session_p10"`
+	SessionP50    *float64 `json:"session_p50"`
+	SessionP90    *float64 `json:"session_p90"`
 }
 
 // Landing How an issue lands, read from the last `Lands:` line of its description.

@@ -18955,6 +18955,39 @@
           "records_with_it": {
             "type": "integer",
             "title": "Records With It"
+          },
+          "session_p10": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session P10"
+          },
+          "session_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session P50"
+          },
+          "session_p90": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session P90"
           }
         },
         "type": "object",
@@ -18963,9 +18996,13 @@
           "p10",
           "p50",
           "p90",
-          "records_with_it"
+          "records_with_it",
+          "session_p10",
+          "session_p50",
+          "session_p90"
         ],
-        "title": "KindEstimate"
+        "title": "KindEstimate",
+        "description": "One kind's percentiles over the whole life of each record like it, and over each one's largest single session.\n\nThe session percentiles are what the size gate reads. They are null on an initiative's summed\nestimate, and on an estimate written before slate recorded them."
       },
       "Landing": {
         "properties": {

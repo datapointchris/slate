@@ -130,7 +130,7 @@ def unit_rows(index: int, today: dt.date) -> Unit:
 
 
 def estimate(record_number: int, cache_read_p50: float, first: bool = True) -> models.RecordEstimate:
-    """An issue's estimate whose p50 cache read is `cache_read_p50`."""
+    """An issue's estimate whose p50 cache read is `cache_read_p50`, over each record's whole life and its largest session alike."""
     written = models.RecordEstimate(
         record_number=record_number,
         first=first,
@@ -142,7 +142,16 @@ def estimate(record_number: int, cache_read_p50: float, first: bool = True) -> m
         cost_p90=3.0,
     )
     written.kinds.append(
-        models.RecordEstimateKind(kind='cache_read', p10=cache_read_p50 / 2, p50=cache_read_p50, p90=cache_read_p50 * 2, records_with_it=5)
+        models.RecordEstimateKind(
+            kind='cache_read',
+            p10=cache_read_p50 / 2,
+            p50=cache_read_p50,
+            p90=cache_read_p50 * 2,
+            records_with_it=5,
+            session_p10=cache_read_p50 / 2,
+            session_p50=cache_read_p50,
+            session_p90=cache_read_p50 * 2,
+        )
     )
     return written
 

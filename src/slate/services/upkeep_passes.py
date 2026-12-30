@@ -70,7 +70,7 @@ from slate.services.change_feed import watermark
 from slate.services.change_feed import watermark_age
 from slate.services.check_due import due_checks
 from slate.services.claim_views import live_claims_on_every_record
-from slate.services.estimates import estimate_records_without_one
+from slate.services.estimates import write_missing_estimates
 from slate.services.footprint import FIRST_DECLARED_REPO
 from slate.services.held_plans import holding_claims
 from slate.services.issue_readiness import IssueReadiness
@@ -1109,7 +1109,7 @@ def finish(session: Session, pass_id: int, actor: str, now: dt.datetime, zone: s
             finding.state, finding.settled_pass_id, finding.settled_ts = 'written', upkeep.id, now
     upkeep.state, upkeep.ended_ts, upkeep.ended_by = 'finished', now, actor
     session.flush()
-    estimated = estimate_records_without_one(session)
+    estimated = write_missing_estimates(session)
     with writes_stamped(session, upkeep.stamp):
         placed = place(session, score_all(session, now, zone), now)
     upkeep.summary = {
@@ -1225,7 +1225,7 @@ def summarize_pass(session: Session, upkeep: Pass, rows: Sequence[Any], reached:
     if placed:
         lines.append(schemas.UpkeepLine(label='placed', text=f'{len(placed)} slots moved past the replace threshold'))
     if estimated := held.get('estimated'):
-        lines.append(schemas.UpkeepLine(label='estimated', text=f'{len(estimated)} open records gained a first estimate'))
+        lines.append(schemas.UpkeepLine(label='estimated', text=f'{len(estimated)} open records gained a missing estimate'))
     for hold in held.get('held_by_person', []):
         lines.append(schemas.UpkeepLine(label='held', text=f'{hold["number"]} {hold["field"]}, changed back by a person, left alone'))
     for hold in held.get('held_by_claim', []):

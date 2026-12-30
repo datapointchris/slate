@@ -116,11 +116,20 @@ class ScoreStanding(OwnBenefitAndCost):
 
 
 class KindEstimate(WireModel):
+    """One kind's percentiles over the whole life of each record like it, and over each one's largest single session.
+
+    The session percentiles are what the size gate reads. They are null on an initiative's summed
+    estimate, and on an estimate written before slate recorded them.
+    """
+
     kind: str
     p10: float
     p50: float
     p90: float
     records_with_it: int
+    session_p10: float | None = None
+    session_p50: float | None = None
+    session_p90: float | None = None
 
 
 class Estimate(WireModel):
