@@ -134,8 +134,11 @@ and a rename. So an interrupted read never leaves half a file.
 - `GET /artifacts/{record}/{name}` answers the artifact with every version,
   oldest first.
 
-The three reads are in the `slate.records.read` scope. No scope reaches the
-write, so only a person's token writes an artifact. No artifact read serves
+The three reads are in the `slate.records.read` scope. Only
+`slate.claimed-record-artifacts.write` reaches the write, and only on a record
+whose live claim the write's `session` holds, as [claims.md](claims.md) says.
+No unclaimed scope reaches it, so only a person writes an artifact on any
+record. No artifact read serves
 the fleet's resource answer. An artifact is no record, and the fleet's
 collection schema names no artifact collection.
 

@@ -121,7 +121,7 @@ func newCommentsAddCommand() *cobra.Command {
 			"  slate comments add 412 -- \"- shipped the rules\"\n" +
 			"  slate comments add 412 --body-file handoff.md",
 		Args:        cobra.RangeArgs(1, 2),
-		Annotations: scopesForService(scopeCommentsWrite),
+		Annotations: anyOneScopeForService(scopeCommentsWrite, scopeClaimedRecordCommentsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 2 {
 				if cmd.Flags().Changed("body") {

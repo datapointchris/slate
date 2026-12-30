@@ -51,6 +51,12 @@ const (
 	// scopeChangesExport sends named change events to the log collector
 	// again, for a job that finds an event missing downstream.
 	scopeChangesExport = "slate.changes.export"
+	// The claimed-record scopes each write their noun only on a record whose
+	// live claim the write's session holds, as a worker writes on its own issue.
+	// The API refuses any other record with code claimedRecordRequired.
+	scopeClaimedRecordCommentsWrite  = "slate.claimed-record-comments.write"
+	scopeClaimedRecordDocumentsWrite = "slate.claimed-record-documents.write"
+	scopeClaimedRecordArtifactsWrite = "slate.claimed-record-artifacts.write"
 )
 
 // serviceScopes is every scope the API lists, in the order auth status answers for them.
@@ -59,6 +65,7 @@ var serviceScopes = []string{
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
 	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
 	scopeWeightsWrite, scopeCostRatesWrite, scopeRecordsJudge, scopePinsCarry, scopeChangesExport,
+	scopeClaimedRecordCommentsWrite, scopeClaimedRecordDocumentsWrite, scopeClaimedRecordArtifactsWrite,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value
@@ -75,6 +82,17 @@ func scopesForService(scopes ...string) map[string]string {
 	return map[string]string{serviceScopesAnnotation: strings.Join(scopes, " ")}
 }
 
+// anyOneScopeForService declares a command whose routes each of scopes reaches
+// alone, as a claimed-record scope reaches a write beside its unclaimed one. A
+// service grant asks for one at a time, in order, and keeps the first the client
+// holds, because the provider refuses a whole request naming a scope it lacks.
+func anyOneScopeForService(scopes ...string) map[string]string {
+	return map[string]string{serviceScopesAnnotation: strings.Join(scopes, anyOneScope)}
+}
+
+// anyOneScope joins the scopes of an anyOneScopeForService declaration.
+const anyOneScope = "|"
+
 // personOnly declares a command that sends a route no scope reaches, or a body
 // the API refuses every scoped client. A service is refused it before any grant.
 func personOnly() map[string]string {
@@ -90,14 +108,24 @@ func everyScopeTheClientHolds() map[string]string {
 // serviceGrant is a command's declaration, read back.
 type serviceGrant struct {
 	scopes []string
+	// orElse is what an anyOneScopeForService declaration asks for, a scope at
+	// a time, where the provider refuses scopes.
+	orElse []string
 	held   bool
 }
+
+// anyOne is every scope an anyOneScopeForService declaration names, in the
+// order its grant asks for them.
+func (g serviceGrant) anyOne() []string { return append(slices.Clone(g.scopes), g.orElse...) }
 
 // declaredGrant reads cmd's declaration, and reports whether it made one.
 func declaredGrant(cmd *cobra.Command) (serviceGrant, bool) {
 	value, declared := cmd.Annotations[serviceScopesAnnotation]
 	if value == heldScopesValue {
 		return serviceGrant{held: true}, declared
+	}
+	if either := strings.Split(value, anyOneScope); len(either) > 1 {
+		return serviceGrant{scopes: either[:1], orElse: either[1:]}, declared
 	}
 	return serviceGrant{scopes: strings.Fields(value)}, declared
 }
@@ -125,7 +153,7 @@ func runGrant(cmd *cobra.Command) (grant serviceGrant, declared bool, err error)
 			return grant, declared, fmt.Errorf("%#q narrows its grant to %s, which it does not declare", cmd.CommandPath(), scope)
 		}
 	}
-	grant.scopes = narrowed
+	grant.scopes, grant.orElse = narrowed, nil
 	return grant, declared, nil
 }
 
@@ -143,6 +171,8 @@ func showServiceScopesInHelp(root *cobra.Command) {
 		switch {
 		case grant.held:
 			line = "every scope the client holds, each asked for in a grant of its own"
+		case len(grant.orElse) > 0:
+			line = strings.Join(grant.anyOne(), " or ") + ", the first the client holds"
 		case len(grant.scopes) == 0:
 			line = "none reaches this command, so only a person can run it"
 		}
@@ -157,8 +187,37 @@ func serviceTokenSource(cmd *cobra.Command, d goclilogin.Deployment, grant servi
 		return heldTokenSource(cmd, d)
 	case len(grant.scopes) == 0:
 		return nil, fmt.Errorf("no service scope reaches %#q, so only a person can run it", cmd.CommandPath())
+	case len(grant.orElse) > 0:
+		return firstHeldScopeSource(cmd, d, grant.anyOne())
 	}
 	return scopedTokenSource(cmd, d, grant.scopes)
+}
+
+// firstHeldScopeSource asks the provider for each of scopes alone, in order,
+// and returns the source of the first it grants, holding that token. It builds
+// each scope's source only once the one before is refused, so a client holding
+// the first pays no second discovery read. It asks before any request exists,
+// so a provider failure reads as one rather than as the API's lost answer.
+// Every scope refused is one scopesRefused naming them all.
+func firstHeldScopeSource(cmd *cobra.Command, d goclilogin.Deployment, scopes []string) (oauth2.TokenSource, error) {
+	var cause error
+	for _, scope := range scopes {
+		source, err := scopedTokenSource(cmd, d, []string{scope})
+		if err != nil {
+			return nil, err
+		}
+		token, err := source.Token()
+		var refused *scopesRefused
+		if errors.As(err, &refused) {
+			cause = refused.cause
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		return oauth2.ReuseTokenSource(token, source), nil
+	}
+	return nil, &scopesRefused{clientID: d.ClientID.Value, issuer: d.Issuer.Value, command: cmd.CommandPath(), scopes: scopes, anyOne: true, cause: cause}
 }
 
 func scopedTokenSource(cmd *cobra.Command, d goclilogin.Deployment, scopes []string) (oauth2.TokenSource, error) {
@@ -253,7 +312,9 @@ type scopesRefused struct {
 	// command is the command that asked, or empty for the probe of every scope.
 	command string
 	scopes  []string
-	cause   error
+	// anyOne says any one of scopes would have served.
+	anyOne bool
+	cause  error
 }
 
 func (e *scopesRefused) Error() string {
@@ -263,6 +324,10 @@ func (e *scopesRefused) Error() string {
 	}
 	message := fmt.Sprintf("%s did not grant service client %s %s, which %#q asks for; register them on the client, and `slate auth status` lists the ones it holds",
 		e.issuer, e.clientID, strings.Join(e.scopes, " "), e.command)
+	if e.anyOne {
+		message = fmt.Sprintf("%s granted service client %s none of %s, any one of which %#q asks for; register one on the client, and `slate auth status` lists the ones it holds",
+			e.issuer, e.clientID, strings.Join(e.scopes, " "), e.command)
+	}
 	var retrieve *oauth2.RetrieveError
 	if errors.As(e.cause, &retrieve) && retrieve.ErrorDescription != "" {
 		message += " (" + retrieve.ErrorDescription + ")"

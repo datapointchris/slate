@@ -222,7 +222,7 @@ func newDocumentsWriteCommand() *cobra.Command {
 			"  slate documents write 412 phase-2-review --kind review --file review.md\n" +
 			"  slate documents write 412 humanlayer --kind research < research.md",
 		Args:        cobra.ExactArgs(2),
-		Annotations: scopesForService(scopeDocumentsWrite),
+		Annotations: anyOneScopeForService(scopeDocumentsWrite, scopeClaimedRecordDocumentsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			name := args[1]
 			if !cmd.Flags().Changed("kind") && slices.Contains(api.DocumentKinds, name) {

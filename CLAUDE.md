@@ -66,6 +66,12 @@ dependency the router-local path (`/{id}`), not the full template, so
 `create_api` builds a `(method, endpoint) → template` table from that list. The
 scope gate reads it. A router left out answers every scoped client with 403.
 
+**A route that a claimed-record scope reaches takes `ClaimedRecord`** from
+`api/claimed_records.py`, and its handler calls `claimed.require(record,
+session, now)` before it writes. Its scope's row goes in `CLAIMED_RECORD_ROUTES`
+in `client_scopes.py`. `create_api` refuses to start otherwise.
+`docs/claims.md` says what the check compares.
+
 `tests/api/test_client_scopes.py` writes two files to `tests/api/testdata/`.
 `client-scopes.json` is the routes that each scope reaches.
 `scoped-bodies.json` is the bodies that each scope may send where a handler

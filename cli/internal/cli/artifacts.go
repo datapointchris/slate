@@ -80,7 +80,7 @@ func newArtifactsWriteCommand() *cobra.Command {
 			"  slate artifacts write 6649 home-html --file home.html --content-type 'text/html; charset=utf-8'\n" +
 			"  slate artifacts write 6649 home-shot --file shot.png --built-to 6649/home-html",
 		Args:        cobra.ExactArgs(2),
-		Annotations: personOnly(),
+		Annotations: scopesForService(scopeClaimedRecordArtifactsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			content, err := os.ReadFile(file)
 			if err != nil {

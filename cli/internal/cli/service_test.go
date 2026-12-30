@@ -687,6 +687,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"sessions", "report", fixtureSession, "--file", "testdata/sessions/amounts-report.json"}, reportedSession, nil},
 		{[]string{"comments", "add", "412", "--body-file", plan}, `{"comment":{"id":1,"record_number":412}}`, nil},
 		{[]string{"documents", "write", "412", "plan", "--file", plan}, `{}`, nil},
+		{[]string{"artifacts", "write", "6649", "home-page", "--file", plan}, `{}`, nil},
 		{[]string{"issues", "complete", "412"}, openResource, nil},
 		{[]string{"issues", "accept", "412"}, incomingResource, nil},
 		{[]string{"issues", "cancel", "412", "--duplicate-of", "411"}, openResource, nil},
@@ -816,6 +817,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		mu sync.Mutex
 		// used is each command's scopes that reached a request one of its runs sent.
 		used = map[string]map[string]bool{}
+		// admittedUnder is, for each command, whether a scope admits every request its runs sent.
+		admittedUnder = map[string][]func(scope string) bool{}
 	)
 	for _, call := range runs {
 		command, _, err := NewRootCommand().Find(call.args)
@@ -839,6 +842,9 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 				scopes := tokenScopes(r.Header.Get("Authorization"))
 				mu.Lock()
 				carried = scopes
+				admittedUnder[path] = append(admittedUnder[path], func(scope string) bool {
+					return gate.admits(scope, request, fields, servedStatus(call.body))
+				})
 				mu.Unlock()
 				for _, scope := range scopes {
 					if gate.admits(scope, request, fields, servedStatus(call.body)) {
@@ -928,7 +934,6 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"upkeep", "undo", "12"}, `{}`},
 		{[]string{"estimate-params", "fit"}, `{}`},
 		{[]string{"comments", "remove", "57", "--yes"}, `{}`},
-		{[]string{"artifacts", "write", "6649", "home-page", "--file", plan}, `{}`},
 		{[]string{"claims", "adopt", "412", "--from", "dead-session"}, `{}`},
 		{[]string{"issues", "delete", "412", "--yes"}, openIssue},
 		{[]string{"issues", "pin", "412"}, openIssue},
@@ -1005,6 +1010,14 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 					t.Errorf("%s declares %s, which no route its runs above sent needs", cmd.CommandPath(), scope)
 				}
 			}
+			// A grant falls back to each of these alone, so each must admit every request on its own.
+			for _, scope := range grant.orElse {
+				for _, admits := range admittedUnder[cmd.CommandPath()] {
+					if !admits(scope) {
+						t.Errorf("%s declares %s as enough alone, and a request its runs above sent passes no gate under it", cmd.CommandPath(), scope)
+					}
+				}
+			}
 		}
 	}
 	walk(NewRootCommand())
@@ -1029,5 +1042,76 @@ func TestHandedToken_SearchCarriesTheTokenTheCommandHands(t *testing.T) {
 	t.Setenv(config.ClientSecretEnv, serviceSecret)
 	if _, err := runService(t, "search", "sync"); err == nil || !strings.Contains(err.Error(), "two credentials") {
 		t.Errorf("a token_command beside %s: err = %v", config.ClientSecretEnv, err)
+	}
+}
+
+func TestService_AnyOneScopeGrantKeepsTheFirstScopeTheClientHolds(t *testing.T) {
+	var carried []string
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		carried = tokenScopes(r.Header.Get("Authorization"))
+		answerAsAsked(w, r)
+		_, _ = w.Write([]byte(`{"comment":{"id":1,"record_number":412}}`))
+	}))
+	t.Cleanup(api.Close)
+
+	worker := scopedIDP(t, provider{held: []string{scopeClaimedRecordCommentsWrite}})
+	asService(t, worker.URL, api.URL, serviceSecret)
+	if _, err := runService(t, "comments", "add", "412", "Opened pull request 12"); err != nil {
+		t.Fatalf("comments add on a client holding only the claimed-record scope: %v", err)
+	}
+	if !slices.Equal(carried, []string{scopeClaimedRecordCommentsWrite}) {
+		t.Errorf("the token carried %v, want only %s", carried, scopeClaimedRecordCommentsWrite)
+	}
+
+	reader := scopedIDP(t, provider{held: []string{scopeRecordsRead}})
+	asService(t, reader.URL, api.URL, serviceSecret)
+	_, err := runService(t, "comments", "add", "412", "Opened pull request 12")
+	if exitCodeFor(err) != statusCredentialRefused || !strings.Contains(err.Error(), scopeCommentsWrite+" "+scopeClaimedRecordCommentsWrite) {
+		t.Errorf("a client holding neither: exit %d, %v, want %d naming both scopes", exitCodeFor(err), err, statusCredentialRefused)
+	}
+}
+
+func TestHandedToken_AClaimedRecordRefusalPrintsItsCodeAndBlamesNoToken(t *testing.T) {
+	const refused = "A claimed-record scope writes only on a record whose live claim the write's session holds, so not on #412: " +
+		"session resubmitted holds no live claim on it. slate-svc-fleet-runs holds its live claim in session first."
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error": "Forbidden", "message": refused, "code": "claimed_record_required", "record": 412, "session": "resubmitted",
+		})
+	}))
+	t.Cleanup(api.Close)
+	handToken(t, api.URL, "handed-access-token")
+
+	_, err := runService(t, "comments", "add", "412", "Opened pull request 12", "--session", "resubmitted")
+	if err == nil || err.Error() != "claimed_record_required: "+refused {
+		t.Fatalf("got %v, want the code before the API's sentence", err)
+	}
+	if strings.Contains(err.Error(), "handed") || exitCodeFor(err) != 1 {
+		t.Errorf("exit %d, %v: a refusal of the record blames no token and exits 1", exitCodeFor(err), err)
+	}
+}
+
+func TestService_CommentsAddWhileTheProviderDropsItsConnectionsSendsNothingAndExitsNoAnswer(t *testing.T) {
+	var sent int
+	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.WriteHeader(http.StatusCreated)
+	}))
+	t.Cleanup(api.Close)
+	// The provider accepts each connection and drops it unanswered.
+	idp := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		conn, _, err := http.NewResponseController(w).Hijack()
+		if err == nil {
+			_ = conn.Close()
+		}
+	}))
+	t.Cleanup(idp.Close)
+	asService(t, idp.URL, api.URL, serviceSecret)
+
+	_, err := runService(t, "comments", "add", "412", "Opened pull request 12")
+	if exitCodeFor(err) != statusNoAnswer || sent != 0 || strings.Contains(err.Error(), "POST") {
+		t.Errorf("exit %d, %d requests, %v: want %d, none sent, and no word of a POST whose answer was lost", exitCodeFor(err), sent, err, statusNoAnswer)
 	}
 }
