@@ -92,22 +92,6 @@ class StepSettings:
         self.rule: str | None = (os.environ.get('SLATE_STEP_RULE') or '').strip() or None
 
 
-class IssueSizeGateSettings:
-    """The size over which an issue no longer fits one worker session, as its `FitsOneSession` condition reads it.
-
-    `cache_read_tokens` is the gate on the latest estimate's p50 cache read of one session, the
-    largest on each record like the issue. A worker reads the code again at each compaction, so
-    cache read grows with the times a session compacts. The default sits at the 90th percentile of
-    the largest session on a completed issue: 79.7M over 2,618 issues completed in the 60 days to
-    2026-12-30, read from `worklog_spans` and `span_hour_amounts`, with a median of 21.5M.
-    Its variable names no tokens, because a manifest scanner such as Trivy reads a ConfigMap key
-    holding the word token as a secret stored in plain text.
-    """
-
-    def __init__(self) -> None:
-        self.cache_read_tokens: int = int(os.environ.get('SLATE_ISSUE_SIZE_GATE_CACHE_READ') or 80_000_000)
-
-
 class HardToReadSentencesSettings:
     """Where the API sends each title and summary it writes, to be scored for hard-to-read sentences.
 
@@ -150,7 +134,6 @@ class Settings:
         self.postgres = PostgresSettings()
         self.checks = CheckSettings()
         self.steps = StepSettings()
-        self.issue_size_gate = IssueSizeGateSettings()
         self.hard_to_read_sentences = HardToReadSentencesSettings()
         self.report_inbox = ReportInboxSettings()
         self.resource_changed_logs = ResourceChangedLogSettings()

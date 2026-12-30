@@ -76,7 +76,6 @@ directory is read first where one exists, and the environment outranks it.
 | `SLATE_CHECK_HEAD_DAYS` | `7` | How old a head row's last check is when it comes due again |
 | `SLATE_CHECK_DAYS` | `30` | How old any other open record's last check is when it comes due again |
 | `SLATE_STEP_RULE` | unset | The rule that decides which planning steps run, which `slate initiatives steps` and `slate issues steps` print beside the history. Unset, they say that no rule is named |
-| `SLATE_ISSUE_SIZE_GATE_CACHE_READ` | `80000000` | The p50 cache read of one session, the largest on each record like an issue, over which the issue's `FitsOneSession` condition reads `False`, flagging it as too large for one worker session |
 | `LOG_FORMAT` | `json` | `json` for one object per line, `console` for a terminal |
 | `LOG_LEVEL` | `INFO` | A Python logging level name |
 | `OTEL_TRACES_EXPORTER` | unset | The exporters to run, from those `docs/tracing.md` lists. Unset, `otlp` where an OTLP endpoint is set, else nothing exports |
@@ -197,7 +196,7 @@ reaches only the routes its scopes list:
 
 | Scope | Reaches |
 | --- | --- |
-| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits and each pursuit's roadmap, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, each record's score and estimate, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
+| `slate.records.read` | reading the vocabulary, reading any record by number and the change feed of every write, searching every kind, listing and showing issues, initiatives, ideas, pursuits and each pursuit's roadmap, tags and labels, the queue `slate next` reads and its slim board, who holds which claim, worklogs, documents, comments, the checks on an issue or initiative and the order they come due, a session's amounts, the work's totals, the focus with each pursuit's standing against it, the weights in force with every earlier row, the cost rates in force, each record's score and estimate, each grouping of an initiative's open issues priced, each open record's placed score by day, the paths that each pair of plans shares, each lane's forecast, each planning step's history and an issue's depth, and what an upkeep pass would act on, with each pass and its brief |
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
@@ -216,6 +215,7 @@ reaches only the routes its scopes list:
 | `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
 | `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
 | `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |
+| `slate.cost-rates.write` | pushing the cost rates that the size gate and each initiative's priced groupings read, which keeps each rate the push leaves out or counts too few events for |
 | `slate.changes.export` | sending named change events to the log collector again, for a job that finds an event missing downstream. It writes nothing |
 
 No scope deletes anything. None promotes or folds an idea, and none edits an

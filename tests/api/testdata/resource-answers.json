@@ -21,7 +21,7 @@
       "kind": "issue",
       "spec": {
         "title": "Claimed and waiting on a person 0",
-        "description": null,
+        "description": "Pick the schema.\n\nLands: a pull request with one review round",
         "acceptance": null,
         "footprint": [
           {
@@ -190,7 +190,7 @@
         },
         "estimate": {
           "first": {
-            "id": 15,
+            "id": 3,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -200,15 +200,31 @@
             "records_like_it": 0,
             "like_numbers": [],
             "summed_issues": null,
-            "too_little_history": true,
-            "cost_p10": null,
-            "cost_p50": null,
-            "cost_p90": null,
-            "kinds": []
+            "too_little_history": false,
+            "cost_p10": 0.5,
+            "cost_p50": 0.5,
+            "cost_p90": 0.5,
+            "kinds": [
+              {
+                "kind": "compactions",
+                "p10": 0.5,
+                "p50": 0.5,
+                "p90": 0.5,
+                "records_with_it": 5,
+                "session_p10": 0.5,
+                "session_p50": 0.5,
+                "session_p90": 0.5
+              }
+            ],
+            "compactions_session_p50_of_halves": [
+              0.5,
+              0.5
+            ],
+            "history_records_with_compactions": null
           },
           "latest": {
-            "id": 15,
-            "first": true,
+            "id": 16,
+            "first": false,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
             "step": null,
@@ -221,13 +237,48 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
-          "count": 1,
+          "count": 2,
           "series": [
             {
-              "id": 15,
+              "id": 3,
               "first": true,
+              "estimated_ts": "2026-01-01T00:00:00Z",
+              "record_kind": "issue",
+              "step": null,
+              "unit": "units",
+              "weights_id": null,
+              "records_like_it": 0,
+              "like_numbers": [],
+              "summed_issues": null,
+              "too_little_history": false,
+              "cost_p10": 0.5,
+              "cost_p50": 0.5,
+              "cost_p90": 0.5,
+              "kinds": [
+                {
+                  "kind": "compactions",
+                  "p10": 0.5,
+                  "p50": 0.5,
+                  "p90": 0.5,
+                  "records_with_it": 5,
+                  "session_p10": 0.5,
+                  "session_p50": 0.5,
+                  "session_p90": 0.5
+                }
+              ],
+              "compactions_session_p50_of_halves": [
+                0.5,
+                0.5
+              ],
+              "history_records_with_compactions": null
+            },
+            {
+              "id": 16,
+              "first": false,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
               "step": null,
@@ -240,7 +291,9 @@
               "cost_p10": null,
               "cost_p50": null,
               "cost_p90": null,
-              "kinds": []
+              "kinds": [],
+              "compactions_session_p50_of_halves": null,
+              "history_records_with_compactions": null
             }
           ]
         },
@@ -326,10 +379,10 @@
         "is_ready": false,
         "is_autofixable": false,
         "landing": {
-          "kind": "unknown",
-          "line": null
+          "kind": "pull-request-with-round",
+          "line": "a pull request with one review round"
         },
-        "estimate_id": 15,
+        "estimate_id": 16,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": []
@@ -476,7 +529,7 @@
         },
         "estimate": {
           "first": {
-            "id": 21,
+            "id": 22,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "initiative",
@@ -490,10 +543,12 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "latest": {
-            "id": 21,
+            "id": 22,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "initiative",
@@ -507,12 +562,14 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "count": 1,
           "series": [
             {
-              "id": 21,
+              "id": 22,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "initiative",
@@ -526,7 +583,9 @@
               "cost_p10": null,
               "cost_p50": null,
               "cost_p90": null,
-              "kinds": []
+              "kinds": [],
+              "compactions_session_p50_of_halves": null,
+              "history_records_with_compactions": null
             }
           ]
         },
@@ -723,7 +782,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 3,
+              "estimate_id": 4,
               "closed_ts": null,
               "closed_by": null
             }
@@ -843,7 +902,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 7,
+              "estimate_id": 8,
               "closed_ts": null,
               "closed_by": null
             }
@@ -906,7 +965,7 @@
         },
         "estimate": {
           "first": {
-            "id": 24,
+            "id": 25,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "idea",
@@ -920,10 +979,12 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "latest": {
-            "id": 24,
+            "id": 25,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "idea",
@@ -937,12 +998,14 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "count": 1,
           "series": [
             {
-              "id": 24,
+              "id": 25,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "idea",
@@ -956,7 +1019,9 @@
               "cost_p10": null,
               "cost_p50": null,
               "cost_p90": null,
-              "kinds": []
+              "kinds": [],
+              "compactions_session_p50_of_halves": null,
+              "history_records_with_compactions": null
             }
           ]
         },
@@ -1209,7 +1274,7 @@
         },
         "estimate": {
           "first": {
-            "id": 12,
+            "id": 13,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1223,10 +1288,12 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "latest": {
-            "id": 12,
+            "id": 13,
             "first": true,
             "estimated_ts": "2026-01-01T00:00:00Z",
             "record_kind": "issue",
@@ -1240,12 +1307,14 @@
             "cost_p10": null,
             "cost_p50": null,
             "cost_p90": null,
-            "kinds": []
+            "kinds": [],
+            "compactions_session_p50_of_halves": null,
+            "history_records_with_compactions": null
           },
           "count": 1,
           "series": [
             {
-              "id": 12,
+              "id": 13,
               "first": true,
               "estimated_ts": "2026-01-01T00:00:00Z",
               "record_kind": "issue",
@@ -1259,7 +1328,9 @@
               "cost_p10": null,
               "cost_p50": null,
               "cost_p90": null,
-              "kinds": []
+              "kinds": [],
+              "compactions_session_p50_of_halves": null,
+              "history_records_with_compactions": null
             }
           ]
         },
@@ -1334,7 +1405,7 @@
           "kind": "unknown",
           "line": null
         },
-        "estimate_id": 12,
+        "estimate_id": 13,
         "closed_ts": null,
         "closed_by": null,
         "child_issues": [
@@ -1558,7 +1629,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 3,
+            "estimate_id": 4,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1703,7 +1774,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 4,
+            "estimate_id": 5,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1833,7 +1904,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 5,
+            "estimate_id": 6,
             "closed_ts": null,
             "closed_by": null
           }
@@ -1953,7 +2024,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 7,
+            "estimate_id": 8,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2069,7 +2140,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 8,
+            "estimate_id": 9,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2200,7 +2271,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 9,
+            "estimate_id": 10,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2308,7 +2379,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 11,
+            "estimate_id": 12,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2432,7 +2503,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 20,
+            "estimate_id": 21,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2550,7 +2621,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 12,
+            "estimate_id": 13,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2675,7 +2746,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 13,
+            "estimate_id": 14,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2800,7 +2871,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 14,
+            "estimate_id": 15,
             "closed_ts": null,
             "closed_by": null
           }
@@ -2822,7 +2893,7 @@
           "kind": "issue",
           "spec": {
             "title": "Claimed and waiting on a person 0",
-            "description": null,
+            "description": "Pick the schema.\n\nLands: a pull request with one review round",
             "acceptance": null,
             "footprint": [
               {
@@ -2929,10 +3000,10 @@
             "is_ready": false,
             "is_autofixable": false,
             "landing": {
-              "kind": "unknown",
-              "line": null
+              "kind": "pull-request-with-round",
+              "line": "a pull request with one review round"
             },
-            "estimate_id": 15,
+            "estimate_id": 16,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3058,7 +3129,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 16,
+            "estimate_id": 17,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3186,7 +3257,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 17,
+            "estimate_id": 18,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3310,7 +3381,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 18,
+            "estimate_id": 19,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3418,7 +3489,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 19,
+            "estimate_id": 20,
             "closed_ts": null,
             "closed_by": null
           }
@@ -3549,7 +3620,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 6,
+            "estimate_id": 7,
             "closed_ts": "2026-01-01T00:00:00Z",
             "closed_by": "synthetic-holder"
           }
@@ -3657,7 +3728,7 @@
               "kind": "unknown",
               "line": null
             },
-            "estimate_id": 10,
+            "estimate_id": 11,
             "closed_ts": "2026-01-01T00:00:00Z",
             "closed_by": "synthetic-holder"
           }
@@ -5455,7 +5526,7 @@
                     "kind": "unknown",
                     "line": null
                   },
-                  "estimate_id": 3,
+                  "estimate_id": 4,
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -5705,7 +5776,7 @@
                     "kind": "unknown",
                     "line": null
                   },
-                  "estimate_id": 7,
+                  "estimate_id": 8,
                   "closed_ts": null,
                   "closed_by": null
                 }
@@ -5839,7 +5910,7 @@
                   "kind": "unknown",
                   "line": null
                 },
-                "estimate_id": 6,
+                "estimate_id": 7,
                 "closed_ts": "2026-01-01T00:00:00Z",
                 "closed_by": "synthetic-holder"
               }
@@ -6125,7 +6196,7 @@
                   "kind": "unknown",
                   "line": null
                 },
-                "estimate_id": 9,
+                "estimate_id": 10,
                 "closed_ts": null,
                 "closed_by": null
               }
@@ -6444,7 +6515,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 3,
+              "estimate_id": 4,
               "closed_ts": null,
               "closed_by": null
             }
@@ -6694,7 +6765,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 7,
+              "estimate_id": 8,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7023,7 +7094,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 20,
+              "estimate_id": 21,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7168,7 +7239,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 16,
+              "estimate_id": 17,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7315,7 +7386,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 17,
+              "estimate_id": 18,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7458,7 +7529,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 18,
+              "estimate_id": 19,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7693,7 +7764,7 @@
                 "kind": "unknown",
                 "line": null
               },
-              "estimate_id": 14,
+              "estimate_id": 15,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7734,7 +7805,7 @@
             "kind": "issue",
             "spec": {
               "title": "Claimed and waiting on a person 0",
-              "description": null,
+              "description": "Pick the schema.\n\nLands: a pull request with one review round",
               "acceptance": null,
               "footprint": [
                 {
@@ -7841,10 +7912,10 @@
               "is_ready": false,
               "is_autofixable": false,
               "landing": {
-                "kind": "unknown",
-                "line": null
+                "kind": "pull-request-with-round",
+                "line": "a pull request with one review round"
               },
-              "estimate_id": 15,
+              "estimate_id": 16,
               "closed_ts": null,
               "closed_by": null
             }
@@ -7985,7 +8056,7 @@
             "kind": "unknown",
             "line": null
           },
-          "estimate_id": 7,
+          "estimate_id": 8,
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -8382,7 +8453,7 @@
             "kind": "unknown",
             "line": null
           },
-          "estimate_id": 7,
+          "estimate_id": 8,
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -8545,7 +8616,7 @@
             "kind": "unknown",
             "line": null
           },
-          "estimate_id": 7,
+          "estimate_id": 8,
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []
@@ -8703,7 +8774,7 @@
             "kind": "unknown",
             "line": null
           },
-          "estimate_id": 26,
+          "estimate_id": 27,
           "closed_ts": null,
           "closed_by": null,
           "child_issues": []

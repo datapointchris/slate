@@ -31,6 +31,12 @@ from sqlalchemy.orm import Session
 
 from slate import models
 
+# The kind a session reports once per compaction, which the size gate prices.
+COMPACTIONS = 'compactions'
+# Each kind a session reports that counts events rather than cost. An estimate draws it beside the
+# declared kinds, no weighted cost reads it, and no weights file need declare it.
+COUNTED_KINDS: tuple[str, ...] = (COMPACTIONS,)
+
 AMOUNT_SUM = func.sum(models.CostAmount.amount).label('amount')
 HOURLY_SUM = func.sum(models.SpanHourAmount.amount).label('amount')
 # Joins a query on `cost_moments` to each moment's amounts.
@@ -100,8 +106,13 @@ def amounts_of(rows: Iterable) -> dict[str, float]:
     return added([{row.kind: row.amount} for row in rows]) or {}
 
 
+def scaled(amounts: Mapping[str, float], times: float) -> dict[str, float]:
+    """Each kind's amount multiplied by `times`, by kind name."""
+    return {kind: amount * times for kind, amount in amounts.items()}
+
+
 def weighted_cost(amounts: Mapping[str, float], weights: Mapping[str, float]) -> float:
-    """The amounts weighed into one cost, kind by kind in name order. A kind the weights leave out counts 0."""
+    """The amounts weighed into one cost, kind by kind in name order. A kind the weights leave out counts 0, as each counted kind does."""
     return sum(weights.get(kind, 0.0) * amounts[kind] for kind in sorted(amounts))
 
 

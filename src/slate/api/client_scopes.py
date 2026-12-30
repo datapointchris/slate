@@ -27,7 +27,8 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # check, of the work's totals, of each lane's forecast and each step's history, of which
     # plans share paths and each record's placed score by day, of the
     # focus and each pursuit's standing against it, of the weights in force and those applied
-    # before, and of the values each flag accepts. An issue in a
+    # before, of the cost rates in force and each grouping of an initiative's issues priced at them,
+    # and of the values each flag accepts. An issue in a
     # series often has no description of its own, so a reader judging it needs its initiative's.
     'slate.records.read': frozenset(
         {
@@ -45,6 +46,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/checks/due'),
             ('GET', f'{API_PREFIX}/claims'),
             ('GET', f'{API_PREFIX}/comments'),
+            ('GET', f'{API_PREFIX}/cost-rates'),
             ('GET', f'{API_PREFIX}/pursuits'),
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}'),
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}/roadmap'),
@@ -58,6 +60,7 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
             ('GET', f'{API_PREFIX}/ideas/{{id}}'),
             ('GET', f'{API_PREFIX}/initiatives'),
             ('GET', f'{API_PREFIX}/initiatives/{{id:path}}'),
+            ('GET', f'{API_PREFIX}/initiatives/{{id:path}}/scenarios'),
             ('GET', f'{API_PREFIX}/initiatives/{{id:path}}/steps'),
             ('GET', f'{API_PREFIX}/initiatives/board'),
             ('GET', f'{API_PREFIX}/initiatives/board/text'),
@@ -205,6 +208,9 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Applying a weights file as the row in force, for a job that sets a deployment's declared cost
     # kinds and score weights from the file it keeps. Every earlier row stays.
     'slate.weights.write': frozenset({('PUT', f'{API_PREFIX}/weights')}),
+    # Setting the cost rates that each price reads, for a job that pushes the warehouse's measured rates daily.
+    # Every rate the push leaves out stays.
+    'slate.cost-rates.write': frozenset({('PUT', f'{API_PREFIX}/cost-rates')}),
     # Judging what having an issue, initiative or idea done is worth per week, and why, for an
     # upkeep pass that scores each slot. A judgment under a pass is stamped and undone with it.
     'slate.records.judge': frozenset({('PUT', f'{API_PREFIX}/records/{{number}}/benefit')}),

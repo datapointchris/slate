@@ -63,6 +63,12 @@ type ServerInterface interface {
 	// CommentsDelete Delete
 	// (DELETE /api/v1/comments/{id})
 	CommentsDelete(w http.ResponseWriter, r *http.Request, id int, params CommentsDeleteParams)
+	// CostRatesReadInForce Read In Force
+	// (GET /api/v1/cost-rates)
+	CostRatesReadInForce(w http.ResponseWriter, r *http.Request)
+	// CostRatesSet Set
+	// (PUT /api/v1/cost-rates)
+	CostRatesSet(w http.ResponseWriter, r *http.Request, params CostRatesSetParams)
 	// DocumentsReadMany Read Many
 	// (GET /api/v1/documents)
 	DocumentsReadMany(w http.ResponseWriter, r *http.Request, params DocumentsReadManyParams)
@@ -159,6 +165,9 @@ type ServerInterface interface {
 	// InitiativesLink Link
 	// (POST /api/v1/initiatives/{id}/refs)
 	InitiativesLink(w http.ResponseWriter, r *http.Request, id string, params InitiativesLinkParams)
+	// InitiativesReadScenarios Read Scenarios
+	// (GET /api/v1/initiatives/{id}/scenarios)
+	InitiativesReadScenarios(w http.ResponseWriter, r *http.Request, id string, params InitiativesReadScenariosParams)
 	// InitiativesReadSteps Read Steps
 	// (GET /api/v1/initiatives/{id}/steps)
 	InitiativesReadSteps(w http.ResponseWriter, r *http.Request, id string, params InitiativesReadStepsParams)
@@ -1024,6 +1033,53 @@ func (siw *ServerInterfaceWrapper) CommentsDelete(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CommentsDelete(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CostRatesReadInForce operation middleware
+func (siw *ServerInterfaceWrapper) CostRatesReadInForce(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CostRatesReadInForce(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CostRatesSet operation middleware
+func (siw *ServerInterfaceWrapper) CostRatesSet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CostRatesSetParams
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CostRatesSet(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2680,6 +2736,48 @@ func (siw *ServerInterfaceWrapper) InitiativesLink(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InitiativesLink(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InitiativesReadScenarios operation middleware
+func (siw *ServerInterfaceWrapper) InitiativesReadScenarios(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params InitiativesReadScenariosParams
+
+	// ------------- Optional query parameter "fields" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "fields", r.URL.Query(), &params.Fields, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "fields"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fields", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InitiativesReadScenarios(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6251,6 +6349,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/comments", wrapper.CommentsReadMany)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/comments", wrapper.CommentsAdd)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/comments/{id}", wrapper.CommentsDelete)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/cost-rates", wrapper.CostRatesReadInForce)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/cost-rates", wrapper.CostRatesSet)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/pursuits", wrapper.PursuitsReadMany)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/pursuits", wrapper.PursuitsCreate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/pursuits/{ref}/roadmap", wrapper.PursuitsReadRoadmap)
@@ -6287,6 +6387,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/initiatives/progress", wrapper.InitiativesReadProgress)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/initiatives/shared-paths", wrapper.InitiativesReadSharedPaths)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/initiatives/{id}/steps", wrapper.InitiativesReadSteps)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/initiatives/{id}/scenarios", wrapper.InitiativesReadScenarios)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/initiatives/{id}/steps/{step}/outcome", wrapper.InitiativesWriteStepOutcome)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/initiatives/{id}", wrapper.InitiativesDelete)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/initiatives/{id}", wrapper.InitiativesReadOne)
@@ -6971,6 +7072,64 @@ func (response CommentsDelete200JSONResponse) VisitCommentsDeleteResponse(w http
 type CommentsDelete422JSONResponse HTTPValidationError
 
 func (response CommentsDelete422JSONResponse) VisitCommentsDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CostRatesReadInForceRequestObject struct {
+}
+
+type CostRatesReadInForceResponseObject interface {
+	VisitCostRatesReadInForceResponse(w http.ResponseWriter) error
+}
+
+type CostRatesReadInForce200JSONResponse CostRates
+
+func (response CostRatesReadInForce200JSONResponse) VisitCostRatesReadInForceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CostRatesSetRequestObject struct {
+	Params CostRatesSetParams
+	Body   *CostRatesSetJSONRequestBody
+}
+
+type CostRatesSetResponseObject interface {
+	VisitCostRatesSetResponse(w http.ResponseWriter) error
+}
+
+type CostRatesSet200JSONResponse CostRatesWritten
+
+func (response CostRatesSet200JSONResponse) VisitCostRatesSetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CostRatesSet422JSONResponse HTTPValidationError
+
+func (response CostRatesSet422JSONResponse) VisitCostRatesSetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -8586,6 +8745,57 @@ func (response InitiativesLink200ApplicationVndFleetResourcePlusJSONResponse) Vi
 type InitiativesLink422JSONResponse HTTPValidationError
 
 func (response InitiativesLink422JSONResponse) VisitInitiativesLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadScenariosRequestObject struct {
+	ID     string `json:"id"`
+	Params InitiativesReadScenariosParams
+}
+
+type InitiativesReadScenariosResponseObject interface {
+	VisitInitiativesReadScenariosResponse(w http.ResponseWriter) error
+}
+
+type InitiativesReadScenarios200JSONResponse InitiativeScenarios
+
+func (response InitiativesReadScenarios200JSONResponse) VisitInitiativesReadScenariosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadScenarios200ApplicationVndSLAteSelectedFieldsPlusJSONResponse map[string]any
+
+func (response InitiativesReadScenarios200ApplicationVndSLAteSelectedFieldsPlusJSONResponse) VisitInitiativesReadScenariosResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.slate.selected-fields+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InitiativesReadScenarios422JSONResponse HTTPValidationError
+
+func (response InitiativesReadScenarios422JSONResponse) VisitInitiativesReadScenariosResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -11971,6 +12181,12 @@ type StrictServerInterface interface {
 	// CommentsDelete Delete
 	// (DELETE /api/v1/comments/{id})
 	CommentsDelete(ctx context.Context, request CommentsDeleteRequestObject) (CommentsDeleteResponseObject, error)
+	// CostRatesReadInForce Read In Force
+	// (GET /api/v1/cost-rates)
+	CostRatesReadInForce(ctx context.Context, request CostRatesReadInForceRequestObject) (CostRatesReadInForceResponseObject, error)
+	// CostRatesSet Set
+	// (PUT /api/v1/cost-rates)
+	CostRatesSet(ctx context.Context, request CostRatesSetRequestObject) (CostRatesSetResponseObject, error)
 	// DocumentsReadMany Read Many
 	// (GET /api/v1/documents)
 	DocumentsReadMany(ctx context.Context, request DocumentsReadManyRequestObject) (DocumentsReadManyResponseObject, error)
@@ -12067,6 +12283,9 @@ type StrictServerInterface interface {
 	// InitiativesLink Link
 	// (POST /api/v1/initiatives/{id}/refs)
 	InitiativesLink(ctx context.Context, request InitiativesLinkRequestObject) (InitiativesLinkResponseObject, error)
+	// InitiativesReadScenarios Read Scenarios
+	// (GET /api/v1/initiatives/{id}/scenarios)
+	InitiativesReadScenarios(ctx context.Context, request InitiativesReadScenariosRequestObject) (InitiativesReadScenariosResponseObject, error)
 	// InitiativesReadSteps Read Steps
 	// (GET /api/v1/initiatives/{id}/steps)
 	InitiativesReadSteps(ctx context.Context, request InitiativesReadStepsRequestObject) (InitiativesReadStepsResponseObject, error)
@@ -12776,6 +12995,63 @@ func (sh *strictHandler) CommentsDelete(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CommentsDeleteResponseObject); ok {
 		if err := validResponse.VisitCommentsDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CostRatesReadInForce operation middleware
+func (sh *strictHandler) CostRatesReadInForce(w http.ResponseWriter, r *http.Request) {
+	var request CostRatesReadInForceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CostRatesReadInForce(ctx, request.(CostRatesReadInForceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CostRatesReadInForce")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CostRatesReadInForceResponseObject); ok {
+		if err := validResponse.VisitCostRatesReadInForceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CostRatesSet operation middleware
+func (sh *strictHandler) CostRatesSet(w http.ResponseWriter, r *http.Request, params CostRatesSetParams) {
+	var request CostRatesSetRequestObject
+
+	request.Params = params
+
+	var body CostRatesSetJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CostRatesSet(ctx, request.(CostRatesSetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CostRatesSet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CostRatesSetResponseObject); ok {
+		if err := validResponse.VisitCostRatesSetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -13725,6 +14001,33 @@ func (sh *strictHandler) InitiativesLink(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(InitiativesLinkResponseObject); ok {
 		if err := validResponse.VisitInitiativesLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InitiativesReadScenarios operation middleware
+func (sh *strictHandler) InitiativesReadScenarios(w http.ResponseWriter, r *http.Request, id string, params InitiativesReadScenariosParams) {
+	var request InitiativesReadScenariosRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InitiativesReadScenarios(ctx, request.(InitiativesReadScenariosRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InitiativesReadScenarios")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InitiativesReadScenariosResponseObject); ok {
+		if err := validResponse.VisitInitiativesReadScenariosResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

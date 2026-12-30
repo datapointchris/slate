@@ -67,6 +67,7 @@ from slate.services.initiatives import new_initiative
 from slate.services.initiatives import refuse_number_shaped_name
 from slate.services.initiatives import refuse_routed_name
 from slate.services.initiatives import work_order
+from slate.services.issue_groupings import initiative_scenarios
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.plan_overlaps import shared_paths_in_cut
 from slate.services.read_derivations import EVERY_DERIVATION
@@ -332,6 +333,19 @@ def read_shared_paths(
 def read_steps(initiative: InitiativeFromPath, session: DbSession, settings: SlateSettings, selection: Fields):
     """What each planning step's review caught on initiatives like this one, beside the rule that decides."""
     return selection.answer(initiative_step_recommendations(session, initiative, settings.steps.rule))
+
+
+@router.get('/{id:path}/scenarios', response_model=schemas.InitiativeScenarios, status_code=status.HTTP_200_OK)
+@selects_answer_fields(answer_space(schemas.InitiativeScenarios))
+@versioned(reads={'span_hour_amounts'})
+def read_scenarios(initiative: InitiativeFromPath, session: DbSession, selection: Fields):
+    """Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.
+
+    The rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each
+    prices every issue it files: a session's start, its expected compactions, and a review round where it lands
+    through one. `unpriced` says why no row has a total, as before any cost rates are pushed.
+    """
+    return selection.answer(initiative_scenarios(session, initiative))
 
 
 @router.put('/{id:path}/steps/{step}/outcome', response_model=schemas.StepOutcomeWritten, status_code=status.HTTP_200_OK)

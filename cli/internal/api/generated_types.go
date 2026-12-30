@@ -43,6 +43,9 @@ type (
 	Condition                     = slateclient.Condition
 	ConditionStatus               = slateclient.ConditionStatus
 	CommentWritten                = slateclient.CommentWritten
+	CostRate                      = slateclient.CostRate
+	CostRates                     = slateclient.CostRates
+	CostRatesWritten              = slateclient.CostRatesWritten
 	DepthHistory                  = slateclient.DepthHistory
 	Document                      = slateclient.Document
 	DocumentSummary               = slateclient.DocumentSummary
@@ -63,6 +66,7 @@ type (
 	FootprintMember               = slateclient.FootprintMember
 	Forecast                      = slateclient.Forecast
 	ForecastGroup                 = slateclient.ForecastGroup
+	GroupPrice                    = slateclient.GroupPrice
 	HeldField                     = slateclient.HeldField
 	HeldRecord                    = slateclient.HeldRecord
 	Idea                          = slateclient.Idea
@@ -73,6 +77,7 @@ type (
 	InitiativeBoardText           = slateclient.InitiativeBoardText
 	InitiativeDetail              = slateclient.InitiativeDetail
 	InitiativeProgress            = slateclient.InitiativeProgress
+	InitiativeScenarios           = slateclient.InitiativeScenarios
 	InitiativeStepRecommendations = slateclient.InitiativeStepRecommendations
 	InitiativeSummary             = slateclient.InitiativeSummary
 	InitiativeWritten             = slateclient.InitiativeWritten
@@ -130,6 +135,7 @@ type (
 	RoadmapPhase                  = slateclient.RoadmapPhase
 	RoadmapRecord                 = slateclient.RoadmapRecord
 	RuleInForce                   = slateclient.RuleInForce
+	Scenario                      = slateclient.Scenario
 	ScoreFactor                   = slateclient.ScoreFactor
 	ScoreStanding                 = slateclient.ScoreStanding
 	SessionSpan                   = slateclient.SessionSpan

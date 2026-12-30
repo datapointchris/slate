@@ -34,6 +34,7 @@ from slate.services.estimates import latest_estimates
 from slate.services.footprint import footprint_views
 from slate.services.initiative_waits import waited_on
 from slate.services.initiative_waits import waiting_initiatives
+from slate.services.issue_groupings import pricing_in_force
 from slate.services.issue_landing import landing
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
@@ -155,6 +156,7 @@ def issue_view(
     check_request: schemas.CheckRequest | None,
     standing: schemas.ScoreStanding,
     estimate: schemas.Estimate | None,
+    pricing: schemas.Pricing,
 ) -> schemas.Issue:
     view = schemas.Issue(
         **dict(standing),
@@ -211,6 +213,7 @@ def issue_view(
     )
     view._ready_reason = readiness.ready_reason(issue.id, issue.number, issue.status)
     view._latest_estimate = estimate
+    view._pricing = pricing
     return view
 
 
@@ -264,6 +267,7 @@ def issue_views(
     checks, requests = latest_checks(session, numbers), check_requests(session, numbers)
     refs = refs_of(session, numbers)
     estimates = latest_estimates(session, numbers)
+    pricing = pricing_in_force(session)
     return [
         issue_view(
             issue,
@@ -279,6 +283,7 @@ def issue_views(
             requests.get(issue.number),
             score_standing(scores, issue.number, issue.placed_score),
             estimate_view(estimates[issue.number]) if issue.number in estimates else None,
+            pricing,
         )
         for issue in issues
     ]
@@ -322,6 +327,7 @@ def issue_detail(
     detail = schemas.IssueDetail(**view.model_dump(), **parts.model_dump(), children=children)
     detail._ready_reason = view._ready_reason
     detail._latest_estimate = view._latest_estimate
+    detail._pricing = view._pricing
     return detail
 
 

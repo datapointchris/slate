@@ -486,6 +486,48 @@ func (e ConditionStatus) Valid() bool {
 	}
 }
 
+// Defines values for CostRateEvent.
+const (
+	CostRateEventCompaction   CostRateEvent = "compaction"
+	CostRateEventReviewRound  CostRateEvent = "review_round"
+	CostRateEventSessionStart CostRateEvent = "session_start"
+)
+
+// Valid indicates whether the value is a known member of the CostRateEvent enum.
+func (e CostRateEvent) Valid() bool {
+	switch e {
+	case CostRateEventCompaction:
+		return true
+	case CostRateEventReviewRound:
+		return true
+	case CostRateEventSessionStart:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CostRateSetEvent.
+const (
+	CostRateSetEventCompaction   CostRateSetEvent = "compaction"
+	CostRateSetEventReviewRound  CostRateSetEvent = "review_round"
+	CostRateSetEventSessionStart CostRateSetEvent = "session_start"
+)
+
+// Valid indicates whether the value is a known member of the CostRateSetEvent enum.
+func (e CostRateSetEvent) Valid() bool {
+	switch e {
+	case CostRateSetEventCompaction:
+		return true
+	case CostRateSetEventReviewRound:
+		return true
+	case CostRateSetEventSessionStart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DepthHistoryDepth.
 const (
 	DepthHistoryDepthDesign  DepthHistoryDepth = "design"
@@ -3321,6 +3363,27 @@ func (e RouteTakingFieldsCuts) Valid() bool {
 	}
 }
 
+// Defines values for ScenarioChange.
+const (
+	AsFiled ScenarioChange = "as_filed"
+	Merged  ScenarioChange = "merged"
+	Split   ScenarioChange = "split"
+)
+
+// Valid indicates whether the value is a known member of the ScenarioChange enum.
+func (e ScenarioChange) Valid() bool {
+	switch e {
+	case AsFiled:
+		return true
+	case Merged:
+		return true
+	case Split:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ScoreFactorName.
 const (
 	ScoreFactorNameAge               ScoreFactorName = "age"
@@ -4895,6 +4958,60 @@ type Condition struct {
 // ConditionStatus defines model for Condition.Status.
 type ConditionStatus string
 
+// CostRate One rate in force: the event, its run kind, its window and count, each kind's p50 and p90, and the push that set it.
+type CostRate struct {
+	Count         int                `json:"count"`
+	Event         CostRateEvent      `json:"event"`
+	P50           map[string]float64 `json:"p50"`
+	P90           map[string]float64 `json:"p90"`
+	PushedBy      string             `json:"pushed_by"`
+	PushedTS      time.Time          `json:"pushed_ts"`
+	RunKind       *string            `json:"run_kind"`
+	WindowEndTS   time.Time          `json:"window_end_ts"`
+	WindowStartTS time.Time          `json:"window_start_ts"`
+}
+
+// CostRateEvent defines model for CostRate.Event.
+type CostRateEvent string
+
+// CostRateSet One event's rate under one run kind.
+//
+// A null or absent `run_kind` is the rate across every run kind, and the empty string a person's session.
+type CostRateSet struct {
+	Count         int              `json:"count"`
+	Event         CostRateSetEvent `json:"event"`
+	P50           map[string]any   `json:"p50"`
+	P90           map[string]any   `json:"p90"`
+	RunKind       *string          `json:"run_kind"`
+	WindowEndTS   time.Time        `json:"window_end_ts"`
+	WindowStartTS time.Time        `json:"window_start_ts"`
+}
+
+// CostRateSetEvent defines model for CostRateSet.Event.
+type CostRateSetEvent string
+
+// CostRates Every rate in force, by event and then run kind. Empty until a push sets one, and the size gate reads Unknown until then.
+type CostRates struct {
+	Rates []CostRate `json:"rates"`
+}
+
+// CostRatesSet The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is.
+//
+// `replace` sets exactly these rows: each as given, past the guards that keep a held rate against a
+// thin or older row, and every row in force that the push leaves out is removed.
+type CostRatesSet struct {
+	Rates   []CostRateSet `json:"rates"`
+	Replace *bool         `json:"replace,omitempty"`
+}
+
+// CostRatesWritten defines model for CostRatesWritten.
+type CostRatesWritten struct {
+	// CostRates Every rate in force, by event and then run kind. Empty until a push sets one, and the size gate reads Unknown until then.
+	CostRates   CostRates     `json:"cost_rates"`
+	SideEffects []WriteEffect `json:"side_effects"`
+	Warnings    []WriteEffect `json:"warnings"`
+}
+
 // DeclaredFootprintMember A repo a write declares, with the paths the change makes there, each relative to that repo's root.
 type DeclaredFootprintMember struct {
 	Paths *[]string `json:"paths,omitempty"`
@@ -5044,23 +5161,28 @@ type DueCheckKind string
 // for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
 // to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
 // counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
-// whole from `like_numbers`.
+// whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
+// largest-session p50 compactions, which the size gate prices against the whole, and null where
+// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+// work held a compaction in the history it drew on, and is null where none had reported one.
 type Estimate struct {
-	CostP10          *float64       `json:"cost_p10"`
-	CostP50          *float64       `json:"cost_p50"`
-	CostP90          *float64       `json:"cost_p90"`
-	EstimatedTS      time.Time      `json:"estimated_ts"`
-	First            bool           `json:"first"`
-	ID               int            `json:"id"`
-	Kinds            []KindEstimate `json:"kinds"`
-	LikeNumbers      []int          `json:"like_numbers"`
-	RecordKind       string         `json:"record_kind"`
-	RecordsLikeIt    int            `json:"records_like_it"`
-	Step             *EstimateStep  `json:"step"`
-	SummedIssues     *[]int         `json:"summed_issues"`
-	TooLittleHistory bool           `json:"too_little_history"`
-	Unit             string         `json:"unit"`
-	WeightsID        *int           `json:"weights_id"`
+	CompactionsSessionP50OfHalves *[]float64     `json:"compactions_session_p50_of_halves"`
+	CostP10                       *float64       `json:"cost_p10"`
+	CostP50                       *float64       `json:"cost_p50"`
+	CostP90                       *float64       `json:"cost_p90"`
+	EstimatedTS                   time.Time      `json:"estimated_ts"`
+	First                         bool           `json:"first"`
+	HistoryRecordsWithCompactions *int           `json:"history_records_with_compactions"`
+	ID                            int            `json:"id"`
+	Kinds                         []KindEstimate `json:"kinds"`
+	LikeNumbers                   []int          `json:"like_numbers"`
+	RecordKind                    string         `json:"record_kind"`
+	RecordsLikeIt                 int            `json:"records_like_it"`
+	Step                          *EstimateStep  `json:"step"`
+	SummedIssues                  *[]int         `json:"summed_issues"`
+	TooLittleHistory              bool           `json:"too_little_history"`
+	Unit                          string         `json:"unit"`
+	WeightsID                     *int           `json:"weights_id"`
 }
 
 // EstimateStep defines model for Estimate.Step.
@@ -5326,6 +5448,22 @@ type ForecastGroup struct {
 
 // ForecastGroupUndated defines model for ForecastGroup.Undated.
 type ForecastGroupUndated string
+
+// GroupPrice One issue that a grouping would file, priced.
+//
+// `label` is its number, two numbers joined by `+` for a merged pair, or a number and `a` or `b`
+// for a half. `compactions_p50` is the largest-session p50 compactions of the records nearest it,
+// null under too little history or where no session reported compactions. `amounts` and `cost`
+// are null where it has no compactions or no rate prices it.
+type GroupPrice struct {
+	Amounts        *map[string]float64 `json:"amounts"`
+	CompactionsP50 *float64            `json:"compactions_p50"`
+	Cost           *float64            `json:"cost"`
+	Label          string              `json:"label"`
+	Lands          string              `json:"lands"`
+	Numbers        []int               `json:"numbers"`
+	ReviewRound    bool                `json:"review_round"`
+}
 
 // HTTPValidationError defines model for HTTPValidationError.
 type HTTPValidationError struct {
@@ -6308,6 +6446,19 @@ type InitiativeRowPlacedBy string
 // InitiativeRowStep defines model for InitiativeRow.Step.
 type InitiativeRowStep string
 
+// InitiativeScenarios Each grouping of the initiative's open issues, the cheapest first, priced in the unit of the weights in force.
+//
+// `run_kind` is the run whose rates price each issue. `unpriced` says why no grouping prices,
+// such as no rate pushed for an event a price needs, and is null where the rates price each one.
+type InitiativeScenarios struct {
+	Number    int        `json:"number"`
+	RunKind   string     `json:"run_kind"`
+	Scenarios []Scenario `json:"scenarios"`
+	Title     string     `json:"title"`
+	Unit      string     `json:"unit"`
+	Unpriced  *string    `json:"unpriced"`
+}
+
 // InitiativeSpec What an initiative's author set. `title` is its default answer's `name`, and `depends_on` each record its issues wait on.
 type InitiativeSpec struct {
 	Autofix         bool                            `json:"autofix"`
@@ -7244,8 +7395,8 @@ type Kind string
 
 // KindEstimate One kind's percentiles over the whole life of each record like it, and over each one's largest single session.
 //
-// The session percentiles are what the size gate reads. They are null on an initiative's summed
-// estimate, and on an estimate written before slate recorded them.
+// The size gate prices the compactions' session percentiles. They are null on an initiative's
+// summed estimate, and on an estimate written before slate recorded them.
 type KindEstimate struct {
 	Kind          string   `json:"kind"`
 	P10           float64  `json:"p10"`
@@ -8024,7 +8175,10 @@ type RecordEstimates struct {
 	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
 	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
 	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
-	// whole from `like_numbers`.
+	// whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
+	// largest-session p50 compactions, which the size gate prices against the whole, and null where
+	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+	// work held a compaction in the history it drew on, and is null where none had reported one.
 	First Estimate `json:"first"`
 
 	// Latest One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.
@@ -8034,7 +8188,10 @@ type RecordEstimates struct {
 	// for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
 	// to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
 	// counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
-	// whole from `like_numbers`.
+	// whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
+	// largest-session p50 compactions, which the size gate prices against the whole, and null where
+	// the estimate counts no compactions. `history_records_with_compactions` counts the records whose
+	// work held a compaction in the history it drew on, and is null where none had reported one.
 	Latest Estimate   `json:"latest"`
 	Series []Estimate `json:"series"`
 }
@@ -8403,6 +8560,28 @@ type RuleInForce struct {
 	// Statement Null where the deployment names no rule
 	Statement *string `json:"statement"`
 }
+
+// Scenario One grouping of every open issue, and its totals.
+//
+// `grouping` names the change from the issues as filed: `as filed`, a merged pair as two numbers
+// joined by ` + `, or a split as a number with `a` and with `b`. `groups` holds every issue on the
+// `as filed` row, and only the merged or split issues on any other. Each total sums every issue
+// the grouping files, so rows compare whole. A total is null where any issue in it has none.
+type Scenario struct {
+	Amounts             *map[string]float64 `json:"amounts"`
+	Change              ScenarioChange      `json:"change"`
+	ExpectedCompactions *float64            `json:"expected_compactions"`
+	Grouping            string              `json:"grouping"`
+	Groups              []GroupPrice        `json:"groups"`
+	Issues              int                 `json:"issues"`
+	NewSessions         int                 `json:"new_sessions"`
+	Numbers             []int               `json:"numbers"`
+	ReviewRounds        int                 `json:"review_rounds"`
+	Total               *float64            `json:"total"`
+}
+
+// ScenarioChange defines model for Scenario.Change.
+type ScenarioChange string
 
 // ScoreFactor One factor of a score: its log2 value, its weight, and their product, as Slurm's `sprio` prints each.
 type ScoreFactor struct {
@@ -9537,6 +9716,12 @@ type CommentsDeleteParams struct {
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
+// CostRatesSetParams defines parameters for CostRatesSet.
+type CostRatesSetParams struct {
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
 // DocumentsReadManyParams defines parameters for DocumentsReadMany.
 type DocumentsReadManyParams struct {
 	// Record Only the documents on this record, by number
@@ -9870,6 +10055,12 @@ type InitiativesPinParams struct {
 type InitiativesLinkParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// InitiativesReadScenariosParams defines parameters for InitiativesReadScenarios.
+type InitiativesReadScenariosParams struct {
+	// Fields The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes
+	Fields *string `form:"fields,omitempty" json:"fields,omitempty"`
 }
 
 // InitiativesReadStepsParams defines parameters for InitiativesReadSteps.
@@ -10533,6 +10724,9 @@ type ClaimsWaitOnClaimJSONRequestBody = ClaimWaitStart
 
 // CommentsAddJSONRequestBody defines body for CommentsAdd for application/json ContentType.
 type CommentsAddJSONRequestBody = CommentAdd
+
+// CostRatesSetJSONRequestBody defines body for CostRatesSet for application/json ContentType.
+type CostRatesSetJSONRequestBody = CostRatesSet
 
 // DocumentsWriteJSONRequestBody defines body for DocumentsWrite for application/json ContentType.
 type DocumentsWriteJSONRequestBody = DocumentWrite

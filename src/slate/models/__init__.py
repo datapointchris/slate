@@ -6,6 +6,7 @@ from slate.models.claim import ClaimWaitKind
 from slate.models.comment import Comment
 from slate.models.cost_amount import CostAmount
 from slate.models.cost_moment import CostMoment
+from slate.models.cost_rate import CostRate
 from slate.models.document import Document
 from slate.models.document import DocumentKind
 from slate.models.document import DocumentVersion
@@ -94,6 +95,7 @@ __all__ = [
     'IssueType',
     'CostAmount',
     'CostMoment',
+    'CostRate',
     'Pursuit',
     'PursuitPhase',
     'PursuitStatus',

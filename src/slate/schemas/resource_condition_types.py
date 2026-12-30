@@ -42,7 +42,7 @@ AdmittedReason = Literal[
     'Lease',
     'AwaitsNextPass',
 ]
-FitsOneSessionReason = Literal['NoEstimate', 'EstimateOverGate', 'EstimateUnderGate']
+FitsOneSessionReason = Literal['NoEstimate', 'NoCostRates', 'SplitPricesBelowWhole', 'WholePricesBelowSplit']
 
 # The kinds that carry each type, and the status a view reads as unremarkable.
 CONDITION_KINDS: dict[str, tuple[str, ...]] = {

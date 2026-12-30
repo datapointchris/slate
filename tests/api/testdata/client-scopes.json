@@ -18,6 +18,9 @@
   "slate.comments.write": [
     "POST /api/v1/comments"
   ],
+  "slate.cost-rates.write": [
+    "PUT /api/v1/cost-rates"
+  ],
   "slate.documents.write": [
     "PUT /api/v1/documents/{record}/{name}"
   ],
@@ -58,6 +61,7 @@
     "GET /api/v1/checks/due",
     "GET /api/v1/claims",
     "GET /api/v1/comments",
+    "GET /api/v1/cost-rates",
     "GET /api/v1/documents",
     "GET /api/v1/documents/{record}/{name}",
     "GET /api/v1/focus",
@@ -72,6 +76,7 @@
     "GET /api/v1/initiatives/progress",
     "GET /api/v1/initiatives/shared-paths",
     "GET /api/v1/initiatives/{id:path}",
+    "GET /api/v1/initiatives/{id:path}/scenarios",
     "GET /api/v1/initiatives/{id:path}/steps",
     "GET /api/v1/issues",
     "GET /api/v1/issues/{id}",

@@ -48,6 +48,7 @@ REFS = 'slate.refs.write'
 UPKEEP = 'slate.upkeep.run'
 FOLD = 'slate.initiatives.fold'
 WEIGHTS = 'slate.weights.write'
+COST_RATES = 'slate.cost-rates.write'
 JUDGE = 'slate.records.judge'
 EXPORT = 'slate.changes.export'
 CAPTURE_REF = 'capture/01a1b689-a5d6-7852-b675-6acbd13ece24'
@@ -78,6 +79,7 @@ SCOPED_URLS = {
     f'{API_PREFIX}/focus': '/focus',
     f'{API_PREFIX}/weights': '/weights',
     f'{API_PREFIX}/weights/history': '/weights/history',
+    f'{API_PREFIX}/cost-rates': '/cost-rates',
     f'{API_PREFIX}/focus/history': '/focus/history',
     f'{API_PREFIX}/focus/usage': '/focus/usage',
     f'{API_PREFIX}/ideas': '/ideas',
@@ -93,6 +95,7 @@ SCOPED_URLS = {
     f'{API_PREFIX}/initiatives': '/initiatives',
     f'{API_PREFIX}/initiatives/{{id:path}}': '/initiatives/{initiative}',
     f'{API_PREFIX}/initiatives/{{id:path}}/steps': '/initiatives/{initiative}/steps',
+    f'{API_PREFIX}/initiatives/{{id:path}}/scenarios': '/initiatives/{initiative}/scenarios',
     f'{API_PREFIX}/initiatives/board': '/initiatives/board',
     f'{API_PREFIX}/initiatives/board/text': '/initiatives/board/text',
     f'{API_PREFIX}/initiatives/progress': '/initiatives/progress?initiative={initiative}',
@@ -185,6 +188,22 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     (WEIGHTS, 'PUT', f'{API_PREFIX}/weights'): (
         '/weights',
         {'file': 'cost:\n  unit: hours\n  basis: one hour of one person\n  kinds:\n    hours: 1.0\n'},
+        status.HTTP_200_OK,
+    ),
+    (COST_RATES, 'PUT', f'{API_PREFIX}/cost-rates'): (
+        '/cost-rates',
+        {
+            'rates': [
+                {
+                    'event': 'compaction',
+                    'window_start_ts': '2026-11-30T00:00:00Z',
+                    'window_end_ts': '2026-12-30T00:00:00Z',
+                    'count': 1353,
+                    'p50': {'cache_read': 1_800_000},
+                    'p90': {'cache_read': 5_400_000},
+                }
+            ]
+        },
         status.HTTP_200_OK,
     ),
     (JUDGE, 'PUT', f'{API_PREFIX}/records/{{number}}/benefit'): (

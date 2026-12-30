@@ -11,6 +11,7 @@ from pydantic import model_validator
 
 from slate.models.issue import DependencyHolds
 from slate.schemas.claim import Claim
+from slate.schemas.cost_rates import Pricing
 from slate.schemas.footprint import FootprintMember
 from slate.schemas.initiative import InitiativeRef
 from slate.schemas.initiative import InitiativeSummary
@@ -317,9 +318,11 @@ class Issue(InPursuits, ScoreStanding):
     # The reason that the resource's `Ready` condition names, set from the readiness that the read
     # measured. No default answer carries it.
     _ready_reason: ReadyReason | None = PrivateAttr(default=None)
-    # The latest estimate, whose cache read the resource's `FitsOneSession` condition reads. No
+    # The latest estimate, whose compactions the resource's `FitsOneSession` condition prices. No
     # default answer carries it beyond `estimate_id`.
     _latest_estimate: Estimate | None = PrivateAttr(default=None)
+    # The cost rates and weights that the same condition prices at. No answer carries them.
+    _pricing: Pricing | None = PrivateAttr(default=None)
 
 
 class IssueDetail(Issue, RecordParts):

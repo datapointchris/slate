@@ -52,6 +52,7 @@ from sqlalchemy.orm import selectinload
 from slate import models
 from slate import schemas
 from slate.services.cost_amounts import AMOUNT_SUM
+from slate.services.cost_amounts import COUNTED_KINDS
 from slate.services.cost_amounts import ITS_AMOUNTS
 from slate.services.cost_amounts import added
 from slate.services.cost_amounts import amounts_of
@@ -216,8 +217,8 @@ def kinds_left_out(amounts: Sequence[dict]) -> dict[str, list[str]]:
 
 
 def warn_undeclared(session: Session, kinds: set[str], effects: WriteEffects) -> None:
-    """Warn of each reported kind that the weights in force leave out, which counts at weight 0."""
-    if undeclared := sorted(kinds - weights_in_force(session).kinds.keys()):
+    """Warn of each reported kind that the weights in force leave out, which counts at weight 0. A counted kind is never a cost."""
+    if undeclared := sorted(kinds - weights_in_force(session).kinds.keys() - set(COUNTED_KINDS)):
         effects.warn(
             WriteEffectCode.KINDS_UNDECLARED,
             f'The weights in force declare no {", ".join(undeclared)}, so each counts at weight 0 until a weights file declares it.',

@@ -6,7 +6,8 @@ opens on an initiative. An edit that changes an open issue's likeness writes one
 a reopen. The first stays as written. Each estimate names the weights row whose kinds and unit it
 counts in, and how many records stood behind it. Under `TOO_LITTLE_HISTORY` records the
 percentiles stay null, and a read says so. An initiative's estimate from preflight on adds its
-root issues' estimates to an estimate of its own steps, and names the issues.
+root issues' estimates to an estimate of its own steps, and names the issues. An issue's estimate
+also keeps the compactions of each of its two halves, which the size gate prices.
 
 slate derives every estimate and edits none, so the trail records neither table.
 `services/estimates.py` writes them, and `docs/weights.md` says how the reference class is drawn.
@@ -61,6 +62,12 @@ class RecordEstimate(Base):
     cost_p10: Mapped[float | None] = mapped_column(Double, nullable=True)
     cost_p50: Mapped[float | None] = mapped_column(Double, nullable=True)
     cost_p90: Mapped[float | None] = mapped_column(Double, nullable=True)
+    # Each half of the issue's largest-session p50 compactions, which the size gate prices against the whole.
+    # Null on an estimate of another kind, or where the estimate counts no compactions.
+    compactions_session_p50_of_halves: Mapped[list[float] | None] = mapped_column(ARRAY(Double), nullable=True)
+    # How many records' work held a compaction in the history it drew on, null where no record's had reported one.
+    # An upkeep finish draws an open issue's estimate again once that count doubles.
+    history_records_with_compactions: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     kinds: Mapped[list[RecordEstimateKind]] = relationship(
         back_populates='estimate', lazy='selectin', order_by='RecordEstimateKind.kind', cascade='all, delete-orphan'
@@ -94,7 +101,7 @@ class RecordEstimateKind(Base):
     p90: Mapped[float] = mapped_column(Double, nullable=False)
     # How many of the estimate's records carried any of this kind.
     records_with_it: Mapped[int] = mapped_column(Integer, nullable=False)
-    # The same percentiles of each record's largest single session, which the size gate reads. Null on a summed estimate.
+    # The same percentiles of each record's largest single session. The size gate prices the compactions'. Null on a summed estimate.
     session_p10: Mapped[float | None] = mapped_column(Double, nullable=True)
     session_p50: Mapped[float | None] = mapped_column(Double, nullable=True)
     session_p90: Mapped[float | None] = mapped_column(Double, nullable=True)

@@ -766,7 +766,7 @@ as when a dependency closes or a deferral day arrives.
 | `Held` | idea, initiative, issue | `LiveClaim`, `NoClaim` |
 | `StillHolds` | initiative, issue | one per check verdict, and absent until a check reads the record |
 | `NeedsPerson` | idea, initiative, issue | `ClaimWaitsOnPerson`, `NothingAsked` |
-| `FitsOneSession` | issue | `NoEstimate`, `EstimateOverGate`, `EstimateUnderGate`, by the latest estimate's largest-session p50 cache read (`session_p50`) against `SLATE_ISSUE_SIZE_GATE_CACHE_READ` |
+| `FitsOneSession` | issue | `NoCostRates`, `NoEstimate`, `SplitPricesBelowWhole`, `WholePricesBelowSplit`: the issue whole priced against its two halves at the cost rates in force, as [weights.md](weights.md) says |
 
 `first_ready_reason` in `services/issue_readiness.py` is the readiness
 predicate of an issue. `first_initiative_ready_reason` beside it is that of an
@@ -791,7 +791,9 @@ waits in one query.
 does the issue's `status.estimate_id`. An upkeep finish and a summed step on
 an initiative each write one with no write to the issue. An estimate is no
 trail row, so the change feed names no change to the issue then. To track
-estimates, compare `estimate_id` across list reads instead.
+estimates, compare `estimate_id` across list reads instead. A push to
+`PUT /cost-rates` moves the condition on every issue at once. That push is a
+trail row on `cost_rates`, and no issue's.
 
 `record_conditions` builds each kind's conditions from `CONDITION_KINDS`. That
 table is generated from the library's `x-kinds`, so a kind takes a new type

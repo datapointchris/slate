@@ -1,0 +1,28 @@
+{
+  "rates": [
+    {
+      "event": "session_start",
+      "window_start_ts": "2026-11-30T00:00:00Z",
+      "window_end_ts": "2026-12-30T00:00:00Z",
+      "count": 4091,
+      "p50": {"uncached_input": 32, "cache_write": 96571, "cache_read": 1010646, "output": 10638},
+      "p90": {"uncached_input": 112, "cache_write": 232060, "cache_read": 8040321, "output": 44675}
+    },
+    {
+      "event": "compaction",
+      "window_start_ts": "2026-11-30T00:00:00Z",
+      "window_end_ts": "2026-12-30T00:00:00Z",
+      "count": 1393,
+      "p50": {"uncached_input": 2944, "cache_write": 133712, "cache_read": 2003670, "output": 23482},
+      "p90": {"uncached_input": 5816, "cache_write": 225191, "cache_read": 7371963, "output": 55767}
+    },
+    {
+      "event": "review_round",
+      "window_start_ts": "2026-11-30T00:00:00Z",
+      "window_end_ts": "2026-12-30T00:00:00Z",
+      "count": 525,
+      "p50": {"uncached_input": 18184, "cache_write": 643929, "cache_read": 11774631, "output": 117448},
+      "p90": {"uncached_input": 24454, "cache_write": 1097854, "cache_read": 21022957, "output": 170919}
+    }
+  ]
+}
