@@ -164,7 +164,9 @@ A new command takes a noun unless no one noun owns what it reads.
   route takes `@selects_answer_fields(answer_space(<schema>))` and returns
   `selection.answer(<default answer>)`. Each takes a `selection: Fields`
   parameter and hands `selection.needs` to its composer, which skips each
-  derivation that no selected path needs. A cut answer goes out under the
+  derivation that no selected path needs. The PATCH on an issue, initiative
+  or idea takes `@selects_resource_fields` too, and hands `selection.needs`
+  to the composer of its answer. A cut answer goes out under the
   resource media type or `application/vnd.slate.selected-fields+json`, with
   `Slate-Fields` naming its paths, and plain JSON stays whole. A `status` key
   that its kind's `FieldSpace` leaves undeclared composes every derivation.

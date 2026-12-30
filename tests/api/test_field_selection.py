@@ -103,6 +103,24 @@ def test_fields_keeps_the_required_keys_answers_only_the_selected_runs_no_score_
     assert 'header' in refused.json()['message']
 
 
+def test_an_edit_naming_fields_answers_them_and_derives_no_score_where_one_naming_none_composes_whole(synthetic):
+    """slate's CLI edits name what they print, so a title edit derives no score. A PATCH naming no fields composes as before."""
+    client, session, written = synthetic
+    edits = {
+        f'/issues/{written.ready["NothingBlocks"][0]}': {'title': 'Renamed'},
+        f'/initiatives/{written.initiatives[0]}': {'summary': 'Holds the renamed unit.'},
+        f'/ideas/{written.ideas[0]}': {'title': 'Renamed'},
+    }
+    for path, body in edits.items():
+        with counted(session) as cut_write:
+            cut = ok(client.patch(f'{path}?fields=spec.title,status.state', json=body, headers=RESOURCE))
+        with counted(session) as whole_write:
+            whole = ok(client.patch(path, json=body, headers=RESOURCE))
+        assert cut['resource']['spec'] == {'title': whole['resource']['spec']['title']}, path
+        assert cut['resource']['status'] == {'state': whole['resource']['status']['state']}, path
+        assert (cut_write['scores'], whole_write['scores']) == (0, 1), path
+
+
 def test_each_path_composed_alone_reads_as_the_whole_answer_does(synthetic):
     """Each path's declared derivations are enough: its value matches the whole read's, so no skipped derivation reaches it."""
     client, _, written = synthetic

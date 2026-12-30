@@ -268,7 +268,7 @@ func newIdeasCreateCommand() *cobra.Command {
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Recorded", written.Idea)); err != nil {
+			if err := reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Recorded", written.Idea.Number, written.Idea.Title)); err != nil {
 				return err
 			}
 			if err := honoredTagWrite(&in.Tags, written.Idea.Number, written.Idea.Tags); err != nil {
@@ -359,21 +359,25 @@ func newIdeasEditCommand() *cobra.Command {
 					return err
 				})
 			}
-			written, err := client.UpdateIdea(cmd.Context(), args[0], in, clear)
+			written, err := cutWrittenResource[api.IdeaResourceWritten](cmd, editedIdeaFields, func(ctx context.Context) error {
+				_, err := client.UpdateIdea(ctx, args[0], in, clear)
+				return err
+			})
 			if err != nil {
 				return handleArgumentAPIError(err)
 			}
-			judged, judgeErr := judgeAfter(cmd, client, written.Idea.Number, judgment)
-			if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Updated", written.Idea), judged); err != nil {
+			idea, number := written.Resource, recordNumber(written.Resource.Metadata)
+			judged, judgeErr := judgeAfter(cmd, client, number, judgment)
+			if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), ideaLine("Updated", number, idea.Spec.Title), judged); err != nil {
 				return err
 			}
 			if judgeErr != nil {
 				return judgeErr
 			}
-			if err := honoredTagWrite(in.Tags, written.Idea.Number, written.Idea.Tags); err != nil {
+			if err := honoredTagWrite(in.Tags, number, idea.Spec.Tags); err != nil {
 				return err
 			}
-			return honoredPursuitWrite(in.Pursuits, written.Idea.Number, written.Idea.Pursuits)
+			return honoredPursuitWrite(in.Pursuits, number, idea.Spec.Pursuits)
 		},
 	}
 	cmd.Flags().StringVar(&title, "title", "", "New title")
@@ -738,8 +742,8 @@ func answeredAnother(ref string, number int) bool {
 	return err == nil && asked != number
 }
 
-func ideaLine(verb string, idea api.Idea) string {
-	return fmt.Sprintf("%s idea #%d %q", verb, idea.Number, idea.Title)
+func ideaLine(verb string, number int, title string) string {
+	return fmt.Sprintf("%s idea #%d %q", verb, number, title)
 }
 
 func printIdeasTable(out io.Writer, ideas []api.Idea) {

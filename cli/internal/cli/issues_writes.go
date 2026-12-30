@@ -802,23 +802,29 @@ func runIssueUpdate(cmd *cobra.Command, ref string, in api.IssueUpdateInput, cle
 			return err
 		})
 	}
-	written, err := client.UpdateIssue(cmd.Context(), ref, in, clear, issueZone())
+	written, err := cutWrittenResource[api.IssueResourceWritten](cmd, editedIssueFields, func(ctx context.Context) error {
+		_, err := client.UpdateIssue(ctx, ref, in, clear, issueZone())
+		return err
+	})
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	issue := written.Issue
-	judged, judgeErr := judgeAfter(cmd, client, issue.Number, judgment)
-	summary := fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status)
+	issue, number := written.Resource, recordNumber(written.Resource.Metadata)
+	judged, judgeErr := judgeAfter(cmd, client, number, judgment)
+	summary := fmt.Sprintf("%s #%d %s (%s)", verb, number, issue.Spec.Title, issue.Status.State)
 	if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
 		return judgeErr
 	}
-	if err := honoredTagWrite(in.Tags, issue.Number, issue.Tags); err != nil {
+	if err := honoredTagWrite(in.Tags, number, issue.Spec.Tags); err != nil {
 		return err
 	}
-	return honoredIssuePursuitWrite(in.Pursuits, issue)
+	if issue.Spec.Initiative != nil {
+		return nil
+	}
+	return honoredPursuitWrite(in.Pursuits, number, issue.Status.Pursuits)
 }
 
 func newIssuesDeleteCommand() *cobra.Command {
@@ -896,12 +902,16 @@ func runIssueTransition(cmd *cobra.Command, ref string, from []string, in api.Is
 			return err
 		})
 	}
-	written, err := client.UpdateIssue(cmd.Context(), ref, in, nil, issueZone())
+	written, err := cutWrittenResource[api.IssueResourceWritten](cmd, issueLineFields, func(ctx context.Context) error {
+		_, err := client.UpdateIssue(ctx, ref, in, nil, issueZone())
+		return err
+	})
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	issue := written.Issue
-	return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), fmt.Sprintf("%s #%d %s (%s)", verb, issue.Number, issue.Title, issue.Status))
+	issue := written.Resource
+	summary := fmt.Sprintf("%s #%d %s (%s)", verb, recordNumber(issue.Metadata), issue.Spec.Title, issue.Status.State)
+	return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary)
 }
 
 func newIssuesAcceptCommand() *cobra.Command {

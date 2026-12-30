@@ -450,26 +450,29 @@ func writeInitiativeUpdate(
 			return err
 		})
 	}
-	written, err := client.UpdateInitiative(cmd.Context(), ref, in, clear, issueZone())
+	written, err := cutWrittenResource[api.InitiativeResourceWritten](cmd, editedInitiativeFields, func(ctx context.Context) error {
+		_, err := client.UpdateInitiative(ctx, ref, in, clear, issueZone())
+		return err
+	})
 	if err != nil {
 		return handleArgumentAPIError(err)
 	}
-	initiative := written.Initiative
-	judged, judgeErr := judgeAfter(cmd, client, initiative.Number, judgment)
-	summary := fmt.Sprintf("%s initiative #%d %q (%s)", verb, initiative.Number, initiative.Name, initiative.Status)
+	initiative, number := written.Resource, recordNumber(written.Resource.Metadata)
+	judged, judgeErr := judgeAfter(cmd, client, number, judgment)
+	summary := fmt.Sprintf("%s initiative #%d %q (%s)", verb, number, initiative.Spec.Title, initiative.Status.State)
 	if err := reportEdit(cmd, written, api.Effects(written.SideEffects, written.Warnings), summary, judged); err != nil {
 		return err
 	}
 	if judgeErr != nil {
 		return judgeErr
 	}
-	if err := honoredTagWrite(in.Tags, initiative.Number, initiative.Tags); err != nil {
+	if err := honoredTagWrite(in.Tags, number, initiative.Spec.Tags); err != nil {
 		return err
 	}
-	if err := honoredNotPlannedWrite(in.NotPlannedSteps, initiative.Number, api.Strings(initiative.NotPlannedSteps)); err != nil {
+	if err := honoredNotPlannedWrite(in.NotPlannedSteps, number, api.Strings(initiative.Spec.NotPlannedSteps)); err != nil {
 		return err
 	}
-	return honoredPursuitWrite(in.Pursuits, initiative.Number, initiative.Pursuits)
+	return honoredPursuitWrite(in.Pursuits, number, initiative.Spec.Pursuits)
 }
 
 func newInitiativesCompleteCommand() *cobra.Command {

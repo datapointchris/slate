@@ -75,6 +75,30 @@ func printWrittenResource(cmd *cobra.Command, send func(context.Context) error) 
 	return printWritten(cmd, body, written)
 }
 
+// The paths that an edit's text prints or checks against what it sent, by kind. Each is stored on
+// the record, so the API composes no score, readiness or estimate to answer them.
+const (
+	issueLineFields        = "spec.title,status.state"
+	editedIssueFields      = issueLineFields + ",spec.tags,spec.initiative,status.pursuits"
+	editedInitiativeFields = "spec.title,status.state,spec.tags,spec.not_planned_steps,spec.pursuits"
+	editedIdeaFields       = "spec.title,spec.tags,spec.pursuits"
+)
+
+// cutWrittenResource sends the edit that send sends, asking for its written resource cut to
+// fields, and decodes that answer into T. A key the cut leaves out decodes as its zero value. An
+// API older than `fields` on a write answers the whole resource, which decodes the same.
+func cutWrittenResource[T any](cmd *cobra.Command, fields string, send func(context.Context) error) (T, error) {
+	var written T
+	body, err := askForResource(cmd, sendingFields(fields, send))
+	if err != nil {
+		return written, err
+	}
+	if err := json.Unmarshal(body, &written); err != nil {
+		return written, fmt.Errorf("decode the API's write answer: %w", err)
+	}
+	return written, nil
+}
+
 // writtenResource is what the CLI reads out of a write's resource answer beside printing it.
 type writtenResource struct {
 	Resource struct {
@@ -84,8 +108,11 @@ type writtenResource struct {
 }
 
 // number is the number of the record written, or 0 for a worklog.
-func (w writtenResource) number() int {
-	if n := w.Resource.Metadata.Identifiers.SlateRecord; n != nil {
+func (w writtenResource) number() int { return recordNumber(w.Resource.Metadata) }
+
+// recordNumber is the number of the record that metadata belongs to, or 0 for a worklog.
+func recordNumber(metadata api.ResourceMetadata) int {
+	if n := metadata.Identifiers.SlateRecord; n != nil {
 		return *n
 	}
 	return 0

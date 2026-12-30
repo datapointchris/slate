@@ -354,7 +354,9 @@ def load_issue(session: Session, issue_id: UUID) -> models.Issue:
     return session.scalars(select(models.Issue).options(*ISSUE_LOAD_OPTIONS).where(models.Issue.id == issue_id)).one()
 
 
-def fresh_issue_detail(session: Session, issue: models.Issue, zone: str, scores: Scores | None = None) -> schemas.IssueDetail:
-    """The issue's detail read again from the database, so a write answers what it committed."""
+def fresh_issue_detail(
+    session: Session, issue: models.Issue, zone: str, scores: Scores | None = None, needed: Collection[Derivation] = EVERY_DERIVATION
+) -> schemas.IssueDetail:
+    """The issue's detail read again from the database, so a write answers what it committed, composing only what `needed` holds."""
     session.expire_all()
-    return issue_detail(session, load_issue(session, issue.id), zone, scores)
+    return issue_detail(session, load_issue(session, issue.id), zone, scores, needed)

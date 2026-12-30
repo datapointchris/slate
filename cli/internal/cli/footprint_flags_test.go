@@ -73,6 +73,10 @@ func TestPathFlagForms(t *testing.T) {
 				switch {
 				case r.Method == http.MethodGet && r.URL.Path == "/api/v1/issues/412":
 					_, _ = w.Write([]byte(c.issue))
+				case r.Method == http.MethodPatch && r.URL.Path == "/api/v1/issues/412":
+					_ = json.NewDecoder(r.Body).Decode(&sent)
+					answerAsAsked(w, r)
+					_, _ = w.Write([]byte(`{"resource":{"metadata":{"identifiers":{"slate-record":412}},"spec":{"title":"t"},"status":{"state":"open"}},"side_effects":[],"warnings":[]}`))
 				case r.Method != http.MethodGet && strings.HasPrefix(r.URL.Path, "/api/v1/issues"):
 					_ = json.NewDecoder(r.Body).Decode(&sent)
 					_, _ = w.Write([]byte(`{"issue":{"number":412,"title":"t","status":"open"},"side_effects":[],"warnings":[]}`))
