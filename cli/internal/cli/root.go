@@ -211,6 +211,7 @@ func NewRootCommand() *cobra.Command {
 		withAPIFlag(newPursuitsCommand()),
 		withAPIFlag(newFocusCommand()),
 		newWeightsCommand(),
+		withAPIFlag(newCostRatesCommand()),
 		withAPIFlag(newIdeasCommand()),
 		withAPIFlag(newInitiativesCommand()),
 		withAPIFlag(newIssuesCommand()),

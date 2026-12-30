@@ -28,6 +28,12 @@ from slate.schemas.comment import CommentWritten
 from slate.schemas.comment import PlacedComment
 from slate.schemas.cost_amounts import MomentAmounts
 from slate.schemas.cost_amounts import SessionAmountsReport
+from slate.schemas.cost_rates import CostRate
+from slate.schemas.cost_rates import CostRates
+from slate.schemas.cost_rates import CostRateSet
+from slate.schemas.cost_rates import CostRatesSet
+from slate.schemas.cost_rates import CostRatesWritten
+from slate.schemas.cost_rates import Pricing
 from slate.schemas.document import Document
 from slate.schemas.document import DocumentSummary
 from slate.schemas.document import DocumentVersion
@@ -92,6 +98,10 @@ from slate.schemas.initiative_board import InitiativeBoardText
 from slate.schemas.initiative_progress import BurnupStep
 from slate.schemas.initiative_progress import InitiativeProgress
 from slate.schemas.initiative_progress import IssueStateCounts
+from slate.schemas.initiative_scenarios import GroupPrice
+from slate.schemas.initiative_scenarios import InitiativeScenarios
+from slate.schemas.initiative_scenarios import Scenario
+from slate.schemas.initiative_scenarios import ScenarioChange
 from slate.schemas.issue import Blocker
 from slate.schemas.issue import DeclaredFootprintMember
 from slate.schemas.issue import Issue
@@ -237,6 +247,12 @@ __all__ = [
     'SessionAmountsReport',
     'MomentAmounts',
     'AmountsByKind',
+    'CostRate',
+    'CostRates',
+    'CostRateSet',
+    'CostRatesSet',
+    'CostRatesWritten',
+    'Pricing',
     'AgentSession',
     'Blocker',
     'DeclaredFootprintMember',
@@ -330,6 +346,10 @@ __all__ = [
     'InitiativeDetail',
     'InitiativeSteps',
     'InitiativeProgress',
+    'GroupPrice',
+    'InitiativeScenarios',
+    'Scenario',
+    'ScenarioChange',
     'InitiativeSummary',
     'InitiativeUpdate',
     'InitiativeWritten',

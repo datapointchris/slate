@@ -1,21 +1,18 @@
 import datetime as dt
 import hashlib
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 from fastapi import status
-from sqlalchemy import delete
 from sqlalchemy import text
 
-from slate import models
 from slate.api.resource_answers import RESOURCE_MEDIA_TYPE
+from slate.services import estimates
 from tests.api.endpoints.test_upkeep import PERSON
 from tests.api.endpoints.test_upkeep import file
 from tests.api.endpoints.test_upkeep import finished
 from tests.api.endpoints.test_upkeep import ok
 from tests.api.endpoints.test_upkeep import opened
-from tests.test_data.synthetic_records import estimate
 
 WEIGHTS_FILES = Path(__file__).parents[3] / 'cli' / 'internal' / 'cli' / 'testdata' / 'weights'
 TOKENS = WEIGHTS_FILES / 'slate-weights.yaml'
@@ -262,78 +259,77 @@ def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_hol
     assert ok(person.get(f'/records/{done}'))['estimate'] is None
 
 
-def test_fits_one_session(txn_api_logged_in):
-    """Six completed issues each read 1M to 6M from the cache in one session and half that in a second, under the 80M gate.
+def described(length: int) -> str:
+    """A description `length` characters long that lands through a pull request with one review round."""
+    lands = '\n\nLands: a pull request with one review round'
+    return 'Resume the sync ' + 'x' * (length - len(lands) - 16) + lands
 
-    An estimate drawn from them reads a whole-life p50 of 5.25M and a largest-session p50 of 3.5M.
-    The condition names the second. Each row sets its issue's latest estimate, or edits the issue,
-    then reads the condition from the issue's read, the issue list and the list across kinds, which
-    agree. The repo row is `slate issues edit --repo`, which moves the likeness without touching the
-    description.
+
+def spend_compacting(client, number: int, session: str, compactions: int) -> list[str]:
+    """One session on the issue: a turn, then each compaction's request carrying one `compactions`. Answers the report's warnings."""
+    opened = {'record': number, 'opened_by': f'claude-code/{session}', 'session': session, 'step': 'build'}
+    name = ok(client.post('/worklogs', json=opened))['worklog']['name']
+    started = dt.datetime.fromisoformat(ok(client.get(f'/worklogs/{name}'))['spans'][0]['started_ts'])
+    moments = [message(f'{session}-turn', started + dt.timedelta(seconds=1), 100, 10, 1_000_000)]
+    for each in range(compactions):
+        compacted = message(f'{session}-compact-{each}', started + dt.timedelta(seconds=2 + each), 100_000, 10_000, 300_000)
+        compacted['amounts']['compactions'] = 1
+        moments.append(compacted)
+    return codes(ok(client.put(f'/sessions/{session}/amounts', json={'moments': moments})))[1]
+
+
+def test_fits_one_session_prices_the_whole_issue_against_its_halves(txn_api_logged_in, monkeypatch):
+    """Six completed issues like the issue compacted four times in their largest session, and six like each half once.
+
+    The five nearest stand behind each estimate, so the whole draws four compactions and each half
+    one. A whole then prices a start, four compactions and a round, and its halves two of each but
+    two compactions. So the whole is cheaper exactly while a round and a start cost more than two
+    compactions. Each push moves only the round's rate, and the condition reads alike from the
+    issue's read, the issue list and the list across kinds.
     """
-    client, session = txn_api_logged_in
+    monkeypatch.setattr(estimates, 'NEAREST', 5)
+    client, _ = txn_api_logged_in
     ok(client.put('/weights', json={'file': TOKENS.read_text()}))
-    for step in range(1, 7):
-        done = file(client, f'Sync step {step}', repo='sync')
-        spend(client, done, f'done-{step}', uncached_input=100, output=0, cache_read=step * 1_000_000)
-        spend(client, done, f'done-{step}-fix', uncached_input=100, output=0, cache_read=step * 500_000)
+    warned: list[str] = []
+    for like, (length, paths, compactions) in enumerate([(4000, 8, 4)] * 6 + [(2000, 4, 1)] * 6):
+        done = file(
+            client, f'Sync part {like}', repo='sync', paths=[f'sync/part_{path}.py' for path in range(paths)], description=described(length)
+        )
+        warned += spend_compacting(client, done, f'done-{like}', compactions)
         ok(client.patch(f'/issues/{done}', json={'status': 'completed'}))
+    issue = file(client, 'Resume a sync', repo='sync', paths=[f'sync/resume_{path}.py' for path in range(8)], description=described(4000))
+    latest = ok(client.get(f'/records/{issue}'))['estimate']['latest']
+    counted = next(kind for kind in latest['kinds'] if kind['kind'] == 'compactions')
+    assert (counted['session_p50'], latest['compactions_session_p50_of_halves']) == (4.0, [1.0, 1.0])
 
-    def estimates_of(number: int) -> dict | None:
-        return ok(client.get(f'/records/{number}'))['estimate']
-
-    def latest_at(cache_read_p50: float) -> Callable[[int], None]:
-        def write(number: int) -> None:
-            session.add(estimate(number, cache_read_p50, first=False))
-            session.flush()
-
-        return write
-
-    def unestimated(number: int) -> None:
-        session.execute(delete(models.RecordEstimate).where(models.RecordEstimate.record_number == number))
-        session.flush()
-
-    def over_then_edited(edit: dict) -> Callable[[int], None]:
-        def write(number: int) -> None:
-            latest_at(105_600_000)(number)
-            ok(client.patch(f'/issues/{number}', json={'title': 'A title edit writes no estimate'}))
-            assert (estimates_of(number) or {}).get('count') == 2
-            ok(client.patch(f'/issues/{number}', json=edit))
-
-        return write
-
-    table = [
-        ('no estimate', unestimated, ('Unknown', 'NoEstimate'), None, 0),
-        ('under the gate', latest_at(79_900_000), ('True', 'EstimateUnderGate'), 79_900_000, 2),
-        ('over the gate', latest_at(105_600_000), ('False', 'EstimateOverGate'), 105_600_000, 2),
-        (
-            'an edit to the description',
-            over_then_edited({'description': 'Sync the manifest.\n\nLands: main'}),
-            ('True', 'EstimateUnderGate'),
-            3_500_000,
-            3,
-        ),
-        ('an edit to the repo', over_then_edited({'footprint': [{'repo': 'sync-manifests'}]}), ('True', 'EstimateUnderGate'), 3_500_000, 3),
-    ]
-    resource = {'Accept': RESOURCE_MEDIA_TYPE}
-    for row, arrange, condition, session_p50, count in table:
-        number = file(client, f'Sync {row}', repo='sync')
-        arrange(number)
-        name = f'slate/records/{number}'
-        by_id = ok(client.get(f'/issues/{number}', headers=resource))['status']
+    def fits() -> tuple[str, str]:
+        resource = {'Accept': RESOURCE_MEDIA_TYPE}
+        name = f'slate/records/{issue}'
+        by_id = ok(client.get(f'/issues/{issue}', headers=resource))['status']
         listed = next(item['status'] for item in ok(client.get('/issues', headers=resource))['items'] if item['name'] == name)
         across = next(item['status'] for item in ok(client.get('/records?limit=1000', headers=resource))['items'] if item['name'] == name)
-        fits = [next(each for each in status['conditions'] if each['type'] == 'FitsOneSession') for status in (by_id, listed, across)]
-        assert fits[1:] == fits[:1] * 2, (row, fits)
-        assert (fits[0]['status'], fits[0]['reason']) == condition, row
-        estimates = estimates_of(number)
-        latest = estimates['latest'] if estimates else None
-        assert (by_id['estimate_id'], listed['estimate_id']) == ((latest['id'],) * 2 if latest else (None, None)), row
-        assert (estimates['count'] if estimates else 0) == count, row
-        if session_p50 is not None:
-            assert latest is not None
-            sized = next(kind for kind in latest['kinds'] if kind['kind'] == 'cache_read')
-            assert sized['session_p50'] == pytest.approx(session_p50), row
-            assert f'{session_p50 / 1_000_000:.1f}M' in fits[0]['message'] and '80.0M' in fits[0]['message'], row
-            if count == 3:
-                assert sized['p50'] == pytest.approx(5_250_000), row
+        each = [
+            next(condition for condition in status['conditions'] if condition['type'] == 'FitsOneSession')
+            for status in (by_id, listed, across)
+        ]
+        assert each[1:] == each[:1] * 2, each
+        return each[0]['status'], each[0]['reason']
+
+    def push(round_cache_read: int, count: int) -> list[str]:
+        window = {'window_start_ts': '2026-11-30T00:00:00Z', 'window_end_ts': '2026-12-30T00:00:00Z', 'count': count}
+        rates = [
+            {'event': 'session_start', **window, 'p50': {'cache_read': 100_000}, 'p90': {'cache_read': 400_000}},
+            {'event': 'compaction', **window, 'p50': {'cache_read': 1_000_000}, 'p90': {'cache_read': 4_000_000}},
+            {'event': 'review_round', **window, 'p50': {'cache_read': round_cache_read}, 'p90': {'cache_read': round_cache_read * 3}},
+        ]
+        return codes(ok(client.put('/cost-rates', json={'rates': rates})))[1]
+
+    assert fits() == ('Unknown', 'NoCostRates')
+    assert push(round_cache_read=3_000_000, count=1000) == []
+    assert fits() == ('True', 'WholePricesBelowSplit')
+    assert push(round_cache_read=1_000_000, count=1000) == []
+    assert fits() == ('False', 'SplitPricesBelowWhole')
+    assert push(round_cache_read=3_000_000, count=400) == ['cost_rate_kept'] * 3
+    assert fits() == ('False', 'SplitPricesBelowWhole')
+    assert [rate['count'] for rate in ok(client.get('/cost-rates'))['rates']] == [1000] * 3
+    assert 'kinds_undeclared' not in warned

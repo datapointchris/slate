@@ -11,12 +11,12 @@ from collections.abc import Iterable
 from collections.abc import Sequence
 from typing import Literal
 
+from sqlalchemy import case
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
-from slate.config import get_settings
 from slate.models.claim import A_PERSON_ANSWERS
 from slate.models.record import Kind
 from slate.schemas.resource import Condition
@@ -24,9 +24,17 @@ from slate.schemas.resource_condition_types import CONDITION_KINDS
 from slate.schemas.resource_condition_types import ReadyReason
 from slate.schemas.resource_condition_types import StillHoldsReason
 from slate.services.claim_views import unended_claim_views
+from slate.services.cost_amounts import COMPACTIONS
+from slate.services.cost_rates import run_kind_name
 from slate.services.estimates import estimate_view
 from slate.services.estimates import latest_estimates
 from slate.services.initiative_waits import waited_on_by_number
+from slate.services.issue_groupings import missing_rates
+from slate.services.issue_groupings import price
+from slate.services.issue_groupings import pricing_in_force
+from slate.services.issue_groupings import run_kind_of
+from slate.services.issue_landing import HAS_LANDS_LINE
+from slate.services.issue_landing import landing
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import first_initiative_ready_reason
 from slate.services.issue_readiness import measure_readiness
@@ -35,9 +43,6 @@ from slate.services.open_records import status_is_open
 from slate.services.record_checks import latest_checks
 
 ConditionStatus = Literal['True', 'False', 'Unknown']
-
-# The estimated kind that `FitsOneSession` reads against the size gate.
-SIZED_KIND = 'cache_read'
 
 # Each check verdict, `CHECK_VERDICTS` keyed as a check stores it, as the StillHolds reason it names
 # and whether the record still holds by it.
@@ -170,42 +175,48 @@ def needs_person(claim: schemas.Claim | None) -> Condition:
     return Condition(type='NeedsPerson', status='False', reason='NothingAsked')
 
 
-def mega(tokens: float) -> str:
-    return f'{tokens / 1_000_000:.1f}M'
+def short(cost: float) -> str:
+    """A cost to three figures, in millions or thousands where it reaches one."""
+    for size, suffix in ((1e9, 'G'), (1e6, 'M'), (1e3, 'k')):
+        if abs(cost) >= size:
+            return f'{cost / size:.3g}{suffix}'
+    return f'{cost:.3g}'
 
 
-def fits_one_session(estimate: schemas.Estimate | None) -> Condition:
-    """Whether the latest estimate's p50 cache read of one session is at or under `SLATE_ISSUE_SIZE_GATE_CACHE_READ`.
+def fits_one_session(estimate: schemas.Estimate | None, pricing: schemas.Pricing, lands: str, in_initiative: bool) -> Condition:
+    """Whether the issue whole prices at or below its two halves, from its latest estimate and the cost rates in force.
 
-    That p50 is of the largest single session on each record like the issue. A whole life sums its
-    review rounds and fixes too, so it measures how an issue lands rather than what one session reads.
+    Each price is the start, compactions and round of one session, as `services/issue_groupings.py`
+    prices it. The whole reads the estimate's largest-session p50 compactions, and each half the p50
+    that the estimate stored for it. So the condition reads stored numbers, never the history.
     """
-    gate = get_settings().issue_size_gate.cache_read_tokens
+    if not pricing.rates:
+        return Condition(
+            type='FitsOneSession', status='Unknown', reason='NoCostRates', message='no cost rates pushed; slate cost-rates set pushes them'
+        )
     if estimate is None:
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate')
-    sized = next((kind for kind in estimate.kinds if kind.kind == SIZED_KIND), None)
-    if sized is None or sized.session_p50 is None:
+    counted = next((kind for kind in estimate.kinds if kind.kind == COMPACTIONS), None)
+    halves = estimate.compactions_session_p50_of_halves
+    if counted is None or counted.session_p50 is None or halves is None:
         if estimate.too_little_history:
             message = f'too little history: {estimate.records_like_it} records like it'
-        elif sized is None:
-            message = f'the estimate counts no {SIZED_KIND}'
+        elif counted is None:
+            message = f'the estimate counts no {COMPACTIONS}'
         else:
-            message = 'the estimate predates its largest-session percentiles'
+            message = "the estimate predates its halves' compactions"
         return Condition(type='FitsOneSession', status='Unknown', reason='NoEstimate', message=message)
-    p50 = sized.session_p50
-    if p50 > gate:
-        return Condition(
-            type='FitsOneSession',
-            status='False',
-            reason='EstimateOverGate',
-            message=f'largest-session p50 cache read {mega(p50)} over {mega(gate)}',
-        )
-    return Condition(
-        type='FitsOneSession',
-        status='True',
-        reason='EstimateUnderGate',
-        message=f'largest-session p50 cache read {mega(p50)} of {mega(gate)}',
-    )
+    run_kind = run_kind_of(in_initiative)
+    if missing := missing_rates(pricing, lands, run_kind):
+        message = f'no {", ".join(missing)} rate prices {run_kind_name(run_kind)}'
+        return Condition(type='FitsOneSession', status='Unknown', reason='NoCostRates', message=message)
+    whole = price(counted.session_p50, lands, run_kind, pricing).cost
+    split = sum(price(half, lands, run_kind, pricing).cost for half in halves)
+    if split < whole:
+        message = f'two halves price {short(split)}, below the whole at {short(whole)} {pricing.unit}'
+        return Condition(type='FitsOneSession', status='False', reason='SplitPricesBelowWhole', message=message)
+    message = f'the whole prices {short(whole)}, at or below its two halves at {short(split)} {pricing.unit}'
+    return Condition(type='FitsOneSession', status='True', reason='WholePricesBelowSplit', message=message)
 
 
 def record_conditions(
@@ -244,8 +255,14 @@ def record_conditions(
     return conditions
 
 
+def issue_fits_one_session(issue: schemas.Issue) -> Condition:
+    if issue._pricing is None:
+        raise ValueError(f'issue {issue.number} was read without the pricing in force, so its FitsOneSession condition has no price')
+    return fits_one_session(issue._latest_estimate, issue._pricing, issue.landing.kind, issue.initiative is not None)
+
+
 def issue_conditions(issue: schemas.Issue) -> list[Condition]:
-    return record_conditions('issue', issue.claim, issue.last_check, ready(issue), fits_one_session(issue._latest_estimate))
+    return record_conditions('issue', issue.claim, issue.last_check, ready(issue), issue_fits_one_session(issue))
 
 
 def initiative_conditions(initiative: schemas.Initiative) -> list[Condition]:
@@ -271,6 +288,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
     issue_numbers = [row.number for row in rows if row.kind == 'issue']
     readiness: IssueReadiness | None = measure_readiness(session, now, zone) if issue_numbers else None
     estimates = latest_estimates(session, issue_numbers) if issue_numbers else {}
+    pricing = pricing_in_force(session) if issue_numbers else None
     issues = {
         row.number: row
         for row in session.execute(
@@ -281,6 +299,7 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
                 models.Issue.deferred_until_date,
                 models.Issue.waits_on_event,
                 models.Initiative.number.label('initiative_number'),
+                case((models.Issue.description.regexp_match(HAS_LANDS_LINE), models.Issue.description)).label('with_lands_line'),
             )
             .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
             .where(models.Issue.number.in_(issue_numbers))
@@ -307,7 +326,9 @@ def listed_record_conditions(session: Session, rows: Sequence[schemas.RecordList
                 live_holder,
             )
             ready_of = ready_condition(reason, message)
-            fits_of = fits_one_session(estimate_view(estimates[row.number]) if row.number in estimates else None)
+            assert pricing is not None
+            estimated = estimate_view(estimates[row.number]) if row.number in estimates else None
+            fits_of = fits_one_session(estimated, pricing, landing(issue.with_lands_line).kind, issue.initiative_number is not None)
         elif row.kind == 'initiative':
             if row.status is None:
                 raise ValueError(f'initiative {row.number} listed with no status, so its Ready condition has no reason')

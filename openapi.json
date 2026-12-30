@@ -1082,6 +1082,82 @@
         }
       }
     },
+    "/api/v1/cost-rates": {
+      "get": {
+        "summary": "Read In Force",
+        "description": "Every rate in force, by event and then run kind, the rate across every run kind first. Empty before any push.",
+        "operationId": "cost_rates_read_in_force",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostRates"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Set ",
+        "description": "Set each rate the push names, keeping every rate it leaves out.\n\nA rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push\nchanging no rate warns `cost_rates_unchanged`.",
+        "operationId": "cost_rates_set",
+        "parameters": [
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CostRatesSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CostRatesWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/pursuits": {
       "get": {
         "summary": "Read Many",
@@ -3996,6 +4072,71 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/InitiativeStepRecommendations"
+                }
+              },
+              "application/vnd.slate.selected-fields+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "The default answer, holding only the selected keys, as `Slate-Fields` names them"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/initiatives/{id}/scenarios": {
+      "get": {
+        "summary": "Read Scenarios",
+        "description": "Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.\n\nThe rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each\nprices every issue it files: a session's start, its expected compactions, and a review round where it lands\nthrough one. `unpriced` says why no row has a total, as before any cost rates are pushed.",
+        "operationId": "initiatives_read_scenarios",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "fields",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes",
+              "title": "Fields"
+            },
+            "description": "The fields to answer, comma-separated: paths such as `spec.title`, field groups such as `RecordParts`, and named sets such as `header`. A route serving the resource media type cuts each resource under it, keeping the keys the resource shape requires. Every other route cuts its answer under `application/vnd.slate.selected-fields+json`. Plain JSON answers whole, and each cut answer names its paths in `Slate-Fields`. `GET /vocabulary`'s `fields` lists what each route takes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InitiativeScenarios"
                 }
               },
               "application/vnd.slate.selected-fields+json": {
@@ -12082,6 +12223,222 @@
         ],
         "title": "CommentWritten"
       },
+      "CostRate": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "session_start",
+              "compaction",
+              "review_round"
+            ],
+            "title": "Event"
+          },
+          "run_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Kind"
+          },
+          "window_start_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start Ts"
+          },
+          "window_end_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End Ts"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "p50": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "P50"
+          },
+          "p90": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "P90"
+          },
+          "pushed_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Pushed Ts"
+          },
+          "pushed_by": {
+            "type": "string",
+            "title": "Pushed By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "run_kind",
+          "window_start_ts",
+          "window_end_ts",
+          "count",
+          "p50",
+          "p90",
+          "pushed_ts",
+          "pushed_by"
+        ],
+        "title": "CostRate",
+        "description": "One rate in force: the event, its run kind, its window and count, each kind's p50 and p90, and the push that set it."
+      },
+      "CostRateSet": {
+        "properties": {
+          "event": {
+            "type": "string",
+            "enum": [
+              "session_start",
+              "compaction",
+              "review_round"
+            ],
+            "title": "Event"
+          },
+          "run_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Kind"
+          },
+          "window_start_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window Start Ts"
+          },
+          "window_end_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Window End Ts"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Count"
+          },
+          "p50": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "number",
+                "minimum": 0.0
+              }
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "P50"
+          },
+          "p90": {
+            "patternProperties": {
+              "^[a-z][a-z0-9_]*$": {
+                "type": "number",
+                "minimum": 0.0
+              }
+            },
+            "type": "object",
+            "minProperties": 1,
+            "title": "P90"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "event",
+          "window_start_ts",
+          "window_end_ts",
+          "count",
+          "p50",
+          "p90"
+        ],
+        "title": "CostRateSet",
+        "description": "One event's rate under one run kind.\n\nA null or absent `run_kind` is the rate across every run kind, and the empty string a person's session."
+      },
+      "CostRates": {
+        "properties": {
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/CostRate"
+            },
+            "type": "array",
+            "title": "Rates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rates"
+        ],
+        "title": "CostRates",
+        "description": "Every rate in force, by event and then run kind. Empty until a push sets one, and the size gate reads Unknown until then."
+      },
+      "CostRatesSet": {
+        "properties": {
+          "rates": {
+            "items": {
+              "$ref": "#/components/schemas/CostRateSet"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Rates"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "rates"
+        ],
+        "title": "CostRatesSet",
+        "description": "The rows a push sets. Each event and run kind appears once, and every row the push leaves out stays as it is."
+      },
+      "CostRatesWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "cost_rates": {
+            "$ref": "#/components/schemas/CostRates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "cost_rates"
+        ],
+        "title": "CostRatesWritten"
+      },
       "DeclaredFootprintMember": {
         "properties": {
           "repo": {
@@ -12786,6 +13143,20 @@
             },
             "type": "array",
             "title": "Kinds"
+          },
+          "compactions_session_p50_of_halves": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compactions Session P50 Of Halves"
           }
         },
         "type": "object",
@@ -12804,10 +13175,11 @@
           "cost_p10",
           "cost_p50",
           "cost_p90",
-          "kinds"
+          "kinds",
+          "compactions_session_p50_of_halves"
         ],
         "title": "Estimate",
-        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`."
+        "description": "One estimate: p10, p50 and p90 per declared kind, and of the weighted cost in `unit`.\n\n`too_little_history` is true under five records like it, and then every percentile is null and\n`kinds` is empty. `step` is the step whose worklog opening on an initiative wrote it, and null\nfor any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,\nto an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each\ncounting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn\nwhole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's\nlargest-session p50 compactions, which the size gate prices against the whole, and null where\nthe estimate counts no compactions."
       },
       "FeedRestored": {
         "properties": {
@@ -13618,6 +13990,77 @@
         ],
         "title": "ForecastGroup",
         "description": "The slots of one initiative or pursuit, finishing when the last of them does."
+      },
+      "GroupPrice": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Numbers"
+          },
+          "lands": {
+            "type": "string",
+            "title": "Lands"
+          },
+          "review_round": {
+            "type": "boolean",
+            "title": "Review Round"
+          },
+          "compactions_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compactions P50"
+          },
+          "amounts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amounts"
+          },
+          "cost": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "numbers",
+          "lands",
+          "review_round",
+          "compactions_p50",
+          "amounts",
+          "cost"
+        ],
+        "title": "GroupPrice",
+        "description": "One issue that a grouping would file, priced.\n\n`label` is its number, two numbers joined by `+` for a merged pair, or a number and `a` or `b`\nfor a half. `compactions_p50` is the largest-session p50 compactions of the records nearest it,\nnull under too little history or where no session reported compactions. `amounts` and `cost`\nare null where it has no compactions or no rate prices it."
       },
       "HTTPValidationError": {
         "properties": {
@@ -16357,6 +16800,55 @@
         ],
         "title": "InitiativeRow"
       },
+      "InitiativeScenarios": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "run_kind": {
+            "type": "string",
+            "title": "Run Kind"
+          },
+          "unpriced": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpriced"
+          },
+          "scenarios": {
+            "items": {
+              "$ref": "#/components/schemas/Scenario"
+            },
+            "type": "array",
+            "title": "Scenarios"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "unit",
+          "run_kind",
+          "unpriced",
+          "scenarios"
+        ],
+        "title": "InitiativeScenarios",
+        "description": "Each grouping of the initiative's open issues, the cheapest first, priced in the unit of the weights in force.\n\n`run_kind` is the run whose rates price each issue. `unpriced` says why no grouping prices,\nsuch as no rate pushed for an event a price needs, and is null where the rates price each one."
+      },
       "InitiativeStepRecommendations": {
         "properties": {
           "number": {
@@ -19008,7 +19500,7 @@
           "session_p90"
         ],
         "title": "KindEstimate",
-        "description": "One kind's percentiles over the whole life of each record like it, and over each one's largest single session.\n\nThe session percentiles are what the size gate reads. They are null on an initiative's summed\nestimate, and on an estimate written before slate recorded them."
+        "description": "One kind's percentiles over the whole life of each record like it, and over each one's largest single session.\n\nThe size gate prices the compactions' session percentiles. They are null on an initiative's\nsummed estimate, and on an estimate written before slate recorded them."
       },
       "Landing": {
         "properties": {
@@ -22085,6 +22577,100 @@
         ],
         "title": "RuleInForce",
         "description": "The rule that decides which steps run, as the deployment's `SLATE_STEP_RULE` states it. History changes nothing."
+      },
+      "Scenario": {
+        "properties": {
+          "grouping": {
+            "type": "string",
+            "title": "Grouping"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "as_filed",
+              "merged",
+              "split"
+            ],
+            "title": "Change"
+          },
+          "numbers": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Numbers"
+          },
+          "issues": {
+            "type": "integer",
+            "title": "Issues"
+          },
+          "review_rounds": {
+            "type": "integer",
+            "title": "Review Rounds"
+          },
+          "expected_compactions": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Compactions"
+          },
+          "new_sessions": {
+            "type": "integer",
+            "title": "New Sessions"
+          },
+          "amounts": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amounts"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/GroupPrice"
+            },
+            "type": "array",
+            "title": "Groups"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grouping",
+          "change",
+          "numbers",
+          "issues",
+          "review_rounds",
+          "expected_compactions",
+          "new_sessions",
+          "amounts",
+          "total",
+          "groups"
+        ],
+        "title": "Scenario",
+        "description": "One grouping of every open issue, and its totals.\n\n`grouping` names the change from the issues as filed: `as filed`, a merged pair as two numbers\njoined by ` + `, or a split as a number with `a` and with `b`. `groups` holds every issue on the\n`as filed` row, and only the merged or split issues on any other. Each total sums every issue\nthe grouping files, so rows compare whole. A total is null where any issue in it has none."
       },
       "ScoreFactor": {
         "properties": {

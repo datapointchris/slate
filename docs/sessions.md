@@ -38,6 +38,12 @@ anyone declares it.
 - `GET /weights` lists each under `undeclared_kinds`, with its amount in all.
   `slate weights show` prints them at weight 0.
 
+A counted kind is a count of events rather than a cost, so no weights declare
+it and it warns nothing. `COUNTED_KINDS` in `services/cost_amounts.py` lists
+each one. Today it lists `compactions`, which a reporter sends as 1 on each
+automatic compaction's moment. `weighted_cost` counts it at weight 0, and
+estimates keep its percentiles for the size gate ([weights.md](weights.md)).
+
 ## A session's spending is stored as moments, each with its amounts by kind
 
 `cost_moments` holds one row per moment that a session reported. Each row

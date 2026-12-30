@@ -567,6 +567,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		t.Fatal(err)
 	}
 	weightsFile := filepath.Join("testdata", "weights", "slate-weights.yaml")
+	costRatesFile := filepath.Join("testdata", "cost-rates", "measured-30-days-to-2026-12-30.json")
 	judged := func(number int) string {
 		return fmt.Sprintf(`{"number":%d,"benefit_per_week":2,"benefit_reason":"r","side_effects":[],"warnings":[]}`, number)
 	}
@@ -604,6 +605,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"initiatives", "progress", "Practical help guides", "--json"}, `[]`, nil},
 		{[]string{"initiatives", "board", "--json"}, `{}`, nil},
 		{[]string{"initiatives", "steps", "Practical help guides", "--json"}, `{}`, nil},
+		{[]string{"initiatives", "scenarios", "Practical help guides", "--json"}, `{}`, nil},
 		{[]string{"initiatives", "shared-paths", "--pursuit", "Data Warehouse", "--json"}, `{}`, nil},
 		{[]string{"issues", "steps", "412", "--json"}, `{}`, nil},
 		{[]string{"forecast", "--by", "initiative", "--json"}, `{}`, nil},
@@ -685,6 +687,8 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 		{[]string{"weights", "show", "--json"}, `{}`, nil},
 		{[]string{"weights", "list", "--json"}, `[]`, nil},
 		{[]string{"weights", "set", "--file", weightsFile}, `{"weights":{"id":1,"unit":"input-token-equivalents"}}`, nil},
+		{[]string{"cost-rates", "show", "--json"}, `{"rates":[]}`, nil},
+		{[]string{"cost-rates", "set", "--file", costRatesFile}, `{"cost_rates":{"rates":[]},"side_effects":[],"warnings":[]}`, nil},
 		{[]string{"tags", "list", "--json"}, `[]`, nil},
 		{[]string{"labels", "list", "--json"}, `[]`, nil},
 		{[]string{"labels", "show", "area-api", "--json"}, `{"slug":"area-api"}`, nil},

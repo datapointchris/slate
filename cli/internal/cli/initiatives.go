@@ -53,6 +53,7 @@ func newInitiativesCommand() *cobra.Command {
 		newInitiativesProgressCommand(),
 		newInitiativesBoardCommand(),
 		newInitiativesStepsCommand(),
+		newInitiativesScenariosCommand(),
 		newInitiativesSharedPathsCommand(),
 	)...)
 	cmd.AddCommand(inGroup(groupChanging,

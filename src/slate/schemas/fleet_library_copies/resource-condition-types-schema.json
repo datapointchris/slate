@@ -136,16 +136,17 @@
       }
     },
     "FitsOneSession": {
-      "description": "Whether the issue's latest estimate fits one worker session, as slate's size gate on estimated cache read decides. A session's worker re-reads the code at each compaction, so an issue over the gate splits along parts that land on their own, or says why it stays whole. The status flags a split and never forces one.",
+      "description": "Whether the issue prices below its two halves, as slate's size gate decides from the cost rates in force. A price adds a session's start, its expected compactions at the compaction rate, and a review round where the issue lands through one. A session's worker re-reads the code at each compaction, so an issue whose halves price below it splits along parts that land on their own, or says why it stays whole. The status flags a split and never forces one.",
       "x-normal": "True",
       "x-kinds": ["issue"],
       "properties": {
         "type": {"const": "FitsOneSession"},
         "reason": {
           "oneOf": [
-            {"const": "NoEstimate", "description": "No estimate measures the issue's size. It has none, or its latest drew on too little history or counts no cache read. The status is Unknown."},
-            {"const": "EstimateOverGate", "description": "The latest estimate's p50 cache read is over the gate, and the message gives both."},
-            {"const": "EstimateUnderGate", "description": "The latest estimate's p50 cache read is at or under the gate."}
+            {"const": "NoEstimate", "description": "No estimate measures the issue's size. It has none, or its latest drew on too little history or counts no compactions. The status is Unknown."},
+            {"const": "NoCostRates", "description": "No cost rates price a session start, a compaction or the review round the issue lands through, so no price compares. The status is Unknown."},
+            {"const": "SplitPricesBelowWhole", "description": "The issue's two halves price below the issue whole, and the message gives both prices."},
+            {"const": "WholePricesBelowSplit", "description": "The issue whole prices at or below its two halves, and the message gives both prices."}
           ]
         }
       }
@@ -157,6 +158,6 @@
     {"type": "StillHolds", "status": "True", "reason": "Holds", "message": "checked 2026-11-23"},
     {"type": "NeedsPerson", "status": "False", "reason": "NothingAsked"},
     {"type": "Admitted", "status": "True", "reason": "Started", "message": "admitted 2026-12-03 23:19:38 EST"},
-    {"type": "FitsOneSession", "status": "False", "reason": "EstimateOverGate", "message": "p50 cache read 105.6M over 25.0M"}
+    {"type": "FitsOneSession", "status": "False", "reason": "SplitPricesBelowWhole", "message": "two halves price 6.4M, below the whole at 7.9M input-token-equivalents"}
   ]
 }

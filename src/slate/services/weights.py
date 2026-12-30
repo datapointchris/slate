@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.services.cost_amounts import COUNTED_KINDS
 from slate.services.row_limit import apply_row_limit
 from slate.services.write_effects import WriteEffectCode
 from slate.services.write_effects import WriteEffects
@@ -96,8 +97,11 @@ SELECT kind FROM reported WHERE kind IS NOT NULL
 
 
 def undeclared_kinds(session: Session, weights: WeightsInForce) -> list[schemas.UndeclaredKind]:
-    """Each kind some session reported that the weights leave out, so it counts at weight 0, with its amount in all, by name."""
-    undeclared = [kind for kind in session.scalars(KINDS_REPORTED) if kind not in weights.kinds]
+    """Each kind some session reported that the weights leave out, so it counts at weight 0, with its amount in all, by name.
+
+    A counted kind is never a cost, so it is left out.
+    """
+    undeclared = [kind for kind in session.scalars(KINDS_REPORTED) if kind not in weights.kinds and kind not in COUNTED_KINDS]
     if not undeclared:
         return []
     query = (

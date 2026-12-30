@@ -422,6 +422,37 @@ type ClientInterface interface {
 	// Corresponds with DELETE /api/v1/comments/{id} (the `CommentsDelete` operationId).
 	CommentsDelete(ctx context.Context, id int, params *CommentsDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CostRatesReadInForce Read In Force
+	//
+	// Every rate in force, by event and then run kind, the rate across every run kind first. Empty before any push.
+	//
+	// Corresponds with GET /api/v1/cost-rates (the `CostRatesReadInForce` operationId).
+	CostRatesReadInForce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CostRatesSetWithBody Set
+	//
+	// Set each rate the push names, keeping every rate it leaves out.
+	//
+	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+	// changing no rate warns `cost_rates_unchanged`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+	CostRatesSetWithBody(ctx context.Context, params *CostRatesSetParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CostRatesSet Set
+	//
+	// Set each rate the push names, keeping every rate it leaves out.
+	//
+	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+	// changing no rate warns `cost_rates_unchanged`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+	CostRatesSet(ctx context.Context, params *CostRatesSetParams, body CostRatesSetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DocumentsReadMany Read Many
 	//
 	// Every document on the newest `record_limit` records, each with its record and latest version, the most recently written first.
@@ -894,6 +925,17 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /api/v1/initiatives/{id}/refs (the `InitiativesLink` operationId).
 	InitiativesLink(ctx context.Context, id string, params *InitiativesLinkParams, body InitiativesLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// InitiativesReadScenarios Read Scenarios
+	//
+	// Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.
+	//
+	// The rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each
+	// prices every issue it files: a session's start, its expected compactions, and a review round where it lands
+	// through one. `unpriced` says why no row has a total, as before any cost rates are pushed.
+	//
+	// Corresponds with GET /api/v1/initiatives/{id}/scenarios (the `InitiativesReadScenarios` operationId).
+	InitiativesReadScenarios(ctx context.Context, id string, params *InitiativesReadScenariosParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InitiativesReadSteps Read Steps
 	//
@@ -2426,6 +2468,67 @@ func (c *Client) CommentsDelete(ctx context.Context, id int, params *CommentsDel
 	return c.Client.Do(req)
 }
 
+// CostRatesReadInForce Read In Force
+//
+// Every rate in force, by event and then run kind, the rate across every run kind first. Empty before any push.
+//
+// Corresponds with GET /api/v1/cost-rates (the `CostRatesReadInForce` operationId).
+func (c *Client) CostRatesReadInForce(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCostRatesReadInForceRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CostRatesSetWithBody Set
+//
+// Set each rate the push names, keeping every rate it leaves out.
+//
+// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+// changing no rate warns `cost_rates_unchanged`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+func (c *Client) CostRatesSetWithBody(ctx context.Context, params *CostRatesSetParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCostRatesSetRequestWithBody(c.Server, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CostRatesSet Set
+//
+// Set each rate the push names, keeping every rate it leaves out.
+//
+// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+// changing no rate warns `cost_rates_unchanged`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+func (c *Client) CostRatesSet(ctx context.Context, params *CostRatesSetParams, body CostRatesSetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCostRatesSetRequest(c.Server, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DocumentsReadMany Read Many
 //
 // Every document on the newest `record_limit` records, each with its record and latest version, the most recently written first.
@@ -3349,6 +3452,27 @@ func (c *Client) InitiativesLinkWithBody(ctx context.Context, id string, params 
 // Corresponds with POST /api/v1/initiatives/{id}/refs (the `InitiativesLink` operationId).
 func (c *Client) InitiativesLink(ctx context.Context, id string, params *InitiativesLinkParams, body InitiativesLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInitiativesLinkRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// InitiativesReadScenarios Read Scenarios
+//
+// Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.
+//
+// The rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each
+// prices every issue it files: a session's start, its expected compactions, and a review round where it lands
+// through one. `unpriced` says why no row has a total, as before any cost rates are pushed.
+//
+// Corresponds with GET /api/v1/initiatives/{id}/scenarios (the `InitiativesReadScenarios` operationId).
+func (c *Client) InitiativesReadScenarios(ctx context.Context, id string, params *InitiativesReadScenariosParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewInitiativesReadScenariosRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -6331,6 +6455,100 @@ func NewCommentsDeleteRequest(server string, id int, params *CommentsDeleteParam
 	return req, nil
 }
 
+// NewCostRatesReadInForceRequest constructs an http.Request for the CostRatesReadInForce method
+func NewCostRatesReadInForceRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/cost-rates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCostRatesSetRequest calls the generic CostRatesSet builder with application/json body
+func NewCostRatesSetRequest(server string, params *CostRatesSetParams, body CostRatesSetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCostRatesSetRequestWithBody(server, params, "application/json", bodyReader)
+}
+
+// NewCostRatesSetRequestWithBody constructs an http.Request for the CostRatesSet method, with any body, and a specified content type
+func NewCostRatesSetRequestWithBody(server string, params *CostRatesSetParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/cost-rates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDocumentsReadManyRequest constructs an http.Request for the DocumentsReadMany method
 func NewDocumentsReadManyRequest(server string, params *DocumentsReadManyParams) (*http.Request, error) {
 	var err error
@@ -8766,6 +8984,67 @@ func NewInitiativesLinkRequestWithBody(server string, id string, params *Initiat
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewInitiativesReadScenariosRequest constructs an http.Request for the InitiativesReadScenarios method
+func NewInitiativesReadScenariosRequest(server string, id string, params *InitiativesReadScenariosParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/initiatives/" + pathParam0 + "/scenarios"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Fields != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "fields", *params.Fields, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -14151,6 +14430,39 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /api/v1/comments/{id} (the `CommentsDelete` operationId).
 	CommentsDeleteWithResponse(ctx context.Context, id int, params *CommentsDeleteParams, reqEditors ...RequestEditorFn) (*CommentsDeleteResponse, error)
 
+	// CostRatesReadInForceWithResponse Read In Force
+	//
+	// Every rate in force, by event and then run kind, the rate across every run kind first. Empty before any push.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/cost-rates (the `CostRatesReadInForce` operationId).
+	CostRatesReadInForceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CostRatesReadInForceResponse, error)
+
+	// CostRatesSetWithBodyWithResponse Set
+	//
+	// Set each rate the push names, keeping every rate it leaves out.
+	//
+	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+	// changing no rate warns `cost_rates_unchanged`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+	CostRatesSetWithBodyWithResponse(ctx context.Context, params *CostRatesSetParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CostRatesSetResponse, error)
+
+	// CostRatesSetWithResponse Set
+	//
+	// Set each rate the push names, keeping every rate it leaves out.
+	//
+	// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+	// changing no rate warns `cost_rates_unchanged`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+	CostRatesSetWithResponse(ctx context.Context, params *CostRatesSetParams, body CostRatesSetJSONRequestBody, reqEditors ...RequestEditorFn) (*CostRatesSetResponse, error)
+
 	// DocumentsReadManyWithResponse Read Many
 	//
 	// Every document on the newest `record_limit` records, each with its record and latest version, the most recently written first.
@@ -14659,6 +14971,19 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /api/v1/initiatives/{id}/refs (the `InitiativesLink` operationId).
 	InitiativesLinkWithResponse(ctx context.Context, id string, params *InitiativesLinkParams, body InitiativesLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*InitiativesLinkResponse, error)
+
+	// InitiativesReadScenariosWithResponse Read Scenarios
+	//
+	// Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.
+	//
+	// The rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each
+	// prices every issue it files: a session's start, its expected compactions, and a review round where it lands
+	// through one. `unpriced` says why no row has a total, as before any cost rates are pushed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /api/v1/initiatives/{id}/scenarios (the `InitiativesReadScenarios` operationId).
+	InitiativesReadScenariosWithResponse(ctx context.Context, id string, params *InitiativesReadScenariosParams, reqEditors ...RequestEditorFn) (*InitiativesReadScenariosResponse, error)
 
 	// InitiativesReadStepsWithResponse Read Steps
 	//
@@ -16508,6 +16833,105 @@ func (r CommentsDeleteResponse) Bytes() []byte {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommentsDeleteResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CostRatesReadInForceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CostRates
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CostRatesReadInForceResponse) GetJSON200() *CostRates {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r CostRatesReadInForceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CostRatesReadInForceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CostRatesReadInForceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r CostRatesReadInForceResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CostRatesReadInForceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CostRatesSetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CostRatesWritten
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CostRatesSetResponse) GetJSON200() *CostRatesWritten {
+	return r.JSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r CostRatesSetResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r CostRatesSetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CostRatesSetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CostRatesSetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r CostRatesSetResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CostRatesSetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18388,6 +18812,66 @@ func (r InitiativesLinkResponse) Bytes() []byte {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InitiativesLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type InitiativesReadScenariosResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InitiativeScenarios
+	// ApplicationVndSlateSelectedFieldsJSON200 the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+	ApplicationVndSlateSelectedFieldsJSON200 *map[string]any
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r InitiativesReadScenariosResponse) GetJSON200() *InitiativeScenarios {
+	return r.JSON200
+}
+
+// GetApplicationVndSlateSelectedFieldsJSON200 returns the response for an HTTP 200 `application/vnd.slate.selected-fields+json` response
+func (r InitiativesReadScenariosResponse) GetApplicationVndSlateSelectedFieldsJSON200() *map[string]any {
+	return r.ApplicationVndSlateSelectedFieldsJSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r InitiativesReadScenariosResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r InitiativesReadScenariosResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r InitiativesReadScenariosResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r InitiativesReadScenariosResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r InitiativesReadScenariosResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r InitiativesReadScenariosResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -22857,6 +23341,57 @@ func (c *ClientWithResponses) CommentsDeleteWithResponse(ctx context.Context, id
 	return ParseCommentsDeleteResponse(rsp)
 }
 
+// CostRatesReadInForceWithResponse Read In Force
+//
+// Every rate in force, by event and then run kind, the rate across every run kind first. Empty before any push.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/cost-rates (the `CostRatesReadInForce` operationId).
+func (c *ClientWithResponses) CostRatesReadInForceWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*CostRatesReadInForceResponse, error) {
+	rsp, err := c.CostRatesReadInForce(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCostRatesReadInForceResponse(rsp)
+}
+
+// CostRatesSetWithBodyWithResponse Set
+//
+// Set each rate the push names, keeping every rate it leaves out.
+//
+// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+// changing no rate warns `cost_rates_unchanged`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+func (c *ClientWithResponses) CostRatesSetWithBodyWithResponse(ctx context.Context, params *CostRatesSetParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CostRatesSetResponse, error) {
+	rsp, err := c.CostRatesSetWithBody(ctx, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCostRatesSetResponse(rsp)
+}
+
+// CostRatesSetWithResponse Set
+//
+// Set each rate the push names, keeping every rate it leaves out.
+//
+// A rate counting under half the events behind the held one keeps the held rate and warns `cost_rate_kept`. A push
+// changing no rate warns `cost_rates_unchanged`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/cost-rates (the `CostRatesSet` operationId).
+func (c *ClientWithResponses) CostRatesSetWithResponse(ctx context.Context, params *CostRatesSetParams, body CostRatesSetJSONRequestBody, reqEditors ...RequestEditorFn) (*CostRatesSetResponse, error) {
+	rsp, err := c.CostRatesSet(ctx, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCostRatesSetResponse(rsp)
+}
+
 // DocumentsReadManyWithResponse Read Many
 //
 // Every document on the newest `record_limit` records, each with its record and latest version, the most recently written first.
@@ -23640,6 +24175,25 @@ func (c *ClientWithResponses) InitiativesLinkWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParseInitiativesLinkResponse(rsp)
+}
+
+// InitiativesReadScenariosWithResponse Read Scenarios
+//
+// Each grouping of the initiative's open issues priced at the cost rates in force, the cheapest first.
+//
+// The rows are the issues as filed, each pair that a dependency joins merged, and each issue split in two. Each
+// prices every issue it files: a session's start, its expected compactions, and a review round where it lands
+// through one. `unpriced` says why no row has a total, as before any cost rates are pushed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /api/v1/initiatives/{id}/scenarios (the `InitiativesReadScenarios` operationId).
+func (c *ClientWithResponses) InitiativesReadScenariosWithResponse(ctx context.Context, id string, params *InitiativesReadScenariosParams, reqEditors ...RequestEditorFn) (*InitiativesReadScenariosResponse, error) {
+	rsp, err := c.InitiativesReadScenarios(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseInitiativesReadScenariosResponse(rsp)
 }
 
 // InitiativesReadStepsWithResponse Read Steps
@@ -25777,6 +26331,65 @@ func ParseCommentsDeleteResponse(rsp *http.Response) (*CommentsDeleteResponse, e
 	return response, nil
 }
 
+// ParseCostRatesReadInForceResponse parses an HTTP response from a CostRatesReadInForceWithResponse call
+func ParseCostRatesReadInForceResponse(rsp *http.Response) (*CostRatesReadInForceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CostRatesReadInForceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CostRates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCostRatesSetResponse parses an HTTP response from a CostRatesSetWithResponse call
+func ParseCostRatesSetResponse(rsp *http.Response) (*CostRatesSetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CostRatesSetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CostRatesWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDocumentsReadManyResponse parses an HTTP response from a DocumentsReadManyWithResponse call
 func ParseDocumentsReadManyResponse(rsp *http.Response) (*DocumentsReadManyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -27028,6 +27641,46 @@ func ParseInitiativesLinkResponse(rsp *http.Response) (*InitiativesLinkResponse,
 			return nil, err
 		}
 		response.ApplicationVndFleetResourceJSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseInitiativesReadScenariosResponse parses an HTTP response from a InitiativesReadScenariosWithResponse call
+func ParseInitiativesReadScenariosResponse(rsp *http.Response) (*InitiativesReadScenariosResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &InitiativesReadScenariosResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
+		var dest InitiativeScenarios
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.slate.selected-fields+json" && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndSlateSelectedFieldsJSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
 		var dest HTTPValidationError

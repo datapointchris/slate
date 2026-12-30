@@ -36,6 +36,9 @@ const (
 	scopeInitiativesFold = "slate.initiatives.fold"
 	// scopeWeightsWrite applies a weights file, as a job keeping a deployment's file may.
 	scopeWeightsWrite = "slate.weights.write"
+	// scopeCostRatesWrite sets the cost rates each price reads, as a job pushing
+	// the warehouse's measured rates may.
+	scopeCostRatesWrite = "slate.cost-rates.write"
 	// scopeRecordsJudge judges what a record is worth per week, as an upkeep pass may.
 	scopeRecordsJudge = "slate.records.judge"
 	// scopePinsCarry files an issue pinned for the person who chose it first,
@@ -55,7 +58,7 @@ var serviceScopes = []string{
 	scopeRecordsRead, scopeRecordsPlan, scopeClaimsHold, scopeIssuesClose,
 	scopeCommentsWrite, scopeDocumentsWrite, scopeWorklogsWrite, scopeSessionsWrite, scopeWorklogsObserve, scopeFocusWrite,
 	scopeChecksRequest, scopeRecordsRecheck, scopeIdeasWrite, scopeRefsWrite, scopeUpkeepRun, scopeInitiativesFold,
-	scopeWeightsWrite, scopeRecordsJudge, scopePinsCarry, scopeChangesExport,
+	scopeWeightsWrite, scopeCostRatesWrite, scopeRecordsJudge, scopePinsCarry, scopeChangesExport,
 }
 
 // serviceScopesAnnotation is what a command asks a service grant for. Its value

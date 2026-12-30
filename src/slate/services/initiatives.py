@@ -53,7 +53,7 @@ def listed_initiatives(query: Select, initiative_status: str, session: Session) 
 ROUTED_NAMES = frozenset({'progress', 'board', 'board/text'})
 # Each ends a route under /initiatives/{id} whose method the bare /initiatives/{id} also answers, so a
 # name ending in one reaches that route: GET .../steps rather than the read, DELETE .../pin rather than the delete.
-ROUTED_SUFFIXES = ('/steps', '/pin')
+ROUTED_SUFFIXES = ('/steps', '/scenarios', '/pin')
 
 
 def refuse_routed_name(name: str) -> None:

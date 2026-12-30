@@ -118,8 +118,8 @@ class ScoreStanding(OwnBenefitAndCost):
 class KindEstimate(WireModel):
     """One kind's percentiles over the whole life of each record like it, and over each one's largest single session.
 
-    The session percentiles are what the size gate reads. They are null on an initiative's summed
-    estimate, and on an estimate written before slate recorded them.
+    The size gate prices the compactions' session percentiles. They are null on an initiative's
+    summed estimate, and on an estimate written before slate recorded them.
     """
 
     kind: str
@@ -140,7 +140,9 @@ class Estimate(WireModel):
     for any other estimate. `summed_issues` names the issues whose estimates it adds, kind by kind,
     to an estimate of the initiative's own steps. That part is drawn from `like_numbers`, each
     counting only what its own worklogs spent. `summed_issues` is null where the estimate was drawn
-    whole from `like_numbers`.
+    whole from `like_numbers`. `compactions_session_p50_of_halves` is each half of an issue's
+    largest-session p50 compactions, which the size gate prices against the whole, and null where
+    the estimate counts no compactions.
     """
 
     id: int
@@ -158,6 +160,7 @@ class Estimate(WireModel):
     cost_p50: float | None
     cost_p90: float | None
     kinds: list[KindEstimate]
+    compactions_session_p50_of_halves: list[float] | None = None
 
 
 class RecordEstimates(WireModel):

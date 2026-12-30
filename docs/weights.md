@@ -144,17 +144,29 @@ then prints `too little history: <count> records like it`.
   the slots, so the placement reads them. That first estimate was written
   after the record's work began. The same finish estimates again each open
   issue whose latest estimate lacks its session percentiles, as one written
-  before slate recorded them does.
+  before slate recorded them does. It also estimates again each open issue
+  whose latest estimate lacks a counted kind that some session has reported.
+  An estimate written before the first `compactions` report is one.
 - **Each kind keeps a second set of percentiles, of each record's largest
   single session.** `session_p10`, `session_p50` and `session_p90` are the
   deciles of the largest worklog span across everything each record's work
-  reaches. `FitsOneSession` reads the cache read's `session_p50`, because a
-  whole life sums review rounds and fixes. So the whole life tracks how an
-  issue lands rather than what one session reads. The measurement covered
-  2,618 issues completed in the 60 days to 2026-12-30. Those that landed
-  through a pull request read a median of 76.8M cache read over their whole
-  life. Their largest session read a median of 61.7M. An initiative's
+  reaches. `FitsOneSession` reads the `compactions` kind's `session_p50`,
+  because a whole life sums review rounds and fixes. So the whole life tracks
+  how an issue lands rather than what one session spends. The measurement
+  covered 2,618 issues completed in the 60 days to 2026-12-30. Those that
+  landed through a pull request read a median of 76.8M cache read over their
+  whole life. Their largest session read a median of 61.7M. An initiative's
   estimate leaves the session percentiles null.
+- **An estimate draws a counted kind only where some record's spending
+  reached it.** So before any session reports `compactions`, no estimate
+  holds a zero for it. The upkeep finish above then estimates each open issue
+  again once one does.
+- **An issue's estimate also keeps the `compactions` session p50 of each of
+  its two halves**, as `compactions_session_p50_of_halves`. `halves` in
+  `services/estimates.py` drafts them. Each half keeps the issue's type,
+  repos, landing and initiative, with half its description length and half
+  its paths. Each half draws its own nearest records. The column is null
+  where either half has too little history or counts no compactions.
 - **The first estimate stays.** A promotion writes a later one beside it, for
   the record's new kind.
 - **An edit that changes a column an open issue's likeness reads writes a
@@ -204,6 +216,81 @@ then prints `too little history: <count> records like it`.
   from. `--json` serves the same list as `series`.
 - **An estimate orders work, and is never a budget.** The score reads the
   latest, and `GET /records/{number}` serves every one for `slate show`.
+
+## The size gate prices an issue whole against its two halves, at cost rates the warehouse measures
+
+A worker's session re-reads the code at each compaction. Splitting an issue
+saves compactions and costs one more session's start, and a second review
+round where the issue lands through one. Neither side always wins. So
+`FitsOneSession` compares the two prices, and no setting holds a threshold.
+
+```text
+slate cost-rates set ──PUT /cost-rates──▶ cost_rates (one row per event and run kind)
+                                              │ p50 by kind
+latest estimate ──compactions session_p50, each half's p50──▶ price ──▶ FitsOneSession
+initiative's open issues ──each grouping, drawn from the history──▶ price ──▶ GET /initiatives/{n}/scenarios
+```
+
+`price` in `services/issue_groupings.py` adds the parts that a grouping
+changes:
+
+```python
+price = session_start.p50 + compactions_p50 * compaction.p50 + review_round.p50  # the round only for pull-request-with-round
+cost = weighted_cost(price, weights_in_force.kinds)
+```
+
+- **The work itself stays out of a price.** The same work lands however the
+  issues are grouped, and the largest session's amounts already hold its start
+  and its compactions. No estimate holds a draft's lines, so every round prices
+  alike.
+- **`FitsOneSession` reads `False` only where the two halves price below the
+  whole**, as `SplitPricesBelowWhole`. Otherwise it reads `True`, as
+  `WholePricesBelowSplit`. The whole reads the estimate's `compactions`
+  `session_p50`, and each half the p50 stored for it. So the condition reads
+  stored numbers, never the history.
+- **It reads `Unknown` as `NoCostRates` before any push**, and where no rate
+  prices an event that the issue's price needs. It reads `NoEstimate` where the
+  estimate has too little history, counts no compactions, or predates its
+  halves.
+- **An issue prices at the rates of the run that builds it.** An issue in an
+  initiative prices at `worker.build`, because dispatch-work builds it. Any
+  other issue prices at a person's session, the empty run kind, because
+  take-issue runs there. Where no row names that run kind, the price reads the
+  row whose `run_kind` is null, across every run kind.
+- **A push names each event and run kind it sets, and keeps every row it
+  leaves out.** An event is `session_start`, `compaction` or `review_round`.
+  Each row carries the window it was measured over, its count of events, and
+  its p50 and p90 by kind. The two percentiles name the same kinds.
+
+  ```json
+  {"rates": [{"event": "compaction", "run_kind": "worker.build",
+              "window_start_ts": "2026-11-30T00:00:00Z", "window_end_ts": "2026-12-30T00:00:00Z",
+              "count": 1362, "p50": {"cache_read": 2164510}, "p90": {"cache_read": 7982608}}]}
+  ```
+
+- **A thin push keeps the held rate.** Where a row's count is under half the
+  held row's, `THIN_SHARE` in `services/cost_rates.py`, the held row stays and
+  the push warns `cost_rate_kept`. So a quiet window cannot swing every issue's
+  gate. A push that writes nothing and keeps nothing warns
+  `cost_rates_unchanged`.
+- **`slate initiatives scenarios <n>` prices each grouping of the initiative's
+  open issues.** The rows are the issues as filed, each pair that a dependency
+  joins merged into one, and each issue split in two. Decision issues are left
+  out. A merged issue takes the first issue's type, both issues' repos, the
+  heavier landing, and the summed length and paths. Every row's total covers
+  the whole initiative, so rows compare whole, the cheapest first. A row with
+  an unpriced issue has no total and sorts last. The matrix draws each
+  grouping's compactions from the history on each read, at `worker.build`
+  rates.
+- **`cli/internal/cli/testdata/cost-rates/measured-30-days-to-2026-12-30.json`
+  holds rates measured on 2026-12-30, over the 30 days before.** A session
+  start or an automatic compaction opens a window, and the session's next edit
+  closes it. Each window sums the requests in it from
+  `silver.claude_api_responses`. A compaction's rate adds its summary call's
+  p50 to the window's, and its p90 to the window's. A round's rate is
+  `gold.review_round_tokens` over each round whose reviewers were measured. The
+  counts were 4,135 session starts, 1,362 compactions and 529 rounds. Their p50
+  cache reads were 0.99M, 2.16M and 11.8M.
 
 ## Each score is three weighted log2 factors
 
