@@ -5,14 +5,15 @@ HubSpot answers the loser's old id with the survivor. The target keeps its own n
 place in the queue. The idea's `ideas` and `records` rows go, and a `record_redirects` row leads
 its number, and its `id`, to the target. Each worklog moves under the target's number, after the
 target's last, and a `worklog_redirects` row keeps its old name. A `document_redirects` row keeps
-each moved document's old number and name, and an `artifact_redirects` row each moved artifact's. A
-fold has no undo: a wrong one
-shows in the target's `redirected_from`, and the audit trail keeps the idea's row whole.
+each moved document's old number and name, and an `artifact_redirects` row each moved artifact's.
+An idea's fold has no undo: a wrong one shows in the target's `redirected_from`, and the audit
+trail keeps the idea's row whole.
 
 `fold_rows_into` moves the rows and writes the redirect. It leaves the locks, the claims and the
 answer to its caller. `CARRIED_BY_FOLD` names how it carries each table keyed on a record's number,
-and importing this module fails while that list and the schema's tables differ, because a table
-the fold leaves out loses its rows to the idea's delete.
+and what an initiative fold's undo does with that table's rows. Importing this module fails while
+that list and the schema's tables differ, because a table the fold leaves out loses its rows to
+the idea's delete.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from dataclasses import field
+from enum import StrEnum
 from typing import Any
 
 import structlog
@@ -57,21 +59,55 @@ from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
 
+
+class AfterUndo(StrEnum):
+    """What undoing an initiative's fold does with the rows of one table that the fold carried."""
+
+    RETURNED = 'returned'
+    STAYS = 'stays'
+    DROPPED = 'dropped'
+
+
+@dataclass(frozen=True)
+class FoldCarry:
+    """How `fold_rows_into` carries one table's rows, the noun an undo's answer names them by, and what that undo does with them.
+
+    `initiative_folds.RETURNED_BY_UNDO` says how the undo moves back each table it returns, and importing
+    that module fails while the two disagree.
+    """
+
+    how: str
+    rows: str
+    after_undo: AfterUndo
+
+
 # How `fold_rows_into` carries each table whose one-column foreign key names `records.number`.
 CARRIED_BY_FOLD = {
-    models.Worklog.__tablename__: "moved, numbered after the target's last, each old name kept",
-    models.Claim.__tablename__: 'moved, with their waits',
-    models.Comment.__tablename__: 'moved, a line comment with its document',
-    models.RecordCheck.__tablename__: 'moved',
-    models.Document.__tablename__: 'moved, renamed where the target holds the name, each old address kept',
-    models.Artifact.__tablename__: 'moved, renamed where the target holds the name, each old address kept',
-    models.RecordRef.__tablename__: 'moved where the target lacks them',
-    models.RecordTag.__tablename__: 'moved where the target lacks them',
-    models.RecordPursuit.__tablename__: 'moved where the target holds pursuits and lacks them, the roadmap place where it holds none',
-    models.RecordRedirect.__tablename__: 'retargeted at the target',
-    models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
-    models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
-    models.StepOutcome.__tablename__: "moved, its counts added to the target's where it holds the step, as the step's worklogs move",
+    models.Worklog.__tablename__: FoldCarry("moved, numbered after the target's last, each old name kept", 'worklogs', AfterUndo.STAYS),
+    models.Claim.__tablename__: FoldCarry('moved, with their waits', 'claims', AfterUndo.STAYS),
+    models.Comment.__tablename__: FoldCarry('moved, a line comment with its document', 'comments', AfterUndo.STAYS),
+    models.RecordCheck.__tablename__: FoldCarry('moved', 'checks', AfterUndo.STAYS),
+    models.Document.__tablename__: FoldCarry(
+        'moved, renamed where the target holds the name, each old address kept', 'documents', AfterUndo.RETURNED
+    ),
+    models.Artifact.__tablename__: FoldCarry(
+        'moved, renamed where the target holds the name, each old address kept', 'artifacts', AfterUndo.RETURNED
+    ),
+    models.RecordRef.__tablename__: FoldCarry('moved where the target lacks them', 'refs', AfterUndo.STAYS),
+    models.RecordTag.__tablename__: FoldCarry('moved where the target lacks them', 'tags', AfterUndo.STAYS),
+    models.RecordPursuit.__tablename__: FoldCarry(
+        'moved where the target holds pursuits and lacks them, the roadmap place where it holds none', 'pursuits', AfterUndo.STAYS
+    ),
+    models.RecordRedirect.__tablename__: FoldCarry('retargeted at the target', 'redirects from earlier folds', AfterUndo.STAYS),
+    models.InitiativeDependency.__tablename__: FoldCarry(
+        "none, because an initiative never waits on an idea, and an initiative's fold moves its own first", 'dependencies', AfterUndo.STAYS
+    ),
+    models.RecordEstimate.__tablename__: FoldCarry(
+        'none, because an estimate is of the folded record alone and goes with its row', 'estimates', AfterUndo.DROPPED
+    ),
+    models.StepOutcome.__tablename__: FoldCarry(
+        "moved, its counts added to the target's where it holds the step, as the step's worklogs move", 'step outcomes', AfterUndo.STAYS
+    ),
 }
 
 

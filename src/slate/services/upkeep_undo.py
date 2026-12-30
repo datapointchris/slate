@@ -4,7 +4,8 @@ Each trail row stamped with the pass, or with an abandoned pass that its finish 
 newest first. Where the pass updated a field, the
 field is written back to its old value only where it still holds the pass's value. A later edit by
 anyone then stays. Where the pass added an edge, the undo removes it, and an edge that the pass
-removed returns. A fold moves its issues, documents and artifacts back. A comment and a check verdict have no
+removed returns. A fold moves its issues back, with each table that `CARRIED_BY_FOLD` marks
+returned, and `undo_fold` names what stays with the target. A comment and a check verdict have no
 undo, and the answer names each.
 
 Every write the undo makes is stamped `upkeep-undo/<pass>`, so `upkeep_holds.py` holds each field it

@@ -310,8 +310,11 @@ pass's stamped rows newest first:
   write stays.
 - **An edge or a ref**: one that the pass added is removed, and one that it
   removed returns.
-- **A fold**: the initiative returns with its issues, documents and artifacts,
-  each document and artifact under the name it held before the fold.
+- **A fold**: the initiative returns with its issues. `CARRIED_BY_FOLD` in
+  `services/idea_folds.py` marks what the undo does with each table that the
+  fold carried: it returns, it stays with the target, or it went with the
+  fold. A returned part takes back the name it held before the fold. The
+  answer names each kind, and each issue or part that moved again since.
 - **A comment or a check's verdict**: no undo, marked `no_undo`.
 - **A placement**: left alone, because the next `finish` places the slot
   again. A benefit is a field, so undo writes it back, with its reason and its
