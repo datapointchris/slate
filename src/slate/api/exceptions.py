@@ -48,6 +48,8 @@ class Refusal(enum.StrEnum):
     )
     SCOPED_CLIENT_WRITES_WORKLOGS_AS_ITSELF = 'A service client may only start, finish or link a worklog under its own client id'
     SCOPED_CLIENT_LINKS_REFS_AS_ITSELF = 'A service client may only link a ref under its own client id'
+    # The record and why the write's session does not hold it follow, from `api/claimed_records.py`.
+    CLAIMED_RECORD_REQUIRED = "A claimed-record scope writes only on a record whose live claim the write's session holds, so not on"
     PERSON_PINS_THROUGH_THE_PIN_ROUTE = (
         'A person pins an issue with POST /issues/{id}/pin, which signs the pin as them, '
         "so only a service's filing carries pin_for and pin_via"

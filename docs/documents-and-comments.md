@@ -180,6 +180,16 @@ beside `slate.issues.close`, which reaches only the close.
 writes a document's next version as its own client id. `slate.records.read`
 reaches every read of documents and comments. No scope deletes a comment.
 
+## A worker comments and writes documents only on a record that its session claimed
+
+`slate.claimed-record-comments.write` reaches `POST /comments`, and
+`slate.claimed-record-documents.write` reaches the document write. A client
+that reaches a route through one of them alone writes only on a record whose
+live claim the write's `session` holds. Every other write answers 403 with code
+`claimed_record_required`. A client that also holds the route's unclaimed scope
+is not checked, and neither is a person. [claims.md](claims.md) says how the
+check reads the claim.
+
 ## Deleting a record deletes its documents and comments
 
 The answer names them as `documents_deleted`, listing each document, and
