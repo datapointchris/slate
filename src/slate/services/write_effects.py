@@ -56,6 +56,7 @@ class WriteEffectCode(enum.StrEnum):
     WORKLOGS_DELETED = 'worklogs_deleted'
     DOCUMENTS_DELETED = 'documents_deleted'
     ARTIFACTS_DELETED = 'artifacts_deleted'
+    ARTIFACT_UNLINKED = 'artifact_unlinked'
     COMMENTS_DELETED = 'comments_deleted'
     CHECKS_DELETED = 'checks_deleted'
     CHILD_DETACHED = 'child_detached'

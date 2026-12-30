@@ -5,7 +5,8 @@ Each version's bytes are read on a route of their own.
 An artifact is addressed by its record and its name, as `/artifacts/6649/home-page`. A write is a
 PUT of the raw bytes, under the Content-Type its reads answer with, the way an object store takes a
 PUT. A version's bytes never change, so the content route tags each answer with the version's
-digest, answers 304 to a reader that already holds it, and lets any cache keep it for good.
+digest, answers 304 to a reader that already holds it, and lets the reader's own cache keep it for
+good. The answer is `private`, because only a token's bearer may read it.
 """
 
 import datetime as dt
@@ -48,7 +49,8 @@ router = APIRouter()
 ArtifactName = Annotated[str, Path(pattern=DOCUMENT_NAME_PATTERN, description='Lowercase words joined by hyphens, unique on its record')]
 
 # A version's bytes never change, so a reader keeps them for good. Only the bearer of a token reads them.
-IMMUTABLE = 'private, max-age=31536000, immutable'
+# `no-transform` keeps an edge such as Cloudflare from compressing them, which weakens the tag, or rewriting HTML.
+IMMUTABLE = 'private, max-age=31536000, immutable, no-transform'
 
 BINARY = {'schema': {'type': 'string', 'format': 'binary'}}
 

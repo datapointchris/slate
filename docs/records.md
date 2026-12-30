@@ -226,6 +226,9 @@ These cases are set by hand in `services/record_changes.py`:
   history.
 - An issue's comments in `issue_comments`, a table imported rows name and no
   model maps, are read by the issue each one names.
+- A record's artifacts, whose key onto the record refuses its delete rather
+  than cascading, as `artifacts.md` says. Their versions hang off them by
+  cascade as usual.
 
 A row naming another by a key that a person never sees, as a tagging names its
 tag by `tag_id`, reads that row's name beside the key in `referenced_names`. The
@@ -1069,7 +1072,8 @@ and the Dice measure above, so a change to either moves them:
 
 The delete endpoints delete the `records` row. Every kind's table references
 it with `ON DELETE CASCADE`, so the kind's row goes with it, and with that row
-whatever cascades from it.
+whatever cascades from it. The record's artifacts are deleted first, because
+their key refuses the cascade.
 
 A delete answers the envelope too, with the record as it stood under `deleted`.
 Its side effects name what went with it and each other record it changed:
@@ -1080,6 +1084,7 @@ Its side effects name what went with it and each other record it changed:
 | `worklogs_deleted` | the record had worklogs; they go with their spans and links |
 | `documents_deleted` | the record had documents; they go with every version |
 | `artifacts_deleted` | the record had artifacts; they go with every version and its bytes |
+| `artifact_unlinked` | a version on another record was built to one of them; it keeps the address it names, which no longer resolves |
 | `comments_deleted` | the record or its documents had comments; they go with them |
 | `checks_deleted` | the issue or initiative had checks; they go with it |
 | `child_detached` | an issue's child loses its parent |

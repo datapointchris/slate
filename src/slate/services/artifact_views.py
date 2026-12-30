@@ -35,6 +35,13 @@ def built_to_addresses(session: Session, versions: Iterable[models.ArtifactVersi
     return {id_: f'{number}/{name}' for id_, number, name in rows}
 
 
+def built_to(version: models.ArtifactVersion, sources: dict[int, str]) -> str | None:
+    """Where the version it was built to lives now, after any fold, or the address it was written with once that is deleted."""
+    if version.built_to_artifact_id in sources:
+        return f'{sources[version.built_to_artifact_id]}@{version.built_to_version}'
+    return version.built_to_address
+
+
 def version_summaries(session: Session, versions: Sequence[models.ArtifactVersion]) -> list[schemas.ArtifactVersionSummary]:
     """Each version's summary, every worklog's name and built-to address read once for all of them."""
     worklogs = worklog_names(session, (version.worklog_id for version in versions))
@@ -45,9 +52,7 @@ def version_summaries(session: Session, versions: Sequence[models.ArtifactVersio
             content_type=version.content_type,
             byte_count=version.byte_count,
             content_digest=version.content_digest,
-            built_to=f'{sources[version.built_to_artifact_id]}@{version.built_to_version}'
-            if version.built_to_artifact_id is not None and version.built_to_artifact_id in sources
-            else None,
+            built_to=built_to(version, sources),
             written_by=version.written_by,
             session=version.session_id,
             worklog=worklogs.get(version.worklog_id) if version.worklog_id is not None else None,

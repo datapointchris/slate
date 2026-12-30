@@ -25,7 +25,9 @@ def upgrade() -> None:
         sa.Column('name', sa.Text(), nullable=False),
         sa.Column('created_ts', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
         sa.CheckConstraint("name ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name=op.f('ck_artifacts_name_shape')),
-        sa.ForeignKeyConstraint(['record_number'], ['records.number'], name=op.f('fk_artifacts_record_number_records'), ondelete='CASCADE'),
+        sa.ForeignKeyConstraint(
+            ['record_number'], ['records.number'], name=op.f('fk_artifacts_record_number_records'), ondelete='RESTRICT'
+        ),
         sa.PrimaryKeyConstraint('id', name=op.f('pk_artifacts')),
         sa.UniqueConstraint('record_number', 'name', name='uq_artifacts_one_name_on_a_record'),
     )
@@ -50,6 +52,7 @@ def upgrade() -> None:
         sa.Column('content_digest', sa.Text(), nullable=False),
         sa.Column('built_to_artifact_id', sa.BigInteger(), nullable=True),
         sa.Column('built_to_version', sa.Integer(), nullable=True),
+        sa.Column('built_to_address', sa.Text(), nullable=True),
         sa.Column('written_by', sa.Text(), nullable=False),
         sa.Column('session_id', sa.Text(), nullable=True),
         sa.Column('worklog_id', sa.BigInteger(), nullable=True),
@@ -57,6 +60,9 @@ def upgrade() -> None:
         sa.Column('flow_id', sa.Text(), server_default=sa.text("nullif(current_setting('audit.flow_id', true), '')"), nullable=True),
         sa.CheckConstraint("content_digest ~ '^sha256:[0-9a-f]{64}$'", name=op.f('ck_artifact_versions_content_digest_shape')),
         sa.CheckConstraint('(built_to_artifact_id IS NULL) = (built_to_version IS NULL)', name=op.f('ck_artifact_versions_built_to_whole')),
+        sa.CheckConstraint(
+            'built_to_artifact_id IS NULL OR built_to_address IS NOT NULL', name=op.f('ck_artifact_versions_built_to_named')
+        ),
         sa.CheckConstraint('byte_count >= 1', name=op.f('ck_artifact_versions_version_holds_bytes')),
         sa.CheckConstraint('version >= 1', name=op.f('ck_artifact_versions_version_counts_from_one')),
         sa.ForeignKeyConstraint(

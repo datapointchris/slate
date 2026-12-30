@@ -12,7 +12,6 @@ from fastapi import Request
 from fastapi import Response
 from fastapi import status
 from sqlalchemy import ColumnElement
-from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -71,6 +70,7 @@ from slate.services.issue_groupings import initiative_scenarios
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.plan_overlaps import shared_paths_in_cut
 from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.record_deletes import delete_record
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
@@ -464,7 +464,7 @@ def delete(initiative: InitiativeFromPath, session: DbSession, caller: CurrentCa
     """
     deleted = record_summaries(session, [initiative.number])[initiative.number]
     name_initiative_delete(session, initiative, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
-    session.execute(sql_delete(models.Record).where(models.Record.number == initiative.number))
+    delete_record(session, initiative.number)
     session.commit()
     logger.info('initiative_deleted', number=deleted.number)
     return effects.answer(schemas.RecordDeleted, deleted=deleted)

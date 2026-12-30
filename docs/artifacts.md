@@ -39,9 +39,17 @@ and then from its first bytes.
 as a screenshot is built to a sketch. A `built_to` with no version names the
 newest. One that names no artifact or no version answers 422.
 
-The API stores the reference as the artifact's id and version, never as text.
-So the link survives a fold that moves or renames the artifact it names. A
-`built_to` naming an address that a fold retired reads the artifact that moved.
+The API stores the reference as the artifact's id and version. So the link
+survives a fold that moves or renames the artifact it names, and a read answers
+where that artifact lives now. A `built_to` naming an address that a fold
+retired reads the artifact that moved.
+
+The version also keeps the address that its write named, as text. A build's
+source is a fact about the past, which outlives the source. So when the
+source's record is deleted, the delete clears the id and version. The read then
+answers the kept address, which no longer resolves. The delete's answer names
+each version that lost its link as `artifact_unlinked`, on that version's own
+record.
 
 ## The bytes live in Postgres beside the record, at most 8 MiB a version
 
@@ -91,7 +99,11 @@ answers with headers that let a client keep the bytes:
 
 - `ETag` is the quoted `content_digest`. An `If-None-Match` that names it answers
   304 with no body.
-- `Cache-Control: private, max-age=31536000, immutable`.
+- `Cache-Control: private, max-age=31536000, immutable, no-transform`. Under
+  `no-transform`, an edge such as Cloudflare neither compresses the bytes nor
+  rewrites an HTML file's email addresses. Compressing them would weaken the
+  tag to `W/"sha256:…"`, and a rewrite would change the bytes that the digest
+  names.
 - `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. A
   stored HTML or SVG file then never runs script at the API's origin, even when
   a browser opens it.
@@ -137,5 +149,22 @@ names each move as `artifact_moved`.
 
 An initiative's fold records the ids it moved, in `moved_artifact_ids`. Undoing
 the fold returns each artifact to the initiative under its old name, and drops
-its redirect. Deleting a record deletes its artifacts, and the delete's answer
-names them as `artifacts_deleted`.
+its redirect.
+
+## A record's delete removes its artifacts by name, because their key refuses a cascade
+
+`artifacts.record_number` is `ON DELETE RESTRICT`, where every other key onto a
+record cascades. `delete_record` in `services/record_deletes.py` deletes the
+record's artifacts first, then the record. The delete's answer names them as
+`artifacts_deleted`.
+
+The key refuses for the sake of code that predates artifacts. The release
+before them deletes a record's row at the end of every fold. On a database that
+holds artifacts, that release runs after a revert, and beside this one during a
+rollout. A cascading key would let its fold delete every artifact on the folded
+record, with no trail row holding the bytes. Under `RESTRICT` that fold fails,
+and the bytes stay.
+
+- *Rejected:* shipping the schema and the fold code a release before the write
+  route. A revert of both releases would leave the same hazard. The key guards
+  the bytes against any code that does not know them.

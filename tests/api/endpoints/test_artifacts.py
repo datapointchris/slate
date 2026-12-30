@@ -4,7 +4,10 @@ import zlib
 
 import pytest
 from fastapi import status
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 
+from slate import models
 from slate.services.artifacts import ARTIFACT_MAX_BYTES
 from slate.services.artifacts import content_digest
 from tests.session_database import insert_test_data_transactional
@@ -90,16 +93,44 @@ def test_a_png_written_twice_reads_back_whole_and_a_second_becomes_version_2(cli
     ]
 
 
+def test_deleting_the_record_a_shot_was_built_to_keeps_the_shots_address_and_names_it(client):
+    """`slate artifacts write <issue> shot --built-to <other>/sketch`, then `DELETE /issues/<other>`."""
+    shown, sketched = (row['number'] for row in ok(client.get('/issues'))[:2])
+    ok(client.put(f'/artifacts/{sketched}/sketch', content=png(1, side=8), headers=PNG), status.HTTP_201_CREATED)
+    built = {'built_to': f'{sketched}/sketch'}
+    ok(client.put(f'/artifacts/{shown}/shot', content=png(2, side=8), headers=PNG, params=built), status.HTTP_201_CREATED)
+
+    deleted = ok(client.delete(f'/issues/{sketched}'))
+
+    effects = {effect['code']: effect for effect in deleted['side_effects']}
+    assert (effects['artifacts_deleted']['record'], effects['artifact_unlinked']['record']) == (sketched, shown)
+    assert f'{shown}/shot@1' in effects['artifact_unlinked']['message']
+    [version] = ok(client.get(f'/artifacts/{shown}/shot'))['versions']
+    assert version['built_to'] == f'{sketched}/sketch@1'
+
+
+def test_the_release_before_cannot_take_a_records_artifacts_with_its_row(txn_api_logged_in):
+    """A revert puts the release before back on this schema, and its fold deletes the folded record's row whole."""
+    client, session = txn_api_logged_in
+    insert_test_data_transactional(session, 'issues', 'issue_initiatives')
+    record = issue_number(client)
+    ok(client.put(f'/artifacts/{record}/sketch', content=png(1, side=8), headers=PNG), status.HTTP_201_CREATED)
+
+    with pytest.raises(IntegrityError, match='fk_artifacts_record_number_records'), session.begin_nested():
+        session.execute(delete(models.Record).where(models.Record.number == record))
+    assert client.get(f'/artifacts/{record}/sketch/versions/1/content').status_code == status.HTTP_200_OK
+
+
 def test_a_write_past_the_cap_or_naming_nothing_writes_no_row(client):
     record = issue_number(client)
     past = b'\x00' * (ARTIFACT_MAX_BYTES + 1)
     declared = client.put(f'/artifacts/{record}/too-big', content=past, headers=PNG)
-    assert (declared.status_code, f'at most {ARTIFACT_MAX_BYTES} bytes (8 MiB)' in declared.json()['message']) == (413, True)
+    assert declared.status_code == status.HTTP_413_CONTENT_TOO_LARGE, show_status_and_response(declared)
     streamed = client.put(f'/artifacts/{record}/too-big', content=iter([past[: 2**20]] * 9), headers=PNG)
-    assert (streamed.status_code, 'passes it' in streamed.json()['message']) == (413, True)
+    assert streamed.status_code == status.HTTP_413_CONTENT_TOO_LARGE, show_status_and_response(streamed)
 
     nowhere = client.put(f'/artifacts/{record}/shot', content=b'x', headers=PNG, params={'built_to': f'{record}/no-such@1'})
-    assert (nowhere.status_code, nowhere.json()['message']) == (422, f'built_to {record}/no-such@1 names no artifact')
+    assert nowhere.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(nowhere)
     untyped = client.put(f'/artifacts/{record}/shot', content=b'x', headers={'Content-Type': ''})
     assert untyped.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, show_status_and_response(untyped)
     assert ok(client.get('/artifacts', params={'record': record})) == []

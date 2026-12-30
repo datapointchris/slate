@@ -690,7 +690,7 @@ type ClientInterface interface {
 
 	// IdeasDelete Delete
 	//
-	// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it.
+	// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it.
 	//
 	// Corresponds with DELETE /api/v1/ideas/{id} (the `IdeasDelete` operationId).
 	IdeasDelete(ctx context.Context, id string, params *IdeasDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -1097,7 +1097,7 @@ type ClientInterface interface {
 
 	// IssuesDelete Delete
 	//
-	// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.
+	// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.
 	//
 	// The answer names what it took and each issue that lost its link to this one.
 	//
@@ -3086,7 +3086,7 @@ func (c *Client) IdeasCreate(ctx context.Context, params *IdeasCreateParams, bod
 
 // IdeasDelete Delete
 //
-// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it.
+// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it.
 //
 // Corresponds with DELETE /api/v1/ideas/{id} (the `IdeasDelete` operationId).
 func (c *Client) IdeasDelete(ctx context.Context, id string, params *IdeasDeleteParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -3873,7 +3873,7 @@ func (c *Client) IssuesCreate(ctx context.Context, params *IssuesCreateParams, b
 
 // IssuesDelete Delete
 //
-// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.
+// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.
 //
 // The answer names what it took and each issue that lost its link to this one.
 //
@@ -15436,7 +15436,7 @@ type ClientWithResponsesInterface interface {
 
 	// IdeasDeleteWithResponse Delete
 	//
-	// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it.
+	// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -15871,7 +15871,7 @@ type ClientWithResponsesInterface interface {
 
 	// IssuesDeleteWithResponse Delete
 	//
-	// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.
+	// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.
 	//
 	// The answer names what it took and each issue that lost its link to this one.
 	//
@@ -24966,7 +24966,7 @@ func (c *ClientWithResponses) IdeasCreateWithResponse(ctx context.Context, param
 
 // IdeasDeleteWithResponse Delete
 //
-// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it.
+// Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -25629,7 +25629,7 @@ func (c *ClientWithResponses) IssuesCreateWithResponse(ctx context.Context, para
 
 // IssuesDeleteWithResponse Delete
 //
-// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.
+// Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.
 //
 // The answer names what it took and each issue that lost its link to this one.
 //

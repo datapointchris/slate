@@ -15,6 +15,7 @@ from dataclasses import dataclass
 import structlog
 from fastapi import HTTPException
 from fastapi import status
+from sqlalchemy import delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -66,6 +67,16 @@ def version_address(artifact: models.Artifact, version: int) -> str:
 
 def content_digest(content: bytes) -> str:
     return f'sha256:{hashlib.sha256(content).hexdigest()}'
+
+
+def delete_record_artifacts(session: Session, number: int) -> None:
+    """Delete the record's artifacts, with every version and its bytes, so the record's own delete can run.
+
+    `artifacts.record_number` refuses that delete while the record holds one, so each path that
+    deletes a record runs this first. A version on another record built to one of them keeps the
+    address it names, and links to nothing.
+    """
+    session.execute(delete(models.Artifact).where(models.Artifact.record_number == number))
 
 
 def stored_content_type(header: str | None) -> str:
@@ -216,6 +227,7 @@ def write_artifact_version(
         content_digest=digest,
         built_to_artifact_id=built_to[0],
         built_to_version=built_to[1],
+        built_to_address=version_address(built.artifact, built.version) if built is not None else None,
         written_by=written_by,
         session_id=agent_session,
         worklog_id=worklog.id if worklog is not None else None,

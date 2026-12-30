@@ -4190,8 +4190,8 @@ type ArtifactSummary struct {
 	// Latest One version: its type, size and digest, what it was built to, and who wrote it from where.
 	//
 	// `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
-	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, null
-	// where it names none or where that version was deleted.
+	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+	// where it names none. Once that version's record is deleted, it is the address the write named.
 	Latest       ArtifactVersionSummary `json:"latest"`
 	Name         string                 `json:"name"`
 	RecordNumber int                    `json:"record_number"`
@@ -4200,8 +4200,8 @@ type ArtifactSummary struct {
 // ArtifactVersionSummary One version: its type, size and digest, what it was built to, and who wrote it from where.
 //
 // `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
-// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, null
-// where it names none or where that version was deleted.
+// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+// where it names none. Once that version's record is deleted, it is the address the write named.
 type ArtifactVersionSummary struct {
 	BuiltTo       *string   `json:"built_to"`
 	ByteCount     int       `json:"byte_count"`
@@ -7592,8 +7592,8 @@ type ListedArtifact struct {
 	// Latest One version: its type, size and digest, what it was built to, and who wrote it from where.
 	//
 	// `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
-	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, null
-	// where it names none or where that version was deleted.
+	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+	// where it names none. Once that version's record is deleted, it is the address the write named.
 	Latest ArtifactVersionSummary `json:"latest"`
 	Name   string                 `json:"name"`
 

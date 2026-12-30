@@ -11,7 +11,6 @@ from fastapi import APIRouter
 from fastapi import Depends
 from fastapi import Query
 from fastapi import status
-from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from starlette.responses import Response
 
@@ -59,6 +58,7 @@ from slate.services.issue_views import fresh_issue_detail
 from slate.services.issues import new_issue
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.record_deletes import delete_record
 from slate.services.record_deletes import name_record_parts_deleted
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_lookup import REQUEST_WRITES
@@ -210,10 +210,10 @@ def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
 def delete(idea: IdeaFromPath, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it."""
+    """Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it."""
     deleted = record_summaries(session, [idea.number])[idea.number]
     name_record_parts_deleted(session, idea.number, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
-    session.execute(sql_delete(models.Record).where(models.Record.number == idea.number))
+    delete_record(session, idea.number)
     session.commit()
     logger.info('idea_deleted', number=deleted.number)
     return effects.answer(schemas.RecordDeleted, deleted=deleted)
