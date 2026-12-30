@@ -195,6 +195,8 @@ class TestList:
 
     def test_search_reads_title_description_and_number(self, client):
         assert titles(ok(client.get(ISSUES, params={'search': 'log bug'}))) == ['Ready bug with high priority']
+        assert titles(ok(client.get(ISSUES, params={'search': '"bug  with"'}))) == ['Ready bug with high priority']
+        assert titles(ok(client.get(ISSUES, params={'search': '"high bug"'}))) == []
         bug = issue(client, 'Ready bug with high priority')['number']
         assert 'Ready bug with high priority' in titles(ok(client.get(ISSUES, params={'search': f'#{bug}'})))
 

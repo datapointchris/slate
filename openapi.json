@@ -4860,10 +4860,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Words that must each appear in the title or description, in any order. `N` or `#N` also matches issue N",
+              "description": "Words that must each appear in the title, description or acceptance, in any order, and double-quoted phrases that must each appear as one run. `N` or `#N` also matches issue N",
               "title": "Search"
             },
-            "description": "Words that must each appear in the title or description, in any order. `N` or `#N` also matches issue N"
+            "description": "Words that must each appear in the title, description or acceptance, in any order, and double-quoted phrases that must each appear as one run. `N` or `#N` also matches issue N"
           },
           {
             "name": "blocked",
@@ -6543,10 +6543,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N",
+              "description": "Words that must each appear in the searched text, in any order, and double-quoted phrases that must each appear as one run. The text is the title and description, an issue's acceptance, and an initiative's or a pursuit's summary. `N` or `#N` also matches record N",
               "title": "Search"
             },
-            "description": "Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N"
+            "description": "Words that must each appear in the searched text, in any order, and double-quoted phrases that must each appear as one run. The text is the title and description, an issue's acceptance, and an initiative's or a pursuit's summary. `N` or `#N` also matches record N"
           },
           {
             "name": "kind",

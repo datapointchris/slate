@@ -260,8 +260,15 @@ that reason.
 
 ## A search reads every kind and every status, and a number names its record
 
-`GET /records?search=<words>` lists each record whose title or description
-holds every word, in any order. A word that is a number, as `2175` or `#2175`,
+`GET /records?search=<words>` lists each record whose text holds every word,
+in any order. The text is the title and description, an issue's acceptance,
+and an initiative's or a pursuit's summary. A double-quoted run in the search
+matches only as one phrase, with its runs of spaces read as one space. So
+`"device login"` finds the records that hold those words side by side, as a
+rename sweep needs. GitHub's and Google's search read quotes the same way. A
+quote that nothing closes answers 422. From a shell the phrase is typed inside
+single quotes, as `slate search '"device login"'`, because the shell strips the
+outer ones. A word that is a number, as `2175` or `#2175`,
 also matches the record with that number. That record lists first, ahead of the
 records whose text cites it, because a reader typing a number is looking for
 that record. It reads every status, because the record a reader remembers may
@@ -271,7 +278,7 @@ upkeep pass placed it. An idea has no status, so it sorts with the unclosed. A
 pursuit has no score, so it sorts with the unscored among its peers. `kind`
 narrows the list to one kind. `slate search <words>` prints it. `slate issues
 list --search <words>` asks `GET /issues?search=` instead, beside every issue
-filter, and matches a number the same way. A number that a fold retired
+filter, and matches a number and a phrase the same way. A number that a fold retired
 matches the record it leads to.
 
 ## Tags are a short closed list ideas, initiatives and issues carry, and an issue reads its initiative's

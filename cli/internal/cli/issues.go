@@ -162,7 +162,7 @@ func (v *issueFilterFlags) register(cmd *cobra.Command) {
 	f.StringVar(&v.band, "band", "", "Only issues whose effective score is in this band: "+strings.Join(api.Bands, ", "))
 	withFlagValues(cmd, "band", api.Bands...)
 	f.StringVar(&v.closedBy, "closed-by", "", "Only issues whose closer starts with this, such as claude-code/")
-	f.StringVar(&v.search, "search", "", "Only issues whose title or description holds every one of these words, or whose number one names")
+	f.StringVar(&v.search, "search", "", "Only issues whose title, description or acceptance holds every one of these words and double-quoted phrases, or whose number one names")
 	f.StringVar(&v.ref, "ref", "", refFilterHelp)
 	f.BoolVar(&v.blocked, "blocked", false, "Only issues waiting on an unclosed dependency (--blocked=false for the rest)")
 	f.BoolVar(&v.autofixable, "autofixable", false, autofixableFilterHelp)
@@ -260,8 +260,10 @@ func newIssuesListCommand() *cobra.Command {
 		Short: "List issues, open work first in queue order",
 		Long: "Unclosed issues by default: incoming and open. Completed and canceled ones\n" +
 			"accumulate without end, so --status asks for them. --search keeps the issues\n" +
-			"whose title or description holds every word, beside any other filter. A word\n" +
-			"that is a number, as 2175 or #2175, also matches that issue.\n" +
+			"whose title, description or acceptance holds every word, beside any other\n" +
+			"filter. A double-quoted run inside it matches only as one phrase, typed as\n" +
+			"--search '\"device login\"'. A word that is a number, as 2175 or #2175, also\n" +
+			"matches that issue.\n" +
 			"`slate search <words>` finds a record of any kind.\n" +
 			"\n" +
 			"Open work comes first in the order `slate next` takes it, then closed work,\n" +

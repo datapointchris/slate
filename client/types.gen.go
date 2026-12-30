@@ -10212,7 +10212,7 @@ type IssuesReadManyParams struct {
 	// ClosedBy Issues whose closer starts with this, such as 'claude-code/'
 	ClosedBy *string `form:"closed_by,omitempty" json:"closed_by,omitempty"`
 
-	// Search Words that must each appear in the title or description, in any order. `N` or `#N` also matches issue N
+	// Search Words that must each appear in the title, description or acceptance, in any order, and double-quoted phrases that must each appear as one run. `N` or `#N` also matches issue N
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 
 	// Blocked True for issues waiting on an unclosed dependency, false for the rest
@@ -10476,7 +10476,7 @@ type QueueBoardParams struct {
 
 // RecordsReadManyParams defines parameters for RecordsReadMany.
 type RecordsReadManyParams struct {
-	// Search Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N
+	// Search Words that must each appear in the searched text, in any order, and double-quoted phrases that must each appear as one run. The text is the title and description, an issue's acceptance, and an initiative's or a pursuit's summary. `N` or `#N` also matches record N
 	Search *string `form:"search,omitempty" json:"search,omitempty"`
 
 	// Kind Only records of this kind

@@ -79,7 +79,8 @@ from slate.services.record_dependencies import add_issue_dependency
 from slate.services.record_dependencies import remove_issue_dependency
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
-from slate.services.record_lists import word_matches
+from slate.services.record_lists import search_terms
+from slate.services.record_lists import terms_match
 from slate.services.record_lookup import number_asked
 from slate.services.record_lookup import resolve_initiative
 from slate.services.record_lookup import resolve_issue
@@ -304,7 +305,9 @@ def read_many(
     band: Annotated[Band | None, Query(description=BAND_FILTER)] = None,
     closed_by: str | None = Query(None, description="Issues whose closer starts with this, such as 'claude-code/'"),
     search: str | None = Query(
-        None, description='Words that must each appear in the title or description, in any order. `N` or `#N` also matches issue N'
+        None,
+        description='Words that must each appear in the title, description or acceptance, in any order, and double-quoted '
+        'phrases that must each appear as one run. `N` or `#N` also matches issue N',
     ),
     blocked: bool | None = Query(None, description='True for issues waiting on an unclosed dependency, false for the rest'),
     autofixable: bool | None = Query(None, description=AUTOFIXABLE_FILTER),
@@ -358,8 +361,8 @@ def read_many(
         name_record(narrowed_to.number)
     if closed_by:
         query = query.where(models.Issue.closed_by.startswith(closed_by, autoescape=True))
-    for word in (search or '').split():
-        query = query.where(word_matches(word, models.Issue.number, (models.Issue.title, models.Issue.description), {}))
+    searched = (models.Issue.title, models.Issue.description, models.Issue.acceptance)
+    query = query.where(*terms_match(search_terms(search), models.Issue.number, searched, {}))
     query = apply_repo_filter(query, repo)
     query = apply_label_filter(query, label, session)
     query = narrowed_to_groupings(query, Kind.ISSUE, groupings, session)

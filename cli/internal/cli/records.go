@@ -282,14 +282,18 @@ func newSearchCommand() *cobra.Command {
 		Use:        "search <words>...",
 		SuggestFor: []string{"find", "grep"},
 		Short:      "Find ideas, initiatives, issues and pursuits by number, title or description",
-		Long: "Every word must appear in the title, the description or an initiative's or\n" +
-			"a pursuit's summary, in any order. A word that is a number, as 2175 or #2175, also matches\n" +
-			"the record with that number, and it lists first. Every status is searched,\n" +
-			"because the record you remember may be the one that closed. Unclosed records\n" +
-			"come next, then the highest placed score, then the newest.",
+		Long: "Every word must appear in the title, the description, an issue's acceptance, or\n" +
+			"an initiative's or a pursuit's summary, in any order. A double-quoted run inside\n" +
+			"the words matches only as one phrase. The shell strips outer quotes, so a phrase\n" +
+			"is typed inside single ones, as '\"device login\"'. A word that is a number, as\n" +
+			"2175 or #2175, also matches the record with that number, and it lists first.\n" +
+			"Every status is searched, because the record you remember may be the one that\n" +
+			"closed. Unclosed records come next, then the highest placed score, then the\n" +
+			"newest.",
 		Example: "  slate search rank renumber\n" +
 			"  slate search 2175\n" +
-			"  slate search \"device login\" --kind issue --json",
+			"  slate search \"device login\" --kind issue --json\n" +
+			"  slate search '\"device login\"' --kind issue",
 		Args:        cobra.MinimumNArgs(1),
 		Annotations: scopesForService(scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {

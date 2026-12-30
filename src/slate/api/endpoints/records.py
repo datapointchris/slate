@@ -108,7 +108,11 @@ def read_many(
     selection: Fields,
     search: Annotated[
         str | None,
-        Query(description='Words that must each appear in the title or description, in any order. `N` or `#N` also matches record N'),
+        Query(
+            description='Words that must each appear in the searched text, in any order, and double-quoted phrases that must each '
+            "appear as one run. The text is the title and description, an issue's acceptance, and an initiative's or a pursuit's "
+            'summary. `N` or `#N` also matches record N'
+        ),
     ] = None,
     kind: Annotated[Kind | None, Query(description='Only records of this kind')] = None,
     limit: RowLimit = None,

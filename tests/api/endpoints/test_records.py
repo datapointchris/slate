@@ -172,6 +172,21 @@ def test_a_search_reads_every_kind_closed_ones_included_and_unclosed_first(clien
     assert ok(client.get('/records', params={'search': 'quarry', 'kind': 'idea'}))[0]['number'] == idea
 
 
+def test_a_quoted_phrase_matches_its_words_side_by_side_in_an_issues_acceptance_too(client):
+    def filed(title: str, acceptance: str | None = None) -> int:
+        body = {'autofix': False, 'title': title, 'acceptance': acceptance}
+        return ok(client.post('/issues', json=body), status.HTTP_201_CREATED)['issue']['number']
+
+    side_by_side = filed('Rename the device login')
+    in_acceptance = filed('Rename a command', acceptance='No doc names device login.')
+    apart = filed('Login on a device')
+
+    found = {row['number'] for row in ok(client.get('/records', params={'search': '"device login"'}))}
+    assert {side_by_side, in_acceptance} <= found and apart not in found
+    assert apart in {row['number'] for row in ok(client.get('/records', params={'search': 'device login'}))}
+    ok(client.get('/records', params={'search': '"device login'}), status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
 def test_a_number_finds_its_own_record_first_closed_or_not_then_the_records_citing_it(client):
     named = ok(client.post('/issues', json={'autofix': False, 'title': 'The six audits start'}), status.HTTP_201_CREATED)['issue']['number']
     ok(client.patch(f'/issues/{named}', json={'status': 'completed'}))
