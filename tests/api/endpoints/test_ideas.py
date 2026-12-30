@@ -10,6 +10,7 @@ from tests.util import show_status_and_response
 
 IDEAS = '/ideas'
 FOLLOW = {'Slate-Follow-Redirects': 'true'}
+PNG = {'Content-Type': 'image/png'}
 
 
 @pytest.fixture
@@ -159,6 +160,7 @@ def test_fold_moves_every_row_and_redirects_the_number(client, txn_api_logged_in
     ok(client.post('/claims', json={'record': target, 'holder': FOLDER, 'step': 'design'}))
     ok(client.put(f'/documents/{target}/design', json={'kind': 'design', 'body': 'The target design\n'}), status.HTTP_201_CREATED)
     ok(client.put(f'/documents/{target}/plan', json={'kind': 'plan', 'body': 'The target plan\n'}), status.HTTP_201_CREATED)
+    ok(client.put(f'/artifacts/{target}/sketch', content=b'target sketch', headers=PNG), status.HTTP_201_CREATED)
 
     idea = new_idea(client, tags=['security', 'data'], pursuits=pursuits, refs=['inbox:1', 'inbox:2'])
     number = idea['number']
@@ -168,6 +170,7 @@ def test_fold_moves_every_row_and_redirects_the_number(client, txn_api_logged_in
     ok(client.post(f'/claims/{number}/wait', json={'holder': FOLDER, 'waiting_on': 'a review'}))
     ok(client.post('/comments', json={'record': number, 'body': 'Worth a narration'}), status.HTTP_201_CREATED)
     ok(client.put(f'/documents/{number}/design', json={'kind': 'design', 'body': 'Line one\nLine two\n'}), status.HTTP_201_CREATED)
+    ok(client.put(f'/artifacts/{number}/sketch', content=b'idea sketch', headers=PNG), status.HTTP_201_CREATED)
     line = {'record': number, 'document': 'design', 'line': 1, 'body': 'About line one'}
     ok(client.post('/comments', json=line), status.HTTP_201_CREATED)
     session.add(models.RecordCheck(record_number=number, checked_by='a-check', verdict='holds', evidence='It still holds'))
@@ -189,6 +192,7 @@ def test_fold_moves_every_row_and_redirects_the_number(client, txn_api_logged_in
         'comments_moved',
         'checks_moved',
         'document_moved',
+        'artifact_moved',
         'refs_moved',
         'tags_moved',
         'pursuits_moved',
@@ -206,6 +210,10 @@ def test_fold_moves_every_row_and_redirects_the_number(client, txn_api_logged_in
     renamed = ok(client.get(f'/documents/{number}/design', headers=FOLLOW))
     assert (renamed['name'], [comment['body'] for comment in renamed['comments']]) == (f'design-from-{number}', ['About line one'])
     assert ok(client.get(f'/documents/{target}/design'))['name'] == 'design'
+    moved = ok(client.get(f'/artifacts/{number}/sketch', headers=FOLLOW))
+    assert moved['address'] == f'{target}/sketch-from-{number}'
+    assert client.get(f'/artifacts/{number}/sketch/versions/1/content', headers=FOLLOW).content == b'idea sketch'
+    assert client.get(f'/artifacts/{target}/sketch/versions/1/content').content == b'target sketch'
     # The next fold onto a record that already took a fold: the earlier plan reached #number as `plan`,
     # then #target as `plan-from-<number>`, and its first address still reads it rather than #target's plan.
     plan = ok(client.get(f'/documents/{earlier}/plan', headers=FOLLOW))

@@ -1,19 +1,22 @@
-"""Name everything a record's delete takes or changes, read before the delete runs.
+"""Delete a record, and name everything its delete takes or changes, read before the delete runs.
 
-Deleting a record cascades to its claims, worklogs, documents, comments, checks, edges and roadmap place,
-and clears every other record's link to it.
-None of that is in the request, so each is named in the answer.
+Deleting a record cascades to its claims, worklogs, documents, comments, checks, edges and roadmap
+place, and clears every other record's link to it. Its artifacts go first, because their key
+refuses the cascade. None of that is in the request, so each is named in the answer.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 
+from sqlalchemy import delete
 from sqlalchemy import func
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import aliased
 
 from slate import models
+from slate.services.artifacts import delete_record_artifacts
 from slate.services.claim_views import held_by
 from slate.services.initiative_waits import waiting_initiatives
 from slate.services.record_pursuits import roadmap_places
@@ -64,6 +67,37 @@ def name_documents_and_comments_deleted(session: Session, number: int, effects: 
         effects.did(WriteEffectCode.COMMENTS_DELETED, f'Deleted the {comments} {noun} on #{number} and its documents.', number)
 
 
+def delete_record(session: Session, number: int) -> None:
+    """Delete the record's row after its artifacts, and so every row its cascade reaches."""
+    delete_record_artifacts(session, number)
+    session.execute(delete(models.Record).where(models.Record.number == number))
+
+
+def name_artifacts_deleted(session: Session, number: int, effects: WriteEffects) -> None:
+    """Name the artifacts the record takes with it, and each version on another record that loses its `built_to` link."""
+    names = session.scalars(
+        select(models.Artifact.name).where(models.Artifact.record_number == number).order_by(models.Artifact.name)
+    ).all()
+    if names:
+        listed = ', '.join(f'{number}/{name}' for name in names)
+        noun = 'artifact' if len(names) == 1 else 'artifacts'
+        effects.did(WriteEffectCode.ARTIFACTS_DELETED, f'Deleted {noun} {listed}, with every version and its bytes.', number)
+    source, built = aliased(models.Artifact), aliased(models.Artifact)
+    unlinked = session.execute(
+        select(built.record_number, built.name, models.ArtifactVersion.version, models.ArtifactVersion.built_to_address)
+        .join(built, built.id == models.ArtifactVersion.artifact_id)
+        .join(source, source.id == models.ArtifactVersion.built_to_artifact_id)
+        .where(source.record_number == number, built.record_number != number)
+        .order_by(built.record_number, built.name, models.ArtifactVersion.version)
+    )
+    for record, name, version, address in unlinked:
+        effects.did(
+            WriteEffectCode.ARTIFACT_UNLINKED,
+            f'{record}/{name}@{version} was built to {address}, which goes with #{number}; it keeps that address and links to nothing.',
+            record,
+        )
+
+
 def name_checks_deleted(session: Session, number: int, effects: WriteEffects) -> None:
     checks = session.scalar(select(func.count()).select_from(models.RecordCheck).where(models.RecordCheck.record_number == number)) or 0
     if checks:
@@ -76,6 +110,7 @@ def name_record_parts_deleted(session: Session, number: int, deleted_by: str, no
     name_claims_deleted(session, number, deleted_by, now, effects)
     name_worklogs_deleted(session, number, effects)
     name_documents_and_comments_deleted(session, number, effects)
+    name_artifacts_deleted(session, number, effects)
     name_checks_deleted(session, number, effects)
     name_redirects_deleted(session, number, effects)
     name_roadmap_place_deleted(session, number, effects)

@@ -37,6 +37,9 @@ AGENT_SESSION = 'conditional-reads-session'
 
 # Each GET route's reads, by `<router module>.<handler>`, with the seeded record each names in braces.
 READS: dict[str, tuple[str, ...]] = {
+    'artifacts.read': ('/artifacts/{issue}/sketch',),
+    'artifacts.read_content': ('/artifacts/{issue}/sketch/versions/1/content',),
+    'artifacts.read_many': ('/artifacts?record={issue}',),
     'changes.read': ('/changes',),
     'checks.read_due': ('/checks/due',),
     'claims.read_many': ('/claims', '/claims?state=expired', '/claims?state=ended', '/claims?changed_since={since}'),
@@ -159,6 +162,7 @@ def seed(client, engine: Engine, now: dt.datetime) -> dict[str, str]:
     moment = {'key': 'm1', 'spent_ts': spent, 'model': 'claude-opus-5-5', 'amounts': {'output': 141.0, 'cache_read': 2000.0}}
     ok(client.put(f'/sessions/{AGENT_SESSION}/amounts', json={'moments': [moment]}))
     ok(client.put(f'/documents/{issue}/design', json={'kind': 'design', 'body': 'How.'}), 201)
+    ok(client.put(f'/artifacts/{issue}/sketch', content=b'PNG', headers={'Content-Type': 'image/png'}), 201)
     ok(client.post('/comments', json={'record': issue, 'body': 'Read it back.'}), 201)
     ok(client.post('/labels', json={'slug': 'conditional-reads', 'description': 'a label to read'}), 201)
     ok(client.post('/tags', json={'name': 'conditional-reads', 'description': 'a tag to read'}), 201)

@@ -23,6 +23,7 @@ import (
 	"golang.org/x/oauth2"
 
 	"github.com/datapointchris/slate/cli/internal/config"
+	"github.com/datapointchris/slate/cli/internal/transport"
 )
 
 // answerStoreBound is how many bytes of answers the store keeps. docs/cli-answer-store.md gives
@@ -41,7 +42,9 @@ type revalidating struct {
 }
 
 func (t revalidating) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Method != http.MethodGet || req.Header.Get("If-None-Match") != "" {
+	// A raw answer, such as an artifact version's bytes, can run to megabytes, and keeping it
+	// would push out the JSON answers the store is for.
+	if req.Method != http.MethodGet || req.Header.Get("If-None-Match") != "" || transport.AnswersRawBytes(req) {
 		return t.next.RoundTrip(req)
 	}
 	// The token the login is read from is the one the request is about to send, so a failure

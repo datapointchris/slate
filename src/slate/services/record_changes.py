@@ -79,11 +79,13 @@ FORMER_LINKS = (
     (models.Idea.__tablename__, Hanging('idea_evidence', 'idea_id', key_is_int=False)),
 )
 # A fold names the initiative it retired and the one it went into, and a redirect the number it
-# retired. A retired number keeps no `records` row, so no foreign key leads from it.
+# retired. A retired number keeps no `records` row, so no foreign key leads from it. An artifact's
+# key onto its record refuses the record's delete rather than cascading, as `models/artifact.py` says.
 LINKED_BY_HAND = (
     (models.Record.__tablename__, Hanging(models.InitiativeFold.__tablename__, 'number', key_is_int=True)),
     (models.Record.__tablename__, Hanging(models.InitiativeFold.__tablename__, 'into_number', key_is_int=True)),
     (models.Record.__tablename__, Hanging(models.RecordRedirect.__tablename__, 'number', key_is_int=True)),
+    (models.Record.__tablename__, Hanging(models.Artifact.__tablename__, 'record_number', key_is_int=True)),
 )
 
 

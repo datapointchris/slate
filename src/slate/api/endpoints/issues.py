@@ -12,7 +12,6 @@ from fastapi import Query
 from fastapi import Request
 from fastapi import Response
 from fastapi import status
-from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -74,6 +73,7 @@ from slate.services.issues import unprocessable
 from slate.services.plan_overlaps import warn_open_issues_sharing_paths
 from slate.services.queue_moves import move_in_queue
 from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.record_deletes import delete_record
 from slate.services.record_deletes import name_issue_delete
 from slate.services.record_dependencies import add_issue_dependency
 from slate.services.record_dependencies import remove_issue_dependency
@@ -652,13 +652,13 @@ def update(
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)
 def delete(issue: IssueFromPath, session: DbSession, caller: CurrentCaller, effects: Effects):
-    """Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.
+    """Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.
 
     The answer names what it took and each issue that lost its link to this one.
     """
     deleted = record_summaries(session, [issue.number])[issue.number]
     name_issue_delete(session, issue, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
-    session.execute(sql_delete(models.Record).where(models.Record.number == issue.number))
+    delete_record(session, issue.number)
     session.commit()
     logger.info('issue_deleted', number=deleted.number)
     return effects.answer(schemas.RecordDeleted, deleted=deleted)

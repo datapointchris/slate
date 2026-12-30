@@ -4171,6 +4171,58 @@ type AgentSession struct {
 // AmountsByKind defines model for AmountsByKind.
 type AmountsByKind map[string]float64
 
+// Artifact An artifact with every version, oldest first. The last is the newest, which a read with no version gets.
+type Artifact struct {
+	Address   string    `json:"address"`
+	CreatedTS time.Time `json:"created_ts"`
+	Name      string    `json:"name"`
+
+	// Record Enough of a record of any kind to print it on one line. `title` is an initiative's name.
+	Record   RecordSummary            `json:"record"`
+	Versions []ArtifactVersionSummary `json:"versions"`
+}
+
+// ArtifactSummary An artifact as a record's read lists it: its name and its newest version.
+type ArtifactSummary struct {
+	Address   string    `json:"address"`
+	CreatedTS time.Time `json:"created_ts"`
+
+	// Latest One version: its type, size and digest, what it was built to, and who wrote it from where.
+	//
+	// `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
+	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+	// where it names none. Once that version's record is deleted, it is the address the write named.
+	Latest       ArtifactVersionSummary `json:"latest"`
+	Name         string                 `json:"name"`
+	RecordNumber int                    `json:"record_number"`
+}
+
+// ArtifactVersionSummary One version: its type, size and digest, what it was built to, and who wrote it from where.
+//
+// `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
+// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+// where it names none. Once that version's record is deleted, it is the address the write named.
+type ArtifactVersionSummary struct {
+	BuiltTo       *string   `json:"built_to"`
+	ByteCount     int       `json:"byte_count"`
+	ContentDigest string    `json:"content_digest"`
+	ContentType   string    `json:"content_type"`
+	FlowID        *string   `json:"flow_id"`
+	Session       *string   `json:"session"`
+	Version       int       `json:"version"`
+	Worklog       *string   `json:"worklog"`
+	WrittenBy     string    `json:"written_by"`
+	WrittenTS     time.Time `json:"written_ts"`
+}
+
+// ArtifactWritten The artifact after the write. Its newest version is the one written, or the unchanged one a repeat write found.
+type ArtifactWritten struct {
+	// Artifact An artifact with every version, oldest first. The last is the newest, which a read with no version gets.
+	Artifact    Artifact      `json:"artifact"`
+	SideEffects []WriteEffect `json:"side_effects"`
+	Warnings    []WriteEffect `json:"warnings"`
+}
+
 // Became How an idea ended, and the record that carries its work, as that record stands now.
 //
 // `how` is `promoted` where the idea turned into `kind`, or where it was promoted before a
@@ -5609,6 +5661,7 @@ type IdeaCreate struct {
 
 // IdeaDetail An idea with its claims, comments and documents.
 type IdeaDetail struct {
+	Artifacts          []ArtifactSummary       `json:"artifacts"`
 	Became             *Became                 `json:"became"`
 	BenefitPerWeek     *float64                `json:"benefit_per_week"`
 	BenefitUnit        *string                 `json:"benefit_unit"`
@@ -5917,6 +5970,7 @@ type IdeaSpec struct {
 
 // IdeaStatus defines model for IdeaStatus.
 type IdeaStatus struct {
+	Artifacts          []ArtifactSummary       `json:"artifacts"`
 	AskedAs            *int                    `json:"asked_as"`
 	Became             *Became                 `json:"became"`
 	BenefitPerWeek     *float64                `json:"benefit_per_week"`
@@ -6109,6 +6163,7 @@ type InitiativeCreateNotPlannedSteps string
 
 // InitiativeDetail An initiative with its claims, comments and documents.
 type InitiativeDetail struct {
+	Artifacts          []ArtifactSummary                 `json:"artifacts"`
 	Autofix            bool                              `json:"autofix"`
 	BenefitPerWeek     *float64                          `json:"benefit_per_week"`
 	BenefitUnit        *string                           `json:"benefit_unit"`
@@ -6176,7 +6231,7 @@ type InitiativeDetail_Stage struct {
 	union json.RawMessage
 }
 
-// InitiativeFold A fold: the initiative `into` names takes this one's issues, documents and every row on its number.
+// InitiativeFold A fold: the initiative `into` names takes this one's issues, documents, artifacts and every row on its number.
 //
 // `holder` names whose claim on the folded initiative moves to the target, as an idea's fold
 // names it. Left out, it is the caller's actor.
@@ -6541,6 +6596,7 @@ type InitiativeSpecNotPlannedSteps string
 
 // InitiativeStatus An initiative's status read whole. `issues` is each unclosed issue in it, in queue order.
 type InitiativeStatus struct {
+	Artifacts          []ArtifactSummary             `json:"artifacts"`
 	AskedAs            *int                          `json:"asked_as"`
 	BenefitPerWeek     *float64                      `json:"benefit_per_week"`
 	BenefitUnit        *string                       `json:"benefit_unit"`
@@ -6880,6 +6936,7 @@ type IssueDependencySummaryHolds string
 // IssueDetail An issue with its children, claims, comments and documents.
 type IssueDetail struct {
 	Acceptance        *string                  `json:"acceptance"`
+	Artifacts         []ArtifactSummary        `json:"artifacts"`
 	Autofix           bool                     `json:"autofix"`
 	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
 	BenefitUnit       *string                  `json:"benefit_unit"`
@@ -7273,6 +7330,7 @@ type IssueStateCounts struct {
 
 // IssueStatus An issue's status read whole. `child_issues` is its default answer's `children`.
 type IssueStatus struct {
+	Artifacts         []ArtifactSummary        `json:"artifacts"`
 	AskedAs           *int                     `json:"asked_as"`
 	BenefitPerWeek    *float64                 `json:"benefit_per_week"`
 	BenefitUnit       *string                  `json:"benefit_unit"`
@@ -7526,6 +7584,24 @@ type LastCheck struct {
 	Verdict   string    `json:"verdict"`
 }
 
+// ListedArtifact An artifact as `GET /artifacts` lists it, naming its record, so a list across an initiative's issues groups by record.
+type ListedArtifact struct {
+	Address   string    `json:"address"`
+	CreatedTS time.Time `json:"created_ts"`
+
+	// Latest One version: its type, size and digest, what it was built to, and who wrote it from where.
+	//
+	// `content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its
+	// ETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null
+	// where it names none. Once that version's record is deleted, it is the address the write named.
+	Latest ArtifactVersionSummary `json:"latest"`
+	Name   string                 `json:"name"`
+
+	// Record Enough of a record of any kind to print it on one line. `title` is an initiative's name.
+	Record       RecordSummary `json:"record"`
+	RecordNumber int           `json:"record_number"`
+}
+
 // ListedDocument A document as `GET /documents` lists it, naming its record, so a list groups documents with no read per record.
 type ListedDocument struct {
 	Address      string    `json:"address"`
@@ -7694,6 +7770,7 @@ type PursuitCreate struct {
 
 // PursuitDetail A pursuit with its claims, comments and documents.
 type PursuitDetail struct {
+	Artifacts      []ArtifactSummary `json:"artifacts"`
 	Claims         []Claim           `json:"claims"`
 	ClosedTS       *time.Time        `json:"closed_ts"`
 	Comments       []Comment         `json:"comments"`
@@ -7888,6 +7965,7 @@ type PursuitStanding struct {
 
 // PursuitStatus A pursuit's status read whole. `initiatives` is each initiative in it, of every status, by number.
 type PursuitStatus struct {
+	Artifacts      []ArtifactSummary          `json:"artifacts"`
 	AskedAs        *int                       `json:"asked_as"`
 	Changes        *RecordChangesRead         `json:"changes"`
 	Claims         []Claim                    `json:"claims"`
@@ -8322,10 +8400,12 @@ type RecordListedStatus struct {
 }
 
 // RecordParts `claims` is every claim the record has had, ended ones included, and `comments` every comment on
-// the record itself, each oldest first. `documents` is each of its documents, with its latest version.
+// the record itself, each oldest first. `documents` is each of its documents, with its latest version,
+// and `artifacts` each of its artifacts, with its newest version, in the order they were started.
 // `redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.
 // A read through one of them answers this record, so its `number` differs from the one asked for.
 type RecordParts struct {
+	Artifacts      []ArtifactSummary `json:"artifacts"`
 	Claims         []Claim           `json:"claims"`
 	Comments       []Comment         `json:"comments"`
 	Documents      []DocumentSummary `json:"documents"`
@@ -9681,6 +9761,33 @@ type WriteEffect struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
 	Record  *int   `json:"record"`
+}
+
+// ArtifactsReadManyParams defines parameters for ArtifactsReadMany.
+type ArtifactsReadManyParams struct {
+	// Record The record whose artifacts to list, by number
+	Record string `form:"record" json:"record"`
+
+	// WithIssues With an initiative, its issues' artifacts too
+	WithIssues *bool `form:"with_issues,omitempty" json:"with_issues,omitempty"`
+
+	// Limit Return at most this many rows. Omit for every row; 0 returns none.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ArtifactsWriteParams defines parameters for ArtifactsWrite.
+type ArtifactsWriteParams struct {
+	// BuiltTo The version this one was built to, as <record>/<name>@<version>, the newest where it names none
+	BuiltTo *string `form:"built_to,omitempty" json:"built_to,omitempty"`
+
+	// Session The agent session writing it
+	Session *string `form:"session,omitempty" json:"session,omitempty"`
+
+	// Host The host the session runs on
+	Host *string `form:"host,omitempty" json:"host,omitempty"`
+
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
 
 // ChangesReadParams defines parameters for ChangesRead.

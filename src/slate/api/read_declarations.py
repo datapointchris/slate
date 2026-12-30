@@ -48,6 +48,7 @@ class UncountedWrite:
 # `UNRECORDED_WRITES` or `TAKEN_ONCE_HELD_FOR_PASSES` names one missing here.
 UNCOUNTED_WRITES: dict[str, UncountedWrite] = {
     'agent_sessions': UncountedWrite(TagPart.SPEND, "the spend mark counts this table's own trail rows"),
+    'artifact_contents': UncountedWrite(TagPart.TRAIL, 'it is written beside its audited artifact_versions row'),
     'audit_trail': UncountedWrite(
         TagPart.TRAIL,
         'each of its rows is an audited write, which the trail mark counts, and a route reading the rows of a table'

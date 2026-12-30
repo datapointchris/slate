@@ -1,4 +1,4 @@
-"""Fold one initiative into another: its issues and documents move, and its number leads to the other.
+"""Fold one initiative into another: its issues, documents and artifacts move, and its number leads to the other.
 
 This is the merge `slate initiatives fold` writes, as an idea's fold does in `idea_folds.py`. Its
 issues move first, then what its initiative rows wait on, then every row on its number through
@@ -9,7 +9,7 @@ holding no pitch and no design document. Shaped and designed initiatives merge r
 decides those. Keying the rule on the caller as well as the pass means the upkeep client cannot
 skip it by leaving its pass header off. A person may fold any initiative outside a pass. Each fold
 keeps an `initiative_folds` row holding the initiative's rows and what moved, so `slate upkeep
-undo` puts the issues and documents back.
+undo` puts back the issues and each table that `CARRIED_BY_FOLD` marks returned.
 """
 
 from __future__ import annotations
@@ -25,11 +25,14 @@ from sqlalchemy import delete
 from sqlalchemy import exists
 from sqlalchemy import select
 from sqlalchemy import update
+from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.orm import Session
 from sqlalchemy.orm import aliased
 
 from slate import models
 from slate.models.record_redirect import FOLDED
+from slate.services.idea_folds import CARRIED_BY_FOLD
+from slate.services.idea_folds import AfterUndo
 from slate.services.idea_folds import FoldedRows
 from slate.services.idea_folds import fold_rows_into
 from slate.services.idea_folds import returned
@@ -42,6 +45,43 @@ from slate.services.write_effects import WriteEffects
 
 # The document kinds that make an initiative shaped, so no upkeep pass folds it.
 SHAPING_KINDS = ('pitch', 'design')
+
+
+@dataclass(frozen=True)
+class NamedPart:
+    """A table of parts named on their record as `<number>/<name>`, whose fold keeps each old address as a redirect row.
+
+    `fold_ids` is the `initiative_folds` column that holds the ids the fold moved, and `redirect_to`
+    the redirect's column naming the part.
+    """
+
+    part: type[models.Document] | type[models.Artifact]
+    redirect: type[models.DocumentRedirect] | type[models.ArtifactRedirect]
+    redirect_to: InstrumentedAttribute[int]
+    fold_ids: str
+
+
+# How undoing a fold moves back each table that `CARRIED_BY_FOLD` marks returned.
+RETURNED_BY_UNDO = {
+    models.Document.__tablename__: NamedPart(
+        models.Document, models.DocumentRedirect, models.DocumentRedirect.document_id, 'moved_document_ids'
+    ),
+    models.Artifact.__tablename__: NamedPart(
+        models.Artifact, models.ArtifactRedirect, models.ArtifactRedirect.artifact_id, 'moved_artifact_ids'
+    ),
+}
+
+if (marked := {table for table, carry in CARRIED_BY_FOLD.items() if carry.after_undo is AfterUndo.RETURNED}) != RETURNED_BY_UNDO.keys():
+    raise RuntimeError(
+        f'CARRIED_BY_FOLD marks {sorted(marked)} returned by an undo, and RETURNED_BY_UNDO moves back {sorted(RETURNED_BY_UNDO)}. '
+        'Say how undo_fold moves back each one there.'
+    )
+
+
+def rows_after_undo(after: AfterUndo) -> str:
+    """The rows of each table that an undo leaves `after`, as a sentence lists them."""
+    names = [carry.rows for carry in CARRIED_BY_FOLD.values() if carry.after_undo is after]
+    return names[0] if len(names) == 1 else f'{", ".join(names[:-1])} and {names[-1]}'
 
 
 @dataclass(frozen=True)
@@ -92,7 +132,10 @@ def fold_initiative(
         update(models.Issue).where(models.Issue.initiative_id == folded_id).values(initiative_id=target_id).returning(models.Issue.id),
     )
     issue_numbers = sorted(session.scalars(select(models.Issue.number).where(models.Issue.id.in_(moved))).all()) if moved else []
-    documents = list(session.scalars(select(models.Document.id).where(models.Document.record_number == number)))
+    parts_moved = {
+        named.fold_ids: list(session.scalars(select(named.part.id).where(named.part.record_number == number)))
+        for named in RETURNED_BY_UNDO.values()
+    }
 
     edge = models.InitiativeDependency
     held = aliased(edge)
@@ -128,7 +171,7 @@ def fold_initiative(
             record_row=record_row,
             initiative_row=initiative_row,
             moved_issue_ids=moved,
-            moved_document_ids=documents,
+            **parts_moved,
         )
     )
     for issue in issue_numbers:
@@ -136,11 +179,38 @@ def fold_initiative(
     return FoldedInitiative(folded=number, into=into, issues=issue_numbers, rows=rows)
 
 
-def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt.datetime) -> list[str]:
-    """Recreate the folded initiative, move back each issue and document still in the target, and drop the redirect.
+def return_named_parts(session: Session, fold: models.InitiativeFold, named: NamedPart) -> list[str]:
+    """Move back each part of one table that the fold moved and the target still holds, under the name its redirect row keeps.
 
-    Answers what it left, in words: each issue or document that moved again since, and the rows that
-    stay with the target, which are worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes.
+    A fold that renamed a part on a clash so leaves it at its old address again. Drops every redirect
+    from the folded number, and answers a line for each part that moved again since the fold.
+    """
+    moved: list[int] = getattr(fold, named.fold_ids)
+    if not moved:
+        return []
+    part, redirect = named.part, named.redirect
+    back = returned(
+        session,
+        update(part)
+        .where(
+            part.id.in_(moved), part.record_number == fold.into_number, named.redirect_to == part.id, redirect.record_number == fold.number
+        )
+        .values(record_number=fold.number, name=redirect.name)
+        .returning(part.id),
+    )
+    session.execute(delete(redirect).where(redirect.record_number == fold.number).execution_options(synchronize_session=False))
+    moved_on = session.execute(
+        select(part.record_number, part.name).where(part.id.in_(set(moved) - set(back))).order_by(part.record_number, part.name)
+    )
+    return [f'{number}/{name} left #{fold.into_number} since the fold, so it stays where it is' for number, name in moved_on]
+
+
+def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt.datetime) -> list[str]:
+    """Recreate the folded initiative, move back each issue and each `RETURNED_BY_UNDO` part still in the target, and drop the redirect.
+
+    Answers what it did and left, in words: each issue or part that moved again since, the tables
+    that returned, those whose rows stay with the target and those that went with the fold, each as
+    `CARRIED_BY_FOLD` marks it.
     """
     left: list[str] = []
     if session.scalar(select(models.Record.number).where(models.Record.number == fold.number)) is not None:
@@ -161,20 +231,11 @@ def undo_fold(session: Session, fold: models.InitiativeFold, actor: str, now: dt
         if moved_on := set(fold.moved_issue_ids) - set(back):
             numbers = session.scalars(select(models.Issue.number).where(models.Issue.id.in_(moved_on))).all()
             left.extend(f'#{number} left #{fold.into_number} since the fold, so it stays where it is' for number in sorted(numbers))
-    if fold.moved_document_ids:
-        session.execute(
-            update(models.Document)
-            .where(models.Document.id.in_(fold.moved_document_ids), models.Document.record_number == fold.into_number)
-            .values(record_number=fold.number)
-            .execution_options(synchronize_session=False)
-        )
-        session.execute(
-            delete(models.DocumentRedirect)
-            .where(models.DocumentRedirect.record_number == fold.number)
-            .execution_options(synchronize_session=False)
-        )
-    kept = 'worklogs, claims, comments, checks, refs, tags, pursuits and step outcomes'
-    left.append(f"{kept} stay on #{fold.into_number}, since #{fold.number}'s fold")
+    for named in RETURNED_BY_UNDO.values():
+        left.extend(return_named_parts(session, fold, named))
+    left.append(f'{rows_after_undo(AfterUndo.RETURNED)} return to #{fold.number} under the names they held')
+    left.append(f"{rows_after_undo(AfterUndo.STAYS)} stay on #{fold.into_number}, since #{fold.number}'s fold")
+    left.append(f"{rows_after_undo(AfterUndo.DROPPED)} went with #{fold.number}'s row at its fold")
     fold.undone_ts, fold.undone_by = now, actor
     session.expire_all()
     return left

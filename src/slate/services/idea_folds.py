@@ -5,13 +5,15 @@ HubSpot answers the loser's old id with the survivor. The target keeps its own n
 place in the queue. The idea's `ideas` and `records` rows go, and a `record_redirects` row leads
 its number, and its `id`, to the target. Each worklog moves under the target's number, after the
 target's last, and a `worklog_redirects` row keeps its old name. A `document_redirects` row keeps
-each moved document's old number and name. A fold has no undo: a wrong one
-shows in the target's `redirected_from`, and the audit trail keeps the idea's row whole.
+each moved document's old number and name, and an `artifact_redirects` row each moved artifact's.
+An idea's fold has no undo: a wrong one shows in the target's `redirected_from`, and the audit
+trail keeps the idea's row whole.
 
 `fold_rows_into` moves the rows and writes the redirect. It leaves the locks, the claims and the
 answer to its caller. `CARRIED_BY_FOLD` names how it carries each table keyed on a record's number,
-and importing this module fails while that list and the schema's tables differ, because a table
-the fold leaves out loses its rows to the idea's delete.
+and what an initiative fold's undo does with that table's rows. Importing this module fails while
+that list and the schema's tables differ, because a table the fold leaves out loses its rows to
+the idea's delete.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from __future__ import annotations
 import datetime as dt
 from dataclasses import dataclass
 from dataclasses import field
+from enum import StrEnum
 from typing import Any
 
 import structlog
@@ -56,20 +59,55 @@ from slate.services.write_effects import WriteEffects
 
 logger = structlog.get_logger()
 
+
+class AfterUndo(StrEnum):
+    """What undoing an initiative's fold does with the rows of one table that the fold carried."""
+
+    RETURNED = 'returned'
+    STAYS = 'stays'
+    DROPPED = 'dropped'
+
+
+@dataclass(frozen=True)
+class FoldCarry:
+    """How `fold_rows_into` carries one table's rows, the noun an undo's answer names them by, and what that undo does with them.
+
+    `initiative_folds.RETURNED_BY_UNDO` says how the undo moves back each table it returns, and importing
+    that module fails while the two disagree.
+    """
+
+    how: str
+    rows: str
+    after_undo: AfterUndo
+
+
 # How `fold_rows_into` carries each table whose one-column foreign key names `records.number`.
 CARRIED_BY_FOLD = {
-    models.Worklog.__tablename__: "moved, numbered after the target's last, each old name kept",
-    models.Claim.__tablename__: 'moved, with their waits',
-    models.Comment.__tablename__: 'moved, a line comment with its document',
-    models.RecordCheck.__tablename__: 'moved',
-    models.Document.__tablename__: 'moved, renamed where the target holds the name, each old address kept',
-    models.RecordRef.__tablename__: 'moved where the target lacks them',
-    models.RecordTag.__tablename__: 'moved where the target lacks them',
-    models.RecordPursuit.__tablename__: 'moved where the target holds pursuits and lacks them, the roadmap place where it holds none',
-    models.RecordRedirect.__tablename__: 'retargeted at the target',
-    models.InitiativeDependency.__tablename__: 'none, because an initiative never waits on an idea',
-    models.RecordEstimate.__tablename__: 'none, because an estimate is of the folded record alone and goes with its row',
-    models.StepOutcome.__tablename__: "moved, its counts added to the target's where it holds the step, as the step's worklogs move",
+    models.Worklog.__tablename__: FoldCarry("moved, numbered after the target's last, each old name kept", 'worklogs', AfterUndo.STAYS),
+    models.Claim.__tablename__: FoldCarry('moved, with their waits', 'claims', AfterUndo.STAYS),
+    models.Comment.__tablename__: FoldCarry('moved, a line comment with its document', 'comments', AfterUndo.STAYS),
+    models.RecordCheck.__tablename__: FoldCarry('moved', 'checks', AfterUndo.STAYS),
+    models.Document.__tablename__: FoldCarry(
+        'moved, renamed where the target holds the name, each old address kept', 'documents', AfterUndo.RETURNED
+    ),
+    models.Artifact.__tablename__: FoldCarry(
+        'moved, renamed where the target holds the name, each old address kept', 'artifacts', AfterUndo.RETURNED
+    ),
+    models.RecordRef.__tablename__: FoldCarry('moved where the target lacks them', 'refs', AfterUndo.STAYS),
+    models.RecordTag.__tablename__: FoldCarry('moved where the target lacks them', 'tags', AfterUndo.STAYS),
+    models.RecordPursuit.__tablename__: FoldCarry(
+        'moved where the target holds pursuits and lacks them, the roadmap place where it holds none', 'pursuits', AfterUndo.STAYS
+    ),
+    models.RecordRedirect.__tablename__: FoldCarry('retargeted at the target', 'redirects from earlier folds', AfterUndo.STAYS),
+    models.InitiativeDependency.__tablename__: FoldCarry(
+        "none, because an initiative never waits on an idea, and an initiative's fold moves its own first", 'dependencies', AfterUndo.STAYS
+    ),
+    models.RecordEstimate.__tablename__: FoldCarry(
+        'none, because an estimate is of the folded record alone and goes with its row', 'estimates', AfterUndo.DROPPED
+    ),
+    models.StepOutcome.__tablename__: FoldCarry(
+        "moved, its counts added to the target's where it holds the step, as the step's worklogs move", 'step outcomes', AfterUndo.STAYS
+    ),
 }
 
 
@@ -103,6 +141,7 @@ class FoldedRows:
     comments: int = 0
     checks: int = 0
     documents: list[tuple[str, str]] = field(default_factory=list)
+    artifacts: list[tuple[str, str]] = field(default_factory=list)
     refs: int = 0
     tags: int = 0
     pursuits: int = 0
@@ -200,7 +239,7 @@ def fold_rows_into(
     In order: worklogs, renumbered after the target's last and each old name kept; claims, whose
     waits follow them; comments on the record, and checks; documents, each renamed
     `<name>-from-<idea>` where the target already holds its name and each old address kept, their
-    line comments following through `ON UPDATE CASCADE`; refs, tags and pursuits as a union, or
+    line comments following through `ON UPDATE CASCADE`; artifacts, renamed and kept the same way; refs, tags and pursuits as a union, or
     pursuits dropped where the target is an issue in an initiative. The idea's roadmap place goes to a
     target in no roadmap, and drops where the target sits in one. Each redirect that led to the idea then leads to
     the target, so none forms a chain. Last, the `ideas` and `records` rows go, which takes the
@@ -248,6 +287,7 @@ def fold_rows_into(
             insert(models.DocumentRedirect).values(record_number=idea, name=name, document_id=document_id, redirected_ts=redirected_ts)
         )
         folded.documents.append((f'{idea}/{name}', f'{target}/{moved_name}'))
+    folded.artifacts = carry_artifacts(session, idea, target, redirected_ts)
 
     folded.refs = union_into(session, models.RecordRef, models.RecordRef.ref, idea, target)
     folded.tags = union_into(session, models.RecordTag, models.RecordTag.tag_id, idea, target)
@@ -285,6 +325,26 @@ def fold_rows_into(
     session.expire_all()
     logger.info('record_folded', kind=kind, folded=idea, target=target, reason=reason, worklogs=len(folded.worklogs), claims=folded.claims)
     return folded
+
+
+def carry_artifacts(session: Session, idea: int, target: int, redirected_ts: dt.datetime) -> list[tuple[str, str]]:
+    """Move each artifact to the target, renamed `<name>-from-<idea>` where the target holds its name, keeping each old address.
+
+    Answers each artifact's old and new address.
+    """
+    held = set(session.scalars(select(models.Artifact.name).where(models.Artifact.record_number == target)))
+    artifacts = session.execute(
+        select(models.Artifact.id, models.Artifact.name).where(models.Artifact.record_number == idea).order_by(models.Artifact.name)
+    )
+    moved: list[tuple[str, str]] = []
+    for artifact_id, name in artifacts.all():
+        moved_name = f'{name}-from-{idea}' if name in held else name
+        run(session, update(models.Artifact).where(models.Artifact.id == artifact_id).values(record_number=target, name=moved_name))
+        session.execute(
+            insert(models.ArtifactRedirect).values(record_number=idea, name=name, artifact_id=artifact_id, redirected_ts=redirected_ts)
+        )
+        moved.append((f'{idea}/{name}', f'{target}/{moved_name}'))
+    return moved
 
 
 def carry_pursuits(session: Session, folded: FoldedRows) -> None:
@@ -389,6 +449,10 @@ def name_folded_rows(folded: FoldedRows, effects: WriteEffects) -> None:
         name = old.partition('/')[2]
         renamed = f', because #{target} holds a {name}' if new.partition('/')[2] != name else ''
         effects.did(WriteEffectCode.DOCUMENT_MOVED, f'Moved document {old} to #{target} as {new}{renamed}.', target)
+    for old, new in folded.artifacts:
+        name = old.partition('/')[2]
+        renamed = f', because #{target} holds a {name}' if new.partition('/')[2] != name else ''
+        effects.did(WriteEffectCode.ARTIFACT_MOVED, f'Moved artifact {old} to #{target} as {new}{renamed}.', target)
     links = (
         (WriteEffectCode.REFS_MOVED, folded.refs, 'ref'),
         (WriteEffectCode.TAGS_MOVED, folded.tags, 'tag'),

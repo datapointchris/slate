@@ -467,7 +467,8 @@ func newUpkeepUndoCommand() *cobra.Command {
 		Short: "Write back each value an ended pass wrote, where the field still holds it",
 		Long: "A person's verb, which no service scope reaches. A field changed since the pass\n" +
 			"stays as it is, and the answer names it. An edge the pass added is removed, and\n" +
-			"one it removed returns. A fold moves its issues and documents back. A comment\n" +
+			"one it removed returns. A fold moves its issues back, and its answer names each\n" +
+			"kind of row that returns, stays with the target, or went with the fold. A comment\n" +
 			"or a check has no undo. Each field written back is held against every later\n" +
 			"pass, as a person's own reversal is. A placement stays as it is, and the next\n" +
 			"finish places the slot again from what the undo wrote back.",

@@ -7,6 +7,10 @@ import slateclient "github.com/datapointchris/slate/client"
 
 type (
 	AgentSession                  = slateclient.AgentSession
+	Artifact                      = slateclient.Artifact
+	ArtifactSummary               = slateclient.ArtifactSummary
+	ArtifactVersionSummary        = slateclient.ArtifactVersionSummary
+	ArtifactWritten               = slateclient.ArtifactWritten
 	Became                        = slateclient.Became
 	BenefitWritten                = slateclient.BenefitWritten
 	Blocker                       = slateclient.Blocker
@@ -102,6 +106,7 @@ type (
 	KindEstimate                  = slateclient.KindEstimate
 	LaneForecast                  = slateclient.LaneForecast
 	LastCheck                     = slateclient.LastCheck
+	ListedArtifact                = slateclient.ListedArtifact
 	ListedDocument                = slateclient.ListedDocument
 	ModelTokens                   = slateclient.ModelTokens
 	OwnBenefitAndCost             = slateclient.OwnBenefitAndCost

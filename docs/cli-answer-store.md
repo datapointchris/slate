@@ -14,6 +14,7 @@ httpClient.Transport = retryingTransport{next: revalidating{
 }, pause: randomPause}
 
 // revalidating.RoundTrip(req), for a GET only, in cli/internal/cli/answer_store.go:
+//   a read that transport.AnswersRawBytes marks, such as an artifact's bytes, goes out plain
 //   key := sha256(method, URL, login, each header the request carries at the store)
 //   an entry kept under key sends its tag as If-None-Match
 //   a 304 answers the kept body as a 200, under the 304's headers laid over the kept ones

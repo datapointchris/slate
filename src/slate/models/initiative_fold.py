@@ -1,10 +1,10 @@
 """What an initiative's fold moved, so `slate upkeep undo` can put it back.
 
-A fold moves the initiative's issues and documents into another, retires its number, and leads the
-number there, as an idea's fold does. The initiative's own rows go with its number. This keeps them
-whole, with every issue and document the fold moved. Undo then recreates the rows, moves back each
-issue and document still in the target, and drops the redirect. `services/initiative_folds.py`
-writes it.
+A fold moves the initiative's issues, documents and artifacts into another, retires its number, and
+leads the number there, as an idea's fold does. The initiative's own rows go with its number. This
+keeps them whole, with every issue, document and artifact the fold moved. Undo then recreates the
+rows, moves back each issue, document and artifact still in the target, and drops the redirect.
+`services/initiative_folds.py` writes it.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ class InitiativeFold(Base):
     initiative_row: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     moved_issue_ids: Mapped[list[UUID]] = mapped_column(ARRAY(Uuid), nullable=False, server_default=text("'{}'"))
     moved_document_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False, server_default=text("'{}'"))
+    moved_artifact_ids: Mapped[list[int]] = mapped_column(ARRAY(BigInteger), nullable=False, server_default=text("'{}'"))
     undone_ts: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     undone_by: Mapped[str | None] = mapped_column(Text, nullable=True)
 

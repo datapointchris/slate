@@ -168,7 +168,7 @@ class InitiativeWritten(Written):
 
 
 class InitiativeFold(RecordModel):
-    """A fold: the initiative `into` names takes this one's issues, documents and every row on its number.
+    """A fold: the initiative `into` names takes this one's issues, documents, artifacts and every row on its number.
 
     `holder` names whose claim on the folded initiative moves to the target, as an idea's fold
     names it. Left out, it is the caller's actor.

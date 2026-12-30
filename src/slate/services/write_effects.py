@@ -55,6 +55,8 @@ class WriteEffectCode(enum.StrEnum):
     CLAIMS_DELETED = 'claims_deleted'
     WORKLOGS_DELETED = 'worklogs_deleted'
     DOCUMENTS_DELETED = 'documents_deleted'
+    ARTIFACTS_DELETED = 'artifacts_deleted'
+    ARTIFACT_UNLINKED = 'artifact_unlinked'
     COMMENTS_DELETED = 'comments_deleted'
     CHECKS_DELETED = 'checks_deleted'
     CHILD_DETACHED = 'child_detached'
@@ -106,6 +108,7 @@ class WriteEffectCode(enum.StrEnum):
     COMMENTS_MOVED = 'comments_moved'
     CHECKS_MOVED = 'checks_moved'
     DOCUMENT_MOVED = 'document_moved'
+    ARTIFACT_MOVED = 'artifact_moved'
     REFS_MOVED = 'refs_moved'
     TAGS_MOVED = 'tags_moved'
     PURSUITS_MOVED = 'pursuits_moved'
@@ -190,8 +193,9 @@ class WriteEffectCode(enum.StrEnum):
     # An amounts report named a kind that the weights in force leave out, so it counts at weight 0.
     KINDS_UNDECLARED = 'kinds_undeclared'
 
-    # Warnings on writing a document version that wrote nothing, or names no worklog.
+    # Warnings on writing a document or artifact version that wrote nothing, or names no worklog.
     DOCUMENT_UNCHANGED = 'document_unchanged'
+    ARTIFACT_UNCHANGED = 'artifact_unchanged'
     NO_WORKLOG = 'no_worklog'
 
     # Warnings on a hold, about the record held and its neighbors.

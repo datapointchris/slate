@@ -19,7 +19,6 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from fastapi import HTTPException
 from fastapi import Request
 from fastapi import status
-from jwt.algorithms import RSAAlgorithm
 
 from slate.api import oidc_auth
 from slate.api.oidc_auth import OIDCTokenVerifier
@@ -30,78 +29,14 @@ from slate.api.oidc_auth import build_verifier
 from slate.api.oidc_auth import discover_jwks_uri
 from slate.api.oidc_auth import get_oidc_identity
 from slate.api.oidc_auth import is_access_token
+from tests.identity_provider_stub import CLI_CLIENT_ID
+from tests.identity_provider_stub import KEY_ID
+from tests.identity_provider_stub import SERVICE_CLIENT_ID
+from tests.identity_provider_stub import SERVICE_SCOPE
+from tests.identity_provider_stub import IdentityProviderStub
 
-KEY_ID = 'main'
 CLI_CLIENT_ID_PREFIX = 'slate-cli-'
-CLI_CLIENT_ID = 'slate-cli-macmini'
 SERVICE_CLIENT_ID_PREFIX = 'slate-svc-'
-SERVICE_CLIENT_ID = 'slate-svc-worker'
-SERVICE_SCOPE = 'slate.records.read'
-
-
-class IdentityProviderStub:
-    """A minimal Authelia stand-in serving a discovery document and a JWKS for one RSA key."""
-
-    def __init__(self, key: rsa.RSAPrivateKey) -> None:
-        self.key = key
-        idp = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_GET(self):  # noqa: N802  (BaseHTTPRequestHandler's required spelling)
-                if self.path == '/.well-known/openid-configuration':
-                    body = {'issuer': idp.url, 'jwks_uri': idp.url + '/jwks.json'}
-                elif self.path == '/jwks.json':
-                    body = idp.jwks()
-                else:
-                    self.send_error(404)
-                    return
-                payload = json.dumps(body).encode()
-                self.send_response(200)
-                self.send_header('Content-Type', 'application/json')
-                self.send_header('Content-Length', str(len(payload)))
-                self.end_headers()
-                self.wfile.write(payload)
-
-            def log_message(self, *args):
-                """Silence the default stderr access log."""
-
-        self.server = ThreadingHTTPServer(('127.0.0.1', 0), Handler)
-        self.url = f'http://127.0.0.1:{self.server.server_port}'
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
-
-    def jwks(self) -> dict:
-        public_jwk = RSAAlgorithm.to_jwk(self.key.public_key(), as_dict=True)
-        return {'keys': [{**public_jwk, 'kid': KEY_ID, 'alg': 'RS256', 'use': 'sig'}]}
-
-    def valid_claims(self) -> dict:
-        now = int(time.time())
-        return {
-            'iss': self.url,
-            'sub': 'authelia-user-uuid',
-            'client_id': CLI_CLIENT_ID,
-            'iat': now - 60,
-            'exp': now + 3600,
-        }
-
-    def service_claims(self) -> dict:
-        """What Authelia 4.39 issues through the client-credentials grant: no `sub`, and `scp` as a list."""
-        now = int(time.time())
-        return {
-            'iss': self.url,
-            'client_id': SERVICE_CLIENT_ID,
-            'scp': [SERVICE_SCOPE],
-            'aud': [],
-            'iat': now,
-            'exp': now + 300,
-        }
-
-    def sign(self, claims: dict, token_type: str = 'at+jwt', key: rsa.RSAPrivateKey | None = None) -> str:
-        return jwt.encode(claims, key or self.key, algorithm='RS256', headers={'typ': token_type, 'kid': KEY_ID})
-
-    def shutdown(self) -> None:
-        self.server.shutdown()
-        self.server.server_close()
 
 
 @pytest.fixture(scope='module')

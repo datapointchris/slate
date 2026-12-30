@@ -49,6 +49,7 @@ ESTIMATE_WRITTEN_BESIDE = (
 # Each table, or `table.column`, that opts out of the trail, and why a write to it leaves no held score stale.
 # A test fails while the models declare an opt-out missing here.
 UNRECORDED_WRITES = {
+    'artifact_contents': 'it is written beside its audited artifact_versions row, and no score reads it',
     'audit_trail': 'it is the trail',
     'audit_trail_tables': 'no score reads it',
     'cost_amounts': "it is written beside its session's audited usage_reported_ts, which a score takes within HELD_FOR",

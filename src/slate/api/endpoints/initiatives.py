@@ -12,7 +12,6 @@ from fastapi import Request
 from fastapi import Response
 from fastapi import status
 from sqlalchemy import ColumnElement
-from sqlalchemy import delete as sql_delete
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -71,6 +70,7 @@ from slate.services.issue_groupings import initiative_scenarios
 from slate.services.likely_duplicates import warn_likely_duplicates
 from slate.services.plan_overlaps import shared_paths_in_cut
 from slate.services.read_derivations import EVERY_DERIVATION
+from slate.services.record_deletes import delete_record
 from slate.services.record_deletes import name_initiative_delete
 from slate.services.record_groupings import GroupingsQuery
 from slate.services.record_groupings import narrowed_to_groupings
@@ -243,12 +243,12 @@ def link(
 def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: CurrentCaller, effects: Effects, shape: Shape):
     """Fold this initiative into the one `into` names, in one transaction, and answer the target.
 
-    Its issues and documents move to the target, and its number then leads there. What it waited on
+    Its issues, documents and artifacts move to the target, and its number then leads there. What it waited on
     and what waited on it move to the target, as does every row on its number, as an idea's fold
     moves them. `holder`'s claim on it moves to the target. For a service client, or any caller
     under an upkeep pass, an initiative holding a pitch or a design document answers 409
     `upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep
-    undo` puts back the issues and documents.
+    undo` puts back the issues, documents and artifacts.
     """
     only_unshaped = isinstance(caller, ScopedClient) or str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
     actor = caller_actor(caller)
@@ -464,7 +464,7 @@ def delete(initiative: InitiativeFromPath, session: DbSession, caller: CurrentCa
     """
     deleted = record_summaries(session, [initiative.number])[initiative.number]
     name_initiative_delete(session, initiative, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
-    session.execute(sql_delete(models.Record).where(models.Record.number == initiative.number))
+    delete_record(session, initiative.number)
     session.commit()
     logger.info('initiative_deleted', number=deleted.number)
     return effects.answer(schemas.RecordDeleted, deleted=deleted)

@@ -6,6 +6,338 @@
     "version": "0.1.0"
   },
   "paths": {
+    "/api/v1/artifacts/{record}/{name}": {
+      "put": {
+        "summary": "Write",
+        "description": "Write the artifact's next version from the raw body, creating the artifact with 201 on its first.\n\nThe version names the caller, the agent session writing it, and the worklog that session is in.\nThe API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers\n413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that\nnames nothing answers 422. Bytes, type and `built_to` all matching the newest version's write\nnothing and warn.",
+        "operationId": "artifacts_write",
+        "parameters": [
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Record"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "Lowercase words joined by hyphens, unique on its record",
+              "title": "Name"
+            },
+            "description": "Lowercase words joined by hyphens, unique on its record"
+          },
+          {
+            "name": "built_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The version this one was built to, as <record>/<name>@<version>, the newest where it names none",
+              "title": "Built To"
+            },
+            "description": "The version this one was built to, as <record>/<name>@<version>, the newest where it names none"
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The agent session writing it",
+              "title": "Session"
+            },
+            "description": "The agent session writing it"
+          },
+          {
+            "name": "host",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The host the session runs on",
+              "title": "Host"
+            },
+            "description": "The host the session runs on"
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArtifactWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "The version's bytes, sent under the Content-Type that its content read answers with, such as image/png",
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Read",
+        "description": "The artifact and every version, oldest first, without their bytes.\n\nThrough a number a fold retired, it answers the artifact that number held as `name`, wherever\nlater folds moved it, and the target's own `<name>` where the number held none.",
+        "operationId": "artifacts_read",
+        "parameters": [
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Record"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "Lowercase words joined by hyphens, unique on its record",
+              "title": "Name"
+            },
+            "description": "Lowercase words joined by hyphens, unique on its record"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Artifact"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artifacts": {
+      "get": {
+        "summary": "Read Many",
+        "description": "Each artifact on the record, with its newest version, and on each of an initiative's issues where `with_issues` asks.\n\nThe record's own come first, then each issue's by its number, each record's by name.",
+        "operationId": "artifacts_read_many",
+        "parameters": [
+          {
+            "name": "record",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The record whose artifacts to list, by number",
+              "title": "Record"
+            },
+            "description": "The record whose artifacts to list, by number"
+          },
+          {
+            "name": "with_issues",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "With an initiative, its issues' artifacts too",
+              "default": false,
+              "title": "With Issues"
+            },
+            "description": "With an initiative, its issues' artifacts too"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Return at most this many rows. Omit for every row; 0 returns none.",
+              "title": "Limit"
+            },
+            "description": "Return at most this many rows. Omit for every row; 0 returns none."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ListedArtifact"
+                  },
+                  "title": "Response Artifacts Read Many"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/artifacts/{record}/{name}/versions/{version}/content": {
+      "get": {
+        "summary": "Read Content",
+        "description": "One version's bytes, under the media type it was written with, tagged with its digest.\n\nA request whose If-None-Match names the digest answers 304 without reading the bytes.",
+        "operationId": "artifacts_read_content",
+        "parameters": [
+          {
+            "name": "record",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Record"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+              "description": "Lowercase words joined by hyphens, unique on its record",
+              "title": "Name"
+            },
+            "description": "Lowercase words joined by hyphens, unique on its record"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "The version whose bytes to read",
+              "title": "Version"
+            },
+            "description": "The version whose bytes to read"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The version's bytes under the media type it was written with. Its ETag is the version's content_digest, quoted, and it never changes",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "If-None-Match named the version's digest, so the reader already holds its bytes"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/changes": {
       "get": {
         "summary": "Read",
@@ -2978,7 +3310,7 @@
       },
       "delete": {
         "summary": "Delete",
-        "description": "Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents and comments with it.",
+        "description": "Delete the idea's record, which takes the idea, its refs, pin, claims, worklogs, documents, artifacts and comments with it.",
         "operationId": "ideas_delete",
         "parameters": [
           {
@@ -3744,7 +4076,7 @@
     "/api/v1/initiatives/{id}/fold": {
       "post": {
         "summary": "Fold",
-        "description": "Fold this initiative into the one `into` names, in one transaction, and answer the target.\n\nIts issues and documents move to the target, and its number then leads there. What it waited on\nand what waited on it move to the target, as does every row on its number, as an idea's fold\nmoves them. `holder`'s claim on it moves to the target. For a service client, or any caller\nunder an upkeep pass, an initiative holding a pitch or a design document answers 409\n`upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep\nundo` puts back the issues and documents.",
+        "description": "Fold this initiative into the one `into` names, in one transaction, and answer the target.\n\nIts issues, documents and artifacts move to the target, and its number then leads there. What it waited on\nand what waited on it move to the target, as does every row on its number, as an idea's fold\nmoves them. `holder`'s claim on it moves to the target. For a service client, or any caller\nunder an upkeep pass, an initiative holding a pitch or a design document answers 409\n`upkeep_fold_of_a_shaped_initiative`, because only a person folds a shaped one. `slate upkeep\nundo` puts back the issues, documents and artifacts.",
         "operationId": "initiatives_fold",
         "parameters": [
           {
@@ -5320,7 +5652,7 @@
       },
       "delete": {
         "summary": "Delete",
-        "description": "Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents and comments with it.\n\nThe answer names what it took and each issue that lost its link to this one.",
+        "description": "Delete the issue's record, which takes the issue, its edges, claims, worklogs, documents, artifacts and comments with it.\n\nThe answer names what it took and each issue that lost its link to this one.",
         "operationId": "issues_delete",
         "parameters": [
           {
@@ -9663,6 +9995,196 @@
           "type": "number"
         },
         "type": "object"
+      },
+      "Artifact": {
+        "properties": {
+          "record": {
+            "$ref": "#/components/schemas/RecordSummary"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "created_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created Ts"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactVersionSummary"
+            },
+            "type": "array",
+            "title": "Versions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "record",
+          "name",
+          "address",
+          "created_ts",
+          "versions"
+        ],
+        "title": "Artifact",
+        "description": "An artifact with every version, oldest first. The last is the newest, which a read with no version gets."
+      },
+      "ArtifactSummary": {
+        "properties": {
+          "record_number": {
+            "type": "integer",
+            "title": "Record Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "created_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created Ts"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/ArtifactVersionSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "record_number",
+          "name",
+          "address",
+          "created_ts",
+          "latest"
+        ],
+        "title": "ArtifactSummary",
+        "description": "An artifact as a record's read lists it: its name and its newest version."
+      },
+      "ArtifactVersionSummary": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "content_type": {
+            "type": "string",
+            "title": "Content Type"
+          },
+          "byte_count": {
+            "type": "integer",
+            "title": "Byte Count"
+          },
+          "content_digest": {
+            "type": "string",
+            "title": "Content Digest"
+          },
+          "built_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Built To"
+          },
+          "written_by": {
+            "type": "string",
+            "title": "Written By"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session"
+          },
+          "worklog": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worklog"
+          },
+          "written_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Written Ts"
+          },
+          "flow_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Flow Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "content_type",
+          "byte_count",
+          "content_digest",
+          "built_to",
+          "written_by",
+          "session",
+          "worklog",
+          "written_ts",
+          "flow_id"
+        ],
+        "title": "ArtifactVersionSummary",
+        "description": "One version: its type, size and digest, what it was built to, and who wrote it from where.\n\n`content_digest` is `sha256:<hex>` over the stored bytes, which the content read answers as its\nETag. `built_to` is the address of the version it was built to, as `6649/home-page@2`, and null\nwhere it names none. Once that version's record is deleted, it is the address the write named."
+      },
+      "ArtifactWritten": {
+        "properties": {
+          "side_effects": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Side Effects",
+            "default": []
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/WriteEffect"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "artifact": {
+            "$ref": "#/components/schemas/Artifact"
+          }
+        },
+        "type": "object",
+        "required": [
+          "side_effects",
+          "warnings",
+          "artifact"
+        ],
+        "title": "ArtifactWritten",
+        "description": "The artifact after the write. Its newest version is the one written, or the unchanged one a repeat write found."
       },
       "Became": {
         "properties": {
@@ -15094,6 +15616,14 @@
             "title": "Documents",
             "default": []
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -15251,6 +15781,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "pursuits",
           "id",
@@ -16567,6 +17098,14 @@
             "title": "Documents",
             "default": []
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -16849,6 +17388,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "steps",
           "stage",
@@ -16922,7 +17462,7 @@
           "into"
         ],
         "title": "InitiativeFold",
-        "description": "A fold: the initiative `into` names takes this one's issues, documents and every row on its number.\n\n`holder` names whose claim on the folded initiative moves to the target, as an idea's fold\nnames it. Left out, it is the caller's actor."
+        "description": "A fold: the initiative `into` names takes this one's issues, documents, artifacts and every row on its number.\n\n`holder` names whose claim on the folded initiative moves to the target, as an idea's fold\nnames it. Left out, it is the caller's actor."
       },
       "InitiativeProgress": {
         "properties": {
@@ -18549,6 +19089,14 @@
             "title": "Documents",
             "default": []
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -18961,6 +19509,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "pursuits",
           "id",
@@ -20121,6 +20670,44 @@
         "title": "LastCheck",
         "description": "A record's latest check, as every read of it carries it."
       },
+      "ListedArtifact": {
+        "properties": {
+          "record_number": {
+            "type": "integer",
+            "title": "Record Number"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "created_ts": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created Ts"
+          },
+          "latest": {
+            "$ref": "#/components/schemas/ArtifactVersionSummary"
+          },
+          "record": {
+            "$ref": "#/components/schemas/RecordSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "record_number",
+          "name",
+          "address",
+          "created_ts",
+          "latest",
+          "record"
+        ],
+        "title": "ListedArtifact",
+        "description": "An artifact as `GET /artifacts` lists it, naming its record, so a list across an initiative's issues groups by record."
+      },
       "ListedDocument": {
         "properties": {
           "record_number": {
@@ -20749,6 +21336,14 @@
             "title": "Documents",
             "default": []
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -20883,6 +21478,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "id",
           "number",
@@ -26533,6 +27129,14 @@
             "title": "Documents",
             "default": []
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "default": []
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -26547,10 +27151,11 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from"
         ],
         "title": "RecordParts",
-        "description": "`claims` is every claim the record has had, ended ones included, and `comments` every comment on\nthe record itself, each oldest first. `documents` is each of its documents, with its latest version.\n`redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.\nA read through one of them answers this record, so its `number` differs from the one asked for."
+        "description": "`claims` is every claim the record has had, ended ones included, and `comments` every comment on\nthe record itself, each oldest first. `documents` is each of its documents, with its latest version,\nand `artifacts` each of its artifacts, with its newest version, in the order they were started.\n`redirected_from` is each retired number leading here, oldest first, which is where a wrong fold shows.\nA read through one of them answers this record, so its `number` differs from the one asked for."
       },
       "ScoreStanding": {
         "properties": {
@@ -27319,6 +27924,13 @@
             "type": "array",
             "title": "Documents"
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -27577,6 +28189,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "changes",
           "children",
@@ -28462,6 +29075,13 @@
             "type": "array",
             "title": "Documents"
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -28820,6 +29440,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "changes",
           "children",
@@ -29726,6 +30347,13 @@
             "type": "array",
             "title": "Documents"
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -30126,6 +30754,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "changes",
           "children",
@@ -30459,6 +31088,13 @@
             "type": "array",
             "title": "Documents"
           },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/ArtifactSummary"
+            },
+            "type": "array",
+            "title": "Artifacts"
+          },
           "redirected_from": {
             "items": {
               "$ref": "#/components/schemas/RedirectedFrom"
@@ -30556,6 +31192,7 @@
           "claims",
           "comments",
           "documents",
+          "artifacts",
           "redirected_from",
           "state",
           "state_reason",

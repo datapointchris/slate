@@ -56,6 +56,32 @@ That starts Postgres, runs the migrations to head and serves the API at
 ready, and each request answers 503 until Postgres is back. The API's routes
 are under `/api/v1`, and its OpenAPI page is `/api/v1/docs`.
 
+### A local API signs its callers in through the test suite's stub issuer
+
+`tests/identity_provider_stub.py` serves a discovery document and a JWKS, and
+signs tokens with one RSA key. Its issuer URL has to be one that the API's
+container reaches, such as Docker's bridge gateway on Linux:
+
+```bash
+uv run python tests/identity_provider_stub.py serve --key-file /path/to/stub-key.pem \
+    --host 0.0.0.0 --port 9400 --issuer http://172.17.0.1:9400
+OIDC_ISSUER=http://172.17.0.1:9400 docker compose up --build
+```
+
+`serve` creates the key file where none exists. The CLI then takes a person's
+token from the stub's `token` verb, through `$XDG_CONFIG_HOME/slate/config.toml`:
+
+```toml
+api = "http://localhost:8000"
+client_id = "slate-cli-local"
+token_command = ["uv", "run", "--project", "/path/to/slate", "python",
+  "/path/to/slate/tests/identity_provider_stub.py", "token",
+  "--key-file", "/path/to/stub-key.pem", "--issuer", "http://172.17.0.1:9400",
+  "--client-id", "slate-cli-local", "--username", "river"]
+```
+
+A `slate-svc-` client id with `--scope` flags signs a service's token instead.
+
 ### Settings
 
 Every setting is an environment variable. A `.env` file in the working
@@ -212,7 +238,7 @@ reaches only the routes its scopes list:
 | `slate.worklogs.observe` | joining a session that commits nothing, such as a pull request's reviewer, to a live worklog another client opened |
 | `slate.sessions.write` | reporting the tokens an agent session spent, which replaces that session's last report |
 | `slate.upkeep.run` | opening the one upkeep pass, renewing its lease, leaving findings as judged, and finishing it, which fits the estimate's constants once the newest fitted set is a week old or the weights changed since it |
-| `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and documents |
+| `slate.initiatives.fold` | folding one initiative with no pitch or design document into another, which moves its issues and every row on its number |
 | `slate.records.judge` | judging what an issue, initiative or idea is worth per week, with its reason, which its score reads |
 | `slate.weights.write` | applying a weights file as the weights in force, which keeps every earlier one |
 | `slate.cost-rates.write` | pushing the cost rates that the size gate and each initiative's priced groupings read, which keeps each rate the push leaves out or counts too few events for |

@@ -142,13 +142,17 @@ such a table at import.
 | `/sessions/{id}` | `agent_sessions`, `cost_*` | `ends` |
 | `/totals` | `cost_*` | none |
 | `/weights` | `cost_amounts` | none |
-| `/comments`, `/documents`, `/documents/{record}/{name}`, `/labels`, `/labels/{slug}`, `/tags`, `/tags/{name}`, `/pursuits`, `/pursuits/{ref}/roadmap`, `/initiatives/board/text`, `/initiatives/shared-paths`, `/records/{number}/checks`, `/vocabulary`, `/weights/history` | nothing uncounted | none |
+| `/artifacts`, `/artifacts/{record}/{name}`, `/comments`, `/documents`, `/documents/{record}/{name}`, `/labels`, `/labels/{slug}`, `/tags`, `/tags/{name}`, `/pursuits`, `/pursuits/{ref}/roadmap`, `/initiatives/board/text`, `/initiatives/shared-paths`, `/records/{number}/checks`, `/vocabulary`, `/weights/history` | nothing uncounted | none |
 
 These routes answer untagged:
 
 - **`/changes`** answers from a cursor. It reads every trail row, those of
   `agent_sessions` among them.
 - **`/issues/ready`** answers 410 Gone, naming the route that replaced it.
+- **`/artifacts/{record}/{name}/versions/{version}/content`** tags its own
+  answer with the version's `content_digest`, a strong tag, and answers 304
+  where `If-None-Match` names it. A version's bytes never change, so the digest
+  holds for good, where a trail mark would move on every unrelated write.
 - **`/upkeep/pending`, `/upkeep/passes`, `/upkeep/passes/{pass_id}` and its
   `brief`** answer findings or a lease, which leave no trail row.
 - **`/records/batch`** declares `SELDOM_UNCHANGED`. It reads several records,

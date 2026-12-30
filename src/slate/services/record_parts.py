@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from slate import models
 from slate import schemas
+from slate.services.artifact_views import records_artifacts
 from slate.services.claim_views import claim_histories
 from slate.services.comment_views import records_comments
 from slate.services.document_views import records_documents
@@ -22,17 +23,19 @@ from slate.services.record_lookup import redirect_sentence
 
 
 def records_parts(session: Session, numbers: Iterable[int], now: dt.datetime) -> dict[int, schemas.RecordParts]:
-    """Each record's parts, every record's claims, comments, documents and redirects read in one query each."""
+    """Each record's parts, every record's claims, comments, documents, artifacts and redirects read in one query each."""
     distinct = list(dict.fromkeys(numbers))
     claims = claim_histories(session, distinct, now)
     comments = records_comments(session, distinct)
     documents = records_documents(session, distinct)
+    artifacts = records_artifacts(session, distinct)
     redirects = redirected_to(session, distinct)
     return {
         number: schemas.RecordParts(
             claims=claims.get(number, []),
             comments=comments.get(number, []),
             documents=documents.get(number, []),
+            artifacts=artifacts.get(number, []),
             redirected_from=redirects.get(number, []),
         )
         for number in distinct

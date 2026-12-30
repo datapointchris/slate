@@ -36,6 +36,7 @@ from slate.api.conditional_reads import AnsweredWithoutComposing
 from slate.api.conditional_reads import ConditionalReadAnswers
 from slate.api.conditional_reads import answer_unchanged_reads
 from slate.api.conditional_reads import answer_without_composing
+from slate.api.endpoints import artifacts
 from slate.api.endpoints import changes
 from slate.api.endpoints import checks
 from slate.api.endpoints import claims
@@ -93,6 +94,7 @@ SENTENCE_CHECKS_STOP_SECONDS = 2
 
 # Every resource router and the prefix it serves under `API_PREFIX`, one noun each.
 RESOURCE_ROUTERS: tuple[tuple[str, APIRouter], ...] = (
+    ('/artifacts', artifacts.router),
     ('/changes', changes.router),
     ('/checks', checks.router),
     ('/claims', claims.router),

@@ -152,7 +152,7 @@ def test_a_set_and_a_group_spell_out_their_paths_and_a_list_cuts_each_resource(s
     issue = written.ready['NothingBlocks'][0]
     described = ok(client.get(f'/issues/{issue}?fields=header-and-description,RecordParts', headers=RESOURCE))
     assert set(described['spec']) == {'title', 'description', 'acceptance', 'footprint'}
-    assert set(described['status']) == {'state', 'conditions', 'claim', 'claims', 'comments', 'documents', 'redirected_from'}
+    assert set(described['status']) == {'state', 'conditions', 'claim', 'claims', 'comments', 'documents', 'artifacts', 'redirected_from'}
     listed = ok(client.get('/issues?fields=spec.title', headers=RESOURCE))
     assert listed['items'] and all(item['spec'].keys() == {'title'} and item['status'] == {} for item in listed['items'])
     queue = ok(client.get('/queue?fields=spec.title', headers=RESOURCE))

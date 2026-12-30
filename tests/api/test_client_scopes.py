@@ -28,6 +28,7 @@ from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.oidc_auth import get_oidc_identity
 from slate.models.footprint_member import declared_members
+from slate.services.artifacts import content_digest
 from tests.util import show_status_and_response
 
 READ = 'slate.records.read'
@@ -76,6 +77,9 @@ SCOPED_URLS = {
     f'{API_PREFIX}/pursuits/{{ref:path}}/roadmap': '/pursuits/{pursuit}/roadmap',
     f'{API_PREFIX}/documents': '/documents?record={issue}',
     f'{API_PREFIX}/documents/{{record}}/{{name}}': '/documents/{issue}/plan',
+    f'{API_PREFIX}/artifacts': '/artifacts?record={issue}',
+    f'{API_PREFIX}/artifacts/{{record}}/{{name}}': '/artifacts/{issue}/sketch',
+    f'{API_PREFIX}/artifacts/{{record}}/{{name}}/versions/{{version}}/content': '/artifacts/{issue}/sketch/versions/1/content',
     f'{API_PREFIX}/focus': '/focus',
     f'{API_PREFIX}/weights': '/weights',
     f'{API_PREFIX}/weights/history': '/weights/history',
@@ -347,6 +351,21 @@ def as_caller(txn_api):
     session.add(models.AgentSession(id=RUN_POD_SESSION, host='run-pod'))
     plan = models.Document(record_number=issue.number, name='plan', kind='plan')
     session.add(models.DocumentVersion(document=plan, version=1, body='1. Fix it', written_by=PERSON.subject))
+    sketch = models.Artifact(record_number=issue.number, name='sketch')
+    session.add(sketch)
+    session.flush()
+    session.add(
+        models.ArtifactVersion(
+            artifact_id=sketch.id,
+            version=1,
+            content_type='image/png',
+            byte_count=3,
+            content_digest=content_digest(b'PNG'),
+            written_by=PERSON.subject,
+        )
+    )
+    session.flush()
+    session.add(models.ArtifactContent(artifact_id=sketch.id, version=1, content=b'PNG'))
     session.add(models.Focus(statement='The scheduler first', until_date=dt.date(2099, 12, 31), set_by=PERSON.subject))
     successor = models.Initiative(name='scheduler-successor', summary='The scheduler runs on its own.')
     ordered = models.Initiative(name='scheduler-steps', summary='Its issues run in the order their ranks set.')
