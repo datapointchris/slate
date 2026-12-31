@@ -13,12 +13,20 @@ from slate.config import Settings
 from slate.config import get_settings
 from slate.database import writer_settings  # noqa: F401  registers the listener that names each transaction's writer
 
+# The connections one API process's pool holds: 5 kept open and up to 10 more opened under load.
+# `connection_admission` admits as many requests at once, and docs/connection-admission.md says why.
+POOL_SIZE = 5
+POOL_OVERFLOW = 10
+POOL_CONNECTIONS = POOL_SIZE + POOL_OVERFLOW
+
 
 @functools.lru_cache(maxsize=4)
 def cached_engine(db_uri: str, echo: bool) -> Engine:
     return create_engine(
         db_uri,
         echo=echo,
+        pool_size=POOL_SIZE,
+        max_overflow=POOL_OVERFLOW,
         pool_pre_ping=True,
         pool_recycle=5,
         connect_args={

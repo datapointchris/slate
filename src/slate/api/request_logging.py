@@ -5,7 +5,8 @@ here before the server's error handler answers it. The line names the route's te
 string, the bytes of body sent, and the record, worklog and agent session the route named. A list
 read's size depends on its query, so both are on the line to tell a large response from a slow one.
 `client_spec` is the answer shape that the client names as `spec` on its `Accept`, and absent where
-it names none, so the line counts the clients still reading an older shape.
+it names none, so the line counts the clients still reading an older shape. A request under
+`/api/v1` adds `admission_wait_ms`, how long it waited for a place under `connection_admission`.
 
 A GET on a tagged route adds `read_answer`, how `conditional_reads` answered it, and
 `read_version`, the tag it answered at. Grouped by version, the lines count the compositions
@@ -26,6 +27,7 @@ from starlette.types import Send
 
 from slate.api.conditional_reads import READ_ANSWER_STATE
 from slate.api.conditional_reads import READ_TAG_STATE
+from slate.api.connection_admission import ADMISSION_WAIT_STATE
 from slate.api.resource_answers import media_parameter
 from slate.tracing.named_work import open_named_work
 
@@ -91,6 +93,8 @@ def log_request(scope: Scope, status: int, duration_ms: float, response_bytes: i
         fields['read_answer'] = str(answer)
     if (tag := state.get(READ_TAG_STATE)) is not None:
         fields['read_version'] = str(tag)
+    if (waited := state.get(ADMISSION_WAIT_STATE)) is not None:
+        fields['admission_wait_ms'] = waited
     if status >= 500:
         logger.error('request_completed', **fields)
     elif status >= 400:

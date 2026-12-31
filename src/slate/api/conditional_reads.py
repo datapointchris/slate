@@ -59,6 +59,7 @@ from slate.api.answer_memo import HeldAnswer
 from slate.api.callers import FOLLOW_REDIRECTS_HEADER
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
+from slate.api.connection_admission import place_given_up
 from slate.api.feed_cursor import FEED_CURSOR_HEADER
 from slate.api.field_selection import Selection
 from slate.api.oidc_auth import OIDCIdentity
@@ -339,7 +340,8 @@ async def answer_unchanged_reads(request: Request, session: DbSession, caller: C
     marks = current.marks(current.database)
     composition, leads = ANSWER_MEMO.board(current.prefix, marks)
     if not leads:
-        held = await composition.wait()
+        async with place_given_up(request):
+            held = await composition.wait()
         if held is not None:
             request.state.read_answer = ReadAnswer.BOARDED
             raise AnsweredWithoutComposing(await run_in_threadpool(boarded_answer, session, request, current, held))
