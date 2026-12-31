@@ -299,7 +299,7 @@ INITIATIVE = FieldSpace(
         'stage',
     ),
 )
-IDEA = FieldSpace('idea', shape.IdeaResource, ONE_RECORD_READS | stored('conditions', 'became'))
+IDEA = FieldSpace('idea', shape.IdeaResource, ONE_RECORD_READS | stored('conditions', 'became', 'size'))
 PURSUIT = FieldSpace(
     'pursuit',
     shape.PursuitResource,

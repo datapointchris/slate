@@ -13,9 +13,10 @@ runner drives one pass like this:
 ```bash
 slate upkeep pending --json          # waiting: true when a pass has work and none is open
 slate upkeep run --unscored 5 --json # opens the pass and prints its brief, with 5 more unscored slots
-slate upkeep run --pathless 5 --pursuitless 5 --json   # 5 more issues naming no paths, and 5 free issues in no pursuit
+slate upkeep run --pathless 5 --pursuitless 5 --json   # 5 more issues naming no paths, and 5 ideas or free issues in no pursuit
 SLATE_UPKEEP_PASS=12 slate issues edit 57 --path src/a.py    # the agent's writes, each stamped
 SLATE_UPKEEP_PASS=12 slate issues edit 58 --benefit-per-week 2 --benefit-reason "Every sync starts clean"
+SLATE_UPKEEP_PASS=12 slate ideas size 1860 --issues 1 --reason "One flag on the upload command"
 slate upkeep leave 12 31 32 --note "the two plans change one file on purpose"
 slate upkeep finish 12               # settles, places each moved slot, moves the cursor, prints the summary
 slate upkeep undo 12                 # a person, later, where the pass got it wrong
@@ -93,11 +94,11 @@ Four more counts leave `waiting` alone, because none needs an agent:
   force. To judge them, a runner opens a pass when `unscored` is above 0, with
   `run --unscored <n>`.
 - **`pathless`** counts the open issues naming no paths, and **`pursuitless`**
-  the issues in no initiative reaching no pursuit. Each leaves out an issue that
-  a finding of its kind named before, and one a live claim holds. A runner
+  the ideas and the issues in no initiative reaching no pursuit. Each leaves out
+  a record that a finding of its kind named before, and one a live claim holds. A runner
   raises them with `run --pathless <n>` and `run --pursuitless <n>`.
-- **`rescorings`** counts the benefits that someone judged outside a pass. It
-  adds each weights file that was applied. Each moves scores and changes
+- **`rescorings`** counts the benefits and the idea sizes that someone judged
+  outside a pass. It adds each weights file that was applied. Each moves scores and changes
   nothing that a brief reads. A runner places those slots with `run`, then
   `finish`, and no agent between.
 
@@ -166,6 +167,7 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `pursuits` | each active pursuit's number, name and summary where `owed` or `findings` holds a `no_pursuit` finding, else empty |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
 | `unscored`, `cost_unit` | the slots that need a benefit judged in the unit in force, and that unit |
+| `unsized` | the ideas that need a size judged from their description |
 | `watermark_age_seconds`, `more_waiting` | the feed's lag, and the rows past this pass |
 
 `unscored` lists every unscored slot that a change touched, a filing included,
@@ -178,6 +180,21 @@ slot's `judged` turns true once a benefit is written, so a brief read again
 shows what is left. The agent judges each with `--benefit-per-week` and
 `--benefit-reason` on the record's edit. [weights.md](weights.md) says what
 the judgment scores.
+
+`unsized` lists each idea whose description changed since its size was
+judged, as `listed_because: description_changed`, then each idea never sized,
+as `listed_because: unsized`. Each part is in today's order, up to
+`IDEAS_SIZED_PER_PASS` in `services/upkeep_passes.py`, and an idea that
+another holder's live claim holds stays out. The list reads each idea's state
+rather than the pass's changes. So an idea that a pass left unsized heads the
+next pass's list again, and a person's description edit lists it once that
+edit is committed. A judgment keeps the SHA-256 of the description that it was
+judged from, and `description_changed` means the two differ. The old size
+keeps pricing the idea meanwhile. Each idea's `sized` turns true once a size
+is judged from the description as it stands. The agent judges each with
+`slate ideas size <idea> --issues <n> --reason "<why>"`, as how many issues
+its work would take once planned, one per session's change.
+[weights.md](weights.md) says what each size draws the estimate from.
 
 Each finding carries an `id`, its `kind`, the `numbers` it is about, a
 `summary`, and `detail`. `FINDING_KINDS` in `models/upkeep_pass.py` lists the
@@ -208,10 +225,12 @@ kinds:
   above never reads it. Its `detail` holds `repo`, the checkout the agent
   reads to name them, or null where the issue names no repo either. The agent
   writes the repo first, then the paths.
-- **`no_pursuit`**: an issue in no initiative reaching no pursuit, so the
-  focus factor scores it −1 ([weights.md](weights.md)). The agent places it in
-  the one of the brief's `pursuits` that its work serves, or leaves it with a
-  note where none fits. The list sits once in the brief rather than in each
+- **`no_pursuit`**: an idea, or an issue in no initiative, reaching no
+  pursuit, so the focus factor scores it −1 ([weights.md](weights.md)). Its
+  `detail.kind` names the record's kind, which names the edit that places it:
+  `slate ideas edit <n> --pursuit <pursuit>` for an idea, and `issues edit` for
+  an issue. The agent places it in the one of the brief's `pursuits` that its
+  work serves, or leaves it with a note where none fits. The list sits once in the brief rather than in each
   finding's `detail`, because every such finding chooses from the same rows.
 
 Both raise one for each such issue that a change touched, a filing included,
@@ -236,13 +255,14 @@ finding settles in one of two ways:
   its records
 - **`left`**: when the agent runs `leave`, with an optional `--note`
 
-A stamped write to a benefit or a placement alone settles nothing. It says
+A stamped write to a benefit, a placement or an idea's size alone settles
+nothing. It says
 nothing about what the finding names.
 
 `SETTLED_ONLY_BY` in `services/upkeep_passes.py` names two kinds that one kind
 of write settles, and no other. A `missing_paths` finding settles only when a
 stamped write leaves its issue naming paths. A `no_pursuit` finding settles
-only when a stamped write places its issue in a pursuit. A pass checks and
+only when a stamped write places its record in a pursuit. A pass checks and
 accepts the filings that it reads, and neither write names paths or a pursuit.
 If either settled these findings, each would stay settled for good.
 
@@ -289,7 +309,8 @@ estimate for each open record that has none, as [weights.md](weights.md) says.
 Its summary's `estimated` line gives their count. It then places each slot
 whose score moved past the weights' `replace_threshold`, under the pass's
 stamp. Its summary lists each write as a line, such as `edited  57 acceptance`
-or `judged  58 2 per week: Every sync starts clean`. The summary's `placed`
+`judged  58 2 per week: Every sync starts clean` or
+`sized  1860 1 issue: One flag on the upload command`. The summary's `placed`
 array lists each slot placed. A `placed` line gives their count. The summary
 ends on `undo: slate upkeep undo 12`.
 
@@ -341,7 +362,8 @@ person decides those.
 
 - **`slate.upkeep.run`**: `run`, `renew`, `leave` and `finish`
 - **`slate.initiatives.fold`**: `slate initiatives fold`
-- **`slate.records.judge`**: each benefit judged
+- **`slate.records.judge`**: each benefit and each idea's size judged
+- **`slate.records.plan`**: placing an issue or an idea in a pursuit
 - **`slate.records.read`**: `pending`, `list`, `show` and the brief, as it
   reaches every read
 

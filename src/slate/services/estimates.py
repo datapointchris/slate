@@ -5,8 +5,10 @@ every record its work reaches, as `services/record_reach.py` reaches them. The a
 rows of `cost_amounts` of that kind. A completed record with no amount in any declared kind has no
 recorded cost and stands behind no estimate.
 
-The reference class is the completed records of the same kind, or for an idea the completed
-records promoted from one. Each is scored by how far it sits from the record. Another type, repo,
+The reference class is the completed records of the same kind. An idea's is drawn by its judged
+size: completed free issues for one issue, the completed initiatives nearest in issue count for
+more, and the completed records promoted from an idea until it is sized. A judged size writes a
+later estimate. Each is scored by how far it sits from the record. Another type, repo,
 landing or initiative membership each adds its weight. Description length and paths named each add
 their weight times the log2 of their ratio. The `nearest` closest stand behind the estimate. For an
 issue, those seven constants are the newest set that `services/estimate_fit.py` fitted, or the
@@ -130,8 +132,9 @@ PATHS_RATIO = 0.5
 # The session key holding the numbers of the records a transaction created, which its commit estimates.
 NEW_RECORDS = 'estimates_new_records'
 ESTIMATED_KINDS = (models.Issue, models.Initiative, models.Idea)
-# The session key holding the numbers of the open issues whose likeness a transaction changed, or that it reopened.
-EDITED_ISSUES = 'estimates_edited_issues'
+# The session key holding the numbers of the open issues whose likeness a transaction changed, or that
+# it reopened, and of the ideas whose judged size it changed.
+EDITED_RECORDS = 'estimates_edited_records'
 # The session key holding the step each worklog a transaction opened performs, by its record's number.
 STEP_OPENINGS = 'estimates_step_openings'
 # The steps whose estimate of an initiative sums its issues', because design has drafted them by then.
@@ -200,6 +203,8 @@ class Likeness:
     completed: bool
     # How an issue lands, as `issue_landing` reads its description.
     lands: str = UNKNOWN
+    # An initiative's issues, or an idea's judged size, which `reference_class` reads for a sized idea.
+    issues: int | None = None
 
 
 def halves(issue: Likeness) -> tuple[Likeness, Likeness]:
@@ -394,6 +399,16 @@ LIKENESS_COLUMNS: frozenset[str] = frozenset(
 ) - {'number', 'id', 'status'}
 
 
+# Each initiative's issues that are its planned work, as a sized idea's count reads: a canceled one is
+# not, and a decision spends nothing of its own.
+INITIATIVE_ISSUES = (
+    select(func.count())
+    .where(models.Issue.initiative_id == models.Initiative.id, models.Issue.status != 'canceled', models.Issue.type != DECISION)
+    .correlate(models.Initiative)
+    .scalar_subquery()
+)
+
+
 def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict[int, Likeness]:
     """What makes each issue, initiative and idea alike, by number: every one, or those `numbers` names."""
     promoted = set(session.scalars(select(models.Record.number).where(models.Record.promoted_ts.is_not(None))))
@@ -415,14 +430,24 @@ def likenesses(session: Session, numbers: Collection[int] | None = None) -> dict
         models.Initiative.number,
         models.Initiative.status,
         (func.length(models.Initiative.summary) + func.coalesce(func.length(models.Initiative.description), 0)).label('length'),
+        INITIATIVE_ISSUES.label('issues'),
     )
     for row in session.execute(initiatives.where(models.Initiative.number.in_(numbers) if numbers is not None else true())):
         found[row.number] = Likeness(
-            row.number, Kind.INITIATIVE, None, frozenset(), False, row.length, 0, row.number in promoted, row.status == 'completed'
+            row.number,
+            Kind.INITIATIVE,
+            None,
+            frozenset(),
+            False,
+            row.length,
+            0,
+            row.number in promoted,
+            row.status == 'completed',
+            issues=row.issues,
         )
-    ideas = select(models.Idea.number, func.coalesce(func.length(models.Idea.description), 0).label('length'))
+    ideas = select(models.Idea.number, func.coalesce(func.length(models.Idea.description), 0).label('length'), models.Idea.size_issues)
     for row in session.execute(ideas.where(models.Idea.number.in_(numbers) if numbers is not None else true())):
-        found[row.number] = Likeness(row.number, Kind.IDEA, None, frozenset(), False, row.length, 0, False, False)
+        found[row.number] = Likeness(row.number, Kind.IDEA, None, frozenset(), False, row.length, 0, False, False, issues=row.size_issues)
     return found
 
 
@@ -474,21 +499,41 @@ def read_history(session: Session, weights: WeightsInForce | None = None) -> His
     return History(weights, completed, spending.amounts, spending.largest_session, kinds, counted, params)
 
 
-def reference_class(history: History, target: Likeness, kind: str | None = None) -> list[Likeness]:
-    """The completed records an estimate of `target` draws from, nearest first. An idea draws from records promoted from one.
+def reference_pool(history: History, target: Likeness) -> list[Likeness]:
+    """The completed records an estimate of `target` may draw from: those of its kind, or those of an idea's judged size.
 
-    Named a counted `kind`, it draws only from the records whose work the kind's reporter measured.
+    An idea judged at one issue draws from the completed issues in no initiative, as its promotion
+    to an issue would land. One judged at more draws from the completed initiatives. An idea not
+    yet sized draws from the records promoted from one.
     """
-    if target.kind == Kind.IDEA:
-        pool = [like for like in history.completed if like.promoted]
-    else:
-        pool = [like for like in history.completed if like.kind == target.kind]
-    pool = [like for like in pool if like.number != target.number]
+    if target.kind != Kind.IDEA:
+        return [like for like in history.completed if like.kind == target.kind]
+    if target.issues is None:
+        return [like for like in history.completed if like.promoted]
+    if target.issues == 1:
+        return [like for like in history.completed if like.kind == Kind.ISSUE and not like.in_initiative]
+    return [like for like in history.completed if like.kind == Kind.INITIATIVE]
+
+
+def issue_count_distance(target: Likeness) -> Callable[[Likeness], float]:
+    """How far each initiative sits from an idea sized at several issues: the log2 of the ratio of their counts."""
+    mine = math.log2(target.issues or 1)
+    return lambda other: abs(mine - math.log2(max(other.issues or 1, 1)))
+
+
+def reference_class(history: History, target: Likeness, kind: str | None = None) -> list[Likeness]:
+    """The completed records an estimate of `target` draws from, nearest first, out of `reference_pool`.
+
+    An idea sized at several issues stands nearest the initiatives whose issue counts come nearest its
+    own. Named a counted `kind`, it draws only from the records whose work the kind's reporter measured.
+    """
+    pool = [like for like in reference_pool(history, target) if like.number != target.number]
     if kind in history.counted:
         measured = history.counted[kind].measured
         pool = [like for like in pool if like.number in measured]
     params = params_for(history, target)
-    far = distance_from(target, params)
+    sized_past_one = target.kind == Kind.IDEA and (target.issues or 0) > 1
+    far = issue_count_distance(target) if sized_past_one else distance_from(target, params)
     return heapq.nsmallest(params.nearest, pool, key=lambda like: (far(like), -like.number))
 
 
@@ -805,7 +850,7 @@ def likeness_changed(issue: models.Issue) -> bool:
 def note_footprint_edit(session: Session, issue: models.Issue) -> None:
     """Note an open issue whose declared members an issue route changed, so the commit writes a later estimate."""
     if not issue.is_closed:
-        session.info.setdefault(EDITED_ISSUES, set()).add(issue.number)
+        session.info.setdefault(EDITED_RECORDS, set()).add(issue.number)
 
 
 def reopened(issue: models.Issue) -> bool:
@@ -816,19 +861,21 @@ def reopened(issue: models.Issue) -> bool:
 def note_records_to_estimate(session: Session, _flush_context: UOWTransaction) -> None:
     """Note what the commit estimates: each record the flush inserted, and each step a worklog it inserted opens.
 
-    It notes each open issue whose likeness the flush changed, or that it reopened, too. After a
-    flush, `session.dirty` and each attribute's history still read as they did before it.
+    It notes each open issue whose likeness the flush changed, or that it reopened, and each idea
+    whose judged size it changed, too. After a flush, `session.dirty` and each attribute's history
+    still read as they did before it.
     """
     created = {record.number for record in session.new if isinstance(record, ESTIMATED_KINDS)}
     if created:
         session.info.setdefault(NEW_RECORDS, set()).update(created)
     edited = {
-        issue.number
-        for issue in session.dirty
-        if isinstance(issue, models.Issue) and not issue.is_closed and (likeness_changed(issue) or reopened(issue))
+        record.number
+        for record in session.dirty
+        if (isinstance(record, models.Issue) and not record.is_closed and (likeness_changed(record) or reopened(record)))
+        or (isinstance(record, models.Idea) and get_history(record, 'size_issues').has_changes())
     }
     if edited:
-        session.info.setdefault(EDITED_ISSUES, set()).update(edited)
+        session.info.setdefault(EDITED_RECORDS, set()).update(edited)
     opened = {
         worklog.record_number: worklog.step for worklog in session.new if isinstance(worklog, models.Worklog) and worklog.step is not None
     }
@@ -839,7 +886,7 @@ def note_records_to_estimate(session: Session, _flush_context: UOWTransaction) -
 @event.listens_for(Session, 'before_commit')
 def estimate_noted_records(session: Session) -> None:
     session.flush()
-    numbers = session.info.pop(NEW_RECORDS, set()) | session.info.pop(EDITED_ISSUES, set())
+    numbers = session.info.pop(NEW_RECORDS, set()) | session.info.pop(EDITED_RECORDS, set())
     openings = session.info.pop(STEP_OPENINGS, None)
     if numbers:
         try:
@@ -858,5 +905,5 @@ def estimate_noted_records(session: Session) -> None:
 @event.listens_for(Session, 'after_rollback')
 def forget_noted_records(session: Session) -> None:
     session.info.pop(NEW_RECORDS, None)
-    session.info.pop(EDITED_ISSUES, None)
+    session.info.pop(EDITED_RECORDS, None)
     session.info.pop(STEP_OPENINGS, None)

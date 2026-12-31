@@ -52,6 +52,7 @@ func newIdeasCommand() *cobra.Command {
 	cmd.AddCommand(inGroup(groupChanging,
 		newIdeasCreateCommand(),
 		goclikit.WithRecoveryHints(newIdeasEditCommand(), ideaHints...),
+		goclikit.WithRecoveryHints(newIdeasSizeCommand(), ideaHints...),
 		goclikit.WithRecoveryHints(newRefsLinkCommand("idea",
 			"  slate ideas link 1860 capture/01a1b689-a5d6-7852-b675-6acbd13ece24\n"+
 				"  slate ideas link 1860 https://example.com/thread/9 --note \"Where it came up\""), ideaHints...),
@@ -308,13 +309,15 @@ func newIdeasEditCommand() *cobra.Command {
 			"\n" +
 			benefitHelpLong + "\n" +
 			"\n" +
-			"A service reaches only the benefit, under slate.records.judge. Every other\n" +
-			"field of an idea is a person's to write.",
+			"A service reaches the pursuits under slate.records.plan and the benefit under\n" +
+			"slate.records.judge. An idea's title, description and tags are a person's to\n" +
+			"write.",
 		Example: "  slate ideas edit 1860 --tag agents --tag security\n" +
+			"  slate ideas edit 1860 --pursuit \"Data Warehouse\"\n" +
 			"  slate ideas edit 1860 --benefit-per-week 0 --benefit-reason \"The schedule already covers it\"",
 		SuggestFor:  editMistakenFor,
 		Args:        cobra.ExactArgs(1),
-		Annotations: scopesForService(scopeRecordsJudge, scopeRecordsRead),
+		Annotations: scopesForService(scopeRecordsPlan, scopeRecordsJudge, scopeRecordsRead),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			judgment, err := benefit.judgment(cmd)
 			if err != nil {
@@ -334,18 +337,23 @@ func newIdeasEditCommand() *cobra.Command {
 			if readFlagIntent(f, "description") == flagClears {
 				clear = append(clear, "description")
 			}
-			switch edits := in != (api.IdeaUpdateInput{}) || len(clear) > 0 || f.Changed("pursuit"); {
-			case !edits && judgment == nil:
+			placesOnly := in == (api.IdeaUpdateInput{}) && len(clear) == 0
+			switch {
+			case placesOnly && !f.Changed("pursuit") && judgment == nil:
 				return goclikit.UsageError(errors.New("nothing to change — pass at least one of --title/--description/--tag/--pursuit/--benefit-per-week"))
-			case !edits:
+			case placesOnly && !f.Changed("pursuit"):
 				narrowGrant(cmd, judgmentGrant...)
 				return runJudgment(cmd, *judgment, asJSON, func(_ context.Context, client *api.Client) (int, error) {
 					idea, err := readIdeaResource(cmd, client, args[0], "metadata.identifiers")
 					return recordNumber(idea.Metadata), err
 				})
-			default:
-				// No scope reaches an idea's other fields, so a service is refused before any grant.
+			case !placesOnly:
+				// No scope reaches an idea's title, description or tags, so a service is refused before any grant.
 				narrowGrant(cmd)
+			case judgment != nil:
+				narrowGrant(cmd, scopeRecordsPlan, scopeRecordsJudge)
+			default:
+				narrowGrant(cmd, scopeRecordsPlan)
 			}
 			client, err := newAPIClient(cmd)
 			if err != nil {
@@ -386,6 +394,57 @@ func newIdeasEditCommand() *cobra.Command {
 	cmd.Flags().StringArrayVar(&tags, "tag", nil, tagReplaceHelp)
 	cmd.Flags().StringArrayVar(&pursuits, "pursuit", nil, pursuitReplaceHelp)
 	benefit.register(cmd)
+	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
+	return cmd
+}
+
+func newIdeasSizeCommand() *cobra.Command {
+	var (
+		issues int
+		reason string
+		asJSON bool
+	)
+	cmd := &cobra.Command{
+		Use:   "size <idea> --issues <n> --reason <why>",
+		Short: "Judge how many issues an idea's work would take, which its estimate draws from",
+		Long: "Sets the size an idea's estimate draws from: how many issues its work would take\n" +
+			"once planned, one per session's change. One issue draws the estimate from\n" +
+			"completed issues in no initiative, and more from the completed initiatives\n" +
+			"nearest in issue count. An idea never sized draws from the records promoted\n" +
+			"from ideas. A size stays current until the idea's description changes, and an\n" +
+			"upkeep pass then lists the idea to size again. A service reaches it under\n" +
+			"slate.records.judge.",
+		Example:     "  slate ideas size 1860 --issues 3 --reason \"A store, the API over it and the CLI that reads it\"",
+		Args:        cobra.ExactArgs(1),
+		Annotations: scopesForService(scopeRecordsJudge),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if issues < 1 {
+				return goclikit.UsageError(fmt.Errorf("--issues %d: an idea's work takes at least one issue", issues))
+			}
+			if strings.TrimSpace(reason) == "" {
+				return goclikit.UsageError(errors.New("--reason is required"))
+			}
+			client, err := newAPIClient(cmd)
+			if err != nil {
+				return handleAPIError(err)
+			}
+			judgment := api.IdeaSizeJudgment{Issues: issues, Reason: reason}
+			if asJSON {
+				return printWrittenResource(cmd, func(ctx context.Context) error {
+					_, err := client.SizeIdea(ctx, args[0], judgment)
+					return err
+				})
+			}
+			written, err := client.SizeIdea(cmd.Context(), args[0], judgment)
+			if err != nil {
+				return handleArgumentAPIError(err)
+			}
+			summary := fmt.Sprintf("Sized idea #%d at %d %s: %s", written.Idea.Number, issues, plural(issues, "issue", "issues"), reason)
+			return reportWrite(cmd, false, written, api.Effects(written.SideEffects, written.Warnings), summary)
+		},
+	}
+	cmd.Flags().IntVar(&issues, "issues", 0, "How many issues its work would take once planned, one per session's change (required)")
+	cmd.Flags().StringVar(&reason, "reason", "", "Why, read from its description, on one line (required)")
 	cmd.Flags().BoolVar(&asJSON, "json", false, writtenResourceJSONHelp)
 	return cmd
 }
@@ -783,6 +842,13 @@ func printIdeaDetail(out io.Writer, idea api.IdeaDetail, conditions []api.Condit
 	}
 	band := bandColor(p, string(idea.EffectiveBand))(scoreLine(api.Project[api.ScoreStanding](idea)))
 	_, _ = fmt.Fprintf(out, "  band:        %s\n", withPin(band, idea.PinnedTS, idea.PinnedBy, nil))
+	if size := idea.Size; size != nil {
+		stale := ""
+		if !size.Current {
+			stale = " (judged before its description changed)"
+		}
+		_, _ = fmt.Fprintf(out, "  size:        %d %s — %s%s\n", size.Issues, plural(size.Issues, "issue", "issues"), size.Reason, stale)
+	}
 	if len(idea.Tags) > 0 {
 		_, _ = fmt.Fprintf(out, "  tags:        %s\n", strings.Join(idea.Tags, ", "))
 	}

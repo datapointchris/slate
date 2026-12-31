@@ -799,6 +799,21 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`{"metadata":{"identifiers":{"slate-record":1860}}}`,
 			map[string]string{"/api/v1/records/1860/benefit": judged(1860)},
 		},
+		{
+			[]string{"ideas", "edit", "1860", "--pursuit", "Data Warehouse"},
+			edited(1860, `{"title":"t","pursuits":[{"number":2950,"name":"Data Warehouse"}]}`),
+			map[string]string{"/api/v1/pursuits/Data Warehouse": pursuit},
+		},
+		{
+			[]string{"ideas", "edit", "1860", "--pursuit", "2950", benefit, reason},
+			edited(1860, `{"title":"t","pursuits":[{"number":2950,"name":"Data Warehouse"}]}`),
+			map[string]string{"/api/v1/records/1860/benefit": judged(1860)},
+		},
+		{
+			[]string{"ideas", "size", "1860", "--issues", "2", "--reason", "A store and the CLI that reads it"},
+			`{"idea":{"number":1860,"title":"t"},"side_effects":[],"warnings":[]}`,
+			nil,
+		},
 		{[]string{"upkeep", "run", "--unscored", "5", "--json"}, `{"brief":{}}`, nil},
 		{[]string{"initiatives", "complete", "Practical help guides"}, `{}`, nil},
 		{[]string{"initiatives", "drop", "Practical help guides", "--reason", "Merged into the help initiative"}, `{}`, nil},

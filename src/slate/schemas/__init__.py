@@ -77,6 +77,8 @@ from slate.schemas.idea import IdeaCreate
 from slate.schemas.idea import IdeaDetail
 from slate.schemas.idea import IdeaFold
 from slate.schemas.idea import IdeaPromote
+from slate.schemas.idea import IdeaSize
+from slate.schemas.idea import IdeaSizeJudgment
 from slate.schemas.idea import IdeaUpdate
 from slate.schemas.idea import IdeaWritten
 from slate.schemas.initiative import Initiative
@@ -204,6 +206,7 @@ from slate.schemas.upkeep import HeldRecord
 from slate.schemas.upkeep import PlacedSlot
 from slate.schemas.upkeep import UndoneField
 from slate.schemas.upkeep import UnscoredSlot
+from slate.schemas.upkeep import UnsizedIdea
 from slate.schemas.upkeep import UpkeepBrief
 from slate.schemas.upkeep import UpkeepFinding
 from slate.schemas.upkeep import UpkeepFindingsLeft
@@ -351,6 +354,8 @@ __all__ = [
     'IdeaDetail',
     'IdeaFold',
     'IdeaPromote',
+    'IdeaSize',
+    'IdeaSizeJudgment',
     'IdeaUpdate',
     'IdeaWritten',
     'Initiative',
@@ -497,5 +502,6 @@ __all__ = [
     'WeightsWritten',
     'PlacedSlot',
     'UnscoredSlot',
+    'UnsizedIdea',
     'UpkeepRun',
 ]

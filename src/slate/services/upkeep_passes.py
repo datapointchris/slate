@@ -3,8 +3,9 @@
 This is a Kubernetes-style reconciler. A runner opens a pass only when `pending` says something
 waits, starts an agent with the pass id, and finishes the pass once the agent exits. slate
 computes each finding that needs no judgment: issues sharing paths, likely duplicates, numbers named without an
-edge, clusters of free issues, records due for a check, issues naming no paths, and free issues
-reaching no pursuit. The agent judges them with slate's ordinary verbs, each write stamped with the
+edge, clusters of free issues, records due for a check, issues naming no paths, and free issues and
+ideas reaching no pursuit. Beside them it lists each unscored slot to judge a benefit for, and each
+idea to size. The agent judges them with slate's ordinary verbs, each write stamped with the
 pass. A finding stays owed until a stamped write to one of its records settles it, or the agent
 leaves it, so a failed or unreached one heads the next brief. `SETTLED_ONLY_BY` names the kinds
 that only one kind of write settles. A `due` finding settles only once its record stops being due: it is
@@ -79,6 +80,8 @@ from slate.services.claim_views import live_claims_on_every_record
 from slate.services.estimates import write_missing_estimates
 from slate.services.footprint import FIRST_DECLARED_REPO
 from slate.services.held_plans import holding_claims
+from slate.services.idea_sizes import ideas_due_a_size
+from slate.services.idea_sizes import size_view
 from slate.services.issue_readiness import IssueReadiness
 from slate.services.issue_readiness import measure_readiness
 from slate.services.likely_duplicates import likely_duplicates_of_open
@@ -129,6 +132,8 @@ SET_ASIDE_FOR = dt.timedelta(days=1)
 # A cluster of free issues holds at least this many, each sharing a path and this many title stems with another.
 CLUSTER_SIZE = 3
 CLUSTER_SHARED_STEMS = 2
+# The most ideas one pass lists for a size judgment, so a backlog of them drains over the next passes.
+IDEAS_SIZED_PER_PASS = 50
 
 # The fields a brief reads on each kind of record. A write by anyone but a pass to one of them, a
 # record's filing or delete, or a change to an edge or a ref is what `pending` counts.
@@ -144,15 +149,22 @@ BRIEF_EDGES = (
     models.RecordRef.__tablename__,
     models.FootprintMember.__tablename__,
 )
-# Writes that move scores without changing what a brief reads: a benefit judged by anyone but a
-# pass, and a weights file applied. `pending` counts them as `rescorings`, apart from `changes`, so a
+# Writes that move scores without changing what a brief reads: a benefit or an idea's size judged by
+# anyone but a pass, and a weights file applied. `pending` counts them as `rescorings`, apart from `changes`, so a
 # runner places the slots again with a pass that starts no agent.
-RESCORING_FIELDS = {models.Record.__tablename__: ('benefit_per_week', 'benefit_reason', 'benefit_unit')}
+RESCORING_FIELDS = {
+    models.Record.__tablename__: ('benefit_per_week', 'benefit_reason', 'benefit_unit'),
+    models.Idea.__tablename__: ('size_issues',),
+}
 RESCORING_TABLES = (models.AppliedWeights.__tablename__,)
-# The record fields a judgment and a placement write. A stamped write to them alone settles no finding,
-# because it says nothing about what the finding names.
-JUDGMENT_FIELDS = frozenset({'benefit_per_week', 'benefit_reason', 'benefit_unit'})
+# The fields of each table that a judgment and a placement write: a benefit and a placed score on a
+# record, and a size on an idea. A stamped write to them alone settles no finding, because it says
+# nothing about what the finding names.
 PLACEMENT_FIELDS = frozenset({'placed_score', 'placed_ts'})
+JUDGMENT_FIELDS = {
+    models.Record.__tablename__: frozenset({'benefit_per_week', 'benefit_reason', 'benefit_unit'}) | PLACEMENT_FIELDS,
+    models.Idea.__tablename__: frozenset({'size_issues', 'size_reason', 'sized_description_hash'}),
+}
 
 # A number a text names as an issue: `#123`, or the numbers after `issue` or `issues`.
 NAMED_NUMBER = re.compile(r'#(\d{2,7})\b')
@@ -173,7 +185,7 @@ def counted_change() -> ColumnElement[bool]:
 
 
 def rescoring_change() -> ColumnElement[bool]:
-    """A write that moves scores and nothing a brief reads, by anyone but a pass: a benefit judged, or a weights file applied."""
+    """A write that moves scores and nothing a brief reads, by anyone but a pass: a benefit or a size judged, or a weights file applied."""
     fields = [
         and_(Change.table_name == table, Change.operation == 'update', Change.changes.has_any(array(columns)))
         for table, columns in RESCORING_FIELDS.items()
@@ -189,9 +201,10 @@ def a_write() -> ColumnElement[bool]:
 
 def settles_findings(row: Any) -> bool:
     """Whether a stamped row says anything about the records it reaches: anything but a judgment or a placement alone."""
-    if row.table_name != models.Record.__tablename__ or row.operation != 'update':
+    judgment = JUDGMENT_FIELDS.get(row.table_name)
+    if judgment is None or row.operation != 'update':
         return True
-    return bool(set(row.changes) - TOUCHED_FIELDS - JUDGMENT_FIELDS - PLACEMENT_FIELDS)
+    return bool(set(row.changes) - TOUCHED_FIELDS - judgment)
 
 
 def names_paths(row: Any) -> bool:
@@ -433,7 +446,7 @@ def pending(session: Session, now: dt.datetime, zone: str, settings: Settings) -
         claims_ended=len(claims_ended),
         unscored=len(unscored),
         pathless=len(unraised(session, 'missing_paths', pathless_issues(session), now)),
-        pursuitless=len(unraised(session, 'no_pursuit', pursuitless_issues(session), now)),
+        pursuitless=len(unraised(session, 'no_pursuit', pursuitless_records(session), now)),
         rescorings=rescorings,
         open_pass=pass_read(session, held) if held is not None else None,
         from_cursor=str(start),
@@ -496,6 +509,7 @@ def open_pass(
         changes=brief.changes_read,
         owed=len(brief.owed),
         unscored=len(brief.unscored),
+        unsized=len(brief.unsized),
         restored=restored,
     )
     return brief
@@ -781,36 +795,43 @@ class TodayOrder:
 
 
 @dataclass(frozen=True)
-class IssueNaming:
-    """An open issue as a finding about its own fields names it. `repo` is its first declared member's."""
+class RecordNaming:
+    """An open issue or idea as a finding about its own fields names it. `repo` is an issue's first declared member's."""
 
     number: int
     title: str
     repo: str | None
     initiative: int | None
+    kind: Kind = Kind.ISSUE
 
 
-def issues_naming(session: Session, *where: ColumnElement[bool]) -> dict[int, IssueNaming]:
+def issues_naming(session: Session, *where: ColumnElement[bool]) -> dict[int, RecordNaming]:
     rows = session.execute(
         select(models.Issue.number, models.Issue.title, FIRST_DECLARED_REPO, models.Initiative.number)
         .outerjoin(models.Initiative, models.Initiative.id == models.Issue.initiative_id)
         .where(is_open(Kind.ISSUE), *where)
     )
-    return {number: IssueNaming(number, title, repo, initiative) for number, title, repo, initiative in rows}
+    return {number: RecordNaming(number, title, repo, initiative) for number, title, repo, initiative in rows}
 
 
-def pathless_issues(session: Session) -> dict[int, IssueNaming]:
+def pathless_issues(session: Session) -> dict[int, RecordNaming]:
     """Each open issue whose footprint names no path in any repo, or reaches no repo."""
     naming = exists().where(models.FootprintMember.issue_id == models.Issue.id, models.FootprintMember.paths != [])
     return issues_naming(session, ~naming)
 
 
-def pursuitless_issues(session: Session) -> dict[int, IssueNaming]:
-    """Each open issue in no initiative and in no pursuit, where any pursuit is active to place it in."""
+def pursuitless_records(session: Session) -> dict[int, RecordNaming]:
+    """Each open issue in no initiative and each idea, in no pursuit, where any pursuit is active to place it in.
+
+    An issue in an initiative reads its initiative's pursuits, so only a free one is placed.
+    """
     if session.scalar(select(models.Pursuit.id).where(models.Pursuit.status == 'active').limit(1)) is None:
         return {}
     members = select(models.RecordPursuit.record_number)
-    return issues_naming(session, models.Issue.initiative_id.is_(None), models.Issue.number.not_in(members))
+    found = issues_naming(session, models.Issue.initiative_id.is_(None), models.Issue.number.not_in(members))
+    ideas = session.execute(select(models.Idea.number, models.Idea.title).where(models.Idea.number.not_in(members)))
+    found |= {number: RecordNaming(number, title, None, None, Kind.IDEA) for number, title in ideas}
+    return found
 
 
 def unraised(session: Session, kind: str, numbers: Iterable[int], now: dt.datetime) -> list[int]:
@@ -823,13 +844,13 @@ def unraised(session: Session, kind: str, numbers: Iterable[int], now: dt.dateti
 def backlog(
     session: Session,
     kind: str,
-    candidates: Mapping[int, IssueNaming],
+    candidates: Mapping[int, RecordNaming],
     changed: set[int],
     due: set[int],
     asked: int,
     now: dt.datetime,
     order: TodayOrder,
-) -> list[tuple[IssueNaming, str]]:
+) -> list[tuple[RecordNaming, str]]:
     """Each candidate a change touched, each one due a check, then today's order up to `asked` less the owed findings of `kind`.
 
     A due record gets its missing parts as the regular cycle checks it, so no backfill is needed to
@@ -867,16 +888,20 @@ def missing_paths_findings(
 def no_pursuit_findings(
     session: Session, changed: set[int], due: set[int], asked: int, now: dt.datetime, order: TodayOrder
 ) -> list[Computed]:
-    """Each issue in no initiative reaching no pursuit, so the focus factor reads it."""
+    """Each issue in no initiative and each idea, reaching no pursuit, so the focus factor reads it.
+
+    `detail.kind` is the record's kind, which names the edit that places it.
+    """
     found = []
-    for issue, because in backlog(session, 'no_pursuit', pursuitless_issues(session), changed, due, asked, now, order):
+    for record, because in backlog(session, 'no_pursuit', pursuitless_records(session), changed, due, asked, now, order):
+        reaches = 'is an idea in no pursuit' if record.kind == Kind.IDEA else 'is in no initiative and reaches no pursuit'
         found.append(
             Computed(
-                key=f'no_pursuit:{issue.number}',
+                key=f'no_pursuit:{record.number}',
                 kind='no_pursuit',
-                numbers=[issue.number],
-                summary=f'#{issue.number} {issue.title!r} is in no initiative and reaches no pursuit',
-                detail={'repo': issue.repo, 'listed_because': because},
+                numbers=[record.number],
+                summary=f'#{record.number} {record.title!r} {reaches}',
+                detail={'kind': record.kind.value, 'repo': record.repo, 'listed_because': because},
             )
         )
     return found
@@ -1002,6 +1027,31 @@ def unscored_to_judge(session: Session, touched: set[int], asked: int, now: dt.d
     return listed
 
 
+def ideas_to_size(session: Session, now: dt.datetime, order: TodayOrder) -> list[dict[str, Any]]:
+    """Each idea due a size that no other holder's live claim holds: those whose description changed, then those never sized.
+
+    Each part is in today's order, up to `IDEAS_SIZED_PER_PASS`. The list reads the ideas' state
+    rather than the pass's changes, so an idea a pass left unsized heads the next pass's list again.
+    """
+    held = holding_claims(session, now)
+    due = {number: because for number, because in ideas_due_a_size(session).items() if number not in held}
+    listed = sorted(due, key=lambda number: (due[number] != 'description_changed', order(number)))
+    return [{'number': number, 'listed_because': due[number]} for number in listed[:IDEAS_SIZED_PER_PASS]]
+
+
+def unsized_reads(session: Session, listed: Sequence[dict[str, Any]]) -> list[schemas.UnsizedIdea]:
+    numbers = [entry['number'] for entry in listed]
+    ideas = {idea.number: idea for idea in session.scalars(select(models.Idea).where(models.Idea.number.in_(numbers)))}
+    reads = []
+    for entry in listed:
+        idea = ideas.get(entry['number'])
+        size = size_view(idea) if idea is not None else None
+        title = idea.title if idea is not None else None
+        sized = size is not None and size.current
+        reads.append(schemas.UnsizedIdea(number=entry['number'], title=title, listed_because=entry['listed_because'], sized=sized))
+    return reads
+
+
 def today_order_key(readiness: IssueReadiness, record: OpenRecord) -> tuple:
     """Where today's order places a slot, so the backfill judges the head of it first. A slot the order skips goes last."""
     key = readiness.queue_key.get(record.issue_id) if record.issue_id is not None else readiness.slot_key_by_number.get(record.number)
@@ -1065,6 +1115,7 @@ def assemble_brief(
         'held_by_person': [hold.model_dump(mode='json') for hold in held_by_person],
         'held_by_claim': [hold.model_dump(mode='json') for hold in held_by_claim],
         'unscored': unscored_to_judge(session, touched, asked.unscored, now, order),
+        'unsized': ideas_to_size(session, now, order),
     }
     session.flush()
     return compose_brief(session, upkeep, rows, reached, new, carried, now)
@@ -1115,6 +1166,7 @@ def compose_brief(
         held_by_person=[schemas.HeldField.model_validate(hold) for hold in held.get('held_by_person', [])],
         held_by_claim=[schemas.HeldRecord.model_validate(hold) for hold in held.get('held_by_claim', [])],
         unscored=unscored_reads(session, held.get('unscored', [])),
+        unsized=unsized_reads(session, held.get('unsized', [])),
         cost_unit=weights_in_force(session).unit,
         watermark_age_seconds=watermark_age(session, now).total_seconds(),
         more_waiting=more or 0,
@@ -1265,6 +1317,11 @@ def write_line(row: Any, numbers: list[int], titles: dict[int, str]) -> schemas.
         return schemas.UpkeepLine(
             label='judged', text=f'{number} {benefit:g} per week: {reason}' if benefit is not None else f'{number} benefit cleared'
         )
+    if row.table_name == models.Idea.__tablename__ and row.operation == 'update' and set(changes) & JUDGMENT_FIELDS[row.table_name]:
+        issues = (changes.get('size_issues') or {}).get('new')
+        reason = (changes.get('size_reason') or {}).get('new')
+        size = f'{issues} issue{"" if issues == 1 else "s"}' if issues is not None else 'kept at its size for its new description'
+        return schemas.UpkeepLine(label='sized', text=f'{number} {size}: {reason}' if reason else f'{number} {size}')
     if row.table_name in (models.Record.__tablename__, models.RecordRedirect.__tablename__, models.Document.__tablename__):
         return None
     return None

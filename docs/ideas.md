@@ -16,6 +16,15 @@ lists every idea at step `discuss`, where its placed score puts it. Its benefit
 judged again moves it at the next upkeep pass, and a pin holds it ahead of
 every score. No rank write moves an idea, because every idea is a slot.
 
+An idea's estimated cost comes from its judged size: how many issues its work
+would take once planned, one per session's change. An upkeep pass judges it
+from the description, with `slate ideas size`, and judges it again once the
+description changes. One issue prices it as a completed free issue, and more
+prices it as the completed initiatives nearest that count. So a small idea
+ranks beside issues that pay back as fast. An idea never sized keeps the
+estimate of the records promoted from ideas. `slate ideas show` prints the
+size and its reason, and its resource holds them as `status.size`.
+
 This is product discovery, as Jira Product Discovery runs it: an idea collects
 its insights, and once committed it links the delivery work, whose progress
 rolls back up to the idea.

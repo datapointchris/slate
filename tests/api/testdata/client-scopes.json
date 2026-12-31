@@ -41,6 +41,7 @@
     "POST /api/v1/issues"
   ],
   "slate.records.judge": [
+    "PUT /api/v1/ideas/{id}/size",
     "PUT /api/v1/records/{number}/benefit"
   ],
   "slate.records.plan": [
@@ -48,6 +49,7 @@
     "DELETE /api/v1/records/{ref:path}/dependencies/{dep_id}",
     "GET /api/v1/pursuits/{ref:path}",
     "GET /api/v1/vocabulary",
+    "PATCH /api/v1/ideas/{id}",
     "PATCH /api/v1/initiatives/{id:path}",
     "PATCH /api/v1/issues/{id}",
     "POST /api/v1/initiatives",

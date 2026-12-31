@@ -159,6 +159,23 @@ func (c *Client) UpdateIdea(ctx context.Context, ref string, in IdeaUpdateInput,
 	return written, nil
 }
 
+// IdeaSizeJudgment is how many issues an idea's work would take once planned,
+// one per session's change, and why.
+type IdeaSizeJudgment struct {
+	Issues int    `json:"issues"`
+	Reason string `json:"reason"`
+}
+
+// SizeIdea sets the size an idea's estimate draws from, replacing an earlier
+// judgment. It holds as current until the idea's description changes.
+func (c *Client) SizeIdea(ctx context.Context, ref string, judgment IdeaSizeJudgment) (IdeaWritten, error) {
+	var written IdeaWritten
+	if err := c.Send(ctx, http.MethodPut, ideaPath(ref)+"/size", judgment, &written); err != nil {
+		return IdeaWritten{}, err
+	}
+	return written, nil
+}
+
 // PromoteIdea turns an idea into an initiative under its own number. A number
 // another kind holds is refused. The answer's messages give each time in zone.
 func (c *Client) PromoteIdea(ctx context.Context, ref string, in IdeaPromoteInput, zone DayZone) (InitiativeWritten, error) {

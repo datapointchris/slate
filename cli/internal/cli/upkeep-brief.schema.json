@@ -15,6 +15,7 @@
     "held_by_person",
     "held_by_claim",
     "unscored",
+    "unsized",
     "cost_unit",
     "watermark_age_seconds",
     "more_waiting"
@@ -117,7 +118,7 @@
       }
     },
     "pursuits": {
-      "description": "Each active pursuit in number order where owed or findings holds a no_pursuit finding, else empty. The agent places the issue with --pursuit on its edit.",
+      "description": "Each active pursuit in number order where owed or findings holds a no_pursuit finding, else empty. The agent places the record with --pursuit on its kind's edit, as the finding's detail.kind names it.",
       "type": "array",
       "items": {
         "type": "object",
@@ -257,6 +258,42 @@
           },
           "judged": {
             "description": "True once a benefit is written, so a brief read again shows what is left.",
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "unsized": {
+      "description": "Each idea whose description changed since its size was judged, then each idea never sized, in today's order and capped per pass. The agent judges each with slate ideas size, as how many issues its work would take once planned.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "title",
+          "listed_because",
+          "sized"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "listed_because": {
+            "description": "unsized where no size was ever judged, description_changed where the description changed since the size was judged.",
+            "enum": [
+              "unsized",
+              "description_changed"
+            ]
+          },
+          "sized": {
+            "description": "True once a size is judged from the description as it stands, so a brief read again shows what is left.",
             "type": "boolean"
           }
         }

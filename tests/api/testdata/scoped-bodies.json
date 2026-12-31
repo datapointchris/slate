@@ -121,5 +121,14 @@
         ]
       }
     ]
+  },
+  "PATCH /api/v1/ideas/{id}": {
+    "slate.records.plan": [
+      {
+        "fields": [
+          "pursuits"
+        ]
+      }
+    ]
   }
 }

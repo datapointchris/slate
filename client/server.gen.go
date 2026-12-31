@@ -147,6 +147,9 @@ type ServerInterface interface {
 	// IdeasLink Link
 	// (POST /api/v1/ideas/{id}/refs)
 	IdeasLink(w http.ResponseWriter, r *http.Request, id string, params IdeasLinkParams)
+	// IdeasJudgeSize Judge Size
+	// (PUT /api/v1/ideas/{id}/size)
+	IdeasJudgeSize(w http.ResponseWriter, r *http.Request, id string, params IdeasJudgeSizeParams)
 	// InitiativesReadMany Read Many
 	// (GET /api/v1/initiatives)
 	InitiativesReadMany(w http.ResponseWriter, r *http.Request, params InitiativesReadManyParams)
@@ -2365,6 +2368,48 @@ func (siw *ServerInterfaceWrapper) IdeasLink(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.IdeasLink(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IdeasJudgeSize operation middleware
+func (siw *ServerInterfaceWrapper) IdeasJudgeSize(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params IdeasJudgeSizeParams
+
+	// ------------- Optional query parameter "timezone" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "timezone", r.URL.Query(), &params.Timezone, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "timezone"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "timezone", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IdeasJudgeSize(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6748,6 +6793,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/ideas/{id}", wrapper.IdeasDelete)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/ideas/{id}", wrapper.IdeasReadOne)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/ideas/{id}", wrapper.IdeasUpdate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/ideas/{id}/size", wrapper.IdeasJudgeSize)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ideas/{id}/refs", wrapper.IdeasLink)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ideas/{id}/promote", wrapper.IdeasPromote)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ideas/{id}/fold", wrapper.IdeasFold)
@@ -8682,6 +8728,58 @@ func (response IdeasLink200ApplicationVndFleetResourcePlusJSONResponse) VisitIde
 type IdeasLink422JSONResponse HTTPValidationError
 
 func (response IdeasLink422JSONResponse) VisitIdeasLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasJudgeSizeRequestObject struct {
+	ID     string `json:"id"`
+	Params IdeasJudgeSizeParams
+	Body   *IdeasJudgeSizeJSONRequestBody
+}
+
+type IdeasJudgeSizeResponseObject interface {
+	VisitIdeasJudgeSizeResponse(w http.ResponseWriter) error
+}
+
+type IdeasJudgeSize200JSONResponse IdeaWritten
+
+func (response IdeasJudgeSize200JSONResponse) VisitIdeasJudgeSizeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasJudgeSize200ApplicationVndFleetResourcePlusJSONResponse IdeaResourceWritten
+
+func (response IdeasJudgeSize200ApplicationVndFleetResourcePlusJSONResponse) VisitIdeasJudgeSizeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/vnd.fleet.resource+json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IdeasJudgeSize422JSONResponse HTTPValidationError
+
+func (response IdeasJudgeSize422JSONResponse) VisitIdeasJudgeSizeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -12897,6 +12995,9 @@ type StrictServerInterface interface {
 	// IdeasLink Link
 	// (POST /api/v1/ideas/{id}/refs)
 	IdeasLink(ctx context.Context, request IdeasLinkRequestObject) (IdeasLinkResponseObject, error)
+	// IdeasJudgeSize Judge Size
+	// (PUT /api/v1/ideas/{id}/size)
+	IdeasJudgeSize(ctx context.Context, request IdeasJudgeSizeRequestObject) (IdeasJudgeSizeResponseObject, error)
 	// InitiativesReadMany Read Many
 	// (GET /api/v1/initiatives)
 	InitiativesReadMany(ctx context.Context, request InitiativesReadManyRequestObject) (InitiativesReadManyResponseObject, error)
@@ -14461,6 +14562,40 @@ func (sh *strictHandler) IdeasLink(w http.ResponseWriter, r *http.Request, id st
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(IdeasLinkResponseObject); ok {
 		if err := validResponse.VisitIdeasLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IdeasJudgeSize operation middleware
+func (sh *strictHandler) IdeasJudgeSize(w http.ResponseWriter, r *http.Request, id string, params IdeasJudgeSizeParams) {
+	var request IdeasJudgeSizeRequestObject
+
+	request.ID = id
+	request.Params = params
+
+	var body IdeasJudgeSizeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IdeasJudgeSize(ctx, request.(IdeasJudgeSizeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IdeasJudgeSize")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IdeasJudgeSizeResponseObject); ok {
+		if err := validResponse.VisitIdeasJudgeSizeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

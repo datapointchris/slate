@@ -1066,7 +1066,8 @@
         "pinned_by": null,
         "pinned_session": null,
         "became": null,
-        "claim": null
+        "claim": null,
+        "size": null
       }
     }
   },
@@ -4084,7 +4085,8 @@
             "pinned_by": null,
             "pinned_session": null,
             "became": null,
-            "claim": null
+            "claim": null,
+            "size": null
           }
         },
         {
@@ -4154,7 +4156,8 @@
               "state": "live",
               "worklog": null,
               "waiting": null
-            }
+            },
+            "size": null
           }
         }
       ],
@@ -6971,7 +6974,8 @@
               "pinned_by": null,
               "pinned_session": null,
               "became": null,
-              "claim": null
+              "claim": null,
+              "size": null
             }
           }
         },
@@ -7640,7 +7644,8 @@
                 "state": "live",
                 "worklog": null,
                 "waiting": null
-              }
+              },
+              "size": null
             }
           }
         },
@@ -8250,7 +8255,8 @@
           "pinned_by": null,
           "pinned_session": null,
           "became": null,
-          "claim": null
+          "claim": null,
+          "size": null
         }
       }
     }

@@ -146,8 +146,8 @@ func printUpkeepPending(out io.Writer, pending api.UpkeepPending, now time.Time)
 			pending.Pathless, plural(pending.Pathless, "issue", "issues"))
 	}
 	if pending.Pursuitless > 0 {
-		_, _ = fmt.Fprintf(out, "%d %s in no initiative reaching no pursuit; `slate upkeep run --pursuitless <n>` raises them\n",
-			pending.Pursuitless, plural(pending.Pursuitless, "issue", "issues"))
+		_, _ = fmt.Fprintf(out, "%d %s reaching no pursuit; `slate upkeep run --pursuitless <n>` raises them\n",
+			pending.Pursuitless, plural(pending.Pursuitless, "idea or free issue", "ideas and free issues"))
 	}
 	if pending.Rescorings > 0 {
 		_, _ = fmt.Fprintf(out, "%d %s to place; a pass run then finished with no agent places them\n",
@@ -195,11 +195,14 @@ func newUpkeepRunCommand() *cobra.Command {
 			"nearest the front before the rest.\n" +
 			"\n" +
 			"--pathless raises a missing_paths finding on up to n more open issues naming no\n" +
-			"paths, and --pursuitless a no_pursuit finding on up to n more issues in no\n" +
-			"initiative reaching no pursuit, head of today's order first. Each skips an issue\n" +
-			"a finding of its kind named before, and counts that kind's owed findings against\n" +
-			"n, so a pass that settled none adds none. A pass opens whether or not anything\n" +
-			"waits.",
+			"paths, and --pursuitless a no_pursuit finding on up to n more ideas, or issues in\n" +
+			"no initiative, reaching no pursuit, head of today's order first. Each skips a\n" +
+			"record a finding of its kind named before, and counts that kind's owed findings\n" +
+			"against n, so a pass that settled none adds none.\n" +
+			"\n" +
+			"The brief also lists ideas to size from their descriptions: each one whose\n" +
+			"description changed since its size was judged, then each one never sized. A\n" +
+			"pass opens whether or not anything waits.",
 		Example:     "  slate upkeep run\n  slate upkeep run --unscored 20\n  slate upkeep run --pathless 5 --pursuitless 5\n  slate upkeep run --json | jq .upkeep_pass.id",
 		Args:        cobra.NoArgs,
 		Annotations: scopesForService(scopeUpkeepRun),
@@ -230,7 +233,7 @@ func newUpkeepRunCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Output the brief as JSON to stdout")
 	cmd.Flags().IntVar(&asked.Unscored, "unscored", 0, fmt.Sprintf("List up to n more unscored slots, head of today's order first (0 to %d)", maxBacklogAsked))
 	cmd.Flags().IntVar(&asked.Pathless, "pathless", 0, fmt.Sprintf("Raise up to n more issues naming no paths, head of today's order first (0 to %d)", maxBacklogAsked))
-	cmd.Flags().IntVar(&asked.Pursuitless, "pursuitless", 0, fmt.Sprintf("Raise up to n more free issues reaching no pursuit, head of today's order first (0 to %d)", maxBacklogAsked))
+	cmd.Flags().IntVar(&asked.Pursuitless, "pursuitless", 0, fmt.Sprintf("Raise up to n more ideas and free issues reaching no pursuit, head of today's order first (0 to %d)", maxBacklogAsked))
 	return cmd
 }
 
@@ -280,6 +283,7 @@ func printUpkeepBrief(out io.Writer, brief api.UpkeepBrief) {
 		}
 	}
 	printUnscored(out, brief.Unscored, brief.CostUnit)
+	printUnsized(out, brief.Unsized)
 	if brief.MoreWaiting > 0 {
 		_, _ = fmt.Fprintf(out, "\n%d more changes wait for the next pass\n", brief.MoreWaiting)
 	}
@@ -300,6 +304,24 @@ func printUnscored(out io.Writer, slots []api.UnscoredSlot, unit string) {
 			judged = " · judged"
 		}
 		_, _ = fmt.Fprintf(out, "  #%d %s %s · %s%s\n", slot.Number, slot.Kind, title, slot.ListedBecause, judged)
+	}
+}
+
+// printUnsized lists each idea the agent sizes from its description, with why the brief lists it.
+func printUnsized(out io.Writer, ideas []api.UnsizedIdea) {
+	if len(ideas) == 0 {
+		return
+	}
+	_, _ = fmt.Fprintln(out, "\nunsized: judge how many issues each one's work would take, with slate ideas size")
+	for _, idea := range ideas {
+		title, sized := "", ""
+		if idea.Title != nil {
+			title = *idea.Title
+		}
+		if idea.Sized {
+			sized = " · sized"
+		}
+		_, _ = fmt.Fprintf(out, "  #%d %s · %s%s\n", idea.Number, title, strings.ReplaceAll(string(idea.ListedBecause), "_", " "), sized)
 	}
 }
 

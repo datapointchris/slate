@@ -89,7 +89,7 @@
       "minimum": 0
     },
     "pursuitless": {
-      "description": "The issues in no initiative reaching no pursuit, that no no_pursuit finding named before and no live claim holds. `slate upkeep run --pursuitless <n>` raises them.",
+      "description": "The ideas and the issues in no initiative reaching no pursuit, that no no_pursuit finding named before and no live claim holds. `slate upkeep run --pursuitless <n>` raises them.",
       "type": "integer",
       "minimum": 0
     },
