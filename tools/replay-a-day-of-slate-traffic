@@ -9,6 +9,7 @@ Run it from the repo root through uv, so it imports slate and the seed from this
     uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 480
     uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 480 --to 960
     ...
+    uv run tools/replay-a-day-of-slate-traffic burst --path '/initiatives/board' --concurrency 120
     uv run tools/replay-a-day-of-slate-traffic stop
     uv run tools/replay-a-day-of-slate-traffic report --label before --label after
 
@@ -17,9 +18,10 @@ pursuit's number from production's API. `seed` starts a Postgres in Docker, migr
 writes `tests/test_data/synthetic_records.py` at the scale given. `serve` builds the checkout's
 image, copies the seeded database, and starts that API beside a stand-in OIDC issuer, so a run
 on another checkout starts from the same rows. `send` sends each request in its window at its
-recorded offset, so a whole hour runs as chunks of a few minutes against one server. `stop` keeps
-the API's log, which `report` reads. `drop` removes every container, network and image this tool
-made.
+recorded offset, so a whole hour runs as chunks of a few minutes against one server. `burst` sends
+many reads of one path at once, times `/health` until the last answers, and appends what it saw to
+`bursts.jsonl`. `stop` keeps the API's log, which `report` reads. `drop` removes every container,
+network and image this tool made.
 
 Each recorded number maps to a seeded record of its kind by one function, `seeded_record`. A
 request that names a thing the seed has no counterpart for is counted by its reason and never
@@ -31,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextlib
 import datetime as dt
 import json
 import os
@@ -84,6 +87,10 @@ API_PREFIX = '/api/v1'
 ANONYMOUS = 'anonymous'
 # How long `send` waits for the window's last answers, so a chunk of 480 s ends inside ten minutes.
 DRAIN_SECONDS = 90
+# How long a burst's read waits for its answer, so a read that never answers is counted rather than awaited.
+BURST_TIMEOUT_SECONDS = 300
+# How often a burst reads `/health` while its reads are out.
+HEALTH_EVERY_SECONDS = 0.25
 
 # What homelab gives a declared database's two roles, as tests/environment.py runs it.
 CREATE_ROLES = (
@@ -750,6 +757,98 @@ def send(args: argparse.Namespace) -> None:
     asyncio.run(send_window(requests, window_from_ms, seeded, serving))
 
 
+# burst
+
+
+@dataclass(frozen=True)
+class BurstAnswer:
+    status: str
+    seconds: float
+    size: int
+    retry_after: str | None
+
+
+def quantile(values: list[float], share: float) -> float:
+    ordered = sorted(values)
+    return round(ordered[min(len(ordered) - 1, int(share * len(ordered)))], 2) if ordered else 0.0
+
+
+def api_connections(port: int) -> dict[str, int]:
+    """The served API's connections to its database, by state, as Postgres reports them."""
+    with connect(port, SUPERUSER, SEED_DB) as connection:
+        rows = connection.execute(
+            "SELECT coalesce(state, 'none'), count(*) FROM pg_stat_activity WHERE datname = %s AND usename = %s GROUP BY 1",
+            (RUN_DB, APP[0]),
+        ).fetchall()
+    return {state: count for state, count in rows}
+
+
+async def burst_reads(serving: dict[str, Any], path: str, concurrency: int) -> dict[str, Any]:
+    """`concurrency` reads of `path` sent at once, with `/health` read every `HEALTH_EVERY_SECONDS` until the last answers."""
+    headers = {'Authorization': f'Bearer {token_for("burst", issuer_key())}'}
+    limits = httpx2.Limits(max_connections=concurrency + 10, max_keepalive_connections=concurrency + 10)
+    async with httpx2.AsyncClient(base_url=serving['url'], timeout=BURST_TIMEOUT_SECONDS, limits=limits) as client:
+        health: list[float] = []
+        ended = asyncio.Event()
+
+        async def read_health() -> None:
+            while not ended.is_set():
+                began = time.perf_counter()
+                try:
+                    answered = (await client.get('/health')).status_code == 200
+                except httpx2.HTTPError:
+                    answered = False
+                health.append(time.perf_counter() - began if answered else BURST_TIMEOUT_SECONDS)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(ended.wait(), HEALTH_EVERY_SECONDS)
+
+        async def read_once() -> BurstAnswer:
+            began = time.perf_counter()
+            try:
+                answer = await client.get(path, headers=headers)
+            except httpx2.HTTPError as error:
+                return BurstAnswer(type(error).__name__, time.perf_counter() - began, 0, None)
+            return BurstAnswer(str(answer.status_code), time.perf_counter() - began, len(answer.content), answer.headers.get('retry-after'))
+
+        prober = asyncio.create_task(read_health())
+        began = time.perf_counter()
+        answers = await asyncio.gather(*(read_once() for _ in range(concurrency)))
+        wall = time.perf_counter() - began
+        ended.set()
+        await prober
+        held_after = api_connections(postgres_port())
+        after = await read_once()
+    served = [answer.seconds for answer in answers if answer.status == '200']
+    return {
+        'label': serving['label'],
+        'checkout': serving['checkout'],
+        'path': path,
+        'concurrency': concurrency,
+        'statuses': dict(sorted(Counter(answer.status for answer in answers).items())),
+        'retry_after': dict(Counter(answer.retry_after for answer in answers if answer.retry_after is not None)),
+        'wall_seconds': round(wall, 1),
+        'answered_200_seconds': {'p50': quantile(served, 0.5), 'p95': quantile(served, 0.95), 'max': quantile(served, 1.0)},
+        'largest_answer_bytes': max(answer.size for answer in answers),
+        'health_reads': len(health),
+        'health_max_seconds': round(max(health, default=0.0), 2),
+        'health_reads_over_2_seconds': sum(1 for seconds in health if seconds > 2),
+        'connections_after': held_after,
+        'read_after': {'status': after.status, 'seconds': round(after.seconds, 2)},
+    }
+
+
+def burst(args: argparse.Namespace) -> None:
+    """Send `--concurrency` reads of `--path` at the served API at once, timing `/health` until the last one answers."""
+    serving = read_state('serving.json')
+    if serving is None:
+        sys.exit('nothing is served; run `serve` first')
+    path = args.path if args.path.startswith(API_PREFIX) else API_PREFIX + args.path
+    result = asyncio.run(burst_reads(serving, path, args.concurrency))
+    with (STATE / 'bursts.jsonl').open('a') as out:
+        out.write(json.dumps(result) + '\n')
+    print(json.dumps(result, indent=1))
+
+
 # stop and report
 
 
@@ -868,6 +967,10 @@ def main() -> None:
     sent.add_argument('--from', dest='from_s', type=float, default=0, help='seconds into the hour to start at')
     sent.add_argument('--to', dest='to_s', type=float, default=3600, help='seconds into the hour to stop before')
     sent.set_defaults(handler=send)
+    bursted = verbs.add_parser('burst', help='send many reads of one path at once and time /health while they are out')
+    bursted.add_argument('--path', required=True, help='the path and query under /api/v1, such as /initiatives/board')
+    bursted.add_argument('--concurrency', type=int, default=120, help='how many reads are sent at once')
+    bursted.set_defaults(handler=burst)
     stopped = verbs.add_parser('stop', help="keep the API's log and remove the API and the issuer")
     stopped.set_defaults(handler=stop)
     reported = verbs.add_parser('report', help="sum each label's run from its API's log")
