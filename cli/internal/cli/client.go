@@ -148,6 +148,10 @@ func handleAPIError(err error) error {
 		apiErr *transport.APIError
 		built  *builtFrom
 	)
+	// The API judged the record the write names, so the token is not at fault.
+	if errors.As(err, &apiErr) && apiErr.Code == claimedRecordRequired {
+		return codedRefusal{apiErr}
+	}
 	errors.As(err, &built)
 	// A handed token's remedy is whatever handed it, so it names the command.
 	if built != nil && built.deployment.HandsTokens() {
@@ -239,6 +243,18 @@ type refusal struct{ *transport.APIError }
 func (r refusal) Error() string { return r.Message }
 
 func (r refusal) Unwrap() error { return r.APIError }
+
+// claimedRecordRequired is the code of the API's 403 to a claimed-record
+// scope's write on a record whose live claim the write's session does not hold.
+const claimedRecordRequired = "claimed_record_required"
+
+// codedRefusal is a refusal of the request that the API coded. It prints the
+// code before the API's sentence, so a caller matches the code.
+type codedRefusal struct{ *transport.APIError }
+
+func (r codedRefusal) Error() string { return r.Code + ": " + r.Message }
+
+func (r codedRefusal) Unwrap() error { return r.APIError }
 
 // handleArgumentAPIError is handleAPIError for a resource whose arguments the
 // API validates, so its 422 is a usage error.

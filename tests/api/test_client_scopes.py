@@ -39,6 +39,9 @@ CHECKS = 'slate.checks.request'
 CLOSE = 'slate.issues.close'
 COMMENTS = 'slate.comments.write'
 DOCUMENTS = 'slate.documents.write'
+CLAIMED_COMMENTS = 'slate.claimed-record-comments.write'
+CLAIMED_DOCUMENTS = 'slate.claimed-record-documents.write'
+CLAIMED_ARTIFACTS = 'slate.claimed-record-artifacts.write'
 FOCUS = 'slate.focus.write'
 PLAN = 'slate.records.plan'
 PINS = 'slate.pins.carry'
@@ -183,6 +186,22 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
     (DOCUMENTS, 'PUT', f'{API_PREFIX}/documents/{{record}}/{{name}}'): (
         '/documents/{issue}/research',
         {'body': 'What earlier work found', 'kind': 'research'},
+        status.HTTP_201_CREATED,
+    ),
+    # Each claimed-record write sits on the neighbor, whose claim the run pod's session holds.
+    (CLAIMED_COMMENTS, 'POST', f'{API_PREFIX}/comments'): (
+        '/comments',
+        {'record': '{neighbor}', 'body': 'Opened pull request 12', 'session': RUN_POD_SESSION},
+        status.HTTP_201_CREATED,
+    ),
+    (CLAIMED_DOCUMENTS, 'PUT', f'{API_PREFIX}/documents/{{record}}/{{name}}'): (
+        '/documents/{neighbor}/design',
+        {'body': 'The design the worker stopped at', 'kind': 'design', 'session': RUN_POD_SESSION},
+        status.HTTP_201_CREATED,
+    ),
+    (CLAIMED_ARTIFACTS, 'PUT', f'{API_PREFIX}/artifacts/{{record}}/{{name}}'): (
+        f'/artifacts/{{neighbor}}/built-home-page?session={RUN_POD_SESSION}',
+        {'screenshot': 'the page as built'},
         status.HTTP_201_CREATED,
     ),
     (CHECKS, 'PUT', f'{API_PREFIX}/records/{{number}}/check-request'): (
@@ -349,14 +368,18 @@ def as_caller(txn_api):
     tag = models.Tag(name='security', description='What an attacker reaches')
     label = models.IssueLabel(slug='needs-design', description='Waiting on a design call')
     pursuit = models.Pursuit(name='Scheduler on k3s', summary='The scheduler runs from a released image.')
-    session.add_all([issue, neighbor, blocker, initiative, idea, tag, label, pursuit])
+    pod = models.AgentSession(id=RUN_POD_SESSION, host='run-pod')
+    session.add_all([issue, neighbor, blocker, initiative, idea, tag, label, pursuit, pod])
     session.flush()
     session.add(models.IssueDependency(issue_id=neighbor.id, depends_on_id=blocker.id))
     session.add(models.InitiativeDependency(initiative_id=initiative.id, depends_on_number=blocker.number))
     now = dt.datetime.now(dt.UTC)
-    session.add(models.Claim(record_number=neighbor.number, holder=SERVICE, started_ts=now, expires_ts=now + dt.timedelta(hours=1)))
+    session.add(
+        models.Claim(
+            record_number=neighbor.number, holder=SERVICE, session=RUN_POD_SESSION, started_ts=now, expires_ts=now + dt.timedelta(hours=1)
+        )
+    )
     session.add(models.Worklog(record_number=issue.number, sequence=1, opened_by=SERVICE, started_ts=now))
-    session.add(models.AgentSession(id=RUN_POD_SESSION, host='run-pod'))
     plan = models.Document(record_number=issue.number, name='plan', kind='plan')
     session.add(models.DocumentVersion(document=plan, version=1, body='1. Fix it', written_by=PERSON.subject))
     sketch = models.Artifact(record_number=issue.number, name='sketch')
@@ -468,6 +491,9 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         (CLOSE, 'POST', '/comments'),
         (COMMENTS, 'DELETE', '/comments/1'),
         (COMMENTS, 'PUT', '/documents/{issue}/plan'),
+        (CLAIMED_COMMENTS, 'PUT', '/documents/{neighbor}/plan'),
+        (CLAIMED_DOCUMENTS, 'POST', '/comments'),
+        (CLAIMED_ARTIFACTS, 'PUT', '/documents/{neighbor}/plan'),
         (FOCUS, 'GET', '/focus'),
         (FOCUS, 'PUT', '/documents/{issue}/plan'),
         (CLAIM, 'GET', '/claims'),
@@ -512,6 +538,9 @@ def test_a_scoped_client_reaches_every_route_its_scope_lists(as_caller, scope, m
         'close-comment',
         'comments-delete',
         'comments-document-write',
+        'claimed-comments-document-write',
+        'claimed-documents-comment',
+        'claimed-artifacts-document-write',
         'focus-read',
         'focus-document-write',
         'hold-list',

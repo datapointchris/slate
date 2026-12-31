@@ -27,6 +27,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.claimed_records import ClaimedRecord
 from slate.api.read_declarations import answers_untagged
 from slate.api.read_declarations import versioned
 from slate.models.document import DOCUMENT_NAME_PATTERN
@@ -105,6 +106,7 @@ def write(
     response: Response,
     session: DbSession,
     caller: CurrentCaller,
+    claimed: ClaimedRecord,
     effects: Effects,
     built_to: Annotated[
         str | None, Query(description='The version this one was built to, as <record>/<name>@<version>, the newest where it names none')
@@ -118,13 +120,16 @@ def write(
     The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
     413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
     names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
-    nothing and warn.
+    nothing and warn. A client reaching it through a claimed-record scope alone writes only on a
+    record whose live claim `session` holds, or 403.
     """
     number = resolve_record(session, record).number
     name_record(number)
     name_agent_session(agent_session)
+    now = dt.datetime.now(dt.UTC)
+    claimed.require(number, agent_session, now)
     request = ArtifactWrite(body.content, body.content_type, built_to, agent_session, host)
-    artifact, created = write_artifact_version(session, number, name, request, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
+    artifact, created = write_artifact_version(session, number, name, request, caller_actor(caller), now, effects)
     session.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED

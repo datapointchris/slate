@@ -8,6 +8,8 @@ answers it 403. A template is FastAPI's with every router prefix included, so
 from itertools import chain
 
 from slate.api import API_PREFIX
+from slate.api.oidc_auth import OIDCIdentity
+from slate.api.oidc_auth import ScopedClient
 
 # The issue update reads these to decide how far it narrows a scoped client's body.
 ISSUES_CLOSE = 'slate.issues.close'
@@ -22,6 +24,26 @@ ISSUE_CREATE = ('POST', f'{API_PREFIX}/issues')
 IDEA_UPDATE = ('PATCH', f'{API_PREFIX}/ideas/{{id}}')
 # The worklog join reads this one to let a scoped client into a worklog it did not open.
 WORKLOGS_OBSERVE = 'slate.worklogs.observe'
+COMMENT_ADD = ('POST', f'{API_PREFIX}/comments')
+DOCUMENT_WRITE = ('PUT', f'{API_PREFIX}/documents/{{record}}/{{name}}')
+ARTIFACT_WRITE = ('PUT', f'{API_PREFIX}/artifacts/{{record}}/{{name}}')
+# Every claimed-record scope's name opens with this, so `create_api` refuses one left out of `CLAIMED_RECORD_ROUTES`.
+CLAIMED_RECORD_SCOPE_PREFIX = 'slate.claimed-record-'
+CLAIMED_RECORD_COMMENTS = f'{CLAIMED_RECORD_SCOPE_PREFIX}comments.write'
+CLAIMED_RECORD_DOCUMENTS = f'{CLAIMED_RECORD_SCOPE_PREFIX}documents.write'
+CLAIMED_RECORD_ARTIFACTS = f'{CLAIMED_RECORD_SCOPE_PREFIX}artifacts.write'
+
+# Commenting, writing a document's next version and writing an artifact's next version, each only on
+# a record whose live claim the write's session holds, for a worker writing on the issue it carries.
+# `api/claimed_records.py` refuses any other record with a 403 coded `claimed_record_required`. A
+# client that also holds the route's unclaimed scope is not checked. `create_api` refuses to start
+# where a route here takes no `ClaimedRecord` check.
+CLAIMED_RECORD_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
+    CLAIMED_RECORD_COMMENTS: frozenset({COMMENT_ADD}),
+    CLAIMED_RECORD_DOCUMENTS: frozenset({DOCUMENT_WRITE}),
+    CLAIMED_RECORD_ARTIFACTS: frozenset({ARTIFACT_WRITE}),
+}
+CLAIMED_RECORD_SCOPES = frozenset(CLAIMED_RECORD_ROUTES)
 
 SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Every read of a record of any kind and of a pursuit's roadmap, of who holds which, of the documents, artifacts, comments and checks
@@ -134,11 +156,12 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Commenting on a record or a line of its document, for a job saying what its agent did, such
     # as the fix that merged before it closes the issue. A scoped client's comment is written as
     # its own client id.
-    'slate.comments.write': frozenset({('POST', f'{API_PREFIX}/comments')}),
+    'slate.comments.write': frozenset({COMMENT_ADD}),
     # Writing a document's next version, for a job writing research or a plan on the record it
     # serves. Each write adds a version, so nothing a service writes overwrites what a person wrote,
     # and the version is written as its own client id.
-    'slate.documents.write': frozenset({('PUT', f'{API_PREFIX}/documents/{{record}}/{{name}}')}),
+    'slate.documents.write': frozenset({DOCUMENT_WRITE}),
+    **CLAIMED_RECORD_ROUTES,
     # Setting and ending the focus, for a job applying a change of direction a person asked for.
     # A set ends the focus in force and writes the client id as who set the new one.
     'slate.focus.write': frozenset({('PUT', f'{API_PREFIX}/focus'), ('POST', f'{API_PREFIX}/focus/end')}),
@@ -235,6 +258,11 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
 
 def permits(scopes: frozenset[str], method: str, template: str | None) -> bool:
     return any((method, template) in SCOPE_ROUTES.get(scope, frozenset()) for scope in scopes)
+
+
+def reaches_only_through_a_claimed_scope(caller: OIDCIdentity | ScopedClient, method: str, template: str | None) -> bool:
+    """Whether a scoped client reaches the route through a claimed-record scope alone, so its write must sit on a claimed record."""
+    return isinstance(caller, ScopedClient) and not permits(caller.scopes - CLAIMED_RECORD_SCOPES, method, template)
 
 
 def reachable(scopes: frozenset[str]) -> str:

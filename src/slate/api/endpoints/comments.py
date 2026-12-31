@@ -19,6 +19,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.claimed_records import ClaimedRecord
 from slate.api.exceptions import NotFoundException
 from slate.api.read_declarations import versioned
 from slate.services.comment_views import COMMENT_ORDER
@@ -56,16 +57,18 @@ def read_many(
 
 
 @router.post('', response_model=schemas.CommentWritten, status_code=status.HTTP_201_CREATED)
-def add(request: schemas.CommentAdd, session: DbSession, caller: CurrentCaller, effects: Effects):
+def add(request: schemas.CommentAdd, session: DbSession, caller: CurrentCaller, claimed: ClaimedRecord, effects: Effects):
     """Comment on a record, or on one line of its document's latest version or the version named.
 
     The comment names the caller, the agent session writing it, and the worklog that session is in.
-    A line past the version's last is a 422.
+    A line past the version's last is a 422. A client reaching it through a claimed-record scope
+    alone comments only on a record whose live claim the comment's session holds, or 403.
     """
     number = resolve_record(session, request.record).number
     name_record(number)
     name_agent_session(request.session)
     now = dt.datetime.now(dt.UTC)
+    claimed.require(number, request.session, now)
     comment = models.Comment(record_number=number, body=request.body, written_by=caller_actor(caller), written_ts=now)
     if request.document is not None and request.line is not None:
         document = resolve_document(session, number, request.document)

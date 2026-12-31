@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -35,11 +36,14 @@ func newArtifactsCommand() *cobra.Command {
 			"and the worklog that session was in. --built-to names the version of another\n" +
 			"artifact it was built to, as a screenshot names the page it shows.\n" +
 			"\n" +
-			"`list` and `show` read no bytes. `get` writes one version's bytes to a file.",
+			"`list` and `show` read no bytes. `get` writes one version's bytes to a file.\n" +
+			"`open` downloads a record's artifacts and opens them as one local page, each\n" +
+			"build beside the version it was built to.",
 		Example: "  slate artifacts write 6649 home-page --file home.png\n" +
 			"  slate artifacts write 6649 home-shot --file shot.png --built-to 6649/home-html@2\n" +
 			"  slate artifacts list 6649 --with-issues\n" +
-			"  slate artifacts get 6649 home-page --out home.png",
+			"  slate artifacts get 6649 home-page --out home.png\n" +
+			"  slate artifacts open 6649 --with-issues",
 	})
 	goclikit.WithRecoveryHints(cmd, artifactHints...)
 	splitReadingFromChanging(cmd)
@@ -47,6 +51,7 @@ func newArtifactsCommand() *cobra.Command {
 		goclikit.WithRecoveryHints(newArtifactsListCommand(), artifactHints...),
 		goclikit.WithRecoveryHints(newArtifactsShowCommand(), artifactHints...),
 		goclikit.WithRecoveryHints(newArtifactsGetCommand(), artifactHints...),
+		goclikit.WithRecoveryHints(newArtifactsOpenCommand(), artifactHints...),
 	)...)
 	cmd.AddCommand(inGroup(groupChanging,
 		goclikit.WithRecoveryHints(newArtifactsWriteCommand(), artifactHints...),
@@ -80,7 +85,7 @@ func newArtifactsWriteCommand() *cobra.Command {
 			"  slate artifacts write 6649 home-html --file home.html --content-type 'text/html; charset=utf-8'\n" +
 			"  slate artifacts write 6649 home-shot --file shot.png --built-to 6649/home-html",
 		Args:        cobra.ExactArgs(2),
-		Annotations: personOnly(),
+		Annotations: scopesForService(scopeClaimedRecordArtifactsWrite),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			content, err := os.ReadFile(file)
 			if err != nil {
@@ -279,20 +284,16 @@ func newArtifactsGetCommand() *cobra.Command {
 				}
 				version = artifact.Versions[len(artifact.Versions)-1].Version
 			}
-			content, err := client.GetArtifactContent(cmd.Context(), args[0], args[1], version)
+			content, err := readCheckedContent(cmd.Context(), client, args[0], args[1], version)
 			if err != nil {
 				return handleArgumentAPIError(err)
-			}
-			if sum := sha256.Sum256(content.Bytes); content.Digest != "" && content.Digest != "sha256:"+hex.EncodeToString(sum[:]) {
-				return fmt.Errorf("version %d of %s/%s came back as %d bytes whose sha256 is not its digest %s, so nothing was written",
-					version, args[0], args[1], len(content.Bytes), content.Digest)
 			}
 			if out == "-" {
 				_, err := cmd.OutOrStdout().Write(content.Bytes)
 				return err
 			}
 			if err := replaceFile(out, content.Bytes); err != nil {
-				return err
+				return fmt.Errorf("write --out: %w", err)
 			}
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Wrote version %d of %s/%s, %s, %s, to %s\n", version, args[0], args[1],
 				content.ContentType, byteSize(len(content.Bytes)), out)
@@ -305,26 +306,46 @@ func newArtifactsGetCommand() *cobra.Command {
 	return cmd
 }
 
+// readCheckedContent reads one version's bytes and refuses them where their sha256 is not the
+// digest the API tagged them with.
+func readCheckedContent(ctx context.Context, client *api.Client, record, name string, version int) (api.ArtifactContent, error) {
+	content, err := client.GetArtifactContent(ctx, record, name, version)
+	if err != nil {
+		return api.ArtifactContent{}, err
+	}
+	if content.Digest != "" && content.Digest != sha256Digest(content.Bytes) {
+		return api.ArtifactContent{}, fmt.Errorf("version %d of %s/%s came back as %d bytes whose sha256 is not its digest %s, so nothing was written",
+			version, record, name, len(content.Bytes), content.Digest)
+	}
+	return content, nil
+}
+
+// sha256Digest is content's digest as a version's content_digest writes it.
+func sha256Digest(content []byte) string {
+	sum := sha256.Sum256(content)
+	return "sha256:" + hex.EncodeToString(sum[:])
+}
+
 // replaceFile writes content to a file beside path and renames it over path, so path holds
 // either its old bytes or all of the new ones.
 func replaceFile(path string, content []byte) error {
 	partial, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
 	if err != nil {
-		return fmt.Errorf("write --out: %w", err)
+		return err
 	}
 	_, writeErr := partial.Write(content)
 	closeErr := partial.Close()
 	if err := errors.Join(writeErr, closeErr); err != nil {
 		_ = os.Remove(partial.Name())
-		return fmt.Errorf("write --out: %w", err)
+		return err
 	}
 	if err := os.Chmod(partial.Name(), 0o644); err != nil {
 		_ = os.Remove(partial.Name())
-		return fmt.Errorf("write --out: %w", err)
+		return err
 	}
 	if err := os.Rename(partial.Name(), path); err != nil {
 		_ = os.Remove(partial.Name())
-		return fmt.Errorf("write --out: %w", err)
+		return err
 	}
 	return nil
 }

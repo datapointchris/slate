@@ -115,7 +115,8 @@ type ClientInterface interface {
 	// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
 	// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
 	// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
-	// nothing and warn.
+	// nothing and warn. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim `session` holds, or 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -439,7 +440,8 @@ type ClientInterface interface {
 	// Comment on a record, or on one line of its document's latest version or the version named.
 	//
 	// The comment names the caller, the agent session writing it, and the worklog that session is in.
-	// A line past the version's last is a 422.
+	// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+	// alone comments only on a record whose live claim the comment's session holds, or 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -451,7 +453,8 @@ type ClientInterface interface {
 	// Comment on a record, or on one line of its document's latest version or the version named.
 	//
 	// The comment names the caller, the agent session writing it, and the worklog that session is in.
-	// A line past the version's last is a 422.
+	// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+	// alone comments only on a record whose live claim the comment's session holds, or 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -535,7 +538,8 @@ type ClientInterface interface {
 	// The version names the caller, the agent session writing it, and the worklog that session is in.
 	// `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 	// fields both matching the latest version's write nothing and warn. Naming a kind other than the
-	// document's is a 409.
+	// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim the version's session holds, or 403.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -549,7 +553,8 @@ type ClientInterface interface {
 	// The version names the caller, the agent session writing it, and the worklog that session is in.
 	// `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 	// fields both matching the latest version's write nothing and warn. Naming a kind other than the
-	// document's is a 409.
+	// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim the version's session holds, or 403.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -2057,7 +2062,8 @@ func (c *Client) ArtifactsRead(ctx context.Context, record string, name string, 
 // The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
 // 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
 // names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
-// nothing and warn.
+// nothing and warn. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim `session` holds, or 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2621,7 +2627,8 @@ func (c *Client) CommentsReadMany(ctx context.Context, params *CommentsReadManyP
 // Comment on a record, or on one line of its document's latest version or the version named.
 //
 // The comment names the caller, the agent session writing it, and the worklog that session is in.
-// A line past the version's last is a 422.
+// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+// alone comments only on a record whose live claim the comment's session holds, or 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2643,7 +2650,8 @@ func (c *Client) CommentsAddWithBody(ctx context.Context, params *CommentsAddPar
 // Comment on a record, or on one line of its document's latest version or the version named.
 //
 // The comment names the caller, the agent session writing it, and the worklog that session is in.
-// A line past the version's last is a 422.
+// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+// alone comments only on a record whose live claim the comment's session holds, or 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -2797,7 +2805,8 @@ func (c *Client) DocumentsReadOne(ctx context.Context, record string, name strin
 // The version names the caller, the agent session writing it, and the worklog that session is in.
 // `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 // fields both matching the latest version's write nothing and warn. Naming a kind other than the
-// document's is a 409.
+// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim the version's session holds, or 403.
 //
 // Takes any type of body and a specified content type.
 //
@@ -2821,7 +2830,8 @@ func (c *Client) DocumentsWriteWithBody(ctx context.Context, record string, name
 // The version names the caller, the agent session writing it, and the worklog that session is in.
 // `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 // fields both matching the latest version's write nothing and warn. Naming a kind other than the
-// document's is a 409.
+// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim the version's session holds, or 403.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -14973,7 +14983,8 @@ type ClientWithResponsesInterface interface {
 	// The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
 	// 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
 	// names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
-	// nothing and warn.
+	// nothing and warn. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim `session` holds, or 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15307,7 +15318,8 @@ type ClientWithResponsesInterface interface {
 	// Comment on a record, or on one line of its document's latest version or the version named.
 	//
 	// The comment names the caller, the agent session writing it, and the worklog that session is in.
-	// A line past the version's last is a 422.
+	// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+	// alone comments only on a record whose live claim the comment's session holds, or 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15319,7 +15331,8 @@ type ClientWithResponsesInterface interface {
 	// Comment on a record, or on one line of its document's latest version or the version named.
 	//
 	// The comment names the caller, the agent session writing it, and the worklog that session is in.
-	// A line past the version's last is a 422.
+	// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+	// alone comments only on a record whose live claim the comment's session holds, or 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15411,7 +15424,8 @@ type ClientWithResponsesInterface interface {
 	// The version names the caller, the agent session writing it, and the worklog that session is in.
 	// `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 	// fields both matching the latest version's write nothing and warn. Naming a kind other than the
-	// document's is a 409.
+	// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim the version's session holds, or 403.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -15425,7 +15439,8 @@ type ClientWithResponsesInterface interface {
 	// The version names the caller, the agent session writing it, and the worklog that session is in.
 	// `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 	// fields both matching the latest version's write nothing and warn. Naming a kind other than the
-	// document's is a 409.
+	// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+	// record whose live claim the version's session holds, or 403.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24301,7 +24316,8 @@ func (c *ClientWithResponses) ArtifactsReadWithResponse(ctx context.Context, rec
 // The API computes its digest over the bytes it stores. A body past `ARTIFACT_MAX_BYTES` answers
 // 413 naming the cap, and an empty one or a missing Content-Type answers 422. A `built_to` that
 // names nothing answers 422. Bytes, type and `built_to` all matching the newest version's write
-// nothing and warn.
+// nothing and warn. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim `session` holds, or 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24779,7 +24795,8 @@ func (c *ClientWithResponses) CommentsReadManyWithResponse(ctx context.Context, 
 // Comment on a record, or on one line of its document's latest version or the version named.
 //
 // The comment names the caller, the agent session writing it, and the worklog that session is in.
-// A line past the version's last is a 422.
+// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+// alone comments only on a record whose live claim the comment's session holds, or 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24797,7 +24814,8 @@ func (c *ClientWithResponses) CommentsAddWithBodyWithResponse(ctx context.Contex
 // Comment on a record, or on one line of its document's latest version or the version named.
 //
 // The comment names the caller, the agent session writing it, and the worklog that session is in.
-// A line past the version's last is a 422.
+// A line past the version's last is a 422. A client reaching it through a claimed-record scope
+// alone comments only on a record whose live claim the comment's session holds, or 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24931,7 +24949,8 @@ func (c *ClientWithResponses) DocumentsReadOneWithResponse(ctx context.Context, 
 // The version names the caller, the agent session writing it, and the worklog that session is in.
 // `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 // fields both matching the latest version's write nothing and warn. Naming a kind other than the
-// document's is a 409.
+// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim the version's session holds, or 403.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -24951,7 +24970,8 @@ func (c *ClientWithResponses) DocumentsWriteWithBodyWithResponse(ctx context.Con
 // The version names the caller, the agent session writing it, and the worklog that session is in.
 // `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
 // fields both matching the latest version's write nothing and warn. Naming a kind other than the
-// document's is a 409.
+// document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+// record whose live claim the version's session holds, or 403.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

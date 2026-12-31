@@ -32,6 +32,7 @@ from starlette.routing import Match
 from slate.api import API_PREFIX
 from slate.api.callers import get_current_caller
 from slate.api.callers import mark_request_on_session
+from slate.api.claimed_records import refuse_unchecked_claimed_record_routes
 from slate.api.conditional_reads import AnsweredWithoutComposing
 from slate.api.conditional_reads import ConditionalReadAnswers
 from slate.api.conditional_reads import answer_unchanged_reads
@@ -333,6 +334,7 @@ def create_api(
     api.include_router(v1)
     api.state.tracer_provider = tracer_provider
     api.state.route_templates = route_templates(RESOURCE_ROUTERS)
+    refuse_unchecked_claimed_record_routes(RESOURCE_ROUTERS)
     api.state.hard_to_read_sentence_checks = sentence_checks
     api.state.resource_changed_logs = resource_changed_logs(settings.resource_changed_logs, logger_provider, resend_exporters)
     add_probe_routes(api, settings)

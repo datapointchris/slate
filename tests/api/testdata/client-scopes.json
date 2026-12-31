@@ -6,6 +6,15 @@
     "DELETE /api/v1/records/{number}/check-request",
     "PUT /api/v1/records/{number}/check-request"
   ],
+  "slate.claimed-record-artifacts.write": [
+    "PUT /api/v1/artifacts/{record}/{name}"
+  ],
+  "slate.claimed-record-comments.write": [
+    "POST /api/v1/comments"
+  ],
+  "slate.claimed-record-documents.write": [
+    "PUT /api/v1/documents/{record}/{name}"
+  ],
   "slate.claims.hold": [
     "POST /api/v1/claims",
     "POST /api/v1/claims/next",
