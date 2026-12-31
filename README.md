@@ -55,8 +55,8 @@ That starts Postgres, runs the migrations to head and serves the API at
 `/ready` once Postgres has answered once. A later Postgres outage leaves it
 ready, and each request answers 503 until Postgres is back. The API's routes
 are under `/api/v1`, and its OpenAPI page is `/api/v1/docs`. It admits 15
-requests there at once, one per pooled connection. When a request waits 10 s
-for a place, it answers 503 with `Retry-After`, as
+requests there at once, one per pooled connection. When a request finds no
+place within its wait, it answers 503 with `Retry-After`, as
 `docs/connection-admission.md` says.
 
 ### A local API signs its callers in through the test suite's stub issuer

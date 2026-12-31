@@ -9,7 +9,7 @@ admission control put one in front of a service.
 
 ```text
 request ──▶ RequestLoggingMiddleware ──▶ ConnectionAdmission ──place free──▶ ConditionalReadAnswers ──▶ route
-                                              │ no place in 10 s ──▶ 503, Retry-After: 2
+                                              │ no place within the wait ──▶ 503 with Retry-After
 /health, /ready ─────────────────────────────▶ (outside /api/v1, never held)
 ```
 
@@ -48,9 +48,14 @@ a connection that another admitted request is using. The 40 threads
 outnumber the 15 admitted requests, so a connection holder never waits long
 for a thread. Neither pool waits on the other.
 
-- **A request that waits `ADMISSION_WAIT_SECONDS` (10) answers 503** with
-  `Retry-After: 2` and the API's error body. The CLI gives a request 30 s in
-  all, and it retries a read's 503 after the pause that `Retry-After` names.
+- **A request that waits `ADMISSION_WAIT_SECONDS` answers 503** with
+  `Retry-After` and the API's error body, both from `api/error_answers.py`.
+  The CLI sends a read up to `requestAttempts` times within
+  `apiRequestTimeout`, and pauses for what `Retry-After` names between tries.
+  The wait is sized so that every try and pause fits inside that timeout.
+  So a read refused on every try still shows the gate's message rather than
+  a client timeout. `tests/api/test_connection_admission.py` reads both CLI
+  constants and fails a wait that stops fitting.
 - **`/health` and `/ready` sit outside `/api/v1`, so the gate never holds a
   probe.**
 - **A request that waits on something holding no connection gives its place
@@ -60,16 +65,17 @@ for a thread. Neither pool waits on the other.
   composition never fills the gate.
 - **A checkout that still waits past the pool's timeout answers 503** with
   `Retry-After`, logged as `api_pool_exhausted`.
-- **Each request line carries `admission_wait_ms`**, the time it waited for
-  its place.
+- **Each request line carries `admission_wait_ms`**, the milliseconds it
+  waited for places. A refused request's wait counts, and so does a reader's
+  wait to take its place back.
 
 ## A reader aboard takes the leader's answer whatever its size
 
 `ANSWER_MEMO` admits an answer up to 2 MiB, and holds only the headers of a
 larger one. Where readers are aboard, the leader keeps a larger body until it
 is sent, and each reader takes those bytes. Where no reader waits, the leader
-drops a large body chunk by chunk, so a slow client never pins a streamed
-list. A reader that found no body would compose its own copy. The seeded
+stops keeping a body once it passes the admission, so a slow client never
+pins a streamed list. A reader that found no body would compose its own copy. The seeded
 board is 2,822,179 bytes, so 120 such readers would run 120 compositions on
 one GIL. `docs/conditional-reads.md` has the memo's bounds.
 

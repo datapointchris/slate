@@ -388,8 +388,8 @@ class ConditionalReadAnswers:
 class SentAnswer:
     """The 200 a leader sent, kept while it fits the memo's admission or readers wait aboard for it, else only its headers.
 
-    A streamed answer lets go of each chunk once it is sent, so a body past the admission that no
-    reader waits for is dropped rather than kept until the last chunk.
+    Once the body passes the admission with no reader aboard, the chunks kept so far are dropped and
+    later ones are not kept, so a slow client never pins a large streamed body.
     """
 
     def __init__(self) -> None:
