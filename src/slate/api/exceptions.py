@@ -22,7 +22,7 @@ class Refusal(enum.StrEnum):
     INVALID_CREDENTIALS = 'Invalid credentials'
     OUTSIDE_CLIENT_SCOPES = "Route is outside this client's scopes"
     SCOPED_CLIENT_CLAIMS_AS_ITSELF = (
-        'A service client may only hold, extend, release, wait on, resume or advance a claim under its own client id'
+        'A service client may only hold, extend, release, wait on, resume, advance or fold a claim under its own client id'
     )
     SCOPED_CLIENT_WRITES_ITS_OWN_WORKLOGS = 'A service client may only write to a worklog it opened'
     SCOPED_CLIENT_FILES_ONLY_AS_INCOMING = (

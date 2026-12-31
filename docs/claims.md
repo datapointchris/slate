@@ -371,7 +371,9 @@ adopt. A scoped client acts on claims only
 under its own client id, because its token says which service it is and
 nothing says which of its workers acted. It releases only a claim that id
 holds. `slate.records.read` reaches the claims list, so a service finds what it
-holds with `slate claims list --holder <client id>`.
+holds with `slate claims list --holder <client id>`. A fold under
+`slate.initiatives.fold` moves only the client's own claim on the folded
+initiative, so naming another `holder` answers 403.
 
 One release reaches past that. A scoped client may release another holder's
 claim while the claim's open wait has kind `window`. A holder that parks its

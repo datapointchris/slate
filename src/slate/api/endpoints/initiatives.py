@@ -252,7 +252,8 @@ def fold(id: str, request: schemas.InitiativeFold, session: DbSession, caller: C
     """
     only_unshaped = isinstance(caller, ScopedClient) or str(session.info.get(STAMP) or '').startswith(PASS_STAMP)
     actor = caller_actor(caller)
-    folded = fold_initiative(session, id, request.into, actor, request.holder or actor, only_unshaped, dt.datetime.now(dt.UTC), effects)
+    holder = signer_named_or_caller(caller, request.holder, Refusal.SCOPED_CLIENT_CLAIMS_AS_ITSELF)
+    folded = fold_initiative(session, id, request.into, actor, holder, only_unshaped, dt.datetime.now(dt.UTC), effects)
     name_record(folded.folded)
     name_folded_rows(folded.rows, effects)
     session.commit()
