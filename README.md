@@ -226,6 +226,9 @@ reaches only the routes its scopes list:
 | `slate.claims.hold` | holding a claim on a record or on the head of the ready issues, and extending, releasing, waiting on and resuming one, under the service's own client id |
 | `slate.comments.write` | commenting on any record, or on one line of its document, under the service's own client id |
 | `slate.documents.write` | writing the next version of a document on any record, under the service's own client id, which keeps every earlier version |
+| `slate.claimed-record-comments.write` | commenting as `slate.comments.write` does, only on a record whose live claim the comment's session holds |
+| `slate.claimed-record-documents.write` | writing a document's next version as `slate.documents.write` does, only on a record whose live claim the version's session holds |
+| `slate.claimed-record-artifacts.write` | writing an artifact's next version under the service's own client id, only on a record whose live claim the version's session holds |
 | `slate.checks.request` | marking an issue or initiative to be checked next, and withdrawing the mark |
 | `slate.focus.write` | setting a focus, which ends the one in force, and ending one with a reason |
 | `slate.issues.close` | closing an issue not yet closed |
@@ -267,7 +270,9 @@ reads for the number. An edit of an issue, initiative or idea
 adds `slate.records.judge` when it carries `--benefit-per-week`. `slate issues create` asks for
 `slate.pins.carry` in place of `slate.records.plan` when it carries `--pin-for`. It adds
 `slate.records.read` only when it names an initiative, a label, a tag, a pursuit by name, or a session
-whose worklog it reads. A command no scope reaches, such
+whose worklog it reads. `slate comments add` and `slate documents write` each reach their route
+under an unclaimed scope or its claimed-record scope alone. A grant asks for the unclaimed one, and
+asks for the claimed-record one only where the provider refuses the first. A command no scope reaches, such
 as `slate labels create`, says so there, and refuses a service before asking.
 `slate auth status` asks a grant for each scope in the table alone. Its text
 lists the scopes that the client holds. `--json` gives each scope's `grant`:

@@ -391,3 +391,64 @@ a claim on a window, so the holder opts in.
   id as `ended_by`, and the answer warns `released_anothers_claim`. A claim
   whose lease already ran out ends `expired`, with no `ended_by`, as any
   release of one does.
+
+## A claimed-record scope writes only where the write's session holds the record's live claim
+
+Three scopes let a worker write on the issue it carries and nowhere else:
+
+| Scope | Route | Unclaimed scope that also reaches it |
+| --- | --- | --- |
+| `slate.claimed-record-comments.write` | `POST /comments` | `slate.comments.write` |
+| `slate.claimed-record-documents.write` | `PUT /documents/{record}/{name}` | `slate.documents.write` |
+| `slate.claimed-record-artifacts.write` | `PUT /artifacts/{record}/{name}` | none |
+
+This is attribute-based access control. A write passes only where an attribute
+of the caller matches one on the resource, as AWS IAM's condition keys compare a
+request's tag with a resource's. Here `api/claimed_records.py` compares the
+session that the write records with the session of the record's live claim. A
+comment and a document name it in the body's `session`, and an artifact in the
+`session` query value. Those are the values that the version or the comment
+row records.
+
+- **Only a client that reaches the route through a claimed-record scope alone
+  is checked.** A person and a client holding the unclaimed scope write as
+  before.
+- **`Claim.is_live` decides whether the claim holds.** A claim that waits, as on
+  a pull request's review round, still holds inside its lease. A claim whose
+  lease ran out does not, until the worker holds the record again with
+  `slate claims hold <record>`.
+- **A write that names no session is refused**, because nothing ties it to a
+  claim.
+- **A second session under the same holder is refused.** Its hold answers
+  `already_held` and leaves the claim's `session` as the first session's. Its
+  refusal names the session that holds the claim.
+- **A caller naming another session's id on purpose still passes.** slate knows
+  no run to tie a token to.
+- **`CLAIMED_RECORD_ROUTES` in `api/client_scopes.py` is the one table of
+  these scopes**, and `SCOPE_ROUTES` takes its rows. Each route in it takes
+  the `ClaimedRecord` dependency, and its handler calls `require` once it knows
+  the record and the session. `create_api` refuses to start where a scope
+  named `slate.claimed-record-*` sits outside that table, or where a route in
+  it takes no `ClaimedRecord`. Either mistake would let the gate admit a write
+  that nothing checks.
+
+The refusal is a 403 with the record and the session beside the sentence:
+
+```json
+{
+  "error": "Forbidden",
+  "message": "A claimed-record scope writes only on a record whose live claim the write's session holds, so not on #6719: session b2 holds no live claim on it. slate-svc-fleet-runs holds its live claim in session a1.",
+  "code": "claimed_record_required",
+  "record": 6719,
+  "session": "b2"
+}
+```
+
+The CLI prints it as `claimed_record_required: <message>` and exits 1. It never
+blames the token, because the API judged the record that the write names.
+
+- *Rejected:* routing every worker write through fleet's daemon, which knows
+  the run. It would also stop a caller that names another session on purpose.
+  Each unclaimed write measured before this check was a plain CLI call made by
+  mistake, which the session check already stops. So the daemon route costs
+  more than those mistakes call for.

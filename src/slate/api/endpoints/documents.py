@@ -18,6 +18,7 @@ from slate import schemas
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
+from slate.api.claimed_records import ClaimedRecord
 from slate.api.field_selection import Fields
 from slate.api.field_selection import answer_space
 from slate.api.field_selection import selects_answer_fields
@@ -121,6 +122,7 @@ def write(
     response: Response,
     session: DbSession,
     caller: CurrentCaller,
+    claimed: ClaimedRecord,
     effects: Effects,
 ):
     """Write the document's next version, creating the document with 201 on its first.
@@ -128,12 +130,15 @@ def write(
     The version names the caller, the agent session writing it, and the worklog that session is in.
     `fields` must be a JSON object, or 422. A session in no live worklog is a warning. A body and
     fields both matching the latest version's write nothing and warn. Naming a kind other than the
-    document's is a 409.
+    document's is a 409. A client reaching it through a claimed-record scope alone writes only on a
+    record whose live claim the version's session holds, or 403.
     """
     number = resolve_record(session, record).number
     name_record(number)
     name_agent_session(request.session)
-    document, created = write_version(session, number, name, request, caller_actor(caller), dt.datetime.now(dt.UTC), effects)
+    now = dt.datetime.now(dt.UTC)
+    claimed.require(number, request.session, now)
+    document, created = write_version(session, number, name, request, caller_actor(caller), now, effects)
     session.commit()
     if created:
         response.status_code = status.HTTP_201_CREATED
