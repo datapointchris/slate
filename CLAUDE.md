@@ -197,6 +197,11 @@ A new command takes a noun unless no one noun owns what it reads.
 - **A handler is `def` unless it awaits something.** The session is
   synchronous, and an `async def` handler calling it holds every other request
   on the event loop.
+- **A request under `/api/v1` holds one of the pool's 15 places** in
+  `api/connection_admission.py` until its answer is sent. When a request awaits
+  something that holds no connection, such as another request's composition,
+  it waits inside `place_given_up`. Otherwise a crowd of such waiters fills the
+  gate. `docs/connection-admission.md` says why the places match the pool.
 - **The session never autoflushes**, in production and under test. A query
   reading rows the same request already changed flushes first, or it reads
   them as they stood.
