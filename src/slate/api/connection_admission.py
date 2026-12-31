@@ -23,6 +23,7 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import structlog
 from starlette.requests import Request
@@ -45,7 +46,7 @@ logger = structlog.get_logger()
 # near the end of its wait still has time to answer.
 ADMISSION_WAIT_SECONDS = 6.0
 
-# The keys of `request.state` that hold the request's place and how long it waited for it, which the request log reads.
+# The keys of `request.state` that hold the request's place and the milliseconds it waited for places, which the request log reads.
 ADMISSION_STATE = 'admission'
 ADMISSION_WAIT_STATE = 'admission_wait_ms'
 
@@ -72,27 +73,30 @@ class ConnectionAdmission:
         self.free = asyncio.Semaphore(places)
         self.wait_seconds = wait_seconds
 
-    async def take(self) -> None:
+    async def take(self, state: dict[str, Any]) -> None:
+        """Wait for a place, adding the wait to the request's `admission_wait_ms` whether a place came or not."""
+        began = time.perf_counter()
         try:
             async with asyncio.timeout(self.wait_seconds):
                 await self.free.acquire()
         except TimeoutError:
             raise NoPlaceFree(self.places, self.wait_seconds) from None
+        finally:
+            waited_ms = (time.perf_counter() - began) * 1000
+            state[ADMISSION_WAIT_STATE] = round(state.get(ADMISSION_WAIT_STATE, 0) + waited_ms, 2)
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope['type'] != 'http' or not scope['path'].startswith(f'{API_PREFIX}/'):
             await self.app(scope, receive, send)
             return
-        began = time.perf_counter()
+        state = scope.setdefault('state', {})
         try:
-            await self.take()
+            await self.take(state)
         except NoPlaceFree as refused:
             logger.warning('request_refused_admission', path=scope['path'], places=self.places, waited_seconds=self.wait_seconds)
             await refused.answer()(scope, receive, send)
             return
-        state = scope.setdefault('state', {})
-        state[ADMISSION_WAIT_STATE] = round((time.perf_counter() - began) * 1000, 2)
-        place = state[ADMISSION_STATE] = Place(self)
+        place = state[ADMISSION_STATE] = Place(self, state)
         try:
             await self.app(scope, receive, send)
         finally:
@@ -102,8 +106,9 @@ class ConnectionAdmission:
 class Place:
     """One admitted request's place, given up while the request waits on what holds no connection."""
 
-    def __init__(self, admission: ConnectionAdmission) -> None:
+    def __init__(self, admission: ConnectionAdmission, state: dict[str, Any]) -> None:
         self.admission = admission
+        self.state = state
         self.held = True
 
     def give_up(self) -> None:
@@ -112,7 +117,7 @@ class Place:
             self.admission.free.release()
 
     async def take_back(self) -> None:
-        await self.admission.take()
+        await self.admission.take(self.state)
         self.held = True
 
 

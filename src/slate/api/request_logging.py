@@ -6,7 +6,8 @@ string, the bytes of body sent, and the record, worklog and agent session the ro
 read's size depends on its query, so both are on the line to tell a large response from a slow one.
 `client_spec` is the answer shape that the client names as `spec` on its `Accept`, and absent where
 it names none, so the line counts the clients still reading an older shape. A request under
-`/api/v1` adds `admission_wait_ms`, how long it waited for a place under `connection_admission`.
+`/api/v1` adds `admission_wait_ms`, the milliseconds it waited for places under
+`connection_admission`, a refused wait included.
 
 A GET on a tagged route adds `read_answer`, how `conditional_reads` answered it, and
 `read_version`, the tag it answered at. Grouped by version, the lines count the compositions
