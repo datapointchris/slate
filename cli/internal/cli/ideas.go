@@ -543,7 +543,7 @@ func newIdeasPromoteCommand() *cobra.Command {
 		Example: "  slate ideas promote 1860 --summary \"Review rounds run on a schedule\"\n" +
 			"  slate ideas promote 1860 --name \"Scheduled review rounds\" --summary \"Review rounds run on a schedule\" --status someday\n" +
 			"  slate ideas promote 1860 --summary \"Review rounds run on a schedule\" --not-planned shape\n" +
-			"  slate ideas promote 1860 --to issue --repo webapp --path src/rounds --type feature --acceptance \"A round starts on schedule\"",
+			"  slate ideas promote 1860 --to issue --repo webapp --path src/rounds --type feature --acceptance \"A round starts on schedule\" --autofix=false",
 		Args:        cobra.ExactArgs(1),
 		Annotations: personOnly(),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -560,6 +560,9 @@ func newIdeasPromoteCommand() *cobra.Command {
 				return err
 			}
 			in.Tags = tagSet
+			if f.Changed("autofix") {
+				in.Autofix = &autofix
+			}
 			if to == api.PromotedToIssue {
 				if f.Changed("type") && !slices.Contains(api.IssueTypes, issueType) {
 					return goclikit.UsageError(fmt.Errorf("unknown --type %q — one of: %s", issueType, strings.Join(api.IssueTypes, ", ")))
@@ -588,9 +591,6 @@ func newIdeasPromoteCommand() *cobra.Command {
 			in.Summary = summary
 			in.Name = valuedStrFlag(f, "name", &name)
 			in.Status = status
-			if f.Changed("autofix") {
-				in.Autofix = &autofix
-			}
 			steps, err := notPlannedEdited(f, notPlanned)
 			if err != nil {
 				return err

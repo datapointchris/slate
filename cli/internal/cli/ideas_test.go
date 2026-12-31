@@ -41,8 +41,8 @@ func TestIdeasPromote_SendsOnlyItsKindsFieldsAndReadsTheNumberFromTheAnswer(t *t
 			"an issue",
 			"promote-issue.json",
 			"",
-			[]string{"ideas", "promote", "4245", "--to", "issue", "--repo", "docs", "--path", "docs", "--type", "task", "--acceptance", "It reads right."},
-			map[string]any{"kind": "issue", "footprint": []any{map[string]any{"repo": "docs", "paths": []any{"docs"}}}, "type": "task", "acceptance": "It reads right."},
+			[]string{"ideas", "promote", "4245", "--to", "issue", "--repo", "docs", "--path", "docs", "--type", "task", "--acceptance", "It reads right.", "--autofix=false"},
+			map[string]any{"kind": "issue", "footprint": []any{map[string]any{"repo": "docs", "paths": []any{"docs"}}}, "type": "task", "acceptance": "It reads right.", "autofix": false},
 			"Promoted #4245 to an issue in docs, under the same number.",
 		},
 		{
