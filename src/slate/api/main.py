@@ -17,12 +17,12 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from fastapi.utils import is_body_allowed_for_status_code
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk._logs.export import LogRecordExporter
 from opentelemetry.sdk.trace import TracerProvider
 from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 from starlette.requests import Request
@@ -37,6 +37,9 @@ from slate.api.conditional_reads import AnsweredWithoutComposing
 from slate.api.conditional_reads import ConditionalReadAnswers
 from slate.api.conditional_reads import answer_unchanged_reads
 from slate.api.conditional_reads import answer_without_composing
+from slate.api.connection_admission import ConnectionAdmission
+from slate.api.connection_admission import NoPlaceFree
+from slate.api.connection_admission import refused_a_place
 from slate.api.endpoints import artifacts
 from slate.api.endpoints import changes
 from slate.api.endpoints import checks
@@ -62,6 +65,8 @@ from slate.api.endpoints import upkeep
 from slate.api.endpoints import vocabulary
 from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
+from slate.api.error_answers import error_response
+from slate.api.error_answers import retry_later
 from slate.api.field_selection import select_fields
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
@@ -74,6 +79,7 @@ from slate.api.retired_record_refusal import refusal_behind_a_fold
 from slate.api.upkeep_pass_header import stamp_upkeep_pass
 from slate.config import Settings
 from slate.config import get_settings
+from slate.database.session import POOL_CONNECTIONS
 from slate.database.session import get_db_engine
 from slate.database.unavailable import postgres_unavailable
 from slate.logger import initialize_log_export
@@ -146,22 +152,6 @@ def operation_id(route: APIRoute) -> str:
     """
     collection = route.path_format.removeprefix(API_PREFIX).split('/')[1].replace('-', '_')
     return f'{collection}_{route.name.rstrip("_")}'
-
-
-def error_response(status_code: int, message: str, headers: Mapping[str, str] | None = None, **fields: Any) -> Response:
-    """Answer an error as `{"error": <status phrase>, "message": <reason>}`.
-
-    `message` is always a string, so a client reads one field to say what went wrong. Anything a
-    caller reads beyond the reason rides beside the two.
-    """
-    if not is_body_allowed_for_status_code(status_code):
-        return Response(status_code=status_code, headers=headers)
-    try:
-        phrase = HTTPStatus(status_code).phrase
-    except ValueError:
-        phrase = str(status_code)
-    content = {'error': phrase, 'message': message, **jsonable_encoder(fields)}
-    return JSONResponse(status_code=status_code, content=content, headers=headers)
 
 
 def refused_field(error: Mapping[str, Any]) -> str:
@@ -245,6 +235,12 @@ def database_error_handler(settings: Settings) -> Callable[[Request, Exception],
     return handle
 
 
+async def pool_timeout_handler(request: Request, exc: Exception) -> Response:
+    """A checkout that waited past the pool's timeout answers 503, since every connection was busy rather than broken."""
+    logger.error('api_pool_exhausted', path=request.url.path, error=str(exc))
+    return retry_later('every pooled Postgres connection stayed busy past the pool timeout')
+
+
 async def unhandled_exception_handler(request, exc):
     logger.error('api_unhandled_error', path=request.url.path, error=str(exc), error_type=type(exc).__name__)
     return error_response(status.HTTP_500_INTERNAL_SERVER_ERROR, f'Internal server error: {type(exc).__name__}')
@@ -317,6 +313,8 @@ def create_api(
     )
     # Inside the request log, so an answer held for later readers never carries this request's id.
     api.add_middleware(ConditionalReadAnswers)
+    # Inside the request log, so a request refused a place is logged, and outside every read, so a waiting one holds no thread.
+    api.add_middleware(ConnectionAdmission, places=POOL_CONNECTIONS)
     api.add_middleware(RequestLoggingMiddleware)
 
     every_route = [
@@ -342,9 +340,11 @@ def create_api(
         add_protected_resource_route(api, settings.fastapi.public_url, settings.oidc.issuer)
 
     api.add_exception_handler(AnsweredWithoutComposing, answer_without_composing)
+    api.add_exception_handler(NoPlaceFree, refused_a_place)
     api.add_exception_handler(HTTPException, http_exception_handler)
     api.add_exception_handler(RequestValidationError, request_validation_exception_handler)
     api.add_exception_handler(DBAPIError, database_error_handler(settings))
+    api.add_exception_handler(PoolTimeoutError, pool_timeout_handler)
     api.add_exception_handler(Exception, unhandled_exception_handler)
     instrument_api(api, tracer_provider)
     return api

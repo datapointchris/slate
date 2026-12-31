@@ -8,9 +8,10 @@ and composes nothing. Readers that miss at one version board one composition, as
 
 The memo is one bounded pool that every client shares, so its total never grows with clients. It
 admits an answer up to `ADMITS_UP_TO` encoded. A larger one keeps only its headers, which a 304
-carries. Past `HOLDS_UP_TO` the answer served longest ago leaves first. A reader waiting aboard
-holds no worker thread and no pooled connection, so a crowd of waiting readers never starves the
-composition it waits on.
+carries, and still goes to each reader aboard when it ends. Past `HOLDS_UP_TO` the answer served
+longest ago leaves first. A reader waiting aboard holds no worker thread and no pooled connection,
+and gives up its place under `connection_admission`, so a crowd of waiting readers never starves
+the composition it waits on.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import threading
 from collections import OrderedDict
 from dataclasses import dataclass
 from dataclasses import field
+from dataclasses import replace
 
 from slate.services.trail_marks import TrailMark
 
@@ -53,6 +55,10 @@ class HeldAnswer:
     def size(self) -> int:
         return len(self.body or b'') + sum(len(name) + len(value) for name, value in self.headers)
 
+    def admitted(self, admits_up_to: int) -> HeldAnswer:
+        """This answer as the memo holds it: whole up to `admits_up_to`, else its headers alone."""
+        return self if self.body is None or len(self.body) <= admits_up_to else replace(self, body=None)
+
 
 @dataclass
 class Composition:
@@ -60,7 +66,7 @@ class Composition:
 
     Each reader aboard waits on a future of its own event loop, so ending the composition from
     another thread or loop wakes each in its own. `answer` is None where the composition failed,
-    or answered something the memo does not hold, and each reader aboard then composes its own.
+    or answered something other than a whole 200, and each reader aboard then composes its own.
     """
 
     guard: threading.Lock = field(default_factory=threading.Lock)
@@ -79,6 +85,10 @@ class Composition:
             return await asyncio.wait_for(future, BOARDED_FOR_SECONDS)
         except TimeoutError:
             return None
+
+    def has_readers_aboard(self) -> bool:
+        with self.guard:
+            return bool(self.waiting)
 
     def end(self, answer: HeldAnswer | None) -> None:
         with self.guard:
@@ -127,12 +137,12 @@ class AnswerMemo:
             return composition, True
 
     def end(self, prefix: str, marks: tuple[TrailMark, ...], composition: Composition, answer: HeldAnswer | None) -> None:
-        """Hold the leader's answer, then hand it to every reader aboard."""
+        """Hold the leader's answer as the memo admits it, then hand it whole to every reader aboard."""
         with self.guard:
             if self.boarding.get((prefix, marks)) is composition:
                 del self.boarding[(prefix, marks)]
             if answer is not None:
-                self.hold(prefix, answer)
+                self.hold(prefix, answer.admitted(self.admits_up_to))
         composition.end(answer if answer is not None and answer.body is not None else None)
 
     def hold(self, prefix: str, answer: HeldAnswer) -> None:

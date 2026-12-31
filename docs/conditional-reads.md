@@ -200,16 +200,18 @@ at. A read whose marks show nothing committed since takes the held bytes. A read
 that misses boards the composition at its version. Its leader runs the handler.
 `ConditionalReadAnswers` tags the leader's 200, holds its bytes, and hands them
 to each reader aboard. A reader aboard waits on a future of its own event loop.
-It holds no worker thread, so a crowd of waiting readers never starves the
-composition. Where the leader fails, or waits past `BOARDED_FOR_SECONDS` (60),
-each reader composes its own.
+It holds no worker thread, and it gives its place in `connection_admission` up
+while it waits. So a crowd of waiting readers never starves the composition, or
+fills the gate that `docs/connection-admission.md` describes. Where the leader
+fails, or waits past `BOARDED_FOR_SECONDS` (60), each reader composes its own.
 
 The memo is one bounded pool for every client:
 
 - **It admits an answer up to 2 MiB encoded.** The request log's
   `response_bytes` over 2026-12-28 EST put `/initiatives/board` at 880,710
   bytes at the median and 1,174,287 at most. It put `/issues` at 1,604,140 and
-  4,041,336. A larger answer keeps only its headers, which a 304 carries.
+  4,041,336. A larger answer keeps only its headers, which a 304 carries. The
+  leader still hands its whole body to each reader aboard.
 - **It holds 22,123,520 bytes in all, and the answer served longest ago leaves
   first.** That is a quarter of the API pod's headroom under its 512 MiB limit.
   The pod's `container_memory_usage_bytes` peaked at 448,376,832 bytes in the
@@ -288,6 +290,7 @@ uv run tools/replay-a-day-of-slate-traffic serve --checkout <a slate checkout> -
 uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 0 --to 480
 uv run tools/replay-a-day-of-slate-traffic send --traffic ~/replay/traffic.json --from 480 --to 960
 # ... on to --to 3600
+uv run tools/replay-a-day-of-slate-traffic burst --path /initiatives/board --concurrency 120
 uv run tools/replay-a-day-of-slate-traffic stop
 uv run tools/replay-a-day-of-slate-traffic report --label before --label after
 uv run tools/replay-a-day-of-slate-traffic drop
@@ -301,6 +304,7 @@ Each verb does one step:
 | `seed` | starts a Postgres in Docker, migrates it as the owner, and writes `tests/test_data/synthetic_records.py` at `--scale` as the app. Scale 600 writes 10,800 issues |
 | `serve` | builds the checkout's image, copies the seeded database, and starts that API beside a stand-in OIDC issuer. Each label starts from the same rows |
 | `send` | sends each request from `--from` to `--to` seconds into the hour at its recorded offset, against the one server `serve` started |
+| `burst` | sends `--concurrency` reads of `--path` at once, reads `/health` every 0.25 s until the last answers, and appends each status's count, the times and the pool's connections after to `bursts.jsonl` |
 | `stop` | keeps the API's log, and removes the API and the issuer |
 | `report` | sums each label's log: server seconds, the 304 share, how each tagged read was answered, and compositions per version |
 | `drop` | removes every container, the network and each image that the tool made |

@@ -59,6 +59,7 @@ from slate.api.answer_memo import HeldAnswer
 from slate.api.callers import FOLLOW_REDIRECTS_HEADER
 from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
+from slate.api.connection_admission import place_given_up
 from slate.api.feed_cursor import FEED_CURSOR_HEADER
 from slate.api.field_selection import Selection
 from slate.api.oidc_auth import OIDCIdentity
@@ -339,7 +340,8 @@ async def answer_unchanged_reads(request: Request, session: DbSession, caller: C
     marks = current.marks(current.database)
     composition, leads = ANSWER_MEMO.board(current.prefix, marks)
     if not leads:
-        held = await composition.wait()
+        async with place_given_up(request):
+            held = await composition.wait()
         if held is not None:
             request.state.read_answer = ReadAnswer.BOARDED
             raise AnsweredWithoutComposing(await run_in_threadpool(boarded_answer, session, request, current, held))
@@ -367,8 +369,8 @@ class ConditionalReadAnswers:
                 headers = MutableHeaders(scope=message)
                 headers['ETag'] = str(tag)
                 headers['Cache-Control'] = CACHE_CONTROL
-                if COMPOSITION_STATE in state:
-                    sent.start(headers)
+                if isinstance(composition := state.get(COMPOSITION_STATE), Composition):
+                    sent.start(headers, composition)
             elif message['type'] == 'http.response.body':
                 sent.add(message.get('body', b''), message.get('more_body', False))
             await send(message)
@@ -380,35 +382,43 @@ class ConditionalReadAnswers:
             tag = state.get(READ_TAG_STATE)
             if isinstance(composition, Composition) and isinstance(tag, ReadTag):
                 marks = tag.marks(tag.database)
-                ANSWER_MEMO.end(tag.prefix, marks, composition, sent.held(marks, ANSWER_MEMO.admits_up_to))
+                ANSWER_MEMO.end(tag.prefix, marks, composition, sent.held(marks))
 
 
 class SentAnswer:
-    """The 200 a leader sent, kept while it fits the memo's admission, then only its headers."""
+    """The 200 a leader sent, kept while it fits the memo's admission or readers wait aboard for it, else only its headers.
+
+    Once the body passes the admission with no reader aboard, the chunks kept so far are dropped and
+    later ones are not kept, so a slow client never pins a large streamed body.
+    """
 
     def __init__(self) -> None:
         self.headers: MutableHeaders | None = None
-        self.body: bytearray | None = None
+        self.composition: Composition | None = None
+        self.chunks: list[bytes] | None = None
+        self.size = 0
+        self.dropped = False
         self.whole = False
-        self.too_large = False
 
-    def start(self, headers: MutableHeaders) -> None:
+    def start(self, headers: MutableHeaders, composition: Composition) -> None:
         self.headers = headers
-        self.body = bytearray()
+        self.composition = composition
+        self.chunks = []
 
     def add(self, chunk: bytes, more: bool) -> None:
-        if self.body is None:
+        if self.chunks is None or self.composition is None:
             return
-        if not self.too_large:
-            self.body += chunk
-            if len(self.body) > ANSWER_MEMO.admits_up_to:
-                self.too_large = True
-                self.body.clear()
+        if not self.dropped:
+            self.chunks.append(chunk)
+            self.size += len(chunk)
+            if self.size > ANSWER_MEMO.admits_up_to and not self.composition.has_readers_aboard():
+                self.dropped = True
+                self.chunks.clear()
         self.whole = not more
 
-    def held(self, marks: tuple[TrailMark, ...], admits_up_to: int) -> HeldAnswer | None:
-        if self.headers is None or self.body is None or not self.whole:
+    def held(self, marks: tuple[TrailMark, ...]) -> HeldAnswer | None:
+        if self.headers is None or self.chunks is None or not self.whole:
             return None
         beside = tuple((name, value) for name, value in self.headers.items() if name.lower() not in HEADERS_NOT_HELD)
-        body = None if self.too_large or len(self.body) > admits_up_to else bytes(self.body)
+        body = None if self.dropped else b''.join(self.chunks)
         return HeldAnswer(marks, self.headers.get('content-type'), beside, body)

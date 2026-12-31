@@ -82,6 +82,8 @@ func newAPIClientWithin(cmd *cobra.Command, timeout time.Duration) (*api.Client,
 // apiRequestTimeout bounds each request, its retries and their pauses included, so an API that
 // accepts a connection and never answers fails the command, or a tui read, rather than holding
 // it. The slowest read answers in seconds, and goclilogin bounds the token fetch on its own.
+// The API's gate sizes its wait, ADMISSION_WAIT_SECONDS in api/connection_admission.py, so each of
+// requestAttempts gets its 503 inside this timeout. Its test fails where they stop fitting.
 const apiRequestTimeout = 30 * time.Second
 
 // artifactTransferTimeout bounds a request that carries an artifact version's bytes. It gives
