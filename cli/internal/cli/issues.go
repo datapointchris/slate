@@ -238,7 +238,7 @@ func honoredPaths(repo *string, paths []string, issues []api.Issue) error {
 	}
 	meets := func(member api.FootprintMember) bool {
 		return member.Repo == *repo && slices.ContainsFunc(member.Paths, func(held string) bool {
-			return slices.ContainsFunc(paths, func(asked string) bool { return pathsMeet(held, strings.Trim(asked, "/")) })
+			return slices.ContainsFunc(paths, func(asked string) bool { return pathsMeet(held, repoPath(asked)) })
 		})
 	}
 	for _, issue := range issues {
@@ -247,6 +247,12 @@ func honoredPaths(repo *string, paths []string, issues []api.Issue) error {
 		}
 	}
 	return nil
+}
+
+// repoPath is asked as the API's normalized_path compares it, with no "." and no empty segment.
+func repoPath(asked string) string {
+	segments := strings.Split(strings.TrimSpace(asked), "/")
+	return strings.Join(slices.DeleteFunc(segments, func(s string) bool { return s == "" || s == "." }), "/")
 }
 
 // pathsMeet says two repo paths name the same code: equal, or one a directory holding the other.
