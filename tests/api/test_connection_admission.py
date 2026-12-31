@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import re
+from pathlib import Path
 
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from starlette.requests import Request
@@ -11,10 +13,13 @@ from starlette.types import Scope
 from starlette.types import Send
 
 from slate.api import API_PREFIX
+from slate.api.connection_admission import ADMISSION_WAIT_SECONDS
 from slate.api.connection_admission import ConnectionAdmission
 from slate.api.connection_admission import place_given_up
 from slate.api.error_answers import RETRY_AFTER_SECONDS
 from tests.conftest import transactional_api_client
+
+CLI_COMMANDS = Path(__file__).resolve().parents[2] / 'cli' / 'internal' / 'cli'
 
 
 class HeldOpen:
@@ -93,3 +98,19 @@ def test_a_checkout_that_waits_past_the_pool_timeout_answers_503_with_retry_afte
         response = client.get('/labels')
 
     assert (response.status_code, response.headers['retry-after']) == (503, str(RETRY_AFTER_SECONDS))
+
+
+def cli_constant(file: str, pattern: str) -> int:
+    declared = re.search(pattern, (CLI_COMMANDS / file).read_text(), re.MULTILINE)
+    assert declared, f'{file} no longer declares what {pattern} reads'
+    return int(declared[1])
+
+
+def test_a_cli_read_refused_on_every_try_gets_the_gates_503_inside_the_cli_request_timeout():
+    """A person's `slate` read during a burst that keeps every place full past the CLI's last try."""
+    attempts = cli_constant('request_retries.go', r'^\s*requestAttempts\s*=\s*(\d+)$')
+    timeout = cli_constant('client.go', r'^const apiRequestTimeout = (\d+) \* time\.Second$')
+
+    refused_on_every_try = attempts * ADMISSION_WAIT_SECONDS + (attempts - 1) * RETRY_AFTER_SECONDS
+
+    assert refused_on_every_try < timeout

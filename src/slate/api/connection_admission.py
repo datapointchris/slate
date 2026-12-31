@@ -37,9 +37,13 @@ from slate.api.error_answers import retry_later
 
 logger = structlog.get_logger()
 
-# How long a request waits for a place before it answers 503. The CLI gives a request 30 s in all,
-# so a read refused here is retried inside that time.
-ADMISSION_WAIT_SECONDS = 10.0
+# How long a request waits for a place before it answers 503. The CLI sends a read up to
+# `requestAttempts` times within `apiRequestTimeout`, in cli/internal/cli/, and pauses
+# `RETRY_AFTER_SECONDS` between tries. Every try's wait and the pauses between them fit inside that
+# timeout, so a read refused on every try still shows the gate's message. test_connection_admission.py
+# fails a wait that does not fit. The wait stays below the most that fits, so a last try admitted
+# near the end of its wait still has time to answer.
+ADMISSION_WAIT_SECONDS = 6.0
 
 # The keys of `request.state` that hold the request's place and how long it waited for it, which the request log reads.
 ADMISSION_STATE = 'admission'
