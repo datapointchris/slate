@@ -75,9 +75,9 @@ for a thread. Neither pool waits on the other.
 larger one. Where readers are aboard, the leader keeps a larger body until it
 is sent, and each reader takes those bytes. Where no reader waits, the leader
 stops keeping a body once it passes the admission, so a slow client never
-pins a streamed list. A reader that found no body would compose its own copy. The seeded
-board is 2,822,179 bytes, so 120 such readers would run 120 compositions on
-one GIL. `docs/conditional-reads.md` has the memo's bounds.
+pins a streamed list. A reader that found no body would compose its own
+copy. The seeded board is 2,822,179 bytes, so 120 such readers would run 120
+compositions on one GIL. `docs/conditional-reads.md` has the memo's bounds.
 
 ## What bounds the pool is the cluster's 100 connections, shared by every app
 
@@ -106,6 +106,11 @@ cold. The burst also read `/health` every 0.25 s until the last read
 answered. The table gives each status's count, the burst's wall time and the
 slowest `/health` read.
 
+The `debcce1` rows waited 10 s for a place, and the `ea37533` rows wait 6 s.
+The `ea37533` rows ran later on a less loaded box. Its scale-600 seed wrote
+the records in 9.0 s, against 70.1 s before the other rows. So compare their
+statuses with the other rows, and their times only with each other.
+
 120 concurrent reads of `/initiatives/board`, a 2,822,179-byte answer:
 
 | Code served | 200 | 500 | 503 | Wall | Slowest `/health` |
@@ -115,6 +120,7 @@ slowest `/health` read.
 | the gate alone, with no place given up and no shared answer | 16 | 0 | 104 | 21.7 s | 3.35 s |
 | `debcce1` without the gate | 120 | 0 | 0 | 9.3 s | 1.06 s |
 | `debcce1` | 120 | 0 | 0 | 7.2 s | 0.26 s |
+| `ea37533` | 120 | 0 | 0 | 1.6 s | 0.07 s |
 
 120 concurrent reads of `/records?limit=1`:
 
@@ -123,6 +129,7 @@ slowest `/health` read.
 | `5439996`, before either fix | 120 | 0 | 0 | 3.6 s | 1.08 s |
 | `5439996` with a pool of 5 and 35 of overflow | 120 | 0 | 0 | 2.4 s | 0.68 s |
 | `debcce1` | 120 | 0 | 0 | 3.0 s | 0.18 s |
+| `ea37533` | 120 | 0 | 0 | 1.3 s | 0.08 s |
 
 120 concurrent reads of `/queue`, untagged, 3,906,338 bytes and about 6 s
 alone. No memo shares it, so it shows the gate on its own:
@@ -132,19 +139,21 @@ alone. No memo shares it, so it shows the gate on its own:
 | `5439996`, before either fix | 30 | 90 | 0 | 219.1 s | 71.0 s |
 | `debcce1` without the gate | 30 | 0 | 90 | 172.8 s | 33.91 s |
 | `debcce1` | 15 | 0 | 105 | 61.0 s | 5.17 s |
+| `ea37533` | 15 | 0 | 105 | 14.9 s | 0.97 s |
 
 Every pool sat at 5 idle connections once its burst ended, and a read sent
 after each answered 200. The 500s were each `QueuePool limit`, read from the
 API's log. Without the gate, the `/queue` burst's 503s came from the pool
-timeout. With it, they came from the gate at 10 s.
+timeout. With it, they came from the gate. At `ea37533`, each of the 105
+refused request lines logged an `admission_wait_ms` of 6,125 to 6,303.
 
-## Fifteen heavy compositions still slow `/health` past 2 s
+## On a loaded box, fifteen heavy compositions slowed `/health` past 2 s
 
 The `/queue` burst holds 15 CPU-bound compositions on one GIL. The event loop
-then waits its turn for the GIL, and `/health` answered in up to 5.17 s at
-`debcce1`. An earlier run of the same code took 143.5 s and reached 12.2 s,
-on the same shared box. The board and record bursts stay under 0.3 s,
-because they run one composition or none.
+then waits its turn for the GIL. On the loaded box, `/health` answered in up
+to 5.17 s at `debcce1`, and an earlier run of the same code reached 12.2 s.
+On the quieter box, its slowest read at `ea37533` took 0.97 s. The board and
+record bursts stay under 0.3 s, because they run one composition or none.
 
 ## What was rejected
 
