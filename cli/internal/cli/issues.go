@@ -693,11 +693,13 @@ func printIssueDetail(out io.Writer, issue api.IssueDetail, conditions []api.Con
 		field("duplicate of", summaryLine(*issue.DuplicateOf))
 	}
 	field("band", withPin(scoreLine(api.Project[api.ScoreStanding](issue)), issue.PinnedTS, issue.PinnedBy, issue.PinnedVia))
+	// The label is the footprint's key in the --json view, so a reader writes
+	// its filter from either view.
 	footprint := issue.Footprint
 	if len(footprint) > 1 {
-		field("members", footprintMemberLines(footprint))
+		field("footprint", footprintMemberLines(footprint))
 	} else {
-		field("repo", orDash(footprintRepoLine(footprint)))
+		field("footprint", orDash(footprintRepoLine(footprint)))
 	}
 	if issue.Initiative != nil {
 		field("initiative", fmt.Sprintf("%d %s", issue.Initiative.Number, issue.Initiative.Name))
