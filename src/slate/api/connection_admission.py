@@ -23,26 +23,23 @@ import asyncio
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from http import HTTPStatus
 
 import structlog
 from starlette.requests import Request
-from starlette.responses import JSONResponse
+from starlette.responses import Response
 from starlette.types import ASGIApp
 from starlette.types import Receive
 from starlette.types import Scope
 from starlette.types import Send
 
 from slate.api import API_PREFIX
+from slate.api.error_answers import retry_later
 
 logger = structlog.get_logger()
 
 # How long a request waits for a place before it answers 503. The CLI gives a request 30 s in all,
 # so a read refused here is retried inside that time.
 ADMISSION_WAIT_SECONDS = 10.0
-
-# What a refused request's `Retry-After` says, in seconds.
-RETRY_AFTER_SECONDS = 2
 
 # The keys of `request.state` that hold the request's place and how long it waited for it, which the request log reads.
 ADMISSION_STATE = 'admission'
@@ -57,13 +54,9 @@ class NoPlaceFree(Exception):
         self.places = places
         self.waited_seconds = waited_seconds
 
-    def answer(self) -> JSONResponse:
+    def answer(self) -> Response:
         """The API's error answer, telling the caller when to try again."""
-        return JSONResponse(
-            status_code=HTTPStatus.SERVICE_UNAVAILABLE,
-            content={'error': HTTPStatus.SERVICE_UNAVAILABLE.phrase, 'message': f'{self}; retry after {RETRY_AFTER_SECONDS} s'},
-            headers={'Retry-After': str(RETRY_AFTER_SECONDS)},
-        )
+        return retry_later(str(self))
 
 
 class ConnectionAdmission:
@@ -134,7 +127,7 @@ async def place_given_up(request: Request) -> AsyncIterator[None]:
     await place.take_back()
 
 
-async def refused_a_place(request: Request, exc: Exception) -> JSONResponse:
+async def refused_a_place(request: Request, exc: Exception) -> Response:
     """The handler for a request that gave its place up and found none free again."""
     if not isinstance(exc, NoPlaceFree):
         raise exc

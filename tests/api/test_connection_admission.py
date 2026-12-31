@@ -11,9 +11,9 @@ from starlette.types import Scope
 from starlette.types import Send
 
 from slate.api import API_PREFIX
-from slate.api.connection_admission import RETRY_AFTER_SECONDS
 from slate.api.connection_admission import ConnectionAdmission
 from slate.api.connection_admission import place_given_up
+from slate.api.error_answers import RETRY_AFTER_SECONDS
 from tests.conftest import transactional_api_client
 
 

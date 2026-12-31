@@ -17,7 +17,6 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.routing import APIRoute
-from fastapi.utils import is_body_allowed_for_status_code
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk._logs.export import LogRecordExporter
 from opentelemetry.sdk.trace import TracerProvider
@@ -38,7 +37,6 @@ from slate.api.conditional_reads import AnsweredWithoutComposing
 from slate.api.conditional_reads import ConditionalReadAnswers
 from slate.api.conditional_reads import answer_unchanged_reads
 from slate.api.conditional_reads import answer_without_composing
-from slate.api.connection_admission import RETRY_AFTER_SECONDS
 from slate.api.connection_admission import ConnectionAdmission
 from slate.api.connection_admission import NoPlaceFree
 from slate.api.connection_admission import refused_a_place
@@ -67,6 +65,8 @@ from slate.api.endpoints import upkeep
 from slate.api.endpoints import vocabulary
 from slate.api.endpoints import weights
 from slate.api.endpoints import worklogs
+from slate.api.error_answers import error_response
+from slate.api.error_answers import retry_later
 from slate.api.field_selection import select_fields
 from slate.api.hard_to_read_sentence_checks import check_sender
 from slate.api.hard_to_read_sentence_checks import watch_text_written
@@ -154,22 +154,6 @@ def operation_id(route: APIRoute) -> str:
     return f'{collection}_{route.name.rstrip("_")}'
 
 
-def error_response(status_code: int, message: str, headers: Mapping[str, str] | None = None, **fields: Any) -> Response:
-    """Answer an error as `{"error": <status phrase>, "message": <reason>}`.
-
-    `message` is always a string, so a client reads one field to say what went wrong. Anything a
-    caller reads beyond the reason rides beside the two.
-    """
-    if not is_body_allowed_for_status_code(status_code):
-        return Response(status_code=status_code, headers=headers)
-    try:
-        phrase = HTTPStatus(status_code).phrase
-    except ValueError:
-        phrase = str(status_code)
-    content = {'error': phrase, 'message': message, **jsonable_encoder(fields)}
-    return JSONResponse(status_code=status_code, content=content, headers=headers)
-
-
 def refused_field(error: Mapping[str, Any]) -> str:
     """The refused field's name, dotted below the part of the request that carried it."""
     loc = [str(segment) for segment in error.get('loc', ())]
@@ -254,8 +238,7 @@ def database_error_handler(settings: Settings) -> Callable[[Request, Exception],
 async def pool_timeout_handler(request: Request, exc: Exception) -> Response:
     """A checkout that waited past the pool's timeout answers 503, since every connection was busy rather than broken."""
     logger.error('api_pool_exhausted', path=request.url.path, error=str(exc))
-    message = f'every pooled Postgres connection stayed busy past the pool timeout; retry after {RETRY_AFTER_SECONDS} s'
-    return error_response(status.HTTP_503_SERVICE_UNAVAILABLE, message, {'Retry-After': str(RETRY_AFTER_SECONDS)})
+    return retry_later('every pooled Postgres connection stayed busy past the pool timeout')
 
 
 async def unhandled_exception_handler(request, exc):
