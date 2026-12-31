@@ -139,6 +139,7 @@ type IssueUpdateInput struct {
 type IssueFilter struct {
 	Status      string
 	Repo        *string
+	Paths       []string
 	Type        string
 	Label       string
 	Tag         string
@@ -171,6 +172,9 @@ func (f IssueFilter) query() url.Values {
 		if value != "" {
 			query.Set(name, value)
 		}
+	}
+	for _, path := range f.Paths {
+		query.Add("path", path)
 	}
 	if f.Blocked != nil {
 		query.Set("blocked", strconv.FormatBool(*f.Blocked))

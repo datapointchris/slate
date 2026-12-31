@@ -624,6 +624,13 @@ the API then counts that member as declared. `--repo` names the whole set, so
 a commit's member that it leaves out is removed. A `--path` naming a commit's
 member declares it.
 
+`GET /issues` narrows by footprint too. `repo` with one or more `path` keeps
+the issues whose member on that repo names a path meeting one of them, by the
+rule in `services/issue_paths.py`. The filter leaves out a member that names no
+path. Without `repo`, a `path` answers 422, because a path means nothing
+outside its repo. `slate issues list --repo fleet --path audit/findings/rows.go`
+reads it.
+
 Five `slate issues` verbs carry a change across its members, each through
 dotfiles' `worktree forest`. `start` holds the claim at step `build`, unless
 this session holds it, and lays out the workforest: a worktree of each

@@ -10367,6 +10367,9 @@ type IssuesReadManyParams struct {
 	// Repo A repo name, or an empty string for issues on no repo
 	Repo *string `form:"repo,omitempty" json:"repo,omitempty"`
 
+	// Path A file or directory in `repo`, repeatable: the issues whose footprint there names a path that meets one. A directory meets everything under it, and a member naming no path meets nothing
+	Path *[]string `form:"path,omitempty" json:"path,omitempty"`
+
 	// Type An issue type
 	Type *string `form:"type,omitempty" json:"type,omitempty"`
 

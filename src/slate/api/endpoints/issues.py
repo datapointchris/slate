@@ -47,6 +47,7 @@ from slate.models.issue import CLOSED_ISSUE_STATUSES
 from slate.models.issue import ISSUE_STATUSES
 from slate.models.record import Kind
 from slate.schemas.issue import IN_AN_INITIATIVE_TAKES_ITS_PURSUITS
+from slate.schemas.issue import IssuePath
 from slate.schemas.ready_filter import AUTOFIXABLE_FILTER
 from slate.schemas.record_scores import BAND_FILTER
 from slate.schemas.record_scores import Band
@@ -57,6 +58,7 @@ from slate.services.claims import end_with_record
 from slate.services.footprint import apply_footprint_edit
 from slate.services.footprint import footprint_edit
 from slate.services.issue_filters import apply_label_filter
+from slate.services.issue_filters import apply_path_filter
 from slate.services.issue_filters import apply_repo_filter
 from slate.services.issue_filters import autofixable_filtered
 from slate.services.issue_readiness import measure_readiness
@@ -298,6 +300,14 @@ def read_many(
         description="An issue status, or 'all'. Omitted, every issue not yet completed or canceled.",
     ),
     repo: str | None = Query(None, description='A repo name, or an empty string for issues on no repo'),
+    paths: Annotated[
+        list[IssuePath] | None,
+        Query(
+            alias='path',
+            description='A file or directory in `repo`, repeatable: the issues whose footprint there names a path that meets one. '
+            'A directory meets everything under it, and a member naming no path meets nothing',
+        ),
+    ] = None,
     type: str | None = Query(None, description='An issue type'),
     label: str | None = Query(None, description='A label slug'),
     initiative: str | None = Query(None, description='An initiative, by any reference GET /initiatives/{id} accepts'),
@@ -364,6 +374,13 @@ def read_many(
     searched = (models.Issue.title, models.Issue.description, models.Issue.acceptance)
     query = query.where(*terms_match(search_terms(search), models.Issue.number, searched, {}))
     query = apply_repo_filter(query, repo)
+    if paths:
+        if not repo:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail='A path names a file or directory in one repo, so `path` needs `repo`.',
+            )
+        query = apply_path_filter(query, session, repo, paths)
     query = apply_label_filter(query, label, session)
     query = narrowed_to_groupings(query, Kind.ISSUE, groupings, session)
     query = apply_time_window(query, models.Issue.closed_ts, window, zone=None)
