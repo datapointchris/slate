@@ -3365,6 +3365,79 @@
         }
       }
     },
+    "/api/v1/ideas/{id}/size": {
+      "put": {
+        "summary": "Judge Size",
+        "description": "Judge how many issues the idea's work would take once planned, one per session's change, and why.\n\nThe idea's estimate is drawn again from completed work of that size. The judgment replaces an\nearlier one and reads the description as it stands, so `size.current` stays true until the\ndescription changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.",
+        "operationId": "ideas_judge_size",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Id"
+            }
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "IANA zone for the calendar; UTC where none is named",
+              "title": "Timezone"
+            },
+            "description": "IANA zone for the calendar; UTC where none is named"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdeaSizeJudgment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaWritten"
+                }
+              },
+              "application/vnd.fleet.resource+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdeaResourceWritten"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ideas/{id}/refs": {
       "post": {
         "summary": "Link",
@@ -15396,6 +15469,16 @@
                 "type": "null"
               }
             ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -15424,10 +15507,11 @@
           "tags",
           "refs",
           "became",
-          "claim"
+          "claim",
+          "size"
         ],
         "title": "Idea",
-        "description": "A number that is or was an idea: an open idea, or what it became under `became`.\n\nAn open idea reads from its own rows, and `became` is null. A promoted record reads as the idea\nit was, from its own kind row and record, with `became` naming itself. `updated_ts` is an\nissue's, and an initiative's promotion, because an initiative keeps none. A retired number\nreads from its redirect: its `title`, `flow_id` and `created_ts` from when it was an\nidea, `updated_ts` from when it ended, no `rank`, and no tags, pursuits, refs or claim, because\nthose moved to the record `became` names.\n\n`claim` is the record's unended claim, live or expired. Its placed score places it in the\nqueue. `pursuits` is each pursuit it is in, in number order. `flow_id` is\nthe flow of the work that filed it."
+        "description": "A number that is or was an idea: an open idea, or what it became under `became`.\n\nAn open idea reads from its own rows, and `became` is null. A promoted record reads as the idea\nit was, from its own kind row and record, with `became` naming itself. `updated_ts` is an\nissue's, and an initiative's promotion, because an initiative keeps none. A retired number\nreads from its redirect: its `title`, `flow_id` and `created_ts` from when it was an\nidea, `updated_ts` from when it ended, no `rank`, and no tags, pursuits, refs or claim, because\nthose moved to the record `became` names.\n\n`claim` is the record's unended claim, live or expired. Its placed score places it in the\nqueue. `pursuits` is each pursuit it is in, in number order. `flow_id` is\nthe flow of the work that filed it. `size` is the judged size its estimate draws on, null\nuntil judged."
       },
       "IdeaCreate": {
         "properties": {
@@ -15765,6 +15849,16 @@
                 "type": "null"
               }
             ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -15798,7 +15892,8 @@
           "tags",
           "refs",
           "became",
-          "claim"
+          "claim",
+          "size"
         ],
         "title": "IdeaDetail",
         "description": "An idea with its claims, comments and documents."
@@ -16261,6 +16356,52 @@
           "record"
         ],
         "title": "IdeaRow"
+      },
+      "IdeaSize": {
+        "properties": {
+          "issues": {
+            "type": "integer",
+            "title": "Issues"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "current": {
+            "type": "boolean",
+            "title": "Current"
+          }
+        },
+        "type": "object",
+        "required": [
+          "issues",
+          "reason",
+          "current"
+        ],
+        "title": "IdeaSize",
+        "description": "The judged size. `current` is false once the description changed after the judgment, so an upkeep pass judges it again."
+      },
+      "IdeaSizeJudgment": {
+        "properties": {
+          "issues": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Issues"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "issues",
+          "reason"
+        ],
+        "title": "IdeaSizeJudgment",
+        "description": "How many issues the idea's work would take once planned, one per session's change, and why.\n\nOne issue draws the estimate from completed free issues, and more from the completed\ninitiatives nearest in issue count."
       },
       "IdeaUpdate": {
         "properties": {
@@ -24972,6 +25113,46 @@
         "title": "UnscoredSlot",
         "description": "A slot with no benefit judged, for the agent to judge with `--benefit-per-week` and `--benefit-reason`.\n\n`listed_because` is `changed` where a change since the last pass touched it, a filing included.\nIt is `claim_ended` where a claim stopped holding it since the last pass opened, so that pass may\nhave been refused its judgment. It is `asked` where the runner asked for more with `slate upkeep\nrun --unscored`. `judged` turns true once a benefit is written, so a brief read again shows what\nis left."
       },
+      "UnsizedIdea": {
+        "properties": {
+          "number": {
+            "type": "integer",
+            "title": "Number"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "listed_because": {
+            "type": "string",
+            "enum": [
+              "unsized",
+              "description_changed"
+            ],
+            "title": "Listed Because"
+          },
+          "sized": {
+            "type": "boolean",
+            "title": "Sized"
+          }
+        },
+        "type": "object",
+        "required": [
+          "number",
+          "title",
+          "listed_because",
+          "sized"
+        ],
+        "title": "UnsizedIdea",
+        "description": "An idea for the agent to size with `slate ideas size`: how many issues its work would take once planned.\n\n`listed_because` is `unsized` where no size was ever judged, and `description_changed` where its\ndescription changed after the judgment. `sized` turns true once a size is judged against the\ndescription as it reads now, so a brief read again shows what is left. An idea promoted or\nfolded since the pass opened reads with no title."
+      },
       "UpkeepBrief": {
         "properties": {
           "upkeep_pass": {
@@ -25030,6 +25211,13 @@
             "type": "array",
             "title": "Unscored"
           },
+          "unsized": {
+            "items": {
+              "$ref": "#/components/schemas/UnsizedIdea"
+            },
+            "type": "array",
+            "title": "Unsized"
+          },
           "cost_unit": {
             "type": "string",
             "title": "Cost Unit"
@@ -25054,12 +25242,13 @@
           "held_by_person",
           "held_by_claim",
           "unscored",
+          "unsized",
           "cost_unit",
           "watermark_age_seconds",
           "more_waiting"
         ],
         "title": "UpkeepBrief",
-        "description": "What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.\n\n`owed` are findings earlier passes left unsettled, which head the brief. `findings` are those\nthis pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.\n`pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,\nand is empty otherwise.\n`unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.\n`watermark_age_seconds` is how long the oldest committed change has waited behind the feed's\nwatermark. `more_waiting` counts the changes after this pass's range, which the next pass reads."
+        "description": "What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.\n\n`owed` are findings earlier passes left unsettled, which head the brief. `findings` are those\nthis pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.\n`pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,\nand is empty otherwise.\n`unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`\nlists each idea the agent judges a size for.\n`watermark_age_seconds` is how long the oldest committed change has waited behind the feed's\nwatermark. `more_waiting` counts the changes after this pass's range, which the next pass reads."
       },
       "UpkeepFinding": {
         "properties": {
@@ -25618,7 +25807,7 @@
           "watermark_age_seconds"
         ],
         "title": "UpkeepPending",
-        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check, less those set aside.\n`claims_ended` counts the unscored slots that a claim stopped holding since the last finished\npass opened, where no live claim holds them now. That pass may have been refused their judgment.\n`waiting_records` counts each record that is due, changed or let go by a claim, and\n`waiting_since` is when the longest of them started waiting. `waiting` is true where no pass is\nlive and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`\nalone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`\ncounts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no\npursuit, that no finding named before and no live claim holds. A runner opens a pass with\n`--pathless` or `--pursuitless` to raise them. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
+        "description": "What a pass would act on now, read before any model starts.\n\n`changes` counts writes by anyone but a pass to the fields and edges a brief reads, `filings`\nthe new records among them. `due` counts records due for a check, less those set aside.\n`claims_ended` counts the unscored slots that a claim stopped holding since the last finished\npass opened, where no live claim holds them now. That pass may have been refused their judgment.\n`waiting_records` counts each record that is due, changed or let go by a claim, and\n`waiting_since` is when the longest of them started waiting. `waiting` is true where no pass is\nlive and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`\nalone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged\nin the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`\ncounts the open issues naming no paths, and `pursuitless` the ideas and the issues in no\ninitiative reaching no pursuit, that no finding named before and no live claim holds. A runner opens a pass with\n`--pathless` or `--pursuitless` to raise them. `rescorings`\ncounts the judged benefits and applied weights files since the last pass, by anyone but a pass.\nA runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass\nstill open, live or lapsed."
       },
       "UpkeepRun": {
         "properties": {
@@ -25647,7 +25836,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "UpkeepRun",
-        "description": "How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.\n\n`unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and\n`pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only\nrecords no finding named before, and counts its kind's owed findings against the number asked."
+        "description": "How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.\n\n`unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and\n`pursuitless` for ideas and issues in no initiative that reach no pursuit. Each of those two lists only\nrecords no finding named before, and counts its kind's owed findings against the number asked."
       },
       "UpkeepSummary": {
         "properties": {
@@ -27547,6 +27736,16 @@
                 "type": "null"
               }
             ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -27568,7 +27767,8 @@
           "pinned_by",
           "pinned_session",
           "became",
-          "claim"
+          "claim",
+          "size"
         ],
         "title": "IdeaListedStatus",
         "description": "`state` is `open` until the idea ends, then how it ended, as `became.how` says."
@@ -28182,6 +28382,16 @@
                 "type": "null"
               }
             ]
+          },
+          "size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdeaSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -28213,7 +28423,8 @@
           "pinned_by",
           "pinned_session",
           "became",
-          "claim"
+          "claim",
+          "size"
         ],
         "title": "IdeaStatus"
       },

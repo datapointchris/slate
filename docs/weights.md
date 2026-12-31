@@ -110,8 +110,22 @@ The defaults declare one kind, `units`, and no session reports it. So under the
 defaults, no completed record has a recorded cost. Every estimate then reads
 `too little history` until a file declaring reported kinds is applied.
 
-The reference class is the completed records of the same kind. For an idea, it
-is the completed records promoted from one. Each candidate's distance from the
+The reference class is the completed records of the same kind. An idea has no
+work of its own kind to draw from, so its class follows its judged size: how
+many issues its work would take once planned, one per session's change.
+
+- **Sized at one issue**, it draws from the completed issues in no initiative,
+  where its promotion to an issue would land. Distance is the description
+  length ratio alone, because an idea has no type, repo or paths.
+- **Sized at more**, it draws from the completed initiatives, nearest first by
+  the log2 of the ratio of their issue counts, the newest first on a tie. An
+  initiative's count leaves out its canceled issues and its decisions.
+- **Never sized**, it draws from the completed records promoted from an idea.
+
+`PUT /ideas/{id}/size` judges the size, under `slate.records.judge`, as the
+section on judging a benefit below says. A size judged from an older
+description keeps pricing the idea until an upkeep pass judges it again, as
+[upkeep.md](upkeep.md) says. Each candidate's distance from the
 record adds one weight for each way they differ. For an issue, the weights
 and `nearest` are the set in force: the newest that a fit wrote, as the next
 section says, or else the code's constants in `services/estimates.py`. A fit
@@ -450,8 +464,8 @@ The edge cases:
 - **No estimate, while open records of its kind have one**: the median of their
   p50s and the median of their p90s stand in.
 - **No estimate, while only open records of other kinds have one**: the
-  medians over every open record's estimate stand in. An idea draws only on
-  completed promoted ideas, so it often lands here.
+  medians over every open record's estimate stand in. An idea never sized
+  draws only on completed promoted ideas, so it often lands here.
 - **No estimate anywhere**: every slot costs 1. So benefit alone orders them,
   on one scale.
 - **Spent past its p50**: the cost left is the tenth of its p90 that floors
@@ -582,8 +596,15 @@ slate ideas edit 1860 --benefit-per-week 0 --benefit-reason "The schedule alread
   `slate.records.judge`.** It reads the record first to learn its number. That
   read resolves an initiative's name or a record's id. It also refuses a record
   of another kind.
-- **`ideas edit` stays a person's verb for every other field.** No scope
-  reaches an idea's title or description.
+- **`ideas edit` stays a person's verb for an idea's title, description and
+  tags.** `slate.records.plan` reaches its pursuits alone, and the handler
+  refuses a scoped edit carrying any other field.
+- **An idea's size is judged on `PUT /ideas/{id}/size`, under
+  `slate.records.judge`.** It takes `issues`, 1 or more, and `reason`, and
+  answers the idea as its edit does. The CLI sends it from
+  `slate ideas size 1860 --issues 3 --reason "…"`. The idea's `status.size`
+  holds the judgment, with `current` false once the description has changed
+  since. The write draws the idea's estimate again at its commit.
 - **A fold carries the benefit and its unit only where the target has none**,
   and names `benefit_carried` among its side effects.
 

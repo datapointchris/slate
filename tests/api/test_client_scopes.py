@@ -18,9 +18,11 @@ from sqlalchemy import select
 
 from slate import models
 from slate.api import API_PREFIX
+from slate.api.client_scopes import IDEA_UPDATE
 from slate.api.client_scopes import ISSUE_CREATE
 from slate.api.client_scopes import ISSUE_UPDATE
 from slate.api.client_scopes import SCOPE_ROUTES
+from slate.api.endpoints.ideas import SCOPED_IDEA_UPDATES
 from slate.api.endpoints.issues import SCOPED_FILINGS
 from slate.api.endpoints.issues import SCOPED_UPDATES
 from slate.api.exceptions import Refusal
@@ -236,6 +238,11 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         {'benefit_per_week': 2.0, 'benefit_reason': 'every scheduled run stops retrying by hand'},
         status.HTTP_200_OK,
     ),
+    (JUDGE, 'PUT', f'{API_PREFIX}/ideas/{{id}}/size'): (
+        '/ideas/{idea}/size',
+        {'issues': 2, 'reason': 'a store and the CLI that reads it'},
+        status.HTTP_200_OK,
+    ),
     (CLOSE, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): ('/issues/{issue}', {'status': 'completed', 'closed_by': CLOSER}, status.HTTP_200_OK),
     (RECHECK, 'PATCH', f'{API_PREFIX}/issues/{{id}}'): (
         '/issues/{issue}',
@@ -293,6 +300,7 @@ SCOPED_WRITES: dict[tuple[str, str, str], tuple[str, dict[str, Any] | None, int]
         None,
         status.HTTP_200_OK,
     ),
+    (PLAN, 'PATCH', f'{API_PREFIX}/ideas/{{id}}'): ('/ideas/{idea}', {'pursuits': ['{pursuit_number}']}, status.HTTP_200_OK),
     (IDEAS, 'POST', f'{API_PREFIX}/ideas'): ('/ideas', {'title': 'kept from a capture', 'refs': [CAPTURE_REF]}, status.HTTP_201_CREATED),
     (REFS, 'POST', f'{API_PREFIX}/issues/{{id}}/refs'): (
         '/issues/{issue}/refs',
@@ -429,6 +437,7 @@ def as_caller(txn_api):
             initiative=initiative.name,
             idea=idea.number,
             pursuit=pursuit.name,
+            pursuit_number=pursuit.number,
             worklog=f'{issue.number}.1',
             successor=successor.name,
             step=step.number,
@@ -833,7 +842,7 @@ def test_the_documents_the_cli_reads_hold_what_each_scope_reaches():
     fails, so the change is committed beside the table. A scope reaching a narrowed route with no
     bodies of its own would be refused every one, so each route's tables name the same scopes.
     """
-    narrowed = {ISSUE_UPDATE: SCOPED_UPDATES, ISSUE_CREATE: SCOPED_FILINGS}
+    narrowed = {ISSUE_UPDATE: SCOPED_UPDATES, ISSUE_CREATE: SCOPED_FILINGS, IDEA_UPDATE: SCOPED_IDEA_UPDATES}
     for route, narrowings in narrowed.items():
         reaching = sorted(scope for scope, routes in SCOPE_ROUTES.items() if route in routes)
         assert reaching == sorted(narrowings), f'{reaching} reach {route}, and its table narrows {sorted(narrowings)}'

@@ -20,10 +20,15 @@ from slate.api.callers import CurrentCaller
 from slate.api.callers import DbSession
 from slate.api.callers import caller_actor
 from slate.api.callers import signer_named_or_caller
+from slate.api.client_scopes import RECORDS_PLAN
+from slate.api.endpoints.issues import ScopedBodies
+from slate.api.endpoints.issues import ScopedBody
+from slate.api.endpoints.issues import refuse_unless_one_held_scope_admits
 from slate.api.exceptions import Refusal
 from slate.api.field_selection import IDEA
 from slate.api.field_selection import Fields
 from slate.api.field_selection import selects_resource_fields
+from slate.api.oidc_auth import ScopedClient
 from slate.api.read_declarations import Clock
 from slate.api.read_declarations import versioned
 from slate.api.request_zone import RequestZone
@@ -49,6 +54,7 @@ from slate.services.idea_promotion import PromotedIdea
 from slate.services.idea_promotion import idea_held_for_write
 from slate.services.idea_promotion import lock_idea
 from slate.services.idea_promotion import turn_idea_into
+from slate.services.idea_sizes import set_size
 from slate.services.idea_views import idea_detail
 from slate.services.idea_views import idea_view
 from slate.services.idea_views import listed_ideas
@@ -190,12 +196,31 @@ def read_one(
     return idea_detail(session, idea)
 
 
+# What a scoped client's update may carry, by each scope that reaches `IDEA_UPDATE`. slate.records.plan
+# places an idea in a pursuit, as an upkeep pass places each idea in none. Every other field stays a person's.
+SCOPED_IDEA_UPDATES: dict[str, ScopedBodies] = {
+    RECORDS_PLAN: ScopedBodies(Refusal.SCOPED_CLIENT_ONLY_PLACES_AN_IDEA, (ScopedBody(frozenset({'pursuits'})),), names=('pursuits',)),
+}
+
+
 @router.patch('/{id}', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
 @serves_resource(IdeaResourceWritten)
 @selects_resource_fields(IDEA)
-def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, effects: Effects, shape: Shape, selection: Fields):
+def update(
+    idea: IdeaFromPath,
+    changes: schemas.IdeaUpdate,
+    session: DbSession,
+    caller: CurrentCaller,
+    effects: Effects,
+    shape: Shape,
+    selection: Fields,
+):
     """Change the fields the body names. Under the resource media type, `fields` cuts the answer and composes only what it names."""
     update_data = changes.model_dump(exclude_unset=True)
+    if isinstance(caller, ScopedClient):
+        refuse_unless_one_held_scope_admits(
+            SCOPED_IDEA_UPDATES, None, update_data, caller.scopes, 'update', Refusal.SCOPED_UPDATE_FITS_NO_HELD_SCOPE
+        )
     if 'tags' in update_data:
         set_record_tags(session, idea.number, resolve_tags(session, update_data.pop('tags')))
     if 'pursuits' in update_data:
@@ -206,6 +231,21 @@ def update(idea: IdeaFromPath, changes: schemas.IdeaUpdate, session: DbSession, 
     session.commit()
     session.refresh(idea)
     return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea, needed=selection.needs)))
+
+
+@router.put('/{id}/size', response_model=schemas.IdeaWritten, status_code=status.HTTP_200_OK)
+@serves_resource(IdeaResourceWritten)
+def judge_size(idea: IdeaFromPath, judgment: schemas.IdeaSizeJudgment, session: DbSession, effects: Effects, shape: Shape):
+    """Judge how many issues the idea's work would take once planned, one per session's change, and why.
+
+    The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+    earlier one and reads the description as it stands, so `size.current` stays true until the
+    description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+    """
+    set_size(idea, judgment)
+    session.commit()
+    session.refresh(idea)
+    return shape.answer(effects.answer(schemas.IdeaWritten, idea=idea_view(session, idea)))
 
 
 @router.delete('/{id}', response_model=schemas.RecordDeleted, status_code=status.HTTP_200_OK)

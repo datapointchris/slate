@@ -846,6 +846,32 @@ type ClientInterface interface {
 	// Corresponds with POST /api/v1/ideas/{id}/refs (the `IdeasLink` operationId).
 	IdeasLink(ctx context.Context, id string, params *IdeasLinkParams, body IdeasLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// IdeasJudgeSizeWithBody Judge Size
+	//
+	// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+	//
+	// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+	// earlier one and reads the description as it stands, so `size.current` stays true until the
+	// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+	IdeasJudgeSizeWithBody(ctx context.Context, id string, params *IdeasJudgeSizeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IdeasJudgeSize Judge Size
+	//
+	// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+	//
+	// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+	// earlier one and reads the description as it stands, so `size.current` stays true until the
+	// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+	IdeasJudgeSize(ctx context.Context, id string, params *IdeasJudgeSizeParams, body IdeasJudgeSizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// InitiativesReadMany Read Many
 	//
 	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
@@ -3367,6 +3393,52 @@ func (c *Client) IdeasLinkWithBody(ctx context.Context, id string, params *Ideas
 // Corresponds with POST /api/v1/ideas/{id}/refs (the `IdeasLink` operationId).
 func (c *Client) IdeasLink(ctx context.Context, id string, params *IdeasLinkParams, body IdeasLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewIdeasLinkRequest(c.Server, id, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IdeasJudgeSizeWithBody Judge Size
+//
+// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+//
+// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+// earlier one and reads the description as it stands, so `size.current` stays true until the
+// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+func (c *Client) IdeasJudgeSizeWithBody(ctx context.Context, id string, params *IdeasJudgeSizeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIdeasJudgeSizeRequestWithBody(c.Server, id, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// IdeasJudgeSize Judge Size
+//
+// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+//
+// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+// earlier one and reads the description as it stands, so `size.current` stays true until the
+// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+func (c *Client) IdeasJudgeSize(ctx context.Context, id string, params *IdeasJudgeSizeParams, body IdeasJudgeSizeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIdeasJudgeSizeRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -8655,6 +8727,80 @@ func NewIdeasLinkRequestWithBody(server string, id string, params *IdeasLinkPara
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewIdeasJudgeSizeRequest calls the generic IdeasJudgeSize builder with application/json body
+func NewIdeasJudgeSizeRequest(server string, id string, params *IdeasJudgeSizeParams, body IdeasJudgeSizeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewIdeasJudgeSizeRequestWithBody(server, id, params, "application/json", bodyReader)
+}
+
+// NewIdeasJudgeSizeRequestWithBody constructs an http.Request for the IdeasJudgeSize method, with any body, and a specified content type
+func NewIdeasJudgeSizeRequestWithBody(server string, id string, params *IdeasJudgeSizeParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/api/v1/ideas/" + pathParam0 + "/size"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Timezone != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "timezone", *params.Timezone, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15608,6 +15754,32 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /api/v1/ideas/{id}/refs (the `IdeasLink` operationId).
 	IdeasLinkWithResponse(ctx context.Context, id string, params *IdeasLinkParams, body IdeasLinkJSONRequestBody, reqEditors ...RequestEditorFn) (*IdeasLinkResponse, error)
 
+	// IdeasJudgeSizeWithBodyWithResponse Judge Size
+	//
+	// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+	//
+	// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+	// earlier one and reads the description as it stands, so `size.current` stays true until the
+	// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+	IdeasJudgeSizeWithBodyWithResponse(ctx context.Context, id string, params *IdeasJudgeSizeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IdeasJudgeSizeResponse, error)
+
+	// IdeasJudgeSizeWithResponse Judge Size
+	//
+	// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+	//
+	// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+	// earlier one and reads the description as it stands, so `size.current` stays true until the
+	// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+	IdeasJudgeSizeWithResponse(ctx context.Context, id string, params *IdeasJudgeSizeParams, body IdeasJudgeSizeJSONRequestBody, reqEditors ...RequestEditorFn) (*IdeasJudgeSizeResponse, error)
+
 	// InitiativesReadManyWithResponse Read Many
 	//
 	// Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
@@ -19225,6 +19397,66 @@ func (r IdeasLinkResponse) Bytes() []byte {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r IdeasLinkResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type IdeasJudgeSizeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdeaWritten
+	// ApplicationVndFleetResourceJSON200 the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+	ApplicationVndFleetResourceJSON200 *IdeaResourceWritten
+	// JSON422 the response for an HTTP 422 `application/json` response
+	JSON422 *HTTPValidationError
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r IdeasJudgeSizeResponse) GetJSON200() *IdeaWritten {
+	return r.JSON200
+}
+
+// GetApplicationVndFleetResourceJSON200 returns the response for an HTTP 200 `application/vnd.fleet.resource+json` response
+func (r IdeasJudgeSizeResponse) GetApplicationVndFleetResourceJSON200() *IdeaResourceWritten {
+	return r.ApplicationVndFleetResourceJSON200
+}
+
+// GetJSON422 returns the response for an HTTP 422 `application/json` response
+func (r IdeasJudgeSizeResponse) GetJSON422() *HTTPValidationError {
+	return r.JSON422
+}
+
+// GetBody returns the raw response body bytes
+func (r IdeasJudgeSizeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r IdeasJudgeSizeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IdeasJudgeSizeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// Bytes is a convenience method to retrieve the raw bytes from the HTTP response
+func (r IdeasJudgeSizeResponse) Bytes() []byte {
+	return r.Body
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IdeasJudgeSizeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25221,6 +25453,44 @@ func (c *ClientWithResponses) IdeasLinkWithResponse(ctx context.Context, id stri
 	return ParseIdeasLinkResponse(rsp)
 }
 
+// IdeasJudgeSizeWithBodyWithResponse Judge Size
+//
+// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+//
+// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+// earlier one and reads the description as it stands, so `size.current` stays true until the
+// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+func (c *ClientWithResponses) IdeasJudgeSizeWithBodyWithResponse(ctx context.Context, id string, params *IdeasJudgeSizeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IdeasJudgeSizeResponse, error) {
+	rsp, err := c.IdeasJudgeSizeWithBody(ctx, id, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIdeasJudgeSizeResponse(rsp)
+}
+
+// IdeasJudgeSizeWithResponse Judge Size
+//
+// Judge how many issues the idea's work would take once planned, one per session's change, and why.
+//
+// The idea's estimate is drawn again from completed work of that size. The judgment replaces an
+// earlier one and reads the description as it stands, so `size.current` stays true until the
+// description changes. Under an upkeep pass the write is stamped and undone like the pass's other writes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /api/v1/ideas/{id}/size (the `IdeasJudgeSize` operationId).
+func (c *ClientWithResponses) IdeasJudgeSizeWithResponse(ctx context.Context, id string, params *IdeasJudgeSizeParams, body IdeasJudgeSizeJSONRequestBody, reqEditors ...RequestEditorFn) (*IdeasJudgeSizeResponse, error) {
+	rsp, err := c.IdeasJudgeSize(ctx, id, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIdeasJudgeSizeResponse(rsp)
+}
+
 // InitiativesReadManyWithResponse Read Many
 //
 // Active initiatives, then someday, completed and dropped ones, each status in `sort`'s order, a page at a time.
@@ -28663,6 +28933,46 @@ func ParseIdeasLinkResponse(rsp *http.Response) (*IdeasLinkResponse, error) {
 	}
 
 	response := &IdeasLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.Header.Get("Content-Type") == "application/json" && rsp.StatusCode == 200:
+		var dest IdeaWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.Header.Get("Content-Type") == "application/vnd.fleet.resource+json" && rsp.StatusCode == 200:
+		var dest IdeaResourceWritten
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.ApplicationVndFleetResourceJSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 422:
+		var dest HTTPValidationError
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON422 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIdeasJudgeSizeResponse parses an HTTP response from a IdeasJudgeSizeWithResponse call
+func ParseIdeasJudgeSizeResponse(rsp *http.Response) (*IdeasJudgeSizeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IdeasJudgeSizeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

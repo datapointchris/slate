@@ -37,6 +37,7 @@ from slate.schemas.document import DocumentVersionRef
 from slate.schemas.footprint import FootprintMember
 from slate.schemas.idea import Became
 from slate.schemas.idea import Idea
+from slate.schemas.idea import IdeaSize
 from slate.schemas.initiative import InitiativeSummary
 from slate.schemas.initiative_progress import BurnupStep
 from slate.schemas.initiative_progress import IssueStateCounts
@@ -373,6 +374,7 @@ class IdeaListedStatus(ScoreStanding):
     pinned_session: str | None
     became: Became | None
     claim: Claim | None
+    size: IdeaSize | None
 
 
 class IdeaStatus(IdeaListedStatus, ScoredReadOfOneRecord):

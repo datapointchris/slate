@@ -142,6 +142,21 @@ class UnscoredSlot(WireModel):
     judged: bool
 
 
+class UnsizedIdea(WireModel):
+    """An idea for the agent to size with `slate ideas size`: how many issues its work would take once planned.
+
+    `listed_because` is `unsized` where no size was ever judged, and `description_changed` where its
+    description changed after the judgment. `sized` turns true once a size is judged against the
+    description as it reads now, so a brief read again shows what is left. An idea promoted or
+    folded since the pass opened reads with no title.
+    """
+
+    number: int
+    title: str | None
+    listed_because: Literal['unsized', 'description_changed']
+    sized: bool
+
+
 class ActivePursuit(WireModel):
     """A pursuit the agent may place an issue in: the number `--pursuit` takes, its name, and what it means."""
 
@@ -157,7 +172,8 @@ class UpkeepBrief(WireModel):
     this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
     `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
     and is empty otherwise.
-    `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
+    `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`
+    lists each idea the agent judges a size for.
     `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
     watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
     """
@@ -171,6 +187,7 @@ class UpkeepBrief(WireModel):
     held_by_person: list[HeldField]
     held_by_claim: list[HeldRecord]
     unscored: list[UnscoredSlot]
+    unsized: list[UnsizedIdea]
     cost_unit: str
     watermark_age_seconds: float
     more_waiting: int
@@ -188,8 +205,8 @@ class UpkeepPending(WireModel):
     live and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`
     alone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
     in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`
-    counts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no
-    pursuit, that no finding named before and no live claim holds. A runner opens a pass with
+    counts the open issues naming no paths, and `pursuitless` the ideas and the issues in no
+    initiative reaching no pursuit, that no finding named before and no live claim holds. A runner opens a pass with
     `--pathless` or `--pursuitless` to raise them. `rescorings`
     counts the judged benefits and applied weights files since the last pass, by anyone but a pass.
     A runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass
@@ -216,7 +233,7 @@ class UpkeepRun(WireModel):
     """How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.
 
     `unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and
-    `pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only
+    `pursuitless` for ideas and issues in no initiative that reach no pursuit. Each of those two lists only
     records no finding named before, and counts its kind's owed findings against the number asked.
     """
 

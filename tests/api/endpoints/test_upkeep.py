@@ -321,6 +321,42 @@ def test_a_free_issue_in_no_pursuit_is_owed_until_a_pass_places_it(committed_api
     assert {'label': 'pursuit', 'text': f'{filed} placed in pursuit {pursuit}'} in summary['lines']
 
 
+def test_a_pass_places_an_idea_in_no_pursuit_and_sizes_it_until_its_description_is_the_one_judged(committed_api):
+    """The plan scope edits only an idea's pursuits. A size settles no finding and is undone with the pass.
+
+    An edited description lists the idea again, while the size it was judged at still prices it.
+    """
+    person = committed_api.call_as(PERSON)
+    pursuit = ok(person.post('/pursuits', json={'name': 'Sync', 'summary': 'Uploads finish'}, headers=under()))['pursuit']['number']
+    title = 'Resume an upload where it stopped'
+    idea = ok(person.post('/ideas', json={'title': title, 'description': 'Keep the offset.'}, headers=under()))['idea']['number']
+    brief = opened(committed_api)
+    upkeep = brief['upkeep_pass']['id']
+    (finding,) = of_kind(brief, 'no_pursuit')
+    assert (finding['numbers'], finding['detail']['kind'], [each['number'] for each in brief['pursuits']]) == ([idea], 'idea', [pursuit])
+    assert brief['unsized'] == [{'number': idea, 'title': title, 'listed_because': 'unsized', 'sized': False}]
+
+    retitled = as_agent(committed_api, 'PATCH', f'/ideas/{idea}', upkeep, title='Resume every upload', pursuits=[pursuit])
+    assert retitled.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(retitled)
+    ok(as_agent(committed_api, 'PATCH', f'/ideas/{idea}', upkeep, pursuits=[pursuit]))
+    ok(as_agent(committed_api, 'PUT', f'/ideas/{idea}/size', upkeep, issues=1, reason='One flag on the upload command'))
+    reread = ok(committed_api.call_as(AGENT).get(f'/upkeep/passes/{upkeep}/brief', headers=under(AGENT_SESSION)))
+    assert [slot['sized'] for slot in reread['unsized']] == [True]
+    summary = finished(committed_api, upkeep)
+    assert finding['id'] in ids(summary['written'])
+    assert {'label': 'sized', 'text': f'{idea} 1 issue: One flag on the upload command'} in summary['lines']
+
+    person = committed_api.call_as(PERSON)
+    ok(person.patch(f'/ideas/{idea}', json={'description': 'Keep the offset and its checksum.'}, headers=under()))
+    assert ok(person.get(f'/ideas/{idea}'))['size'] == {'issues': 1, 'reason': 'One flag on the upload command', 'current': False}
+    again = opened(committed_api)
+    assert [(slot['number'], slot['listed_because']) for slot in again['unsized']] == [(idea, 'description_changed')]
+    finished(committed_api, again['upkeep_pass']['id'])
+    undone = ok(committed_api.call_as(PERSON).post(f'/upkeep/passes/{upkeep}/undo', headers=under()))
+    assert {field['field'] for field in undone['fields'] if field['outcome'] == 'written_back'} >= {'size_issues', 'size_reason'}
+    assert ok(committed_api.call_as(PERSON).get(f'/ideas/{idea}'))['size'] is None
+
+
 def test_picking_a_plan_while_another_is_held_names_their_shared_paths(txn_api_logged_in):
     client, _ = txn_api_logged_in
 

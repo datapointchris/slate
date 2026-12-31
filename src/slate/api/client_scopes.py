@@ -20,6 +20,8 @@ PINS_CARRY = 'slate.pins.carry'
 ISSUE_UPDATE = ('PATCH', f'{API_PREFIX}/issues/{{id}}')
 # The route whose body `SCOPED_FILINGS` in `endpoints/issues.py` narrows for each scope reaching it.
 ISSUE_CREATE = ('POST', f'{API_PREFIX}/issues')
+# The route whose body `SCOPED_IDEA_UPDATES` in `endpoints/ideas.py` narrows for each scope reaching it.
+IDEA_UPDATE = ('PATCH', f'{API_PREFIX}/ideas/{{id}}')
 # The worklog join reads this one to let a scoped client into a worklog it did not open.
 WORKLOGS_OBSERVE = 'slate.worklogs.observe'
 COMMENT_ADD = ('POST', f'{API_PREFIX}/comments')
@@ -181,19 +183,21 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # changes, each alone. A check is signed by the client id.
     RECORDS_RECHECK: frozenset({ISSUE_UPDATE, ('POST', f'{API_PREFIX}/records/{{number}}/checks')}),
     # Filing an issue, setting the issue fields `SCOPED_PLAN_FIELDS` in `endpoints/issues.py` names,
-    # adding and removing what an issue or an initiative waits on, creating and updating an
-    # initiative, and moving an issue among its initiative's issues, for a job ordering and
-    # specifying the work. A filing reads the vocabulary first, and an initiative placed in a pursuit
-    # by name reads the pursuit for its number. The handlers narrow any other issue update to those
-    # fields, and a filing to incoming under no parent, carrying no pin. An issue's title and description stay
-    # out, because a person and a worker read it as the issue's meaning. An initiative's update is
-    # not narrowed, so this completes, drops and describes one. Nothing here deletes a record.
+    # placing an idea in a pursuit, adding and removing what an issue or an initiative waits on,
+    # creating and updating an initiative, and moving an issue among its initiative's issues, for a
+    # job ordering and specifying the work. A filing reads the vocabulary first, and an initiative
+    # placed in a pursuit by name reads the pursuit for its number. The handlers narrow any other
+    # issue update to those fields, an idea's to its pursuits, and a filing to incoming under no
+    # parent, carrying no pin. An issue's or an idea's title and description stay out, because a
+    # person and a worker read it as the record's meaning. An initiative's update is not narrowed, so
+    # this completes, drops and describes one. Nothing here deletes a record.
     RECORDS_PLAN: frozenset(
         {
             ('GET', f'{API_PREFIX}/vocabulary'),
             ('GET', f'{API_PREFIX}/pursuits/{{ref:path}}'),
             ISSUE_CREATE,
             ISSUE_UPDATE,
+            IDEA_UPDATE,
             ('POST', f'{API_PREFIX}/issues/{{id}}/rank'),
             ('POST', f'{API_PREFIX}/issues/{{id}}/dependencies'),
             ('DELETE', f'{API_PREFIX}/issues/{{id}}/dependencies/{{dep_id}}'),
@@ -239,9 +243,10 @@ SCOPE_ROUTES: dict[str, frozenset[tuple[str, str]]] = {
     # Setting the cost rates that each price reads, for a job that pushes the warehouse's measured rates daily.
     # Every rate the push leaves out stays.
     'slate.cost-rates.write': frozenset({('PUT', f'{API_PREFIX}/cost-rates')}),
-    # Judging what having an issue, initiative or idea done is worth per week, and why, for an
-    # upkeep pass that scores each slot. A judgment under a pass is stamped and undone with it.
-    'slate.records.judge': frozenset({('PUT', f'{API_PREFIX}/records/{{number}}/benefit')}),
+    # Judging what having an issue, initiative or idea done is worth per week, and how many issues an
+    # idea's work would take, each with why, for an upkeep pass that scores each slot. A judgment
+    # under a pass is stamped and undone with it.
+    'slate.records.judge': frozenset({('PUT', f'{API_PREFIX}/records/{{number}}/benefit'), ('PUT', f'{API_PREFIX}/ideas/{{id}}/size')}),
     # Folding one initiative into another, for an upkeep pass merging two plans for one problem. The
     # handler refuses a service client an initiative holding a pitch or a design document.
     'slate.initiatives.fold': frozenset({('POST', f'{API_PREFIX}/initiatives/{{id:path}}/fold')}),

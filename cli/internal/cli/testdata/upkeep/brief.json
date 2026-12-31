@@ -161,6 +161,14 @@
       "judged": false
     }
   ],
+  "unsized": [
+    {
+      "number": 3,
+      "title": "Resume a dropped upload where it stopped",
+      "listed_because": "unsized",
+      "sized": false
+    }
+  ],
   "cost_unit": "units",
   "watermark_age_seconds": 0.0,
   "more_waiting": 0

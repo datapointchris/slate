@@ -79,6 +79,7 @@ type (
 	IdeaDetail                    = slateclient.IdeaDetail
 	IdeaResource                  = slateclient.IdeaResource
 	IdeaResourceWritten           = slateclient.IdeaResourceWritten
+	IdeaSize                      = slateclient.IdeaSize
 	IdeaWritten                   = slateclient.IdeaWritten
 	Initiative                    = slateclient.Initiative
 	InitiativeBoard               = slateclient.InitiativeBoard
@@ -170,6 +171,7 @@ type (
 	UndeclaredKind                = slateclient.UndeclaredKind
 	UndoneField                   = slateclient.UndoneField
 	UnscoredSlot                  = slateclient.UnscoredSlot
+	UnsizedIdea                   = slateclient.UnsizedIdea
 	UpkeepBrief                   = slateclient.UpkeepBrief
 	UpkeepFinding                 = slateclient.UpkeepFinding
 	UpkeepFindingsLeft            = slateclient.UpkeepFindingsLeft

@@ -233,6 +233,56 @@ def test_an_initiative_costs_its_roots_a_child_takes_its_parents_score_and_an_un
     assert own_benefit_and_cost(ideas[idea]) == (1000.0, tokens, 275.0, 'median_of_all_open', tokens)
 
 
+def test_an_idea_draws_its_estimate_from_completed_work_of_its_judged_size(txn_api_logged_in, monkeypatch):
+    """Five completed free issues cost 150 to 350, and five initiatives of two issues 1000 to 1400.
+
+    Five of five issues cost 9000 to 9400, and five ideas promoted to initiatives 5000 to 5400. The
+    five nearest stand behind each estimate. So an idea not yet sized keeps drawing from the
+    promoted ones. One sized at one issue reads the free issues, at two the small initiatives, and
+    at five the large ones. An edited description leaves the size pricing it, marked not current.
+    """
+    monkeypatch.setattr(estimates, 'NEAREST', 5)
+    client, _ = txn_api_logged_in
+    ok(client.put('/weights', json={'file': TOKENS.read_text()}))
+    free = []
+    for step in range(1, 6):
+        free.append(file(client, f'Sync step {step}', repo='sync'))
+        spend(client, free[-1], f'free-{step}', uncached_input=100, output=10 * step)
+        ok(client.patch(f'/issues/{free[-1]}', json={'status': 'completed'}))
+
+    def completed_initiative(name: str, issues: int, cost: int) -> int:
+        number = ok(client.post('/initiatives', json={'name': name, 'summary': 'A sync round.'}))['initiative']['number']
+        for part in range(issues):
+            ok(client.patch(f'/issues/{file(client, f"{name} part {part}", repo="sync", initiative=number)}', json={'status': 'completed'}))
+        spend(client, number, f'{name}-steps', uncached_input=cost, output=0)
+        ok(client.patch(f'/initiatives/{number}', json={'status': 'completed'}))
+        return number
+
+    small = [completed_initiative(f'Small round {step}', 2, 900 + 100 * step) for step in range(1, 6)]
+    large = [completed_initiative(f'Large round {step}', 5, 8900 + 100 * step) for step in range(1, 6)]
+    promoted = []
+    for step in range(1, 6):
+        promoted.append(ok(client.post('/ideas', json={'title': f'Sync idea {step}'}))['idea']['number'])
+        ok(client.post(f'/ideas/{promoted[-1]}/promote', json={'summary': 'A promoted sync idea.'}))
+        spend(client, promoted[-1], f'promoted-{step}', uncached_input=4900 + 100 * step, output=0)
+        ok(client.patch(f'/initiatives/{promoted[-1]}', json={'status': 'completed'}))
+
+    def drawn(idea: int) -> tuple[float, list[int]]:
+        latest = ok(client.get(f'/records/{idea}'))['estimate']['latest']
+        return latest['cost_p50'], sorted(latest['like_numbers'])
+
+    unsized = ok(client.post('/ideas', json={'title': 'Resume a sync', 'description': 'Keep the offset.'}))['idea']['number']
+    assert drawn(unsized) == (5200.0, promoted)
+    for issues, like, p50 in ((1, free, 250.0), (2, small, 1200.0), (5, large, 9200.0)):
+        idea = ok(client.post('/ideas', json={'title': f'Resume a sync in {issues}', 'description': 'Keep the offset.'}))['idea']['number']
+        reason = f'{issues} sessions of change'
+        written = ok(client.put(f'/ideas/{idea}/size', json={'issues': issues, 'reason': reason}))['idea']['size']
+        assert (written, drawn(idea)) == ({'issues': issues, 'reason': reason, 'current': True}, (p50, sorted(like)))
+    ok(client.patch(f'/ideas/{idea}', json={'description': 'Keep the offset and the checksum.'}))
+    assert (ok(client.get(f'/ideas/{idea}'))['size']['current'], drawn(idea)) == (False, (9200.0, sorted(large)))
+    assert ok(client.get(f'/records/{unsized}'))['estimate']['count'] == 1
+
+
 def test_an_upkeep_finish_writes_the_first_estimate_of_each_open_record_that_holds_none(committed_api):
     """Records created before the estimate listener hold none. A completed one stays without."""
     person = committed_api.call_as(PERSON)

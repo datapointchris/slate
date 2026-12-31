@@ -6,6 +6,7 @@ from uuid import uuid7
 
 from sqlalchemy import CheckConstraint
 from sqlalchemy import DateTime
+from sqlalchemy import Integer
 from sqlalchemy import SmallInteger
 from sqlalchemy import Text
 from sqlalchemy import Uuid
@@ -37,10 +38,17 @@ class Idea(NumberedRecord, Base):
     priority: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default='0')
     created_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
     updated_ts: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text('now()'))
+    # How many issues the idea's work would take once planned, one per session's change, as judged
+    # from its description. `services/estimates.py` draws its estimate from completed work of that size.
+    size_issues: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    size_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The SHA-256 of the description the size was judged from, so an edited description is due a new judgment.
+    sized_description_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (
         *record_link(RECORD_KIND),
         CheckConstraint('priority BETWEEN 0 AND 4', name='idea_priority_range'),
+        CheckConstraint('size_issues >= 1', name='idea_size_issues_positive'),
     )
 
     def __repr__(self) -> str:

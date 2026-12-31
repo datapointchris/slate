@@ -7,6 +7,7 @@ from typing import get_args
 from uuid import UUID
 
 from pydantic import ConfigDict
+from pydantic import Field
 from pydantic import StringConstraints
 from pydantic import model_validator
 
@@ -153,6 +154,27 @@ class Became(RecordModel):
     status: str | None = None
 
 
+class IdeaSizeJudgment(RecordModel):
+    """How many issues the idea's work would take once planned, one per session's change, and why.
+
+    One issue draws the estimate from completed free issues, and more from the completed
+    initiatives nearest in issue count.
+    """
+
+    model_config = ConfigDict(extra='forbid')
+
+    issues: Annotated[int, Field(ge=1)]
+    reason: Title
+
+
+class IdeaSize(RecordModel):
+    """The judged size. `current` is false once the description changed after the judgment, so an upkeep pass judges it again."""
+
+    issues: int
+    reason: str
+    current: bool
+
+
 class Idea(InPursuits, ScoreStanding):
     """A number that is or was an idea: an open idea, or what it became under `became`.
 
@@ -165,7 +187,8 @@ class Idea(InPursuits, ScoreStanding):
 
     `claim` is the record's unended claim, live or expired. Its placed score places it in the
     queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
-    the flow of the work that filed it.
+    the flow of the work that filed it. `size` is the judged size its estimate draws on, null
+    until judged.
     """
 
     id: UUID
@@ -183,6 +206,7 @@ class Idea(InPursuits, ScoreStanding):
     refs: list[RecordRef] = []
     became: Became | None = None
     claim: Claim | None = None
+    size: IdeaSize | None = None
 
 
 class IdeaDetail(Idea, RecordParts):

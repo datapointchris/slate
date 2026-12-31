@@ -3660,6 +3660,24 @@ func (e UnscoredSlotListedBecause) Valid() bool {
 	}
 }
 
+// Defines values for UnsizedIdeaListedBecause.
+const (
+	DescriptionChanged UnsizedIdeaListedBecause = "description_changed"
+	Unsized            UnsizedIdeaListedBecause = "unsized"
+)
+
+// Valid indicates whether the value is a known member of the UnsizedIdeaListedBecause enum.
+func (e UnsizedIdeaListedBecause) Valid() bool {
+	switch e {
+	case DescriptionChanged:
+		return true
+	case Unsized:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpkeepFindingState.
 const (
 	Left    UpkeepFindingState = "left"
@@ -5615,7 +5633,8 @@ type HeldRecord struct {
 //
 // `claim` is the record's unended claim, live or expired. Its placed score places it in the
 // queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
-// the flow of the work that filed it.
+// the flow of the work that filed it. `size` is the judged size its estimate draws on, null
+// until judged.
 type Idea struct {
 	Became             *Became           `json:"became"`
 	BenefitPerWeek     *float64          `json:"benefit_per_week"`
@@ -5639,6 +5658,7 @@ type Idea struct {
 	Rank               *float64          `json:"rank"`
 	Refs               []RecordRef       `json:"refs"`
 	ScoreInheritedFrom *int              `json:"score_inherited_from"`
+	Size               *IdeaSize         `json:"size"`
 	Tags               []string          `json:"tags"`
 	Title              string            `json:"title"`
 	UpdatedTS          time.Time         `json:"updated_ts"`
@@ -5688,6 +5708,7 @@ type IdeaDetail struct {
 	RedirectedFrom     []RedirectedFrom        `json:"redirected_from"`
 	Refs               []RecordRef             `json:"refs"`
 	ScoreInheritedFrom *int                    `json:"score_inherited_from"`
+	Size               *IdeaSize               `json:"size"`
 	Tags               []string                `json:"tags"`
 	Title              string                  `json:"title"`
 	UpdatedTS          time.Time               `json:"updated_ts"`
@@ -5759,6 +5780,7 @@ type IdeaListedStatus struct {
 	PlacedScore        *float64                      `json:"placed_score"`
 	Rank               *float64                      `json:"rank"`
 	ScoreInheritedFrom *int                          `json:"score_inherited_from"`
+	Size               *IdeaSize                     `json:"size"`
 	State              string                        `json:"state"`
 }
 
@@ -5937,7 +5959,8 @@ type IdeaRow struct {
 	//
 	// `claim` is the record's unended claim, live or expired. Its placed score places it in the
 	// queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
-	// the flow of the work that filed it.
+	// the flow of the work that filed it. `size` is the judged size its estimate draws on, null
+	// until judged.
 	Record             Idea        `json:"record"`
 	Round              *int        `json:"round"`
 	Score              *float64    `json:"score"`
@@ -5958,6 +5981,22 @@ type IdeaRowPlacedBy string
 
 // IdeaRowStep defines model for IdeaRow.Step.
 type IdeaRowStep string
+
+// IdeaSize The judged size. `current` is false once the description changed after the judgment, so an upkeep pass judges it again.
+type IdeaSize struct {
+	Current bool   `json:"current"`
+	Issues  int    `json:"issues"`
+	Reason  string `json:"reason"`
+}
+
+// IdeaSizeJudgment How many issues the idea's work would take once planned, one per session's change, and why.
+//
+// One issue draws the estimate from completed free issues, and more from the completed
+// initiatives nearest in issue count.
+type IdeaSizeJudgment struct {
+	Issues int    `json:"issues"`
+	Reason string `json:"reason"`
+}
 
 // IdeaSpec defines model for IdeaSpec.
 type IdeaSpec struct {
@@ -5997,6 +6036,7 @@ type IdeaStatus struct {
 	RedirectedFrom     []RedirectedFrom        `json:"redirected_from"`
 	Score              *ReadScore              `json:"score"`
 	ScoreInheritedFrom *int                    `json:"score_inherited_from"`
+	Size               *IdeaSize               `json:"size"`
 	State              string                  `json:"state"`
 }
 
@@ -6027,7 +6067,8 @@ type IdeaWritten struct {
 	//
 	// `claim` is the record's unended claim, live or expired. Its placed score places it in the
 	// queue. `pursuits` is each pursuit it is in, in number order. `flow_id` is
-	// the flow of the work that filed it.
+	// the flow of the work that filed it. `size` is the judged size its estimate draws on, null
+	// until judged.
 	Idea        Idea          `json:"idea"`
 	SideEffects []WriteEffect `json:"side_effects"`
 	Warnings    []WriteEffect `json:"warnings"`
@@ -9122,13 +9163,30 @@ type UnscoredSlot struct {
 // UnscoredSlotListedBecause defines model for UnscoredSlot.ListedBecause.
 type UnscoredSlotListedBecause string
 
+// UnsizedIdea An idea for the agent to size with `slate ideas size`: how many issues its work would take once planned.
+//
+// `listed_because` is `unsized` where no size was ever judged, and `description_changed` where its
+// description changed after the judgment. `sized` turns true once a size is judged against the
+// description as it reads now, so a brief read again shows what is left. An idea promoted or
+// folded since the pass opened reads with no title.
+type UnsizedIdea struct {
+	ListedBecause UnsizedIdeaListedBecause `json:"listed_because"`
+	Number        int                      `json:"number"`
+	Sized         bool                     `json:"sized"`
+	Title         *string                  `json:"title"`
+}
+
+// UnsizedIdeaListedBecause defines model for UnsizedIdea.ListedBecause.
+type UnsizedIdeaListedBecause string
+
 // UpkeepBrief What a pass reads and what it owes: the changes since the last finished pass, and each finding to judge.
 //
 // `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
 // this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
 // `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
 // and is empty otherwise.
-// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
+// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`
+// lists each idea the agent judges a size for.
 // `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
 // watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
 type UpkeepBrief struct {
@@ -9142,6 +9200,7 @@ type UpkeepBrief struct {
 	Owed         []UpkeepFinding `json:"owed"`
 	Pursuits     []ActivePursuit `json:"pursuits"`
 	Unscored     []UnscoredSlot  `json:"unscored"`
+	Unsized      []UnsizedIdea   `json:"unsized"`
 
 	// UpkeepPass One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.
 	//
@@ -9222,7 +9281,8 @@ type UpkeepPassOpened struct {
 	// this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
 	// `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
 	// and is empty otherwise.
-	// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week.
+	// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`
+	// lists each idea the agent judges a size for.
 	// `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
 	// watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
 	Brief       UpkeepBrief   `json:"brief"`
@@ -9307,8 +9367,8 @@ type UpkeepPassUndone struct {
 // live and either 20 records wait or one has waited 12 hours. The other counts leave `waiting`
 // alone, because none needs an agent to read a brief. `unscored` counts the open slots with no benefit judged
 // in the cost unit in force, which a runner opens a pass with `--unscored` to judge. `pathless`
-// counts the open issues naming no paths, and `pursuitless` the issues in no initiative reaching no
-// pursuit, that no finding named before and no live claim holds. A runner opens a pass with
+// counts the open issues naming no paths, and `pursuitless` the ideas and the issues in no
+// initiative reaching no pursuit, that no finding named before and no live claim holds. A runner opens a pass with
 // `--pathless` or `--pursuitless` to raise them. `rescorings`
 // counts the judged benefits and applied weights files since the last pass, by anyone but a pass.
 // A runner places those by opening a pass and finishing it with no agent. `open_pass` is the pass
@@ -9333,7 +9393,7 @@ type UpkeepPending struct {
 // UpkeepRun How a runner opens a pass. Each count asks for up to that many more records, head of today's order first.
 //
 // `unscored` asks for unscored slots. `pathless` asks for open issues that name no paths, and
-// `pursuitless` for issues in no initiative that reach no pursuit. Each of those two lists only
+// `pursuitless` for ideas and issues in no initiative that reach no pursuit. Each of those two lists only
 // records no finding named before, and counts its kind's owed findings against the number asked.
 type UpkeepRun struct {
 	Pathless    *int `json:"pathless,omitempty"`
@@ -10113,6 +10173,12 @@ type IdeasPromote200JSONResponseBody struct {
 
 // IdeasLinkParams defines parameters for IdeasLink.
 type IdeasLinkParams struct {
+	// Timezone IANA zone for the calendar; UTC where none is named
+	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
+}
+
+// IdeasJudgeSizeParams defines parameters for IdeasJudgeSize.
+type IdeasJudgeSizeParams struct {
 	// Timezone IANA zone for the calendar; UTC where none is named
 	Timezone *string `form:"timezone,omitempty" json:"timezone,omitempty"`
 }
@@ -10963,6 +11029,9 @@ type IdeasPromoteJSONRequestBody = IdeaPromote
 
 // IdeasLinkJSONRequestBody defines body for IdeasLink for application/json ContentType.
 type IdeasLinkJSONRequestBody = RecordRefsLink
+
+// IdeasJudgeSizeJSONRequestBody defines body for IdeasJudgeSize for application/json ContentType.
+type IdeasJudgeSizeJSONRequestBody = IdeaSizeJudgment
 
 // InitiativesCreateJSONRequestBody defines body for InitiativesCreate for application/json ContentType.
 type InitiativesCreateJSONRequestBody = InitiativeCreate

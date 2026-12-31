@@ -27,6 +27,7 @@ from slate.models.record_redirect import PROMOTED
 from slate.schemas.idea import IdeaStateFilter
 from slate.schemas.ready_filter import RecordGroupings
 from slate.services.claim_views import unended_claim_views
+from slate.services.idea_sizes import size_view
 from slate.services.initiative_views import counted_initiatives
 from slate.services.read_derivations import EVERY_DERIVATION
 from slate.services.read_derivations import Derivation
@@ -79,6 +80,7 @@ def idea_views(
             pursuits=pursuits.get(idea.number, []),
             refs=refs.get(idea.number, []),
             claim=claims.get(idea.number),
+            size=size_view(idea),
             **dict(score_standing(scores, idea.number, idea.placed_score)),
         )
         for idea in ideas
