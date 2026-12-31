@@ -40,7 +40,9 @@ from uuid import UUID
 import structlog
 from fastapi import HTTPException
 from fastapi import status
+from sqlalchemy import BigInteger
 from sqlalchemy import ColumnElement
+from sqlalchemy import Select
 from sqlalchemy import Text
 from sqlalchemy import and_
 from sqlalchemy import cast
@@ -48,13 +50,16 @@ from sqlalchemy import exists
 from sqlalchemy import func
 from sqlalchemy import literal
 from sqlalchemy import not_
+from sqlalchemy import null
 from sqlalchemy import or_
 from sqlalchemy import select
+from sqlalchemy import union_all
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import array
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from sqlalchemy.orm import aliased
 
 from slate import models
 from slate import schemas
@@ -1139,6 +1144,52 @@ def pursuits_to_place_in(session: Session, findings: Iterable[Finding]) -> list[
     return [schemas.ActivePursuit(number=pursuit.number, name=pursuit.name, summary=pursuit.summary) for pursuit in active]
 
 
+def finding_record_query(kind: Kind, numbers: list[int]) -> Select[int, str, str, str | None, str | None, str | None, int | None]:
+    """Each numbered record of `kind` in the columns a `FindingRecord` reads, which every kind's select shares for one union."""
+    no_text, no_number = cast(null(), Text), cast(null(), BigInteger)
+    named = literal(kind.value, Text)
+    match kind:
+        case Kind.ISSUE:
+            parent = aliased(models.Initiative)
+            return (
+                select(
+                    models.Issue.number, named, models.Issue.title, models.Issue.status, no_text, models.Issue.description, parent.number
+                )
+                .outerjoin(parent, parent.id == models.Issue.initiative_id)
+                .where(models.Issue.number.in_(numbers))
+            )
+        case Kind.INITIATIVE:
+            i = models.Initiative
+            return select(i.number, named, i.name, i.status, i.summary, i.description, no_number).where(i.number.in_(numbers))
+        case Kind.IDEA:
+            return select(models.Idea.number, named, models.Idea.title, no_text, no_text, models.Idea.description, no_number).where(
+                models.Idea.number.in_(numbers)
+            )
+        case Kind.PURSUIT:
+            p = models.Pursuit
+            return select(p.number, named, p.name, p.status, p.summary, p.description, no_number).where(p.number.in_(numbers))
+    raise ValueError(f'a finding names no record of kind {kind}')
+
+
+def finding_records(session: Session, numbers: Iterable[int]) -> tuple[list[schemas.FindingRecord], list[int]]:
+    """Each record that `numbers` names, read in one statement across every kind, and each number that holds no record."""
+    wanted = sorted(set(numbers))
+    if not wanted:
+        return [], []
+    rows = session.execute(union_all(*(finding_record_query(kind, wanted) for kind in Kind))).all()
+    records = sorted(
+        (
+            schemas.FindingRecord(
+                number=number, kind=kind, title=title, status=state, summary=summary, description=description, initiative=initiative
+            )
+            for number, kind, title, state, summary, description, initiative in rows
+        ),
+        key=lambda record: record.number,
+    )
+    held = {record.number for record in records}
+    return records, [number for number in wanted if number not in held]
+
+
 def compose_brief(
     session: Session,
     upkeep: Pass,
@@ -1148,8 +1199,9 @@ def compose_brief(
     carried: Sequence[Finding],
     now: dt.datetime,
 ) -> schemas.UpkeepBrief:
-    """The brief from its parts: the pass's rows, its new findings in the order of their kinds, and those carried."""
+    """The brief from its parts: the pass's rows, its new findings in the order of their kinds, those carried, and the records they name."""
     held = upkeep.summary or {}
+    records, missing = finding_records(session, chain.from_iterable(finding.numbers for finding in chain(carried, new)))
     epoch = session.get_one(models.FeedEpoch, upkeep.epoch_id)
     more = session.scalar(
         select(func.count())
@@ -1162,6 +1214,8 @@ def compose_brief(
         changes=summarize_by_record(session, rows, reached),
         owed=[finding_read(finding) for finding in carried],
         findings=[finding_read(finding) for finding in sorted(new, key=lambda finding: (FINDING_KINDS.index(finding.kind), finding.id))],
+        finding_records=records,
+        finding_records_missing=missing,
         pursuits=pursuits_to_place_in(session, chain(carried, new)),
         held_by_person=[schemas.HeldField.model_validate(hold) for hold in held.get('held_by_person', [])],
         held_by_claim=[schemas.HeldRecord.model_validate(hold) for hold in held.get('held_by_claim', [])],

@@ -142,6 +142,27 @@
       "note": null
     }
   ],
+  "finding_records": [
+    {
+      "number": 1,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops",
+      "status": "open",
+      "summary": null,
+      "description": null,
+      "initiative": null
+    },
+    {
+      "number": 2,
+      "kind": "issue",
+      "title": "Retry the upload when the network drops out",
+      "status": "open",
+      "summary": null,
+      "description": null,
+      "initiative": null
+    }
+  ],
+  "finding_records_missing": [],
   "pursuits": [],
   "held_by_person": [],
   "held_by_claim": [],

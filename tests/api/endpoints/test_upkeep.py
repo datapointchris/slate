@@ -2,11 +2,14 @@
 
 from fastapi import status
 from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from slate.api.oidc_auth import OIDCIdentity
 from slate.api.oidc_auth import ScopedClient
 from slate.api.upkeep_pass_header import UPKEEP_PASS_HEADER
 from slate.services.estimate_fit import FIT_LINE_LABEL
+from slate.services.upkeep_passes import finding_records
+from tests.api.get_route_reads import statements_sent
 from tests.util import show_status_and_response
 
 PERSON = OIDCIdentity(subject='person-subject', client_id='slate-cli-test', username='river')
@@ -448,6 +451,39 @@ def test_the_brief_names_a_duplicate_a_missing_edge_and_a_cluster(committed_api)
     assert sorted([retry, again]) in numbers(of_kind(brief, 'duplicate'))
     assert [finding['numbers'] for finding in of_kind(brief, 'missing_edge')] == [[parse, fetch]]
     assert numbers(of_kind(brief, 'cluster')) == [invoices]
+
+
+def test_the_brief_holds_each_record_its_findings_name_read_in_one_statement(committed_api):
+    person = committed_api.call_as(PERSON)
+    plan = ok(person.post('/initiatives', json={'name': 'Sync the uploads', 'summary': 'An upload outlives a drop.'}, headers=under()))
+    initiative = plan['initiative']['number']
+    retry = file(person, 'Retry the upload when the network drops', repo='sync', initiative=initiative, description='Retry it three times.')
+    again = file(person, 'Retry the upload when the network drops out', repo='sync')
+
+    brief = opened(committed_api)
+    assert sorted([retry, again]) in numbers(of_kind(brief, 'duplicate'))
+    held = {record['number']: record for record in brief['finding_records']}
+    assert {key: held[retry][key] for key in ('kind', 'title', 'summary', 'description', 'initiative')} == {
+        'kind': 'issue',
+        'title': 'Retry the upload when the network drops',
+        'summary': None,
+        'description': 'Retry it three times.',
+        'initiative': initiative,
+    }
+    assert held[again]['initiative'] is None
+    assert brief['finding_records_missing'] == []
+
+    gone = 999_999
+    with Session(committed_api.engine) as session:
+        session.connection()
+        with statements_sent(committed_api.engine) as sent:
+            records, missing = finding_records(session, [retry, initiative, gone])
+    assert len(sent) == 1
+    assert [(record.number, record.kind, record.summary) for record in records] == [
+        (initiative, 'initiative', 'An upload outlives a drop.'),
+        (retry, 'issue', None),
+    ]
+    assert missing == [gone]
 
 
 def test_undo_writes_back_only_what_still_holds_and_holds_each_field_it_wrote(committed_api):

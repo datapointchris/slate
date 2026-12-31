@@ -11,6 +11,8 @@
     "changes",
     "owed",
     "findings",
+    "finding_records",
+    "finding_records_missing",
     "pursuits",
     "held_by_person",
     "held_by_claim",
@@ -115,6 +117,74 @@
       "type": "array",
       "items": {
         "$ref": "#/definitions/finding"
+      }
+    },
+    "finding_records": {
+      "description": "Each record that an owed or new finding names, in number order, read as the brief was composed, so the agent judges a finding without reading its records.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "number",
+          "kind",
+          "title",
+          "status",
+          "summary",
+          "description",
+          "initiative"
+        ],
+        "properties": {
+          "number": {
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "issue",
+              "initiative",
+              "idea",
+              "pursuit"
+            ]
+          },
+          "title": {
+            "description": "An initiative's or a pursuit's name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Null for an idea, which has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "An initiative's or a pursuit's summary, and null for the other kinds.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "initiative": {
+            "description": "The number of an issue's initiative, and null where it sits in none or the record is no issue.",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "finding_records_missing": {
+      "description": "Each number a finding names that holds no record now, which the agent reads itself.",
+      "type": "array",
+      "items": {
+        "type": "integer"
       }
     },
     "pursuits": {

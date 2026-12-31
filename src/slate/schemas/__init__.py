@@ -201,6 +201,7 @@ from slate.schemas.tag import TagWritten
 from slate.schemas.tokens import AmountsByKind
 from slate.schemas.upkeep import ActivePursuit
 from slate.schemas.upkeep import ChangedRecord
+from slate.schemas.upkeep import FindingRecord
 from slate.schemas.upkeep import HeldField
 from slate.schemas.upkeep import HeldRecord
 from slate.schemas.upkeep import PlacedSlot
@@ -461,6 +462,7 @@ __all__ = [
     'Written',
     'ActivePursuit',
     'ChangedRecord',
+    'FindingRecord',
     'HeldField',
     'HeldRecord',
     'UndoneField',

@@ -5366,6 +5366,21 @@ type FieldVocabulary struct {
 	Sets   []FieldSet          `json:"sets"`
 }
 
+// FindingRecord A record that a finding names, as the agent judging the finding reads it.
+//
+// `title` is an initiative's or a pursuit's name. `status` is null for an idea, which has none.
+// `summary` is an initiative's or a pursuit's, and null for the other kinds. `initiative` is the
+// number of an issue's initiative, and null where the issue sits in none or the record is no issue.
+type FindingRecord struct {
+	Description *string `json:"description"`
+	Initiative  *int    `json:"initiative"`
+	Kind        string  `json:"kind"`
+	Number      int     `json:"number"`
+	Status      *string `json:"status"`
+	Summary     *string `json:"summary"`
+	Title       string  `json:"title"`
+}
+
 // Focus A focus as it was set, and whether it is in force.
 //
 // `active` is derived on read: nothing ended it, and its `until_date` is today or later in the
@@ -9183,6 +9198,9 @@ type UnsizedIdeaListedBecause string
 //
 // `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
 // this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+// `finding_records` holds each record that an owed or new finding names, in number order, so the
+// agent judges a finding without reading its records. `finding_records_missing` names each number
+// a finding names that holds no record now, which the agent reads itself.
 // `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
 // and is empty otherwise.
 // `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`
@@ -9190,17 +9208,19 @@ type UnsizedIdeaListedBecause string
 // `watermark_age_seconds` is how long the oldest committed change has waited behind the feed's
 // watermark. `more_waiting` counts the changes after this pass's range, which the next pass reads.
 type UpkeepBrief struct {
-	Changes      []ChangedRecord `json:"changes"`
-	ChangesRead  int             `json:"changes_read"`
-	CostUnit     string          `json:"cost_unit"`
-	Findings     []UpkeepFinding `json:"findings"`
-	HeldByClaim  []HeldRecord    `json:"held_by_claim"`
-	HeldByPerson []HeldField     `json:"held_by_person"`
-	MoreWaiting  int             `json:"more_waiting"`
-	Owed         []UpkeepFinding `json:"owed"`
-	Pursuits     []ActivePursuit `json:"pursuits"`
-	Unscored     []UnscoredSlot  `json:"unscored"`
-	Unsized      []UnsizedIdea   `json:"unsized"`
+	Changes               []ChangedRecord `json:"changes"`
+	ChangesRead           int             `json:"changes_read"`
+	CostUnit              string          `json:"cost_unit"`
+	FindingRecords        []FindingRecord `json:"finding_records"`
+	FindingRecordsMissing []int           `json:"finding_records_missing"`
+	Findings              []UpkeepFinding `json:"findings"`
+	HeldByClaim           []HeldRecord    `json:"held_by_claim"`
+	HeldByPerson          []HeldField     `json:"held_by_person"`
+	MoreWaiting           int             `json:"more_waiting"`
+	Owed                  []UpkeepFinding `json:"owed"`
+	Pursuits              []ActivePursuit `json:"pursuits"`
+	Unscored              []UnscoredSlot  `json:"unscored"`
+	Unsized               []UnsizedIdea   `json:"unsized"`
 
 	// UpkeepPass One pass. `from_cursor` and `to_cursor` bound the changes it read, after the first and up to the second.
 	//
@@ -9279,6 +9299,9 @@ type UpkeepPassOpened struct {
 	//
 	// `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
 	// this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+	// `finding_records` holds each record that an owed or new finding names, in number order, so the
+	// agent judges a finding without reading its records. `finding_records_missing` names each number
+	// a finding names that holds no record now, which the agent reads itself.
 	// `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
 	// and is empty otherwise.
 	// `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`

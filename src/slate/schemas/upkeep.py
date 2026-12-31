@@ -157,6 +157,23 @@ class UnsizedIdea(WireModel):
     sized: bool
 
 
+class FindingRecord(WireModel):
+    """A record that a finding names, as the agent judging the finding reads it.
+
+    `title` is an initiative's or a pursuit's name. `status` is null for an idea, which has none.
+    `summary` is an initiative's or a pursuit's, and null for the other kinds. `initiative` is the
+    number of an issue's initiative, and null where the issue sits in none or the record is no issue.
+    """
+
+    number: int
+    kind: str
+    title: str
+    status: str | None
+    summary: str | None
+    description: str | None
+    initiative: int | None
+
+
 class ActivePursuit(WireModel):
     """A pursuit the agent may place an issue in: the number `--pursuit` takes, its name, and what it means."""
 
@@ -170,6 +187,9 @@ class UpkeepBrief(WireModel):
 
     `owed` are findings earlier passes left unsettled, which head the brief. `findings` are those
     this pass computed, each keyed by its `kind`, in the order `FINDING_KINDS` lists the kinds.
+    `finding_records` holds each record that an owed or new finding names, in number order, so the
+    agent judges a finding without reading its records. `finding_records_missing` names each number
+    a finding names that holds no record now, which the agent reads itself.
     `pursuits` lists each active pursuit in number order where either holds a `no_pursuit` finding,
     and is empty otherwise.
     `unscored` lists each slot the agent judges a benefit for, in `cost_unit` per week. `unsized`
@@ -183,6 +203,8 @@ class UpkeepBrief(WireModel):
     changes: list[ChangedRecord]
     owed: list[UpkeepFinding]
     findings: list[UpkeepFinding]
+    finding_records: list[FindingRecord]
+    finding_records_missing: list[int]
     pursuits: list[ActivePursuit]
     held_by_person: list[HeldField]
     held_by_claim: list[HeldRecord]

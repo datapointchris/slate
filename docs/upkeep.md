@@ -164,6 +164,7 @@ answers it, and `GET /upkeep/passes/{id}/brief` reads it again.
 | `changes_read`, `changes` | the counted rows, grouped by the record each reaches, with its fields and writers |
 | `owed` | each finding from an earlier pass still unsettled, first |
 | `findings` | each finding this pass computed, grouped by `kind` in the order below |
+| `finding_records`, `finding_records_missing` | each record an owed or new finding names, with its title, status, summary, description and an issue's initiative, read in one statement across the kinds, and each named number that holds no record |
 | `pursuits` | each active pursuit's number, name and summary where `owed` or `findings` holds a `no_pursuit` finding, else empty |
 | `held_by_person`, `held_by_claim` | what the holds below refuse |
 | `unscored`, `cost_unit` | the slots that need a benefit judged in the unit in force, and that unit |
