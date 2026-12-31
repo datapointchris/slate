@@ -645,6 +645,7 @@ func TestService_EachCommandSendsOnlyRoutesItsOwnScopesReach(t *testing.T) {
 			`PNG`,
 			map[string]string{"/api/v1/artifacts/6649/home-page": `{"address":"6649/home-page","versions":[{"version":2}]}`},
 		},
+		{[]string{"artifacts", "open", "6649", "--with-issues"}, `[]`, nil},
 		{[]string{"comments", "list", "412", "--json"}, `[]`, nil},
 		{[]string{"checks", "list", "412", "--json"}, `[]`, nil},
 		{[]string{"checks", "due", "-n", "20", "--json"}, `[]`, nil},

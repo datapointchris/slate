@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
+<title>slate artifacts · {{.Heading.Kind}} {{.Heading.Number}}</title>
+<style>
+:root {
+  --page: #f6f8fa;
+  --panel: #ffffff;
+  --text: #1f2328;
+  --muted: #59636e;
+  --line: #d1d9e0;
+  --note: #9a6700;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d1117;
+    --panel: #151b23;
+    --text: #e6edf3;
+    --muted: #9198a1;
+    --line: #3d444d;
+    --note: #d29922;
+  }
+}
+body { margin: 0; padding: 1.5rem; background: var(--page); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.title { margin: 0.25rem 0 1rem; color: var(--muted); }
+.rows { border: 1px solid var(--line); background: var(--panel); }
+.row { display: grid; grid-template-columns: 1fr 1fr; }
+.row + .row { border-top: 1px solid var(--line); }
+.row > div { min-width: 0; padding: 0.75rem; }
+.row > div + div { border-left: 1px solid var(--line); }
+.file + .file { margin-top: 1.25rem; }
+.label { margin: 0 0 0.5rem; font: 0.9rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.note { margin: 0 0 0.5rem; color: var(--note); }
+.empty { margin: 0; color: var(--muted); }
+img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); }
+iframe { display: block; width: 100%; height: 75vh; border: 1px solid var(--line); background: #ffffff; }
+a { color: inherit; }
+</style>
+</head>
+<body>
+<h1>slate artifacts · {{.Heading.Kind}} {{.Heading.Number}}{{if .Heading.WithIssues}} and its issues{{end}}</h1>
+{{with .Heading.Title}}<p class="title">{{.}}</p>{{end}}
+<div class="rows">
+{{range .Rows}}<section class="row">
+<div class="source">{{template "file" .Source}}</div>
+<div class="builds">{{range .Builds}}{{template "file" .}}{{else}}<p class="empty">no screenshot names it yet</p>{{end}}</div>
+</section>
+{{end}}</div>
+</body>
+</html>
+{{define "file"}}<div class="file">
+<p class="label">{{.Label}}</p>
+{{if .Newer}}<p class="note">a newer version, v{{.Newer}}, exists</p>
+{{end}}{{if .Gone}}<p class="note">the source is gone: its record was deleted</p>
+{{else if eq .Draw "image"}}<img src="{{.Href}}" alt="{{.Label}}" loading="lazy">
+{{else if eq .Draw "frame"}}<iframe sandbox="allow-scripts" src="{{.Href}}" title="{{.Label}}"></iframe>
+{{else}}<a href="{{.Href}}">{{.ContentType}}, {{.Size}}</a>
+{{end}}</div>{{end}}

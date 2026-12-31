@@ -142,6 +142,38 @@ record. No artifact read serves
 the fleet's resource answer. An artifact is no record, and the fleet's
 collection schema names no artifact collection.
 
+## `open` sets each build beside the version it was built to, on one local page
+
+The API answers only a bearer token, so a browser cannot fetch an artifact
+itself. `slate artifacts open <record> [--with-issues]` downloads the files
+with the CLI's own login, and hands the browser one local page.
+
+- It lists each artifact's newest version, as `list` does. Where a `built_to`
+  names a version that the list lacks, it reads that artifact, on any record.
+- It keeps each version at
+  `$XDG_CACHE_HOME/slate/artifacts/<record>/<name>/<version>.<ext>`, one
+  download at a time, through the same checked read as `get`.
+- A kept file whose sha256 is the version's `content_digest` sends no request,
+  so a second run reads no bytes. Nothing in slate clears the cache.
+- It writes `<record>/index.html` beside the files and prints its path. It then
+  hands the page to `xdg-open`, or `open` on macOS. Where no browser starts,
+  stderr says why, and the command still succeeds.
+- On a record with no artifacts, it prints `No artifacts.` and writes nothing.
+
+Each row sets one version on the left, and every newest version built to it on
+the right, as a sketch with its screenshots.
+
+- A version that nothing was built to reads `no screenshot names it yet`.
+- A version older than its artifact's newest says which newer version exists.
+- A source on a deleted record is known only by its kept address. Its row
+  shows that address with no file, and says the source is gone.
+
+An `image/*` type draws inline. A type that is neither an image nor HTML is a
+link. `text/html` runs in an `<iframe sandbox="allow-scripts">`. The frame never gets
+`allow-same-origin`, so a sketch's script cannot reach the page or the other
+kept files. The page is drawn by Go's `html/template`, which escapes each value
+for where it lands: a text node, an attribute or a URL.
+
 ## A fold carries a record's artifacts, and each old address still reads
 
 Folding an idea or an initiative moves its artifacts to the target, as it moves
