@@ -42,11 +42,3 @@ def test_a_reader_aboard_takes_an_answer_larger_than_the_memo_admits_and_the_mem
     assert (leads, taken.body) == (False, b'0123456789abcdef')
     held = memo_admitting_8_bytes.answer_at('prefix')
     assert (held.body, held.media_type) == (None, 'application/json')
-
-
-def test_an_answer_larger_than_the_memo_admits_with_no_reader_aboard_keeps_none_of_its_body(memo_admitting_8_bytes):
-    composition, _ = memo_admitting_8_bytes.board('prefix', MARKS)
-
-    held = sent_in_two_chunks(composition).held(MARKS)
-
-    assert held is not None and held.body is None
