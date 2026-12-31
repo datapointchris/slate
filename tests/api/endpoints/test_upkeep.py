@@ -514,6 +514,8 @@ def test_an_initiative_fold_moves_its_issues_and_refuses_a_shaped_one(committed_
     refused(as_agent(committed_api, 'POST', f'/initiatives/{shaped}/fold', upkeep, into=into), 'upkeep_fold_of_a_shaped_initiative')
     unstamped = committed_api.call_as(AGENT).post(f'/initiatives/{shaped}/fold', json={'into': into}, headers=under(AGENT_SESSION))
     refused(unstamped, 'upkeep_fold_of_a_shaped_initiative')
+    naming_another = as_agent(committed_api, 'POST', f'/initiatives/{folded}/fold', upkeep, into=into, holder='claude-code/worker')
+    assert naming_another.status_code == status.HTTP_403_FORBIDDEN, show_status_and_response(naming_another)
     ok(as_agent(committed_api, 'POST', f'/initiatives/{folded}/fold', upkeep, into=into))
     person = committed_api.call_as(PERSON)
     assert sorted(issue['number'] for issue in ok(person.get('/issues', params={'initiative': into}))) == issues
