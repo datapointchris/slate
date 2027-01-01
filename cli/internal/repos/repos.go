@@ -162,7 +162,14 @@ func (r *Registry) Knows(name string) bool {
 
 // suggest returns registered names sharing a prefix or containing the input,
 // which covers the realistic typo: a near-miss on a name you already know.
+//
+// An owner/name value whose name is registered suggests that bare name alone.
+// gh and git remotes write a repo as owner/name, so that form is the one a
+// caller most often copies in, and the registry holds only the bare name.
 func (r *Registry) suggest(name string) []string {
+	if slash := strings.LastIndex(name, "/"); slash >= 0 && r.names[name[slash+1:]] {
+		return []string{name[slash+1:]}
+	}
 	lowered := strings.ToLower(name)
 	var matches []string
 	for _, known := range r.Names() {

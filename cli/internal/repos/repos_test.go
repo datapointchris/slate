@@ -46,6 +46,19 @@ func TestUnknownNameSuggestsNearMatches(t *testing.T) {
 	}
 }
 
+// gh writes a repo as owner/name. The registry holds the bare name, so the
+// refusal has to point at it rather than list every registered repo.
+func TestOwnerSlashNameSuggestsTheBareName(t *testing.T) {
+	registry, _ := Load(writeRegistry(t, sample))
+	if err := registry.Validate("datapointchris/webapp"); err == nil {
+		t.Fatal("an owner/name value is not a registry name and must be rejected")
+	}
+	got := registry.suggest("datapointchris/webapp")
+	if len(got) != 1 || got[0] != "webapp" {
+		t.Errorf("expected the bare name webapp alone, got %q", got)
+	}
+}
+
 // A machine without a registry must still be able to file work — the registry is
 // advisory, so an absent one accepts anything rather than blocking the command.
 func TestMissingRegistryAcceptsAnything(t *testing.T) {
