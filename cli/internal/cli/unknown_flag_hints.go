@@ -28,7 +28,8 @@ func withFlagValues(cmd *cobra.Command, flag string, values ...string) {
 // create or edit sets it. An issue's status moves only through its lifecycle
 // verbs, so edit takes no --status. The queue orders by score, so a list keeps
 // a band of it rather than a priority, and no write sets a priority: a judged
-// benefit or a pin places the record instead.
+// benefit or a pin places the record instead. A search across every kind
+// narrows by kind alone, so the issues list answers a search on one repo.
 var jobsOfAnotherCommand = map[string]map[string]string{
 	"slate ideas create":       {"priority": placedBy("ideas", "idea")},
 	"slate ideas edit":         {"priority": placedBy("ideas", "idea")},
@@ -38,6 +39,7 @@ var jobsOfAnotherCommand = map[string]map[string]string{
 	"slate issues create":      {"priority": placedBy("issues", "issue")},
 	"slate issues edit":        {"status": "slate issues accept|complete|cancel|reopen <issue>", "priority": placedBy("issues", "issue")},
 	"slate issues list":        {"priority": "slate issues list --band <" + strings.Join(api.Bands, "|") + ">"},
+	"slate search":             {"repo": "slate issues list --repo <repo> --search <words>"},
 	"slate tui":                {"per-tier": "slate tui --per-band <n>"},
 }
 

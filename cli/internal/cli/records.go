@@ -289,7 +289,9 @@ func newSearchCommand() *cobra.Command {
 			"2175 or #2175, also matches the record with that number, and it lists first.\n" +
 			"Every status is searched, because the record you remember may be the one that\n" +
 			"closed. Unclosed records come next, then the highest placed score, then the\n" +
-			"newest.",
+			"newest.\n\n" +
+			"Search narrows by kind alone. Issues on one repo are found with\n" +
+			"slate issues list --repo <repo> --search <words>.",
 		Example: "  slate search rank renumber\n" +
 			"  slate search 2175\n" +
 			"  slate search \"device login\" --kind issue --json\n" +
